@@ -155,7 +155,7 @@ A one-line reason is always visible next to the level. A low-stakes close call s
 - The interviewer's instructions gain the rule: name what the recommendation gives up, or say plainly that it dominates; never invent a weakness.
 - The app validates the line when a round arrives. A recommendation without it is rejected and the interviewer is asked again, in the same way other rule-breaking proposals are rejected today.
 - The retry is bounded. After a few attempts the card is accepted without the line and shown with a visible "cost not stated" marker. The round does not fail for this reason. This limit narrows the "refuse and ask again" rule; a builder must implement both together.
-- The card renders the line as its own labelled row under the recommendation's reasoning, on every card that has a recommendation.
+- The card renders the line as its own labelled row under the recommendation's reasoning, on every unanswered card that has a recommendation. Once the card is answered, its recommendation collapses to one line and the row and the "cost not stated" marker are no longer shown.
 
 **Attention levels**
 
