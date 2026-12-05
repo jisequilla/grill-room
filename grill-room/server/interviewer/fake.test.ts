@@ -873,32 +873,35 @@ describe("the fake's exploration turns", () => {
       ...Array<string>(8).fill("explore-decision"),
       "explore-summary",
     ]);
-    const round = (turns[0] as { result: ProposeRoundResult }).result;
-    expect(round.pushBackResponses).toEqual([]);
-    expect(round.userDecisionPlacements).toEqual([]);
-    expect(round.done).toBeNull();
-    expect(round.proposedDecisions).toEqual([
-      {
-        key: "storage",
-        title: "Where does the data live?",
-        body: "The app stores one owner's sessions.",
-        choices: [
-          { label: "SQLite file", rationale: "No server to run; one writer at a time." },
-          { label: "Postgres", rationale: "Many writers; a server to run." },
-        ],
-        recommendedChoice: 0,
-        recommendedAnswer: "One owner writes at a time, so a file is enough.",
-        dependsOn: [],
-        ask: true,
-        adrWorthy: false,
-        consequences: null,
-        giveUp: "Gives up: concurrent writers.",
-        ownerCostly: false,
-        closeCall: true,
-        pureTaste: false,
-        levelReason: "Close, but cheap to change later.",
-      },
-    ]);
+    // The registry's copy is built when `fake.ts` loads; the function builds a fresh one.
+    for (const first of [turns[0], explorationTurns()[0]]) {
+      const round = (first as { result: ProposeRoundResult }).result;
+      expect(round.pushBackResponses).toEqual([]);
+      expect(round.userDecisionPlacements).toEqual([]);
+      expect(round.done).toBeNull();
+      expect(round.proposedDecisions).toEqual([
+        {
+          key: "storage",
+          title: "Where does the data live?",
+          body: "The app stores one owner's sessions.",
+          choices: [
+            { label: "SQLite file", rationale: "No server to run; one writer at a time." },
+            { label: "Postgres", rationale: "Many writers; a server to run." },
+          ],
+          recommendedChoice: 0,
+          recommendedAnswer: "One owner writes at a time, so a file is enough.",
+          dependsOn: [],
+          ask: true,
+          adrWorthy: false,
+          consequences: null,
+          giveUp: "Gives up: concurrent writers.",
+          ownerCostly: false,
+          closeCall: true,
+          pureTaste: false,
+          levelReason: "Close, but cheap to change later.",
+        },
+      ]);
+    }
   });
 
   const PARTS = [

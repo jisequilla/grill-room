@@ -10,9 +10,8 @@ import type { ResultFor } from "./schemas.js";
 
 type ExploreReply = ResultFor<"explore-decision">;
 
-function aReply(part: Partial<ExploreReply>): ExploreReply {
+function aReply(part: Partial<ExploreReply> & Pick<ExploreReply, "text">): ExploreReply {
   return {
-    text: "Here is the comparison.",
     addedChoice: null,
     revisedRecommendation: null,
     revisedJudgments: null,
