@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -330,6 +330,88 @@ describe("the attention level in the header", () => {
     expect(openingIndex(html, "card-header-row")).toBeGreaterThan(headerStart);
     expect(openingIndex(html, "card-header-row")).toBeLessThan(row);
     expect(row).toBeLessThan(html.indexOf("</header>"));
+
+    const headerRow = openingIndex(html, "card-header-row");
+    const toggle = html.indexOf("<button", headerRow);
+    expect(toggle).toBeGreaterThan(headerRow);
+    expect(html.indexOf("</button>", toggle)).toBeLessThan(row);
+    expect(html.slice(toggle, html.indexOf(">", toggle) + 1)).toContain(
+      'aria-expanded="false"',
+    );
+  });
+});
+
+describe("the header row keeps what the header held", () => {
+  it("numbers the card from 01", () => {
+    const html = render({ ...ROW_1 });
+    const headerRow = outerMarkup(html, "card-header-row");
+    expect(/<span[^>]*>([^<]*)<\/span>/.exec(headerRow)?.[1]).toBe("01");
+  });
+
+  it("a card that cannot fold has no toggle button in its header", () => {
+    const html = render({ ...ROW_1 });
+    expect(outerMarkup(html, "card-header-row")).not.toContain("<button");
+  });
+
+  it("an unfolded foldable card announces its toggle as expanded", () => {
+    const html = render(
+      {
+        ...ROW_1,
+        draft: { answerKind: "accepted-recommendation", answer: null },
+      },
+      { foldable: true, expanded: true },
+    );
+    const headerRow = outerMarkup(html, "card-header-row");
+    const toggle = headerRow.indexOf("<button");
+    expect(toggle).toBeGreaterThan(0);
+    expect(headerRow.slice(toggle, headerRow.indexOf(">", toggle) + 1)).toContain(
+      'aria-expanded="true"',
+    );
+  });
+
+  it("the folded header's toggle unfolds the card", () => {
+    const onExpandedChange = vi.fn();
+    let tree: ReactNode = null;
+    // Calling RoundCard inside a host render lends it the host's hooks, so
+    // the element tree it returns can be searched for the toggle's handler.
+    function Host() {
+      tree = (RoundCard as (props: Parameters<typeof RoundCard>[0]) => ReactNode)({
+        card: {
+          ...BASE,
+          ...ROW_1,
+          draft: { answerKind: "accepted-recommendation", answer: null },
+        },
+        index: 0,
+        disabled: false,
+        foldable: true,
+        expanded: false,
+        onExpandedChange,
+      });
+      return null;
+    }
+    renderToStaticMarkup(<Host />);
+
+    function findToggle(node: ReactNode): (() => void) | null {
+      if (Array.isArray(node)) {
+        for (const child of node) {
+          const found = findToggle(child);
+          if (found) return found;
+        }
+        return null;
+      }
+      if (!isValidElement(node)) return null;
+      const props = (node as ReactElement<Record<string, unknown>>).props;
+      if (typeof props.onToggle === "function") {
+        return props.onToggle as () => void;
+      }
+      return findToggle(props.children as ReactNode);
+    }
+
+    const onToggle = findToggle(tree);
+    expect(onToggle).not.toBeNull();
+    onToggle!();
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+    expect(onExpandedChange).toHaveBeenCalledWith(true);
   });
 });
 
@@ -441,6 +523,9 @@ describe("a Your taste card shows its recommendation as a lean", () => {
         .split(/\s+/)
         .filter((name) => name.includes("primary")),
     ).toEqual([]);
+    expect(classesOf(openingTag(html, "accept-recommendation"))).toEqual(
+      expect.arrayContaining(["border", "border-border", "bg-transparent"]),
+    );
   });
 
   it("row 14a: the lean does not wear the Ember recommendation look", () => {
@@ -455,6 +540,17 @@ describe("a Your taste card shows its recommendation as a lean", () => {
         name.includes("primary"),
       ),
     ).toEqual([]);
+    expect(classesOf(openingTag(html, "choice-chip"))).toEqual(
+      expect.arrayContaining(["border-dashed", "border-foreground/40"]),
+    );
+    expect(classesOf(openingTag(html, "recommended-badge"))).toEqual(
+      expect.arrayContaining([
+        "uppercase",
+        "border-dashed",
+        "border-foreground/30",
+        "font-mono",
+      ]),
+    );
   });
 
   it("row 14b: the lean depends on the level and a recommendation, not a marked choice", () => {
@@ -505,8 +601,8 @@ describe("a Your taste card shows its recommendation as a lean", () => {
     expect(classesOf(openingTag(html, "choice-chip"))).toContain(
       "border-primary/50",
     );
-    expect(classesOf(openingTag(html, "recommended-badge"))).toContain(
-      "bg-primary/10",
+    expect(classesOf(openingTag(html, "recommended-badge"))).toEqual(
+      expect.arrayContaining(["bg-primary/10", "uppercase", "shrink-0"]),
     );
   });
 
