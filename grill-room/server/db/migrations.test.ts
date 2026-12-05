@@ -1255,7 +1255,7 @@ describe("attention-and-explorations migration", () => {
         table: row.tablename,
         unique: definition?.[1] !== undefined,
         columns: definition?.[2]?.split(", "),
-        where: definition?.[3]?.replaceAll("::text", "") ?? null,
+        where: definition?.[3]?.replace(/::text/g, "") ?? null,
       };
     });
 
