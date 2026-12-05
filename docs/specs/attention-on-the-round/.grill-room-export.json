@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "sessionId": "973f50f4-55cd-474c-942d-ea864df5759c",
+  "revision": 1,
+  "root": "durable",
+  "otherRootFolder": ".grill-room/attention-on-the-round",
+  "scoutCommit": "e7dc3fd4c71e0c148174b22c3f73fb67a67dda31",
+  "headCommit": "e7dc3fd4c71e0c148174b22c3f73fb67a67dda31",
+  "files": [
+    {
+      "path": "spec.md",
+      "sha256": "db693adaaa51cae6aa14632caaa2d4205d4b430efe1f5ee86f0b7ef19eda2836"
+    },
+    {
+      "path": "intent.md",
+      "sha256": "dd7e866fc45e4b872798a7d28971095521e6760bad74c88e02cbd3f1308869a1"
+    },
+    {
+      "path": "decisions.md",
+      "sha256": "64e758ebf20583d8582cae115699eb3b57ea42444a804a902721083612867a5e"
+    }
+  ]
+}

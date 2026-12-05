@@ -1,0 +1,143 @@
+{
+  "version": 3,
+  "sessionId": "973f50f4-55cd-474c-942d-ea864df5759c",
+  "revision": 1,
+  "root": "working",
+  "otherRootFolder": "docs/specs/attention-on-the-round",
+  "scoutCommit": "e7dc3fd4c71e0c148174b22c3f73fb67a67dda31",
+  "headCommit": "e7dc3fd4c71e0c148174b22c3f73fb67a67dda31",
+  "files": [
+    {
+      "path": "HANDOFF.md",
+      "sha256": "8c30e7030350d94b7e4ba0af9439c57d89ea581f7bd328e841833eb91f14fac3"
+    },
+    {
+      "path": "issues/01-attention-and-exploration-storage.md",
+      "sha256": "4e0b037aaae9de0db8961fe37436b0b271647a2649aeb8875adabf16a53a44e1"
+    },
+    {
+      "path": "issues/02-attention-level-rules.md",
+      "sha256": "43d02d18e2859114dd652bee75efec99d75194ec49376cb9870cb39ffca34406"
+    },
+    {
+      "path": "issues/03-round-contract-give-up-and-judgments.md",
+      "sha256": "229e2aa446183f2148f27013773114eda9de856f0ccbcf7fd7ae06412ce51e44"
+    },
+    {
+      "path": "issues/04-give-up-refusal-and-retry-limit.md",
+      "sha256": "ef0621148680affeb5c59150764939186d00869c56b4aee0f29025caaf585c86"
+    },
+    {
+      "path": "issues/05-round-card-level-and-give-up-display.md",
+      "sha256": "373df82b4676b3ab33af185c0ae9e799d5bb09bbd0e2feaafea43d59f4326be8"
+    },
+    {
+      "path": "issues/06-round-summary-line.md",
+      "sha256": "2e73cd6c14d29d0cdbed302e30c7450b897768262a087049d983e0a1d8cae935"
+    },
+    {
+      "path": "issues/07-explore-interviewer-request.md",
+      "sha256": "0c9dd0f517328d128e1e5d4aa4a7f6b2e4f539cb5c84a82c240c5b9dd30b360a"
+    },
+    {
+      "path": "issues/08-exploration-lifecycle-server.md",
+      "sha256": "bc0d8ccea38a5d9bd7b45565244ea4262564176d4cc64ac432920577ff6179c0"
+    },
+    {
+      "path": "issues/09-exploration-effects-server.md",
+      "sha256": "ecf8fd6a004b22cd2aa9793a005f61a5f2c5b132ed20a08efcbaea50e4ba468f"
+    },
+    {
+      "path": "issues/10-explore-side-panel-ui.md",
+      "sha256": "368334141df0952d58c96a578d7c195cfd067425c4b8421e27ea877a59aa27b4"
+    },
+    {
+      "path": "issues/11-explore-results-on-card-ui.md",
+      "sha256": "108aed0ad48e058e439356d3943ab8fa243d6ae499074afc4dae12f1793cfa39"
+    },
+    {
+      "path": "issues/12-exploration-on-reasked-decision.md",
+      "sha256": "1644b093f5fc6b63ea5985be5911ff9104116a732698838dc9320b5727338f99"
+    },
+    {
+      "path": "issues/13-exploration-in-final-record.md",
+      "sha256": "ad70d46b432e581547b9fb1ca6d4478e5a1968a1b743a7bd96dcc5a49a49768b"
+    },
+    {
+      "path": "issues/14-record-adrs-from-suggestions.md",
+      "sha256": "4e2233d50b8fb3bb02ad14ab55ad0a71a71788dbfddc6ef8c446809438ffa48b"
+    },
+    {
+      "path": "adr-suggestions/explore-chat-kept.md",
+      "sha256": "b344b1081bc9f7b9b2a847e63240c7cf3cef2a09c5a1c5bf8bb0e96b87f62e4a"
+    },
+    {
+      "path": "adr-suggestions/explore-record.md",
+      "sha256": "9d5773f2337704056f4ee8c279334e4498cf999247f3612ed0101ad4e8155bea"
+    },
+    {
+      "path": "adr-suggestions/explore-waiting.md",
+      "sha256": "59400d8337146e61ea734571c08b044e13bebd56d26c19008af6fbde5c1a446c"
+    },
+    {
+      "path": "adr-suggestions/high-stakes-meaning.md",
+      "sha256": "f8a34c69fda2665632b660bfbe879313b17a78491eae178b28f187e8675583c8"
+    },
+    {
+      "path": "adr-suggestions/level-setting.md",
+      "sha256": "a7e84278b7fe162e8fb21a428d7edf9b3f976aa32af5a148502a461497cddfe6"
+    },
+    {
+      "path": "briefs/01-attention-and-exploration-storage.md",
+      "sha256": "d6864739a6079d178db7704b71c4a94a151c6fadb7070b0da5681649011453db"
+    },
+    {
+      "path": "briefs/02-attention-level-rules.md",
+      "sha256": "dafa229afba79f61141a2325bde9859f78bbb2375e1c3ef71fb19b3e8b76dd87"
+    },
+    {
+      "path": "briefs/03-round-contract-give-up-and-judgments.md",
+      "sha256": "24d3b9faef429eeeb8641ba1c70a1fbb111f22b54c512014fc30635f2853da46"
+    },
+    {
+      "path": "briefs/04-give-up-refusal-and-retry-limit.md",
+      "sha256": "c491692689b491bdbec9adc05cdeb340272d278ec8531bce848f4193a3251517"
+    },
+    {
+      "path": "briefs/05-round-card-level-and-give-up-display.md",
+      "sha256": "8fa5ee5e0eb43c8154b237a4ae1749cdd90330274b3bc5cae4d1be5ef10646b6"
+    },
+    {
+      "path": "briefs/06-round-summary-line.md",
+      "sha256": "a9f26616d937b10cb95c6e5e9895119ff9e6651f28552db4bf163a201fec2723"
+    },
+    {
+      "path": "briefs/07-explore-interviewer-request.md",
+      "sha256": "19544633e4a32505249bed68006977dff02b85c3975482dd4a7d655d9d58d1c8"
+    },
+    {
+      "path": "briefs/08-exploration-lifecycle-server.md",
+      "sha256": "32ea48483b6109b6fae4e6874e0b376651b0e748128ba1c71eb1435fba33e027"
+    },
+    {
+      "path": "briefs/09-exploration-effects-server.md",
+      "sha256": "2f50c771f9883cdcc67e413838b1b6a2f225d5d3c7de55ed088fb0b5c0da9b9d"
+    },
+    {
+      "path": "briefs/10-explore-side-panel-ui.md",
+      "sha256": "1f807145c7c35b4facd8c58c7a38c47e8a33cc6d7f2b7e4d245c205f974ad681"
+    },
+    {
+      "path": "briefs/11-explore-results-on-card-ui.md",
+      "sha256": "7a74d5cceb0bef0cf16ab0d4d34f6e2f67ea53e465a882e732d238281f67a3b5"
+    },
+    {
+      "path": "briefs/12-exploration-on-reasked-decision.md",
+      "sha256": "ac5030c246f7df7d00cb04ccf3a07fbcb588908fe38d37b86c5729ad3c67909e"
+    },
+    {
+      "path": "briefs/13-exploration-in-final-record.md",
+      "sha256": "2c3225eeac110b8aac5fe967f9e8cd414c1b79a8d2489a0cb2d579bb68827c68"
+    }
+  ]
+}
