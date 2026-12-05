@@ -1865,10 +1865,7 @@ function renderExploredDecision(decision: ExploredDecision): string[] {
   const before = decision.previousRecommendation;
   if (before) {
     const index = before.recommendedChoice;
-    const choice =
-      index !== null && index >= 0 && index < decision.choices.length
-        ? decision.choices[index]
-        : undefined;
+    const choice = index === null ? undefined : decision.choices[index];
     lines.push(
       `  recommendation before this exploration: ${choice ? `${choice.label} — ` : ""}${before.recommendedAnswer} (gave up: ${before.giveUp || "(not stated)"})`,
     );

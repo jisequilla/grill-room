@@ -873,7 +873,11 @@ describe("the fake's exploration turns", () => {
       ...Array<string>(8).fill("explore-decision"),
       "explore-summary",
     ]);
-    expect((turns[0] as { result: ProposeRoundResult }).result.proposedDecisions).toEqual([
+    const round = (turns[0] as { result: ProposeRoundResult }).result;
+    expect(round.pushBackResponses).toEqual([]);
+    expect(round.userDecisionPlacements).toEqual([]);
+    expect(round.done).toBeNull();
+    expect(round.proposedDecisions).toEqual([
       {
         key: "storage",
         title: "Where does the data live?",
@@ -895,6 +899,105 @@ describe("the fake's exploration turns", () => {
         levelReason: "Close, but cheap to change later.",
       },
     ]);
+  });
+
+  const PARTS = [
+    "addedChoice",
+    "revisedRecommendation",
+    "revisedJudgments",
+    "preparedAnswer",
+    "pushBackSuggestion",
+    "offeredDecision",
+  ] as const;
+
+  it.each([
+    [
+      "opening",
+      null,
+      "SQLite file: no server to run, but one writer at a time. Postgres: many writers, but a server to run. One owner writes at a time, so the file is enough.",
+      null,
+    ],
+    ["plain", null, "A second writer would only come with a second owner.", null],
+    [
+      "addedChoice",
+      "addedChoice",
+      "There is a third option worth weighing.",
+      { label: "A JSON file", rationale: "Simplest; no queries." },
+    ],
+    [
+      "revisedRecommendation",
+      "revisedRecommendation",
+      "With the sync job writing too, Postgres is the better pick.",
+      {
+        recommendedChoice: 1,
+        recommendedAnswer: "Two writers at once rule out the file.",
+        giveUp: "Gives up: a server-free setup.",
+        changeReason: "The owner said a sync job writes alongside them.",
+      },
+    ],
+    [
+      "revisedJudgments",
+      "revisedJudgments",
+      "Losing data would cost the owner their users' trust.",
+      {
+        ownerCostly: true,
+        closeCall: true,
+        pureTaste: false,
+        levelReason: "Costly for the owner and a close call.",
+      },
+    ],
+    [
+      "preparedAnswer",
+      "preparedAnswer",
+      "That settles it, if you agree.",
+      { choice: 1, text: "Postgres" },
+    ],
+    [
+      "pushBackSuggestion",
+      "pushBackSuggestion",
+      "This may be the wrong question.",
+      { reason: "Storage is decided by the hosting card." },
+    ],
+    [
+      "offeredDecision",
+      "offeredDecision",
+      "Backups are a question of their own.",
+      { title: "Who backs up the data?", body: "" },
+    ],
+  ] as const)(
+    "the scripted %s reply sets only its own part, with its scripted contents",
+    (name, part, text, contents) => {
+      const reply = explorationReplies[name]();
+
+      expect(reply.text).toBe(text);
+      for (const other of PARTS) {
+        if (other !== part) expect(reply[other]).toBeNull();
+      }
+      if (part !== null) expect(reply[part]).toEqual(contents);
+    },
+  );
+
+  it("the scripted revised recommendation names Postgres, with a give-up line", () => {
+    const revised = explorationReplies.revisedRecommendation().revisedRecommendation!;
+    const choices = explorationTurns()[0]!;
+
+    expect(revised.recommendedChoice).toBe(1);
+    expect(
+      (choices as { result: ProposeRoundResult }).result.proposedDecisions[0]!.choices[1]!.label,
+    ).toBe("Postgres");
+    expect(revised.giveUp?.trim()).toBeTruthy();
+  });
+
+  it("the scripted summary has one entry per choice, the added one last, and a change", () => {
+    expect(explorationSummary()).toEqual({
+      choices: [
+        { label: "SQLite file", pros: "No server to run.", cons: "One writer at a time." },
+        { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
+        { label: "A JSON file", pros: "Simplest.", cons: "No queries." },
+      ],
+      recommendationChange:
+        "A sync job writes alongside the owner, so Postgres replaced the file.",
+    });
   });
 
   it.each([

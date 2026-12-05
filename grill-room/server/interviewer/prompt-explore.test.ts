@@ -141,6 +141,16 @@ function expectInOrder(prompt: string, sentences: string[]) {
   }
 }
 
+/** The prompt from the task heading to its end, when no retry follows. */
+function taskToEnd(prompt: string): string {
+  return prompt.slice(prompt.indexOf("## Your task:"));
+}
+
+/** The task section as the prompt renders it: the heading, a blank line, one bullet per sentence. */
+function taskSection(heading: string, sentences: string[]): string {
+  return [`## Your task: ${heading}`, "", ...sentences.map((sentence) => `- ${sentence}`)].join("\n");
+}
+
 function beforeLine(prompt: string): string | undefined {
   return prompt.split("\n").find((line) => line.startsWith(BEFORE_LINE_START));
 }
@@ -166,11 +176,18 @@ describe("the explore prompts", () => {
   it("P1: an opening with choices compares them, after the tree and the decision", () => {
     const prompt = P1();
     expect(prompt.startsWith(`${EXPLORE_DECISION_OPENING_LINE}\n`)).toBe(true);
+    expect(prompt.startsWith(`${EXPLORE_DECISION_OPENING_LINE}\n\n## The session\n\n`)).toBe(
+      true,
+    );
     expectSentences(prompt, [O1, H, ...C1_TO_C10], [O2, R1, S1]);
     expect(prompt).toContain(
       "  answer: none yet\n\n## The decision being explored\n\n- [storage] (frontier",
     );
     expect(prompt).not.toContain("## The conversation so far");
+    expect(prompt.endsWith(C10)).toBe(true);
+    expect(taskToEnd(prompt)).toBe(
+      taskSection("open the exploration", [O1, H, ...C1_TO_C10]),
+    );
   });
 
   it("P1a: the decision shows once in the tree and once in its own section", () => {
@@ -191,6 +208,7 @@ describe("the explore prompts", () => {
 
   it("P3: a reply carries the reply rules and none of the opening ones", () => {
     expectSentences(P3(), [R1, ...C1_TO_C10], [O1, O2, H, S1]);
+    expect(taskToEnd(P3())).toBe(taskSection("reply to the owner", [R1, ...C1_TO_C10]));
   });
 
   it("P3a: a reply on a decision with no choices does not ask for an opening", () => {
@@ -320,6 +338,17 @@ describe("the explore prompts", () => {
     expect(explore({ ...withChoices, previousRecommendation: before })).toContain(P7_LINE);
   });
 
+  it("P7d: an earlier recommendation of the first choice is shown with its label", () => {
+    expect(
+      explore({
+        ...withChoices,
+        previousRecommendation: { ...before, recommendedChoice: 0 },
+      }),
+    ).toContain(
+      "  recommendation before this exploration: SQLite file — Postgres scales. (gave up: (not stated))",
+    );
+  });
+
   it("P7a: the earlier give-up line is shown as it was", () => {
     expect(
       explore({
@@ -421,8 +450,16 @@ describe("the explore prompts", () => {
   it("P9: the summary of an unchanged recommendation", () => {
     const prompt = P9();
     expect(prompt.startsWith(`${EXPLORE_SUMMARY_OPENING_LINE}\n`)).toBe(true);
+    expect(prompt.startsWith(`${EXPLORE_SUMMARY_OPENING_LINE}\n\n## The session\n\n`)).toBe(
+      true,
+    );
     expectSentences(prompt, [S1, S2, S3b], [S2b, S3, C1, C9]);
     expect(prompt).toContain(P4_CONVERSATION);
+    expect(prompt).toContain(
+      "  answer: none yet\n\n## The decision being explored\n\n- [storage] (frontier",
+    );
+    expect(prompt.endsWith(S3b)).toBe(true);
+    expect(taskToEnd(prompt)).toBe(taskSection("summarise the exploration", [S1, S2, S3b]));
   });
 
   it("P9a: the summary of a changed recommendation", () => {
@@ -461,7 +498,7 @@ describe("the explore prompts", () => {
 
   it("P11: a summary with no messages says so", () => {
     expect(summary(withChoices, { messages: [] })).toContain(
-      "## The conversation so far\n\n(no messages)\n",
+      "## The conversation so far\n\n(no messages)\n\n## Your task: summarise the exploration",
     );
   });
 
@@ -488,7 +525,12 @@ describe("the explore prompts", () => {
   });
 
   it("P14: neither prompt carries the answering mode", () => {
-    for (const prompt of [P1(), P9()]) expect(prompt).not.toContain("Answering mode:");
+    for (const prompt of [P1(), P9()]) {
+      expect(prompt).not.toContain("Answering mode:");
+      expect(prompt).toContain(
+        "## The session\n\nTitle: Grill Room\n\nThe idea being grilled, in the user's words:",
+      );
+    }
   });
 
   it("P15: the other kinds keep their answering mode line", () => {
