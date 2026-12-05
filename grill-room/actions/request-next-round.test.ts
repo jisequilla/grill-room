@@ -1403,6 +1403,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: the other budget.",
+        costNotStated: false,
+      });
     });
 
     it("row 5: an empty line counts as missing", async () => {
@@ -1417,6 +1421,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: the other budget.",
+        costNotStated: false,
+      });
     });
 
     it("row 6: a decision with no recommendation needs no line", async () => {
@@ -1466,6 +1474,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: the other budget.",
+        costNotStated: false,
+      });
     });
 
     it("row 9: a recommended answer alone needs the line", async () => {
@@ -1481,6 +1493,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: the other budget.",
+        costNotStated: false,
+      });
     });
 
     it("row 10: reasons and the note follow proposal order", async () => {
@@ -1498,10 +1514,14 @@ describe("request-next-round", () => {
         `${R("tone")} ${R("budget")}`,
       ]);
       expect([
-        (await storedGiveUp(session.id, "tone")).costNotStated,
-        (await storedGiveUp(session.id, "storage")).costNotStated,
-        (await storedGiveUp(session.id, "budget")).costNotStated,
-      ]).toEqual([true, false, true]);
+        await storedGiveUp(session.id, "tone"),
+        await storedGiveUp(session.id, "storage"),
+        await storedGiveUp(session.id, "budget"),
+      ]).toEqual([
+        { giveUp: null, costNotStated: true },
+        { giveUp: "Gives up: the other storage.", costNotStated: false },
+        { giveUp: null, costNotStated: true },
+      ]);
       const attempts = await proposalAttempts(session.id);
       expect(attempts[2]!.kind).toBe("success");
       expect(attempts[2]!.reason).toBe(
@@ -1521,9 +1541,12 @@ describe("request-next-round", () => {
 
       expect(proposeRequests(interviewer)).toHaveLength(3);
       expect([
-        (await storedGiveUp(session.id, "naming")).costNotStated,
-        (await storedGiveUp(session.id, "budget")).costNotStated,
-      ]).toEqual([true, false]);
+        await storedGiveUp(session.id, "naming"),
+        await storedGiveUp(session.id, "budget"),
+      ]).toEqual([
+        { giveUp: null, costNotStated: true },
+        { giveUp: "Gives up: the other budget.", costNotStated: false },
+      ]);
     });
 
     it("row 12: the last attempt still fails on any other broken rule, naming only it", async () => {
@@ -1614,6 +1637,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(`${R("zone")} ${R(key)}`);
+      expect([await storedGiveUp(session.id, "zone"), await storedGiveUp(session.id, key)]).toEqual([
+        { giveUp: "Gives up: the other zone.", costNotStated: false },
+        { giveUp: `Gives up: the other ${key}.`, costNotStated: false },
+      ]);
     });
 
     it("row 14b-last: the note lists proposals before placements", async () => {
@@ -1625,10 +1652,10 @@ describe("request-next-round", () => {
       await requestNextRound.run({ sessionId: session.id });
 
       expect(proposeRequests(interviewer)).toHaveLength(3);
-      expect([
-        (await storedGiveUp(session.id, "zone")).costNotStated,
-        (await storedGiveUp(session.id, key)).costNotStated,
-      ]).toEqual([true, true]);
+      expect([await storedGiveUp(session.id, "zone"), await storedGiveUp(session.id, key)]).toEqual([
+        { giveUp: null, costNotStated: true },
+        { giveUp: null, costNotStated: true },
+      ]);
       const attempts = await proposalAttempts(session.id);
       expect(attempts[2]!.reason).toBe(
         `Accepted after the last retry, with no give-up line on "zone", "${key}".`,
@@ -1653,6 +1680,7 @@ describe("request-next-round", () => {
       expect(attempts[2]!.reason).toBe(
         `Accepted after the last retry, with no give-up line on "${key}".`,
       );
+      expect(await storedGiveUp(session.id, key)).toEqual({ giveUp: null, costNotStated: true });
     });
 
     it("row 14c: a placement that is not awaiting placement is still checked for its line", async () => {

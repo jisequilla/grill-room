@@ -530,7 +530,10 @@ describe("a stale re-ask without a give-up line", () => {
     const requests = reviewRequests(interviewer);
     expect(requests).toHaveLength(2);
     expect(reasonOf(requests[1])).toBe(R("storage"));
-    expect((await storedGiveUp("d-storage")).costNotStated).toBe(false);
+    expect(await storedGiveUp("d-storage")).toEqual({
+      giveUp: "Gives up: sync across machines.",
+      costNotStated: false,
+    });
   });
 
   it("row 16: the last attempt applies the re-ask, marked, and the turn goes on", async () => {
@@ -589,6 +592,10 @@ describe("a stale re-ask without a give-up line", () => {
     const requests = reviewRequests(interviewer);
     expect(requests).toHaveLength(2);
     expect(reasonOf(requests[1])).toBe(R("storage"));
+    expect(await storedGiveUp("d-storage")).toEqual({
+      giveUp: "Gives up: survival across a reload.",
+      costNotStated: false,
+    });
   });
 
   it("row 18b: a kept recommendation let through on the last attempt is stored marked", async () => {
@@ -639,6 +646,10 @@ describe("a stale re-ask without a give-up line", () => {
     expect(attempts[2]!.reason).toBe(
       'Accepted after the last retry, with no give-up line on "sync", "storage".',
     );
+    expect([await storedGiveUp("d-sync"), await storedGiveUp("d-storage")]).toEqual([
+      { giveUp: null, costNotStated: true },
+      { giveUp: null, costNotStated: true },
+    ]);
   });
 
   it("row 19: a reconfirm is never held to the rule, and writes no mark", async () => {
@@ -734,8 +745,10 @@ describe("a stale re-ask without a give-up line", () => {
       "region",
       "region",
     ]);
-    expect((await storedGiveUp("storage")).costNotStated).toBe(false);
-    expect((await storedGiveUp("hosting")).costNotStated).toBe(true);
+    expect([await storedGiveUp("storage"), await storedGiveUp("hosting")]).toEqual([
+      { giveUp: "Gives up: sync across machines.", costNotStated: false },
+      { giveUp: null, costNotStated: true },
+    ]);
   });
 
   it("row 19c: the last attempt still fails on another broken rule, naming only it", async () => {
