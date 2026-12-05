@@ -1,11 +1,17 @@
 import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import type { ProjectServerFacts } from "../project-facts.js";
-import type { Depth, TechnicalLevel } from "../../shared/session-constants.js";
+import type {
+  Depth,
+  ExplorationMessageAuthor,
+  TechnicalLevel,
+} from "../../shared/session-constants.js";
 import type { InterviewerErrorCode } from "./errors.js";
 import type {
   AssessReadinessResult,
   BreakIntoTicketsResult,
   CheckConsistencyResult,
+  ExploreDecisionResult,
+  ExploreSummaryResult,
   FindSupersededResult,
   HandoffScoutResult,
   OfferedChoice,
@@ -503,6 +509,66 @@ export interface CheckConsistencyRequest extends RequestBase {
   previousResult: CheckConsistencyResult | null;
 }
 
+/** One message of an exploration, as stored in `gr_exploration_messages`. */
+export interface ExplorationMessage {
+  author: ExplorationMessageAuthor;
+  text: string;
+}
+
+/** The recommendation as the owner first saw it (`decisions.previousRecommendationJson`). */
+export interface RecommendationBefore {
+  recommendedChoice: number | null;
+  recommendedAnswer: string;
+  giveUp: string | null;
+}
+
+/** The decision being explored, as it stands now: a snapshot plus what the snapshot does not carry. */
+export interface ExploredDecision extends DecisionSnapshot {
+  /** `decisions.adrWorthy`: costly to reverse. Half of "high stakes" with `ownerCostly`; an exploration does not revise it. */
+  adrWorthy: boolean;
+  giveUp: string | null;
+  ownerCostly: boolean | null;
+  closeCall: boolean | null;
+  pureTaste: boolean | null;
+  levelReason: string | null;
+  /** Set once an exploration has revised the recommendation; null otherwise. */
+  previousRecommendation: RecommendationBefore | null;
+}
+
+/**
+ * Open an exploration of one unanswered decision, or reply to the owner's
+ * last message in it. Runs on the session's model (`context.model`), in a
+ * conversation of its own whatever `context.conversationId` says: the prompt
+ * carries the whole exploration, and resuming the interview's conversation
+ * would write the debate into its history. The returned `conversationId` is
+ * therefore not the session's, and callers must not store it on the session.
+ * The read tools follow `context.docsFolder`, as for `propose-round`.
+ */
+export interface ExploreDecisionRequest extends RequestBase {
+  kind: "explore-decision";
+  decision: ExploredDecision;
+  /** The conversation so far, in order. Empty: open the exploration. Otherwise the last message is the owner's. */
+  messages: ExplorationMessage[];
+  /** On a retry, the reply the app refused last; null on the first attempt. The turn never resumes a conversation, so this is how it sees the answer it is correcting. */
+  previousResult: ExploreDecisionResult | null;
+}
+
+/**
+ * Summarise a finished exploration for the decision's card and the final
+ * record. Like {@link ExploreDecisionRequest}, it runs on the session's model
+ * (`context.model`) in a conversation of its own, never resuming
+ * `context.conversationId`, so its returned `conversationId` must not be
+ * stored on the session; the read tools follow `context.docsFolder`.
+ */
+export interface ExploreSummaryRequest extends RequestBase {
+  kind: "explore-summary";
+  decision: ExploredDecision;
+  /** The whole conversation, in order. */
+  messages: ExplorationMessage[];
+  /** On a retry, the summary the app refused last; null on the first attempt. */
+  previousResult: ExploreSummaryResult | null;
+}
+
 /** A request that reads a whole project: sonnet, read-only, a conversation of its own. */
 export type ProjectScoutRequest = ScoutProjectRequest | HandoffScoutRequest;
 
@@ -517,13 +583,22 @@ export type InterviewerRequest =
   | HandoffScoutRequest
   | CheckConsistencyRequest
   | SharpenCardsRequest
-  | SharpenRewriteRequest;
+  | SharpenRewriteRequest
+  | ExploreDecisionRequest
+  | ExploreSummaryRequest;
 
 /** Whether a request reads a whole project, as the project and handoff scouts do. */
 export function isProjectScoutRequest(
   request: InterviewerRequest,
 ): request is ProjectScoutRequest {
   return request.kind === "scout-project" || request.kind === "handoff-scout";
+}
+
+/** Whether a request belongs to an exploration of one decision, which never resumes a conversation. */
+export function isExploreRequest(
+  request: InterviewerRequest,
+): request is ExploreDecisionRequest | ExploreSummaryRequest {
+  return request.kind === "explore-decision" || request.kind === "explore-summary";
 }
 
 /** A request narrowed to one kind, for generic code over every kind. */
@@ -687,4 +762,12 @@ export interface Interviewer {
     request: SharpenRewriteRequest,
     observer?: ModelCallObserver,
   ): Promise<InterviewerTurn<SharpenRewriteResult>>;
+  exploreDecision(
+    request: ExploreDecisionRequest,
+    observer?: ModelCallObserver,
+  ): Promise<InterviewerTurn<ExploreDecisionResult>>;
+  summarizeExploration(
+    request: ExploreSummaryRequest,
+    observer?: ModelCallObserver,
+  ): Promise<InterviewerTurn<ExploreSummaryResult>>;
 }

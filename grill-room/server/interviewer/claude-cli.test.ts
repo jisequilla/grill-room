@@ -35,9 +35,12 @@ import type {
   SharpenRewriteRequest,
 } from "./types.js";
 import {
+  EXPLORE_DECISION_OPENING_LINE,
+  EXPLORE_SUMMARY_OPENING_LINE,
   SHARPEN_CARDS_OPENING_LINE,
   SHARPEN_REWRITE_OPENING_LINE,
 } from "./prompt.js";
+import { explorationReplies, explorationSummary } from "./fake-exploration.js";
 import {
   aNotReadyVerdict,
   aSharpenCardsRequest,
@@ -49,6 +52,8 @@ import {
   aDecision,
   anAssessReadinessRequest,
   anAssessReadinessResult,
+  anExploreDecisionRequest,
+  anExploreSummaryRequest,
   aFindSupersededRequest,
   aFindSupersededResult,
   aHandoffScoutRequest,
@@ -4252,4 +4257,60 @@ describe("the whole sharpening prompt", () => {
       ].join("\n"),
     );
   });
+});
+
+describe("what the adapter sends for exploration", () => {
+  /** Runs one explore turn of the given kind against a recording runner. */
+  async function exploreTurn(
+    kind: "explore-decision" | "explore-summary",
+    contextOverrides: Partial<ReturnType<typeof aContext>> = {},
+  ) {
+    const result =
+      kind === "explore-decision" ? explorationReplies.opening() : explorationSummary();
+    const runner = recordingRunner([ok(anEnvelope({ structured_output: result }))]);
+    const interviewer = createClaudeCliInterviewer({ runCli: runner.runCli });
+    const fixture = kind === "explore-decision" ? anExploreDecisionRequest() : anExploreSummaryRequest();
+    const context = { ...fixture.context, conversationId: "session-7", ...contextOverrides };
+    // Settled rather than awaited, so the args are asserted even when the
+    // result is refused.
+    const settled = await (
+      kind === "explore-decision"
+        ? interviewer.exploreDecision(anExploreDecisionRequest({ context }))
+        : interviewer.summarizeExploration(anExploreSummaryRequest({ context }))
+    ).then(
+      (turn) => ({ turn, error: null }),
+      (error: unknown) => ({ turn: null, error }),
+    );
+    return { args: runner.invocations[0]!.args, result, ...settled };
+  }
+
+  it.each([
+    ["explore-decision", EXPLORE_DECISION_OPENING_LINE],
+    ["explore-summary", EXPLORE_SUMMARY_OPENING_LINE],
+  ] as const)(
+    "A1: %s is constrained to its own schema, on the session's model, in a conversation of its own",
+    async (kind, openingLine) => {
+      const { args, result, turn, error } = await exploreTurn(kind);
+
+      expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(jsonSchemaFor(kind));
+      expect(valueOf(args, "--model")).toBe("sonnet");
+      expect(args).not.toContain("--resume");
+      expect((valueOf(args, "-p") as string).startsWith(`${openingLine}\n`)).toBe(true);
+      expect(error).toBeNull();
+      expect(turn?.result).toEqual(result);
+    },
+  );
+
+  it.each(["explore-decision", "explore-summary"] as const)(
+    "A2: %s gets the read tools only with a docs folder",
+    async (kind) => {
+      const withFolder = await exploreTurn(kind, { docsFolder: "/tmp/docs" });
+      expect(valueOf(withFolder.args, "--allowed-tools")).toBe("Read,Grep,Glob");
+      expect(withFolder.args).toContain("--add-dir");
+
+      const withoutFolder = await exploreTurn(kind, { docsFolder: null });
+      expect(valueOf(withoutFolder.args, "--allowed-tools")).toBe("");
+      expect(withoutFolder.args).not.toContain("--add-dir");
+    },
+  );
 });

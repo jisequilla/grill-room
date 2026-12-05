@@ -366,6 +366,14 @@ Each item names the shadcn primitive it builds on. No new component library.
   without italics.
 - After an answer, the band collapses to one line ("Recommended: …") with
   **Accept instead** as a ghost button.
+- On a Your taste card the recommendation is the interviewer's lean: the band
+  reads "The interviewer's lean", the choice row carries a dashed neutral
+  `LEAN` stamp, and **Take the lean** is an outline button. No Ember stamp, no
+  primary border, no primary button.
+- On any unanswered card with a recommendation, the band ends with a "What it
+  gives up" row under the reasoning, or a `COST NOT STATED` marker in its
+  place when the interviewer never said. The one-line answered band shows
+  neither.
 
 ### Answer states (answer band inside the card)
 

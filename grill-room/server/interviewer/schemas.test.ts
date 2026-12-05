@@ -973,3 +973,264 @@ describe("sharpening result schemas", () => {
     expect(cards({ ...aSharpenCardsResult(), extra: 1 })).toBe(false);
   });
 });
+
+describe("explore-decision and explore-summary contracts", () => {
+  const reply = resultSchemas["explore-decision"];
+  const summary = resultSchemas["explore-summary"];
+
+  type Json = Record<string, unknown>;
+
+  function aReply(part: Json = {}): Json {
+    return {
+      text: "Here is the comparison.",
+      addedChoice: null,
+      revisedRecommendation: null,
+      revisedJudgments: null,
+      preparedAnswer: null,
+      pushBackSuggestion: null,
+      offeredDecision: null,
+      ...part,
+    };
+  }
+
+  const addedChoice = { label: "A JSON file", rationale: "Simplest; no queries." };
+  const revisedRecommendation = {
+    recommendedChoice: 2,
+    recommendedAnswer: "The JSON file is enough here.",
+    giveUp: "Gives up: ad hoc queries.",
+    changeReason: "The owner needs no queries.",
+  };
+  const revisedJudgments = {
+    ownerCostly: true,
+    closeCall: true,
+    pureTaste: false,
+    levelReason: "Costly for the owner and a close call.",
+  };
+  const preparedAnswer = { choice: 1, text: "Postgres" };
+  const pushBackSuggestion = { reason: "Storage is decided by the hosting card." };
+  const offeredDecision = { title: "Who backs up the data?", body: "" };
+
+  const PARTS: Json = {
+    addedChoice,
+    revisedRecommendation,
+    revisedJudgments,
+    preparedAnswer,
+    pushBackSuggestion,
+    offeredDecision,
+  };
+
+  function aSummary(): { choices: Json[]; recommendationChange: string | null } {
+    return {
+      choices: [
+        { label: "SQLite file", pros: "No server.", cons: "One writer." },
+        { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
+      ],
+      recommendationChange: null,
+    };
+  }
+
+  /** `aSummary()` with its first choice replaced. */
+  function withFirstChoice(choice: Json): Json {
+    const input = aSummary();
+    return { ...input, choices: [choice, ...input.choices.slice(1)] };
+  }
+
+  const X19 = {
+    choices: [
+      { label: "SQLite file", pros: "No server.", cons: "One writer." },
+      { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
+      { label: "A JSON file", pros: "Simplest.", cons: "No queries." },
+    ],
+    recommendationChange: "The owner needs no queries, so the JSON file won.",
+  };
+
+  function parsesUnchanged(schema: typeof reply | typeof summary, input: unknown) {
+    const parsed = schema.safeParse(input);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual(input);
+  }
+
+  function without(input: Json, key: string): Json {
+    const copy = { ...input };
+    delete copy[key];
+    return copy;
+  }
+
+  it("X1: a text-only reply parses", () => parsesUnchanged(reply, aReply()));
+  it("X2: a reply adding a choice parses", () =>
+    parsesUnchanged(reply, aReply({ addedChoice })));
+  it("X3: a reply revising the recommendation parses", () =>
+    parsesUnchanged(reply, aReply({ revisedRecommendation })));
+  it("X4: a reply revising the judgments parses", () =>
+    parsesUnchanged(reply, aReply({ revisedJudgments })));
+  it("X5: a reply preparing an answer parses", () =>
+    parsesUnchanged(reply, aReply({ preparedAnswer })));
+  it("X6: a reply suggesting a push back parses", () =>
+    parsesUnchanged(reply, aReply({ pushBackSuggestion })));
+  it("X7: a reply offering a decision parses", () =>
+    parsesUnchanged(reply, aReply({ offeredDecision })));
+  it("X8: a reply with every part at once parses", () =>
+    parsesUnchanged(reply, aReply(PARTS)));
+
+  it("X9: a reply cannot remove a choice", () => {
+    expect(reply.safeParse(aReply({ removeChoice: 0 })).success).toBe(false);
+  });
+  it("X10: a reply cannot reword a choice", () => {
+    expect(
+      reply.safeParse(aReply({ rewordChoice: { index: 0, label: "SQLite" } })).success,
+    ).toBe(false);
+  });
+  it("X11: a reply cannot replace the choices", () => {
+    expect(
+      reply.safeParse(aReply({ choices: [{ label: "Postgres", rationale: "" }] })).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ...Object.entries(PARTS).map(
+      ([key, value]) =>
+        [key, () => reply.safeParse(aReply({ [key]: { ...(value as Json), extra: 1 } }))] as const,
+    ),
+    [
+      "the first summary choice",
+      () => summary.safeParse(withFirstChoice({ ...aSummary().choices[0], extra: 1 })),
+    ] as const,
+  ])("X12: an extra key inside %s is refused", (_part, parse) => {
+    expect(parse().success).toBe(false);
+  });
+
+  it("X13: a revised recommendation may state no give-up line", () =>
+    parsesUnchanged(
+      reply,
+      aReply({ revisedRecommendation: { ...revisedRecommendation, giveUp: null } }),
+    ));
+
+  it.each(["ownerCostly", "closeCall", "pureTaste", "levelReason"])(
+    "X14: revised judgments with %s null are refused",
+    (field) => {
+      expect(
+        reply.safeParse(aReply({ revisedJudgments: { ...revisedJudgments, [field]: null } }))
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it.each(Object.keys(PARTS))("X15: a reply without the %s key is refused", (key) => {
+    expect(reply.safeParse(without(aReply(), key)).success).toBe(false);
+  });
+
+  it.each([
+    ["text", () => reply.safeParse(aReply({ text: "" }))],
+    [
+      "addedChoice.label",
+      () => reply.safeParse(aReply({ addedChoice: { ...addedChoice, label: "" } })),
+    ],
+    [
+      "revisedRecommendation.recommendedAnswer",
+      () =>
+        reply.safeParse(
+          aReply({ revisedRecommendation: { ...revisedRecommendation, recommendedAnswer: "" } }),
+        ),
+    ],
+    [
+      "revisedRecommendation.changeReason",
+      () =>
+        reply.safeParse(
+          aReply({ revisedRecommendation: { ...revisedRecommendation, changeReason: "" } }),
+        ),
+    ],
+    [
+      "revisedJudgments.levelReason",
+      () =>
+        reply.safeParse(aReply({ revisedJudgments: { ...revisedJudgments, levelReason: "" } })),
+    ],
+    [
+      "preparedAnswer.text",
+      () => reply.safeParse(aReply({ preparedAnswer: { ...preparedAnswer, text: "" } })),
+    ],
+    [
+      "pushBackSuggestion.reason",
+      () => reply.safeParse(aReply({ pushBackSuggestion: { reason: "" } })),
+    ],
+    [
+      "offeredDecision.title",
+      () => reply.safeParse(aReply({ offeredDecision: { ...offeredDecision, title: "" } })),
+    ],
+    ...(["label", "pros", "cons"] as const).map(
+      (field) =>
+        [
+          `summary choices[0].${field}`,
+          () => summary.safeParse(withFirstChoice({ ...aSummary().choices[0], [field]: "" })),
+        ] as const,
+    ),
+    ["recommendationChange", () => summary.safeParse({ ...X19, recommendationChange: "" })],
+  ] as const)("X16: an empty %s is refused", (_field, parse) => {
+    expect(parse().success).toBe(false);
+  });
+
+  it("X17: a reply without text is refused", () => {
+    expect(reply.safeParse(without(aReply(), "text")).success).toBe(false);
+  });
+
+  it("X18: a summary of the two choices parses", () => parsesUnchanged(summary, aSummary()));
+  it("X19: a summary of three answers with a change parses", () =>
+    parsesUnchanged(summary, X19));
+
+  it("X20: a summary with no choices is refused", () => {
+    expect(summary.safeParse({ ...aSummary(), choices: [] }).success).toBe(false);
+  });
+  it("X21: a summary with an extra key is refused", () => {
+    expect(summary.safeParse({ ...aSummary(), transcript: "…" }).success).toBe(false);
+  });
+  it("X22: a summary without recommendationChange is refused", () => {
+    expect(summary.safeParse(without(aSummary(), "recommendationChange")).success).toBe(false);
+  });
+  it("X23: a revised recommendation without the giveUp key is refused", () => {
+    expect(
+      reply.safeParse(aReply({ revisedRecommendation: without(revisedRecommendation, "giveUp") }))
+        .success,
+    ).toBe(false);
+  });
+
+  it.each(["pros", "cons"])("X24: a summary choice without %s is refused", (field) => {
+    expect(
+      summary.safeParse(withFirstChoice(without(aSummary().choices[0]!, field))).success,
+    ).toBe(false);
+  });
+
+  it("X25: an empty give-up line on a revision parses", () =>
+    parsesUnchanged(
+      reply,
+      aReply({ revisedRecommendation: { ...revisedRecommendation, giveUp: "" } }),
+    ));
+
+  it.each([
+    ["revisedRecommendation.recommendedChoice", -1],
+    ["revisedRecommendation.recommendedChoice", 1.5],
+    ["preparedAnswer.choice", -1],
+    ["preparedAnswer.choice", 1.5],
+  ] as const)("X26: %s of %s is refused", (field, value) => {
+    const input =
+      field === "preparedAnswer.choice"
+        ? aReply({ preparedAnswer: { ...preparedAnswer, choice: value } })
+        : aReply({ revisedRecommendation: { ...revisedRecommendation, recommendedChoice: value } });
+    expect(reply.safeParse(input).success).toBe(false);
+  });
+
+  it("the explore contracts require every part and allow no other key", () => {
+    const decide = jsonSchemaFor("explore-decision");
+    expect(decide.required).toEqual([
+      "text",
+      "addedChoice",
+      "revisedRecommendation",
+      "revisedJudgments",
+      "preparedAnswer",
+      "pushBackSuggestion",
+      "offeredDecision",
+    ]);
+    expect(decide.additionalProperties).toBe(false);
+    const summarise = jsonSchemaFor("explore-summary");
+    expect(summarise.required).toEqual(["choices", "recommendationChange"]);
+    expect(summarise.additionalProperties).toBe(false);
+  });
+});

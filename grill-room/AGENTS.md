@@ -442,7 +442,7 @@ below. They are advisory: a card never blocks export.
 
 `use-fake-scenario` offers `consistency-findings` (seven cards after a
 breakdown) and `consistency-check-rate-limited` (the same breakdown, its
-check rate limited, leaving the note). `use-fake-scenario` also offers `unproduced-inputs` (a breakdown whose ticket 2 consumes an item nothing provides, sent back once and then accepted with the gap stored and noted). It also offers `sharpening` (a not-ready judgment, two rounds of sharpening cards and rewrites, a ready judgment, then a first round hanging off `sharpen-what`) and `sharpening-stop` (the not-ready judgment and round 1's cards, then nothing).
+check rate limited, leaving the note). `use-fake-scenario` also offers `unproduced-inputs` (a breakdown whose ticket 2 consumes an item nothing provides, sent back once and then accepted with the gap stored and noted). It also offers `sharpening` (a not-ready judgment, two rounds of sharpening cards and rewrites, a ready judgment, then a first round hanging off `sharpen-what`) and `sharpening-stop` (the not-ready judgment and round 1's cards, then nothing). It also offers `exploration` (a round of one decision, `storage`, then an exploration's opening, a plain reply, one reply per optional part and a summary). It also offers `attention-levels` (one round of five cards, one per attention level and one with none).
 
 ### Exporting a session
 

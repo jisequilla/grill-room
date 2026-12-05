@@ -5,10 +5,13 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createFakeInterviewer, fakeScenarios } from "./fake.js";
+import { explorationReplies, explorationSummary } from "./fake-exploration.js";
 import { loadRecording, registerRecording } from "./recording.js";
 import {
   aFindSupersededRequest,
   aFindSupersededResult,
+  anExploreDecisionRequest,
+  anExploreSummaryRequest,
   aProposeRoundRequest,
   aProposeRoundResult,
 } from "./test-fixtures.js";
@@ -60,6 +63,35 @@ describe("loading a recording", () => {
       expect(
         (await interviewer.findSuperseded(aFindSupersededRequest())).result,
       ).toEqual(aFindSupersededResult());
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("loads exploration lines as playable turns", async () => {
+    const { dir, file } = await tempRecordingFile();
+    try {
+      await writeRecording(file, [
+        { kind: "explore-decision", result: explorationReplies.offeredDecision() },
+        { kind: "explore-summary", result: explorationSummary() },
+      ]);
+
+      const scenario = await loadRecording(file);
+
+      expect(scenario).toEqual({
+        turns: [
+          { kind: "explore-decision", result: explorationReplies.offeredDecision() },
+          { kind: "explore-summary", result: explorationSummary() },
+        ],
+      });
+
+      const interviewer = createFakeInterviewer(scenario.turns);
+      expect(
+        (await interviewer.exploreDecision(anExploreDecisionRequest())).result,
+      ).toEqual(explorationReplies.offeredDecision());
+      expect(
+        (await interviewer.summarizeExploration(anExploreSummaryRequest())).result,
+      ).toEqual(explorationSummary());
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
