@@ -7,6 +7,8 @@ import { IconAlertCircle, IconCheck, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
+
 import { DecisionStateBadge } from "@/components/workspace/decision-state-badge";
 import { Markdown } from "@/components/workspace/markdown";
 import { Button } from "@/components/ui/button";
@@ -149,6 +151,11 @@ export function RoundCard({
           : -1;
   const leavesOpen =
     draft !== null && LOOSE_END_DRAFT_KINDS.includes(draft.answerKind);
+  // A Your taste card's recommendation is the interviewer's lean: still one
+  // tap to take, but not dressed as the Ember recommendation, since the call
+  // is the owner's taste rather than the interviewer's judgment.
+  const lean =
+    card.attentionLevel === "your-taste" && Boolean(card.recommendedAnswer);
 
   function save(answerKind: RoundAnswerKind, answer?: string) {
     if (busy) return;
@@ -195,28 +202,54 @@ export function RoundCard({
       data-answered={draft ? "true" : "false"}
       data-folded={folded ? "true" : "false"}
     >
-      <header className="flex items-start gap-3 px-5 pt-4 pb-3">
-        <span className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        {/* An answered card in a multi-card round folds to its question and
-            its answer, and the header is what unfolds it again. */}
-        <Question
-          as={canFold ? "button" : "div"}
-          expanded={!folded}
-          onToggle={() => onExpandedChange(folded)}
-        >
-          <h3 className="text-[15px] leading-snug font-medium text-balance">
-            {card.questionTitle}
-          </h3>
-          {folded ? null : (
-            <Markdown
-              text={card.questionBody}
-              className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
-            />
-          )}
-        </Question>
-        <DecisionStateBadge state={card.state} className="mt-0.5" />
+      <header className="flex flex-col gap-2 px-5 pt-4 pb-3">
+        <div className="flex items-start gap-3" data-testid="card-header-row">
+          <span className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          {/* An answered card in a multi-card round folds to its question and
+              its answer, and the header is what unfolds it again. */}
+          <Question
+            as={canFold ? "button" : "div"}
+            expanded={!folded}
+            onToggle={() => onExpandedChange(folded)}
+          >
+            <h3 className="text-[15px] leading-snug font-medium text-balance">
+              {card.questionTitle}
+            </h3>
+            {folded ? null : (
+              <Markdown
+                text={card.questionBody}
+                className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
+              />
+            )}
+          </Question>
+          <DecisionStateBadge state={card.state} className="mt-0.5" />
+        </div>
+        {/* The level and why, outside the fold toggle, so a folded card still
+            says how much attention it asked for. */}
+        {card.attentionLevel ? (
+          <div
+            className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-7"
+            data-testid="attention-level-row"
+          >
+            <span
+              className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs tracking-[0.04em] text-foreground/80 uppercase"
+              data-testid="attention-level"
+              data-level={card.attentionLevel}
+            >
+              {ATTENTION_LEVEL_NAMES[card.attentionLevel]}
+            </span>
+            {card.levelReason ? (
+              <span
+                className="min-w-0 text-xs leading-relaxed text-muted-foreground"
+                data-testid="level-reason"
+              >
+                {card.levelReason}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
       {draft ? (
@@ -239,6 +272,7 @@ export function RoundCard({
             )}
             <div className="min-w-0 flex-1">
               <p
+                data-testid="answer-band"
                 className={cn(
                   "text-xs font-medium tracking-wide uppercase",
                   leavesOpen
@@ -307,7 +341,10 @@ export function RoundCard({
                       "hover:border-foreground/40 hover:bg-accent",
                       "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       "disabled:pointer-events-none disabled:opacity-60",
-                      recommended && "border-primary/50",
+                      recommended &&
+                        (lean
+                          ? "border-dashed border-foreground/40"
+                          : "border-primary/50"),
                       selected && "border-foreground bg-accent",
                     )}
                     onClick={() =>
@@ -330,8 +367,21 @@ export function RoundCard({
                         {choice.label}
                       </span>
                       {recommended ? (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tracking-wide text-primary uppercase">
-                          {t("workspace.recommended")}
+                        <span
+                          data-testid="recommended-badge"
+                          data-lean={lean ? "true" : "false"}
+                          className={cn(
+                            "shrink-0 px-1.5 py-0.5 text-xs font-medium tracking-wide uppercase",
+                            lean
+                              ? "rounded-sm border border-dashed border-foreground/30 font-mono text-foreground/70"
+                              : "rounded-full bg-primary/10 text-primary",
+                          )}
+                        >
+                          {t(
+                            lean
+                              ? "workspace.leanBadge"
+                              : "workspace.recommended",
+                          )}
                         </span>
                       ) : null}
                     </span>
@@ -374,9 +424,13 @@ export function RoundCard({
             <div
               className="flex items-center gap-3 rounded-lg bg-muted/30 px-3.5 py-2"
               data-testid="recommendation-block"
+              data-lean={lean ? "true" : "false"}
             >
-              <p className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {t("workspace.recommended")}
+              <p
+                className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                data-testid="recommendation-label"
+              >
+                {t(lean ? "workspace.lean" : "workspace.recommended")}
               </p>
               <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                 {card.recommendedAnswer ?? t("workspace.noRecommendation")}
@@ -387,10 +441,15 @@ export function RoundCard({
                   size="sm"
                   variant="outline"
                   className="shrink-0 border border-border bg-transparent hover:bg-accent"
+                  data-testid="accept-recommendation"
                   disabled={busy}
                   onClick={() => save("accepted-recommendation")}
                 >
-                  {t("workspace.acceptInstead")}
+                  {t(
+                    lean
+                      ? "workspace.acceptLeanInstead"
+                      : "workspace.acceptInstead",
+                  )}
                 </Button>
               ) : null}
             </div>
@@ -398,28 +457,74 @@ export function RoundCard({
             <div
               className="rounded-lg border border-dashed bg-muted/40 px-3.5 py-3"
               data-testid="recommendation-block"
+              data-lean={lean ? "true" : "false"}
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  {t("workspace.recommended")}
+                <p
+                  className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                  data-testid="recommendation-label"
+                >
+                  {t(lean ? "workspace.lean" : "workspace.recommended")}
                 </p>
                 {card.recommendedAnswer ? (
                   <Button
                     type="button"
                     size="sm"
+                    variant={lean ? "outline" : undefined}
+                    className={
+                      lean
+                        ? "border border-border bg-transparent hover:bg-accent"
+                        : undefined
+                    }
+                    data-testid="accept-recommendation"
                     disabled={busy}
                     onClick={() => save("accepted-recommendation")}
                   >
                     <IconCheck className="size-4" />
-                    {t("workspace.accept")}
+                    {t(lean ? "workspace.acceptLean" : "workspace.accept")}
                   </Button>
                 ) : null}
               </div>
               {card.recommendedAnswer ? (
-                <Markdown
-                  text={card.recommendedAnswer}
-                  className="mt-1.5 text-sm text-foreground"
-                />
+                <>
+                  <Markdown
+                    text={card.recommendedAnswer}
+                    className="mt-1.5 text-sm text-foreground"
+                  />
+                  {/* What taking it costs, under the reasoning; the marker
+                      stands in when the interviewer never said. */}
+                  {card.costNotStated ? (
+                    <div
+                      className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-dashed pt-2"
+                      data-testid="cost-not-stated"
+                    >
+                      <span className="shrink-0 rounded-sm bg-owed/10 px-1.5 py-0.5 font-mono text-xs tracking-[0.04em] text-owed uppercase">
+                        {t("workspace.costNotStated")}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("workspace.costNotStatedNote")}
+                      </span>
+                    </div>
+                  ) : card.giveUp !== null ? (
+                    <div
+                      className="mt-2.5 border-t border-dashed pt-2"
+                      data-testid="give-up-row"
+                    >
+                      <p
+                        className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        data-testid="give-up-label"
+                      >
+                        {t("workspace.giveUpLabel")}
+                      </p>
+                      <p
+                        className="mt-0.5 text-sm text-foreground"
+                        data-testid="give-up-text"
+                      >
+                        {card.giveUp}
+                      </p>
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 <p className="mt-1.5 text-sm text-muted-foreground italic">
                   {t("workspace.noRecommendation")}
