@@ -32,6 +32,7 @@ import {
 import {
   deferredFrontierIds,
   neverAnsweredFrontierIds,
+  storedAttentionFields,
   toTreeDecision,
   validateProposal,
   type DecisionRow,
@@ -531,6 +532,7 @@ export default defineAction({
                 ),
                 adrWorthy: decision.adrWorthy,
                 consequences: storedConsequences(decision),
+                ...storedAttentionFields(decision),
                 introducedBy: "interviewer" as const,
                 pendingAsk: decision.ask,
                 createdAt,
@@ -571,6 +573,7 @@ export default defineAction({
               recommendedChoice: placement.recommendedChoice,
               adrWorthy: placement.adrWorthy,
               consequences: storedConsequences(placement),
+              ...storedAttentionFields(placement),
               offeredChoicesJson: JSON.stringify(
                 placement.choices.map((choice) => choice.label),
               ),

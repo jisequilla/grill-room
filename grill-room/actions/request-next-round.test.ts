@@ -197,6 +197,11 @@ function proposed(
     ask: boolean;
     adrWorthy: boolean;
     consequences: string | null;
+    giveUp: string | null;
+    ownerCostly: boolean | null;
+    closeCall: boolean | null;
+    pureTaste: boolean | null;
+    levelReason: string | null;
   }> = {},
 ) {
   const { choices, ...rest } = overrides;
@@ -1123,7 +1128,251 @@ describe("request-next-round", () => {
     });
   });
 
+  describe("the give-up line and attention judgments", () => {
+    async function storedJudgments(sessionId: string, key: string) {
+      const rows = await getDb()
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.sessionId, sessionId));
+      const stored = rows.find((candidate) => candidate.key === key);
+      return {
+        giveUp: stored?.giveUp,
+        ownerCostly: stored?.ownerCostly,
+        closeCall: stored?.closeCall,
+        pureTaste: stored?.pureTaste,
+        levelReason: stored?.levelReason,
+      };
+    }
+
+    async function storedAfterProposal(first: ReturnType<typeof proposed>) {
+      const session = await aSession();
+      scriptInterviewer([round(first)]);
+      await requestNextRound.run({ sessionId: session.id });
+      return storedJudgments(session.id, first.key);
+    }
+
+    it("row 7: trims the give-up line and the level reason of a proposal", async () => {
+      expect(
+        await storedAfterProposal(
+          proposed({
+            giveUp: "  Gives up: speed.  ",
+            ownerCostly: true,
+            closeCall: false,
+            pureTaste: false,
+            levelReason: " High stakes, clear answer. ",
+          }),
+        ),
+      ).toEqual({
+        giveUp: "Gives up: speed.",
+        ownerCostly: true,
+        closeCall: false,
+        pureTaste: false,
+        levelReason: "High stakes, clear answer.",
+      });
+    });
+
+    it("row 8: stores blank text as null and the judgments as given", async () => {
+      expect(
+        await storedAfterProposal(
+          proposed({
+            giveUp: "   ",
+            ownerCostly: false,
+            closeCall: false,
+            pureTaste: true,
+            levelReason: "",
+          }),
+        ),
+      ).toEqual({
+        giveUp: null,
+        ownerCostly: false,
+        closeCall: false,
+        pureTaste: true,
+        levelReason: null,
+      });
+    });
+
+    it("row 9: stores a proposal without the five fields as all null", async () => {
+      expect(await storedAfterProposal(proposed())).toEqual({
+        giveUp: null,
+        ownerCostly: null,
+        closeCall: null,
+        pureTaste: null,
+        levelReason: null,
+      });
+    });
+
+    it("row 10: a placement stores the five fields, trimmed, and the tree levels it", async () => {
+      const session = await aSession();
+      const added = await addDecision.run({
+        sessionId: session.id,
+        title: "Should we support offline mode?",
+        body: "",
+      });
+      const key = added.key as string;
+      scriptInterviewer([
+        round(),
+        {
+          kind: "propose-round" as const,
+          result: {
+            proposedDecisions: [],
+            pushBackResponses: [],
+            userDecisionPlacements: [
+              proposed({
+                key,
+                giveUp: "  Gives up: a second login.  ",
+                ownerCostly: false,
+                closeCall: true,
+                pureTaste: false,
+                levelReason: "Close, but cheap to change later.",
+              }),
+            ],
+            done: null,
+          },
+        },
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(await storedJudgments(session.id, key)).toEqual({
+        giveUp: "Gives up: a second login.",
+        ownerCostly: false,
+        closeCall: true,
+        pureTaste: false,
+        levelReason: "Close, but cheap to change later.",
+      });
+      const tree = await getTree.run({ sessionId: session.id });
+      expect(tree.decisions.find((d) => d.key === key)?.attentionLevel).toEqual("quick-look");
+    });
+  });
+
   describe("the round prompt and the check agree", () => {
+    const flat = (s: string) => s.replace(/\s+/g, " ");
+
+    it("the round prompt asks for the judgments and no level", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([round(proposed())]);
+      await requestNextRound.run({ sessionId: session.id });
+      const request = interviewer.requests[0]!;
+
+      const bullet =
+        "- Every entry of `proposedDecisions` and `userDecisionPlacements` also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`. `ownerCostly` is true when a wrong pick would cost the owner money, users or trust, judged separately from `adrWorthy`: a price or a promise to users can be costly for the owner and cheap to rebuild. `closeCall` is true when reasonable people could pick differently among the choices. `pureTaste` is true when the question is a matter of preference you cannot judge: naming, wording, look. Do not report a level; the app derives it. `levelReason` is one line saying whether stakes or closeness drove the level. On a low-stakes close call it says the call was close but cheap to change later; on a taste question that is costly to change it says so.";
+      for (const primed of [false, true]) {
+        expect(flat(buildPrompt(request, { primed }))).toContain(flat(bullet));
+      }
+
+      const reAsk =
+        "It also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`, judged for the updated question as in a round.";
+      const review = {
+        ...request,
+        kind: "review-stale" as const,
+        reopenedDecisionKey: "shape",
+        staleDecisionKeys: ["storage"],
+      } as unknown as Parameters<typeof buildPrompt>[0];
+      expect(flat(buildPrompt(review))).toContain(flat(reAsk));
+
+      const reconfirm =
+        "- `reconfirm` when the old answer still holds. Leave the question fields null, the choices empty, `recommendedChoice` null, and `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason` null; give the reason it still holds.";
+      expect(flat(buildPrompt(review))).toContain(flat(reconfirm));
+    });
+
+    it("every give-up and judgment shape the round prompt describes is accepted", async () => {
+      const session = await aSession();
+      const added = await addDecision.run({
+        sessionId: session.id,
+        title: "Should we support offline mode?",
+        body: "",
+      });
+      const addedKey = added.key as string;
+      const interviewer = scriptInterviewer([
+        {
+          kind: "propose-round",
+          result: {
+            proposedDecisions: [
+              proposed({
+                key: "stated",
+                title: "Stated?",
+                giveUp: "Gives up: one more line per card.",
+                ownerCostly: true,
+                closeCall: false,
+                pureTaste: false,
+                levelReason: "High stakes, clear answer.",
+              }),
+              proposed({
+                key: "nothing",
+                title: "Nothing?",
+                adrWorthy: true,
+                consequences: "Commits us to X.",
+                giveUp: "Gives up nothing: it beats every alternative on every count.",
+                ownerCostly: false,
+                closeCall: true,
+                pureTaste: false,
+                levelReason: "Costly to reverse and a close call.",
+              }),
+              proposed({
+                key: "close",
+                title: "Close?",
+                giveUp: "Gives up: a slower first load.",
+                ownerCostly: false,
+                closeCall: true,
+                pureTaste: false,
+                levelReason: "Close, but cheap to change later.",
+              }),
+              proposed({
+                key: "taste",
+                title: "Taste?",
+                giveUp: "Gives up: the other name.",
+                ownerCostly: true,
+                closeCall: true,
+                pureTaste: true,
+                levelReason: "A taste question, and costly to change.",
+              }),
+            ],
+            pushBackResponses: [],
+            userDecisionPlacements: [
+              proposed({
+                key: addedKey,
+                giveUp: "Gives up: offline use.",
+                ownerCostly: false,
+                closeCall: false,
+                pureTaste: false,
+                levelReason: "Low stakes.",
+              }),
+            ],
+            done: null,
+          },
+        },
+        // Served only if the check sends the round back, so the count below fails on its own.
+        {
+          kind: "propose-round",
+          result: {
+            proposedDecisions: [proposed({ key: "fallback", title: "Fallback?" })],
+            pushBackResponses: [],
+            userDecisionPlacements: [proposed({ key: addedKey })],
+            done: null,
+          },
+        },
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(interviewer.requests).toHaveLength(1);
+      const tree = await getTree.run({ sessionId: session.id });
+      const byKey = new Map(tree.decisions.map((d) => [d.key, d]));
+      expect(
+        ["stated", "nothing", "close", "taste", addedKey].map((key) => [
+          key,
+          byKey.get(key)?.attentionLevel,
+          byKey.get(key)?.giveUp,
+        ]),
+      ).toEqual([
+        ["stated", "confirm", "Gives up: one more line per card."],
+        ["nothing", "think-it-through", "Gives up nothing: it beats every alternative on every count."],
+        ["close", "quick-look", "Gives up: a slower first load."],
+        ["taste", "your-taste", "Gives up: the other name."],
+        [addedKey, "quick-look", "Gives up: offline use."],
+      ]);
+    });
+
     it("every ADR-worthy shape the round prompt describes is accepted", async () => {
       const session = await aSession();
       const added = await addDecision.run({
@@ -2109,6 +2358,204 @@ describe("get-current-round", () => {
       turnStatus: "working",
       turnStartedAt: "2026-01-01T00:00:00.000Z",
       round: null,
+    });
+  });
+
+  describe("attention on the card", () => {
+    afterEach(resetInterviewer);
+
+    type Columns = {
+      adrWorthy: boolean;
+      giveUp: string | null;
+      ownerCostly: boolean | null;
+      closeCall: boolean | null;
+      pureTaste: boolean | null;
+      levelReason: string | null;
+      costNotStated: boolean | null;
+    };
+
+    const pick = (view: {
+      giveUp: string | null;
+      costNotStated: boolean;
+      attentionLevel: string | null;
+      levelReason: string | null;
+    }) => ({
+      giveUp: view.giveUp,
+      costNotStated: view.costNotStated,
+      attentionLevel: view.attentionLevel,
+      levelReason: view.levelReason,
+    });
+
+    /** A session whose open round holds one card, `shape`, with the given columns written directly. */
+    async function aCardWith(columns: Columns) {
+      const session = await aSession();
+      scriptInterviewer([round(proposed())]);
+      await requestNextRound.run({ sessionId: session.id });
+      await getDb()
+        .update(schema.decisions)
+        .set(columns)
+        .where(eq(schema.decisions.sessionId, session.id));
+      return session;
+    }
+
+    async function cardFor(columns: Columns) {
+      const session = await aCardWith(columns);
+      const current = await getCurrentRound.run({ sessionId: session.id });
+      const card = current.round?.decisions.find((d) => d.key === "shape");
+      return pick(card!);
+    }
+
+    it("row 1: exposes the give-up line, a Confirm level and its reason", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: false,
+          giveUp: "Gives up: one more line per card.",
+          ownerCostly: true,
+          closeCall: false,
+          pureTaste: false,
+          levelReason: "High stakes, clear answer.",
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: "Gives up: one more line per card.",
+        costNotStated: false,
+        attentionLevel: "confirm",
+        levelReason: "High stakes, clear answer.",
+      });
+    });
+
+    it("row 2: counts adrWorthy as high stakes", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: true,
+          giveUp: "Gives up nothing: it beats every alternative.",
+          ownerCostly: false,
+          closeCall: true,
+          pureTaste: false,
+          levelReason: "Costly to reverse and a close call.",
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: "Gives up nothing: it beats every alternative.",
+        costNotStated: false,
+        attentionLevel: "think-it-through",
+        levelReason: "Costly to reverse and a close call.",
+      });
+    });
+
+    it("row 3: a low-stakes close call is a quick look", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: false,
+          giveUp: null,
+          ownerCostly: false,
+          closeCall: true,
+          pureTaste: false,
+          levelReason: "Close, but cheap to change later.",
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: null,
+        costNotStated: false,
+        attentionLevel: "quick-look",
+        levelReason: "Close, but cheap to change later.",
+      });
+    });
+
+    it("row 4: hides the reason when there are no judgments", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: false,
+          giveUp: null,
+          ownerCostly: null,
+          closeCall: null,
+          pureTaste: null,
+          levelReason: "Stale reason.",
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: null,
+        costNotStated: false,
+        attentionLevel: null,
+        levelReason: null,
+      });
+    });
+
+    it("row 5: exposes costNotStated", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: false,
+          giveUp: null,
+          ownerCostly: null,
+          closeCall: null,
+          pureTaste: null,
+          levelReason: null,
+          costNotStated: true,
+        }),
+      ).toEqual({
+        giveUp: null,
+        costNotStated: true,
+        attentionLevel: null,
+        levelReason: null,
+      });
+    });
+
+    it("row 6: an ADR-worthy decision from before the judgments is not levelled", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: true,
+          giveUp: null,
+          ownerCostly: null,
+          closeCall: null,
+          pureTaste: null,
+          levelReason: null,
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: null,
+        costNotStated: false,
+        attentionLevel: null,
+        levelReason: null,
+      });
+    });
+
+    it("row 6a: a stated give-up line does not raise the level", async () => {
+      expect(
+        await cardFor({
+          adrWorthy: false,
+          giveUp: "Gives up: a slower first load.",
+          ownerCostly: false,
+          closeCall: false,
+          pureTaste: false,
+          levelReason: "Low stakes.",
+          costNotStated: null,
+        }),
+      ).toEqual({
+        giveUp: "Gives up: a slower first load.",
+        costNotStated: false,
+        attentionLevel: "quick-look",
+        levelReason: "Low stakes.",
+      });
+    });
+
+    it("the tree carries the same four keys as the round card", async () => {
+      const session = await aCardWith({
+        adrWorthy: false,
+        giveUp: "Gives up: one more line per card.",
+        ownerCostly: true,
+        closeCall: false,
+        pureTaste: false,
+        levelReason: "High stakes, clear answer.",
+        costNotStated: null,
+      });
+      const tree = await getTree.run({ sessionId: session.id });
+      const decision = tree.decisions.find((d) => d.key === "shape");
+      expect(pick(decision!)).toEqual({
+        giveUp: "Gives up: one more line per card.",
+        costNotStated: false,
+        attentionLevel: "confirm",
+        levelReason: "High stakes, clear answer.",
+      });
     });
   });
 });

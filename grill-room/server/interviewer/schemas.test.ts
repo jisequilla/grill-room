@@ -747,6 +747,94 @@ describe("the round contract: ADR-worthy flag and Consequences", () => {
   });
 });
 
+describe("propose-round and review-stale: give-up and attention fields", () => {
+  const FIELDS = ["giveUp", "ownerCostly", "closeCall", "pureTaste", "levelReason"];
+  const NOTHING =
+    "Gives up nothing: it beats every alternative on every count.";
+  const entry = {
+    key: "storage",
+    title: "Where is data stored?",
+    body: "",
+    choices: [],
+    recommendedChoice: null,
+    recommendedAnswer: "",
+    dependsOn: [],
+    ask: true,
+  };
+  const review = {
+    decisionKey: "storage",
+    verdict: "re-ask" as const,
+    reason: "It changed.",
+    title: "Where now?",
+    body: null,
+    choices: [],
+    recommendedChoice: null,
+    recommendedAnswer: null,
+  };
+  const allNull = {
+    giveUp: null,
+    ownerCostly: null,
+    closeCall: null,
+    pureTaste: null,
+    levelReason: null,
+  };
+  const judged = {
+    giveUp: NOTHING,
+    ownerCostly: true,
+    closeCall: false,
+    pureTaste: false,
+    levelReason: "High stakes, clear answer.",
+  };
+
+  it("the contracts list the five as required properties of a decision and of a review", () => {
+    const round = jsonSchemaFor("propose-round") as {
+      properties: Record<
+        "proposedDecisions" | "userDecisionPlacements",
+        { items: { required: string[] } }
+      >;
+    };
+    for (const list of [round.properties.proposedDecisions, round.properties.userDecisionPlacements]) {
+      expect(list.items.required).toEqual(expect.arrayContaining(FIELDS));
+    }
+    const stale = jsonSchemaFor("review-stale") as {
+      properties: { reviews: { items: { required: string[] } } };
+    };
+    expect(stale.properties.reviews.items.required).toEqual(expect.arrayContaining(FIELDS));
+  });
+
+  it("a result without them parses with each null", () => {
+    const round = resultSchemas["propose-round"].parse({
+      proposedDecisions: [entry],
+      pushBackResponses: [],
+      userDecisionPlacements: [{ ...entry, key: "added" }],
+      done: null,
+    });
+    for (const decision of [...round.proposedDecisions, ...round.userDecisionPlacements]) {
+      expect(pickFields(decision)).toEqual(allNull);
+    }
+    const stale = resultSchemas["review-stale"].parse({ reviews: [review] });
+    expect(pickFields(stale.reviews[0]!)).toEqual(allNull);
+  });
+
+  it("a result with a give-up line of nothing given up parses unchanged", () => {
+    const round = resultSchemas["propose-round"].parse({
+      proposedDecisions: [{ ...entry, ...judged }],
+      pushBackResponses: [],
+      userDecisionPlacements: [{ ...entry, key: "added", ...judged }],
+      done: null,
+    });
+    for (const decision of [...round.proposedDecisions, ...round.userDecisionPlacements]) {
+      expect(pickFields(decision)).toEqual(judged);
+    }
+    const stale = resultSchemas["review-stale"].parse({ reviews: [{ ...review, ...judged }] });
+    expect(pickFields(stale.reviews[0]!)).toEqual(judged);
+  });
+
+  function pickFields(value: Record<string, unknown>) {
+    return Object.fromEntries(FIELDS.map((field) => [field, value[field]]));
+  }
+});
+
 describe("break-into-tickets: implementsDecisions", () => {
   it("the breakdown contract requires implementsDecisions", () => {
     const schema = jsonSchemaFor("break-into-tickets") as {

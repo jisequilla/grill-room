@@ -187,6 +187,10 @@ describe("supersededEntries with ADR fields", () => {
         answer: { text: "Flat body", kind: "own-answer" },
         adrWorthy,
         consequences: "Commits us.\n- **Source:** x",
+        giveUp: null,
+        costNotStated: false,
+        attentionLevel: null,
+        levelReason: null,
       },
     };
     const plan = planExport({

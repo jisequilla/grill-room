@@ -65,7 +65,11 @@ window. You are running it inside Grill Room, so six things differ.
    the index of the choice your recommendation picks, or to null when the
    question is open-ended or your recommendation is none of the offered choices.
    \`recommendedAnswer\` then gives the reasoning for that pick; it does not
-   restate the label.
+   restate the label. \`giveUp\` names what the recommended choice gives up:
+   the cost of picking it over the best alternative. When it is at least as
+   good as every alternative on every count, say so plainly ("Gives up
+   nothing: it beats every alternative on every count") instead of inventing a
+   weakness.
 6. **A loose end is only superseded when a settled decision truly answers it.**
    When you are asked to find superseded loose ends, be conservative. A partial
    overlap is not a supersession: the settled decision has to answer the whole

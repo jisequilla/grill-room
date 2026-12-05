@@ -18,6 +18,10 @@ import type {
   DecisionAnswerKind,
 } from "./db/schema.js";
 import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
+import {
+  deriveAttentionLevel,
+  type AttentionLevel,
+} from "../shared/attention-level.js";
 
 /**
  * The six states of a decision. Computed, never stored. `withdrawn` and
@@ -498,6 +502,14 @@ export interface DecisionView {
   adrWorthy: boolean;
   /** What follows from the decision, or null. Always present on a flagged decision. */
   consequences: string | null;
+  /** What the recommendation gives up, or null when none was stated. */
+  giveUp: string | null;
+  /** True when the recommendation was stored without its give-up line. */
+  costNotStated: boolean;
+  /** Derived from the interviewer's judgments, never stored; null for a decision stored without them. */
+  attentionLevel: AttentionLevel | null;
+  /** Why the level is what it is; null whenever `attentionLevel` is. */
+  levelReason: string | null;
   dispositionTarget: DecisionRow["dispositionTarget"];
   settledAt: string | null;
   reopenedAt: string | null;
@@ -605,6 +617,12 @@ export function describeDecisions(
       : undefined;
     const replacedBy = row.replacedById ? byId.get(row.replacedById) : undefined;
     const settledBy = row.settledById ? byId.get(row.settledById) : undefined;
+    const attentionLevel = deriveAttentionLevel({
+      adrWorthy: row.adrWorthy,
+      ownerCostly: row.ownerCostly,
+      closeCall: row.closeCall,
+      pureTaste: row.pureTaste,
+    });
     return {
     id: row.id,
     key: row.key,
@@ -657,6 +675,10 @@ export function describeDecisions(
       : null,
     adrWorthy: row.adrWorthy,
     consequences: row.consequences,
+    giveUp: row.giveUp,
+    costNotStated: row.costNotStated === true,
+    attentionLevel,
+    levelReason: attentionLevel === null ? null : row.levelReason,
     dispositionTarget: row.dispositionTarget,
     settledAt: row.settledAt,
     reopenedAt: row.reopenedAt,
@@ -665,6 +687,29 @@ export function describeDecisions(
     createdAt: row.createdAt,
     };
   });
+}
+
+/** Text the interviewer reported, trimmed, or null when nothing is left. */
+export function storedText(value: string | null | undefined): string | null {
+  const t = value?.trim();
+  return t ? t : null;
+}
+
+/** The give-up line and attention judgments as a decision row stores them. */
+export function storedAttentionFields(reported: {
+  giveUp: string | null;
+  ownerCostly: boolean | null;
+  closeCall: boolean | null;
+  pureTaste: boolean | null;
+  levelReason: string | null;
+}) {
+  return {
+    giveUp: storedText(reported.giveUp),
+    ownerCostly: reported.ownerCostly,
+    closeCall: reported.closeCall,
+    pureTaste: reported.pureTaste,
+    levelReason: storedText(reported.levelReason),
+  };
 }
 
 /** A stored history row, exactly as the table holds it. */
