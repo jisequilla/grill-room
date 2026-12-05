@@ -21,6 +21,8 @@ const ENUM_NAMES = [
   "DECISION_DISPOSITION_TARGETS",
   "DECISION_INTRODUCED_BY",
   "ROUND_SUBMISSION_STATES",
+  "EXPLORATION_STATES",
+  "EXPLORATION_MESSAGE_AUTHORS",
   "TICKET_STATUSES",
 ] as const;
 
@@ -31,6 +33,24 @@ describe("session constants", () => {
 
   it.each(ENUM_NAMES)("re-exports %s from the schema unchanged", (name) => {
     expect(schema[name]).toBe(relative[name]);
+  });
+
+  it("keeps the answer kinds and adds the exploration enums", () => {
+    expect(relative.DECISION_ANSWER_KINDS).toEqual([
+      "accepted-recommendation",
+      "own-answer",
+      "unknown",
+      "pushed-back",
+      "deferred",
+      "prototype-flagged",
+      "dispositioned",
+      "repo-established",
+    ]);
+    expect(relative.EXPLORATION_STATES).toEqual(["open", "done", "archived"]);
+    expect(relative.EXPLORATION_MESSAGE_AUTHORS).toEqual([
+      "owner",
+      "interviewer",
+    ]);
   });
 
   it("defines every enum the schema constrains a column to", () => {

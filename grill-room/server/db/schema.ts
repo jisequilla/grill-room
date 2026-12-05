@@ -4,6 +4,7 @@ import {
   index,
   integer,
   real,
+  sql,
   table,
   text,
   uniqueIndex,
@@ -20,6 +21,8 @@ import {
   DECISION_INTRODUCED_BY,
   DELIVERY_RECIPES,
   DEPTHS,
+  EXPLORATION_MESSAGE_AUTHORS,
+  EXPLORATION_STATES,
   LOCAL_OWNER_ID,
   PROJECT_TRACKER_KINDS,
   PROJECT_VISIBILITIES,
@@ -55,6 +58,10 @@ export {
   type DeliveryRecipe,
   DEPTHS,
   type Depth,
+  EXPLORATION_MESSAGE_AUTHORS,
+  type ExplorationMessageAuthor,
+  EXPLORATION_STATES,
+  type ExplorationState,
   LOCAL_OWNER_ID,
   PROJECT_TRACKER_KINDS,
   type ProjectTrackerKind,
@@ -426,6 +433,26 @@ export const decisions = table(
     adrWorthy: boolean("adr_worthy").notNull().default(false),
     /** What follows from the decision; required to flag it ADR-worthy, kept when it is unflagged. */
     consequences: text("consequences"),
+    /** The recommendation's give-up line, or its "gives up nothing" statement. */
+    giveUp: text("give_up"),
+    /** True when the card was accepted without a give-up line after the retry limit. */
+    costNotStated: boolean("cost_not_stated"),
+    /** The interviewer's judgment that the decision is costly for the owner. */
+    ownerCostly: boolean("owner_costly"),
+    /** The interviewer's judgment that the choice is a close call. */
+    closeCall: boolean("close_call"),
+    /** The interviewer's judgment that the choice is purely a matter of taste. */
+    pureTaste: boolean("pure_taste"),
+    /** The one-line reason shown beside the level. */
+    levelReason: text("level_reason"),
+    /** JSON `{ recommendedAnswer, recommendedChoice, giveUp }`: the recommendation as the owner first saw it, written by the first revision and never overwritten. */
+    previousRecommendationJson: text("previous_recommendation_json"),
+    /** Why an exploration last revised the recommendation. */
+    recommendationChangeReason: text("recommendation_change_reason"),
+    /** True when an exploration's revised judgments changed the level. */
+    levelChangedByExploration: boolean("level_changed_by_exploration"),
+    /** JSON array of indices into `offeredChoicesJson` that an exploration appended; null when none. */
+    choicesAddedByExplorationJson: text("choices_added_by_exploration_json"),
     /**
      * For a loose end settled by accepting a supersession, the decision whose
      * answer settled it. Kept when that decision is reopened: it records where
@@ -550,6 +577,61 @@ export const roundDecisions = table(
     uniqueRoundDecision: uniqueIndex("gr_idx_round_decisions_unique").on(
       roundDecisionsTable.roundId,
       roundDecisionsTable.decisionId,
+    ),
+  }),
+);
+
+/** One exploration of one decision. A decision may have many: an archived one per earlier version of the question. */
+export const decisionExplorations = table(
+  "gr_decision_explorations",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    decisionId: text("decision_id")
+      .notNull()
+      .references(() => decisions.id, { onDelete: "cascade" }),
+    /** The round whose card was explored; null once that round is deleted. */
+    roundId: text("round_id").references(() => rounds.id, {
+      onDelete: "set null",
+    }),
+    state: text("state", { enum: EXPLORATION_STATES }).notNull().default("open"),
+    /** The exploration's own summary; the decision's current summary is that of its exploration that is not archived. */
+    summary: text("summary"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (explorationsTable) => ({
+    decisionIdx: index("gr_idx_decision_explorations_decision").on(
+      explorationsTable.decisionId,
+    ),
+    oneOpenPerSession: uniqueIndex("gr_idx_decision_explorations_one_open")
+      .on(explorationsTable.sessionId)
+      .where(sql`state = 'open'`),
+  }),
+);
+
+/** The conversation of an exploration, one row per message, ordered by `seq`. */
+export const explorationMessages = table(
+  "gr_exploration_messages",
+  {
+    id: text("id").primaryKey(),
+    explorationId: text("exploration_id")
+      .notNull()
+      .references(() => decisionExplorations.id, { onDelete: "cascade" }),
+    /** 0-based position within the exploration. */
+    seq: integer("seq").notNull(),
+    author: text("author", { enum: EXPLORATION_MESSAGE_AUTHORS }).notNull(),
+    text: text("text").notNull(),
+    /** A reply's structured effects as JSON; null on an owner message. */
+    payloadJson: text("payload_json"),
+    createdAt: text("created_at").notNull(),
+  },
+  (messagesTable) => ({
+    seqIdx: uniqueIndex("gr_idx_exploration_messages_seq").on(
+      messagesTable.explorationId,
+      messagesTable.seq,
     ),
   }),
 );

@@ -78,6 +78,15 @@ export type RepoDecisionSource = (typeof REPO_DECISION_SOURCES)[number];
 export const ROUND_SUBMISSION_STATES = ["open", "submitted"] as const;
 export type RoundSubmissionState = (typeof ROUND_SUBMISSION_STATES)[number];
 
+/** Where one exploration of a decision stands: in progress, finished, or superseded by a later version of the question. */
+export const EXPLORATION_STATES = ["open", "done", "archived"] as const;
+export type ExplorationState = (typeof EXPLORATION_STATES)[number];
+
+/** Who wrote a message in an exploration. */
+export const EXPLORATION_MESSAGE_AUTHORS = ["owner", "interviewer"] as const;
+export type ExplorationMessageAuthor =
+  (typeof EXPLORATION_MESSAGE_AUTHORS)[number];
+
 /** Lifecycle of an exported ticket. */
 export const TICKET_STATUSES = ["ready", "in-progress", "done"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];

@@ -731,4 +731,40 @@ INSERT INTO gr_migration_inheritance (id, inheritor_user_id)
 ALTER TABLE gr_sessions ADD COLUMN IF NOT EXISTS depth TEXT NOT NULL DEFAULT 'first-working-version';
 ALTER TABLE gr_sessions ADD COLUMN IF NOT EXISTS pending_depth TEXT`,
   },
+  {
+    version: 87,
+    name: "attention-and-explorations",
+    sql: `ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS give_up TEXT;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS cost_not_stated BOOLEAN;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS owner_costly BOOLEAN;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS close_call BOOLEAN;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS pure_taste BOOLEAN;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS level_reason TEXT;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS previous_recommendation_json TEXT;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS recommendation_change_reason TEXT;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS level_changed_by_exploration BOOLEAN;
+ALTER TABLE gr_decisions ADD COLUMN IF NOT EXISTS choices_added_by_exploration_json TEXT;
+CREATE TABLE IF NOT EXISTS gr_decision_explorations (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES gr_sessions(id) ON DELETE CASCADE,
+  decision_id TEXT NOT NULL REFERENCES gr_decisions(id) ON DELETE CASCADE,
+  round_id TEXT REFERENCES gr_rounds(id) ON DELETE SET NULL,
+  state TEXT NOT NULL DEFAULT 'open',
+  summary TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gr_idx_decision_explorations_decision ON gr_decision_explorations(decision_id);
+CREATE UNIQUE INDEX IF NOT EXISTS gr_idx_decision_explorations_one_open ON gr_decision_explorations(session_id) WHERE state = 'open';
+CREATE TABLE IF NOT EXISTS gr_exploration_messages (
+  id TEXT PRIMARY KEY,
+  exploration_id TEXT NOT NULL REFERENCES gr_decision_explorations(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  author TEXT NOT NULL,
+  text TEXT NOT NULL,
+  payload_json TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS gr_idx_exploration_messages_seq ON gr_exploration_messages(exploration_id, seq)`,
+  },
 ];
