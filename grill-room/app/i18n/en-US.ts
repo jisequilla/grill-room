@@ -502,6 +502,14 @@ const messages = {
 
     recommended: "Recommended",
     noRecommendation: "No recommendation",
+    giveUpLabel: "What it gives up",
+    costNotStated: "Cost not stated",
+    costNotStatedNote:
+      "The interviewer did not say what this recommendation gives up.",
+    lean: "The interviewer's lean",
+    leanBadge: "Lean",
+    acceptLean: "Take the lean",
+    acceptLeanInstead: "Take the lean instead",
     chooseOne: "Choose one",
     steerHeading: "Or steer the interview",
     accept: "Accept",
