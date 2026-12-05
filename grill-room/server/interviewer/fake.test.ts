@@ -868,11 +868,13 @@ describe("the fake's exploration turns", () => {
   it("the exploration scenario scripts its turns in order", () => {
     const turns = fakeScenarios.exploration!.turns;
 
-    expect(turns.map((turn) => turn.kind)).toEqual([
-      "propose-round",
-      ...Array<string>(8).fill("explore-decision"),
-      "explore-summary",
-    ]);
+    for (const scripted of [turns, explorationTurns()]) {
+      expect(scripted.map((turn) => turn.kind)).toEqual([
+        "propose-round",
+        ...Array<string>(8).fill("explore-decision"),
+        "explore-summary",
+      ]);
+    }
     // The registry's copy is built when `fake.ts` loads; the function builds a fresh one.
     for (const first of [turns[0], explorationTurns()[0]]) {
       const round = (first as { result: ProposeRoundResult }).result;
