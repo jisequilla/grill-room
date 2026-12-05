@@ -1337,6 +1337,16 @@ describe("request-next-round", () => {
             done: null,
           },
         },
+        // Served only if the check sends the round back, so the count below fails on its own.
+        {
+          kind: "propose-round",
+          result: {
+            proposedDecisions: [proposed({ key: "fallback", title: "Fallback?" })],
+            pushBackResponses: [],
+            userDecisionPlacements: [proposed({ key: addedKey })],
+            done: null,
+          },
+        },
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
