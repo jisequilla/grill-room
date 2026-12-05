@@ -15,6 +15,13 @@ import { hashExportContent } from "../export.js";
 import { parseStoredReadiness, storeReadiness } from "../readiness.js";
 import { appMigrations, MIGRATIONS_TABLE } from "./migrations.js";
 
+interface DeclaredIndex {
+  name: string;
+  unique?: boolean;
+  columns: { name: string }[];
+  where?: { queryChunks: unknown[] };
+}
+
 async function dropSchema(): Promise<void> {
   if (getRuntimeDatabaseUrl() !== IN_MEMORY_DATABASE_URL) {
     throw new Error(
@@ -992,10 +999,18 @@ describe("attention-and-explorations migration", () => {
     extra: { state?: string; roundId?: string } = {},
   ): Promise<string> {
     const id = randomUUID();
+    const optional: Record<string, string | undefined> = {
+      round_id: extra.roundId,
+      state: extra.state,
+    };
+    const given = Object.entries(optional).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    );
+    const columns = ["id", "session_id", "decision_id", ...given.map(([name]) => name), "created_at", "updated_at"];
     await getDbExec().execute({
-      sql: `INSERT INTO gr_decision_explorations (id, session_id, decision_id, round_id, state, created_at, updated_at)
-            VALUES (?, ?, ?, ?, COALESCE(?, 'open'), ?, ?)`,
-      args: [id, sessionId, decisionId, extra.roundId ?? null, extra.state ?? null, now, now],
+      sql: `INSERT INTO gr_decision_explorations (${columns.join(", ")})
+            VALUES (${columns.map(() => "?").join(", ")})`,
+      args: [id, sessionId, decisionId, ...given.map(([, value]) => value), now, now],
     });
     return id;
   }
@@ -1211,6 +1226,45 @@ describe("attention-and-explorations migration", () => {
     const otherSession = await insertSession();
     await insertExploration(otherSession, await insertDecision(otherSession));
     expect(await count("gr_decision_explorations")).toBe(4);
+  });
+
+  it("declares in Drizzle exactly the indexes the migration created", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const tables = [schema.decisionExplorations, schema.explorationMessages];
+
+    const declared = tables.flatMap((drizzleTable) => {
+      const symbols = (name: string) => Symbol.for(`drizzle:${name}`);
+      const carrier = drizzleTable as unknown as Record<symbol, unknown>;
+      const builder = carrier[symbols("ExtraConfigBuilder")] as (columns: unknown) => Record<string, { config: DeclaredIndex }>;
+      return Object.values(builder(carrier[symbols("ExtraConfigColumns")])).map(({ config }) => ({
+        name: config.name,
+        table: carrier[symbols("Name")] as string,
+        unique: Boolean(config.unique),
+        columns: config.columns.map((column) => column.name),
+        where: config.where ? config.where.queryChunks.flatMap((chunk) => (chunk as { value?: string[] }).value ?? []).join("") : null,
+      }));
+    });
+
+    const { rows } = await getDbExec().execute(
+      `SELECT indexname, tablename, indexdef FROM pg_indexes WHERE tablename IN ('gr_decision_explorations', 'gr_exploration_messages') AND indexname NOT LIKE '%_pkey' ORDER BY indexname`,
+    );
+    const actual = (rows as { indexname: string; tablename: string; indexdef: string }[]).map((row) => {
+      const definition = /^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING btree \((.*?)\)(?: WHERE \((.*)\))?$/.exec(row.indexdef);
+      return {
+        name: row.indexname,
+        table: row.tablename,
+        unique: definition?.[1] !== undefined,
+        columns: definition?.[2]?.split(", "),
+        where: definition?.[3]?.replaceAll("::text", "") ?? null,
+      };
+    });
+
+    expect(declared).toEqual([
+      { name: "gr_idx_decision_explorations_decision", table: "gr_decision_explorations", unique: false, columns: ["decision_id"], where: null },
+      { name: "gr_idx_decision_explorations_one_open", table: "gr_decision_explorations", unique: true, columns: ["session_id"], where: "state = 'open'" },
+      { name: "gr_idx_exploration_messages_seq", table: "gr_exploration_messages", unique: true, columns: ["exploration_id", "seq"], where: null },
+    ]);
+    expect(actual).toEqual(declared);
   });
 
   it("round-trips the new columns and tables through the Drizzle schema", async () => {
