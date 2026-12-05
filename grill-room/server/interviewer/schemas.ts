@@ -127,6 +127,16 @@ const proposedDecision = z.strictObject({
   adrWorthy: z.boolean().default(false),
   /** One to three sentences: what the decision commits the system to, and what it rules out or makes harder. Null when adrWorthy is false. */
   consequences: z.string().nullable().default(null),
+  /** What the recommended choice gives up against the best alternative, or that it gives up nothing. */
+  giveUp: z.string().nullable().default(null),
+  /** True when a wrong pick would cost the owner money, users or trust, judged apart from `adrWorthy`. */
+  ownerCostly: z.boolean().nullable().default(null),
+  /** True when reasonable people could pick differently among the choices. */
+  closeCall: z.boolean().nullable().default(null),
+  /** True when the question is a matter of preference the interviewer cannot judge: naming, wording, look. */
+  pureTaste: z.boolean().nullable().default(null),
+  /** One line saying whether stakes or closeness drove the level the app derives. */
+  levelReason: z.string().nullable().default(null),
 });
 
 /** One offered choice, as every layer of the app passes it around. */
@@ -163,6 +173,16 @@ export const reviewStaleResultSchema = z.strictObject({
       choices: z.array(offeredChoice),
       recommendedChoice,
       recommendedAnswer: z.string().nullable(),
+      /** What the recommended choice gives up against the best alternative, or that it gives up nothing. */
+      giveUp: z.string().nullable().default(null),
+      /** True when a wrong pick would cost the owner money, users or trust, judged apart from `adrWorthy`. */
+      ownerCostly: z.boolean().nullable().default(null),
+      /** True when reasonable people could pick differently among the choices. */
+      closeCall: z.boolean().nullable().default(null),
+      /** True when the question is a matter of preference the interviewer cannot judge: naming, wording, look. */
+      pureTaste: z.boolean().nullable().default(null),
+      /** One line saying whether stakes or closeness drove the level the app derives. */
+      levelReason: z.string().nullable().default(null),
     }),
   ),
 });

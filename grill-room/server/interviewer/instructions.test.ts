@@ -73,6 +73,13 @@ describe("the interviewer's instructions", () => {
     expect(APP_ADDENDUM).toContain("same weight");
   });
 
+  it("the addendum asks for the give-up line", () => {
+    const flat = (s: string) => s.replace(/\s+/g, " ");
+    const expected =
+      '`giveUp` names what the recommended choice gives up: the cost of picking it over the best alternative. When it is at least as good as every alternative on every count, say so plainly ("Gives up nothing: it beats every alternative on every count") instead of inventing a weakness.';
+    expect(flat(APP_ADDENDUM)).toContain(flat(expected));
+  });
+
   it("says nothing about a docs folder when the session has none", () => {
     expect(interviewerInstructions()).not.toContain(DOCS_FOLDER_ADDENDUM);
     expect(interviewerInstructions({ docsFolder: null })).not.toContain(

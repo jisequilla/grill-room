@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import createSession from "../actions/create-session.js";
 import getCurrentRound from "../actions/get-current-round.js";
+import getTree from "../actions/get-tree.js";
 import reopenDecision from "../actions/reopen-decision.js";
 import saveDraftAnswer from "../actions/save-draft-answer.js";
 import submitRound from "../actions/submit-round.js";
@@ -10,6 +11,7 @@ import { getDb, schema, useTestDatabase } from "../test/db.js";
 import {
   resetInterviewer,
   scriptInterviewer,
+  type ReviewStaleResult,
   type ScriptedTurn,
 } from "./interviewer/index.js";
 import { DEFAULT_TECHNICAL_LEVEL, LOCAL_OWNER_ID } from "../shared/session-constants.js";
@@ -208,8 +210,13 @@ async function aChainWithPendingProposals() {
   return session;
 }
 
+type StorageReview = ReviewStaleResult["reviews"][number];
+
 /** Reopens shape and answers it again, running the stale review that re-asks storage. */
-async function reopenShapeAndReAskStorage(sessionId: string) {
+async function reopenShapeAndReAskStorage(
+  sessionId: string,
+  review: Partial<StorageReview> = {},
+) {
   const interviewer = scriptInterviewer([
     {
       kind: "review-stale",
@@ -224,6 +231,7 @@ async function reopenShapeAndReAskStorage(sessionId: string) {
             choices: [],
             recommendedChoice: null,
             recommendedAnswer: null,
+            ...review,
           },
         ],
       },
@@ -306,6 +314,98 @@ describe("a stale review that re-asks a decision", () => {
 
     const review = interviewer.requests.find((request) => request.kind === "review-stale");
     expect(review!.context.technicalLevel).toBe("technical-not-building");
+  });
+
+  const ROW_1 = {
+    giveUp: "Gives up: one more line per card.",
+    ownerCostly: true,
+    closeCall: false,
+    pureTaste: false,
+    levelReason: "High stakes, clear answer.",
+  };
+
+  /** The chain, with storage carrying row 1's give-up line and judgments. */
+  async function aChainWithJudgedStorage() {
+    const session = await aChainWithPendingProposals();
+    await getDb()
+      .update(schema.decisions)
+      .set(ROW_1)
+      .where(eq(schema.decisions.id, "d-storage"));
+    return session;
+  }
+
+  async function storedJudgments(id: string) {
+    const row = await readDecision(id);
+    return {
+      giveUp: row?.giveUp,
+      ownerCostly: row?.ownerCostly,
+      closeCall: row?.closeCall,
+      pureTaste: row?.pureTaste,
+      levelReason: row?.levelReason,
+    };
+  }
+
+  it("row 11: a re-ask stores the review's judgments, trimmed, a blank reason as null", async () => {
+    const session = await aChainWithJudgedStorage();
+
+    await reopenShapeAndReAskStorage(session.id, {
+      giveUp: " Gives up: nothing new. ",
+      ownerCostly: false,
+      closeCall: false,
+      pureTaste: true,
+      levelReason: "   ",
+    });
+
+    expect(await storedJudgments("d-storage")).toEqual({
+      giveUp: "Gives up: nothing new.",
+      ownerCostly: false,
+      closeCall: false,
+      pureTaste: true,
+      levelReason: null,
+    });
+    const tree = await getTree.run({ sessionId: session.id });
+    const storage = tree.decisions.find((d) => d.key === "storage");
+    expect({
+      attentionLevel: storage?.attentionLevel,
+      levelReason: storage?.levelReason,
+    }).toEqual({ attentionLevel: "your-taste", levelReason: null });
+  });
+
+  it("row 12: a re-ask with no judgments clears the old ones", async () => {
+    const session = await aChainWithJudgedStorage();
+
+    await reopenShapeAndReAskStorage(session.id, {
+      giveUp: null,
+      ownerCostly: null,
+      closeCall: null,
+      pureTaste: null,
+      levelReason: null,
+    });
+
+    expect(await storedJudgments("d-storage")).toEqual({
+      giveUp: null,
+      ownerCostly: null,
+      closeCall: null,
+      pureTaste: null,
+      levelReason: null,
+    });
+  });
+
+  it("row 13: a reconfirm leaves the judgments untouched", async () => {
+    const session = await aChainWithJudgedStorage();
+
+    await reopenShapeAndReAskStorage(session.id, {
+      verdict: "reconfirm",
+      reason: "Still holds.",
+      title: null,
+      giveUp: "Gives up: something else.",
+      ownerCostly: false,
+      closeCall: true,
+      pureTaste: true,
+      levelReason: "Another reason.",
+    });
+
+    expect(await storedJudgments("d-storage")).toEqual(ROW_1);
   });
 });
 

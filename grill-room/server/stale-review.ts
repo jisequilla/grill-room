@@ -30,6 +30,7 @@ import { getTechnicalLevel } from "./owner-profiles.js";
 import {
   deriveTreeStates,
   recommendedChoiceRejection,
+  storedAttentionFields,
   transitiveDependencies,
   treeFacts,
   type TreeDecision,
@@ -345,6 +346,8 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
             recommendedChoice: review.recommendedChoice,
             recommendedAnswer:
               review.recommendedAnswer ?? row.recommendedAnswer,
+            // A re-asked question is judged afresh: nulls replace the old values.
+            ...storedAttentionFields(review),
             updatedAt: now,
           })
           .where(eq(schema.decisions.id, row.id));

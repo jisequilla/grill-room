@@ -132,6 +132,11 @@ function aProposedDecision(
     ask: true,
     adrWorthy: false,
     consequences: null,
+    giveUp: null,
+    ownerCostly: null,
+    closeCall: null,
+    pureTaste: null,
+    levelReason: null,
     ...overrides,
   };
 }
