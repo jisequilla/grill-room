@@ -4271,11 +4271,17 @@ describe("what the adapter sends for exploration", () => {
     const interviewer = createClaudeCliInterviewer({ runCli: runner.runCli });
     const fixture = kind === "explore-decision" ? anExploreDecisionRequest() : anExploreSummaryRequest();
     const context = { ...fixture.context, conversationId: "session-7", ...contextOverrides };
-    const turn =
+    // Settled rather than awaited, so the args are asserted even when the
+    // result is refused.
+    const settled = await (
       kind === "explore-decision"
-        ? await interviewer.exploreDecision(anExploreDecisionRequest({ context }))
-        : await interviewer.summarizeExploration(anExploreSummaryRequest({ context }));
-    return { args: runner.invocations[0]!.args, result, turn };
+        ? interviewer.exploreDecision(anExploreDecisionRequest({ context }))
+        : interviewer.summarizeExploration(anExploreSummaryRequest({ context }))
+    ).then(
+      (turn) => ({ turn, error: null }),
+      (error: unknown) => ({ turn: null, error }),
+    );
+    return { args: runner.invocations[0]!.args, result, ...settled };
   }
 
   it.each([
@@ -4284,13 +4290,14 @@ describe("what the adapter sends for exploration", () => {
   ] as const)(
     "A1: %s is constrained to its own schema, on the session's model, in a conversation of its own",
     async (kind, openingLine) => {
-      const { args, result, turn } = await exploreTurn(kind);
+      const { args, result, turn, error } = await exploreTurn(kind);
 
       expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(jsonSchemaFor(kind));
       expect(valueOf(args, "--model")).toBe("sonnet");
       expect(args).not.toContain("--resume");
       expect((valueOf(args, "-p") as string).startsWith(`${openingLine}\n`)).toBe(true);
-      expect(turn.result).toEqual(result);
+      expect(error).toBeNull();
+      expect(turn?.result).toEqual(result);
     },
   );
 
