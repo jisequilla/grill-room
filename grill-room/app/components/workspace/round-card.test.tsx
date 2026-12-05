@@ -1,10 +1,10 @@
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { RoundCard } from "@/components/workspace/round-card";
 import type { RoundCard as RoundCardData } from "@/lib/decisions";
-import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 
 const { mutate, clicks, variants, classes } = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -364,9 +364,9 @@ describe("the header row keeps what the header held", () => {
     const headerRow = outerMarkup(html, "card-header-row");
     const toggle = headerRow.indexOf("<button");
     expect(toggle).toBeGreaterThan(0);
-    expect(headerRow.slice(toggle, headerRow.indexOf(">", toggle) + 1)).toContain(
-      'aria-expanded="true"',
-    );
+    expect(
+      headerRow.slice(toggle, headerRow.indexOf(">", toggle) + 1),
+    ).toContain('aria-expanded="true"');
   });
 
   it("the folded header's toggle unfolds the card", () => {
@@ -375,7 +375,9 @@ describe("the header row keeps what the header held", () => {
     // Calling RoundCard inside a host render lends it the host's hooks, so
     // the element tree it returns can be searched for the toggle's handler.
     function Host() {
-      tree = (RoundCard as (props: Parameters<typeof RoundCard>[0]) => ReactNode)({
+      tree = (
+        RoundCard as (props: Parameters<typeof RoundCard>[0]) => ReactNode
+      )({
         card: {
           ...BASE,
           ...ROW_1,
@@ -431,9 +433,9 @@ describe("the give-up row and the cost-not-stated marker", () => {
     );
     expect(row).toBeGreaterThan(html.indexOf("Keep it on one page."));
     expect(row).toBeLessThan(html.indexOf('data-testid="steering-move"'));
-    expect(depthInRecommendationBlock(html, "give-up-row")).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(
+      depthInRecommendationBlock(html, "give-up-row"),
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("row 7a: the line is shown as the interviewer wrote it", () => {
@@ -514,14 +516,16 @@ describe("a Your taste card shows its recommendation as a lean", () => {
     const badge = openingIndex(html, "recommended-badge");
     expect(badge).toBeGreaterThan(firstChip);
     expect(badge).toBeLessThan(html.indexOf("</button>", firstChip));
-    expect(openingTag(html, "choice-chip")).toContain('data-recommended="true"');
+    expect(openingTag(html, "choice-chip")).toContain(
+      'data-recommended="true"',
+    );
 
     expect(variants["accept-recommendation"]).toBeDefined();
     expect(variants["accept-recommendation"]).not.toBe("default");
     expect(
-      classes["accept-recommendation"]!
-        .split(/\s+/)
-        .filter((name) => name.includes("primary")),
+      classes["accept-recommendation"]!.split(/\s+/).filter((name) =>
+        name.includes("primary"),
+      ),
     ).toEqual([]);
     expect(classesOf(openingTag(html, "accept-recommendation"))).toEqual(
       expect.arrayContaining(["border", "border-border", "bg-transparent"]),
@@ -639,6 +643,25 @@ describe("a Your taste card shows its recommendation as a lean", () => {
     expect(html).not.toContain('data-testid="accept-recommendation"');
   });
 
+  it("taking the lean instead, once answered, saves an accepted recommendation", () => {
+    render({
+      ...ROW_14,
+      draft: { answerKind: "own-answer", answer: "Hot Seat" },
+    });
+    mutate.mockClear();
+    clicks["accept-recommendation"]!();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith({
+      decisionId: "d-name",
+      answerKind: "accepted-recommendation",
+    });
+  });
+
+  it("an answered card with no recommendation says so on its one line", () => {
+    const html = render({ recommendedAnswer: null, draft: OWN_ANSWER });
+    expect(text(html, "recommendation-block")).toContain("No recommendation");
+  });
+
   it("taking the lean saves an accepted recommendation", () => {
     render(ROW_14);
     mutate.mockClear();
@@ -672,14 +695,15 @@ describe("the level names", () => {
       },
     }));
     try {
-      const { renderToStaticMarkup: freshRender } = await import(
-        "react-dom/server"
-      );
-      const { RoundCard: FreshRoundCard } = await import(
-        "@/components/workspace/round-card"
-      );
+      const { renderToStaticMarkup: freshRender } =
+        await import("react-dom/server");
+      const { RoundCard: FreshRoundCard } =
+        await import("@/components/workspace/round-card");
       const html = render(
-        { attentionLevel: "confirm", levelReason: "High stakes, clear answer." },
+        {
+          attentionLevel: "confirm",
+          levelReason: "High stakes, clear answer.",
+        },
         {},
         FreshRoundCard,
         freshRender,
