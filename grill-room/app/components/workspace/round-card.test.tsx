@@ -1,0 +1,591 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import { RoundCard } from "@/components/workspace/round-card";
+import type { RoundCard as RoundCardData } from "@/lib/decisions";
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
+
+const { mutate, clicks, variants, classes } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  clicks: {} as Record<string, () => void>,
+  variants: {} as Record<string, string | null | undefined>,
+  classes: {} as Record<string, string>,
+}));
+
+vi.mock("@agent-native/core/client/hooks", () => ({
+  useActionMutation: () => ({ mutate, isPending: false }),
+  actionErrorMessage: () => null,
+}));
+
+// Every `section.key` resolves against the app's real English strings, so the
+// markup carries the copy the owner reads.
+vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@agent-native/core/client/i18n")>();
+  const { default: catalog } = await import("@/i18n/en-US");
+  return {
+    ...original,
+    useT: () => {
+      const frameworkT = original.useT();
+      return ((key: string, ...rest: unknown[]) => {
+        const value = key
+          .split(".")
+          .reduce<unknown>(
+            (node, part) =>
+              typeof node === "object" && node !== null
+                ? (node as Record<string, unknown>)[part]
+                : undefined,
+            catalog,
+          );
+        return typeof value === "string"
+          ? value
+          : (frameworkT as (...args: unknown[]) => string)(key, ...rest);
+      }) as typeof frameworkT;
+    },
+  };
+});
+
+// Each Button with a test id records its handler, its variant and the classes
+// the real `buttonVariants` resolves for it, then renders a plain button.
+vi.mock("@/components/ui/button", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/components/ui/button")>();
+  return {
+    ...original,
+    Button: ({
+      onClick,
+      variant,
+      size: _size,
+      className,
+      children,
+      ...rest
+    }: {
+      onClick?: () => void;
+      variant?: string | null;
+      size?: string | null;
+      className?: string;
+      children?: ReactNode;
+      [prop: string]: unknown;
+    }) => {
+      const testId = rest["data-testid"];
+      if (typeof testId === "string") {
+        if (onClick) clicks[testId] = onClick;
+        variants[testId] = variant;
+        classes[testId] = original.buttonVariants({
+          variant: variant as never,
+          className,
+        });
+      }
+      return (
+        <button className={className} {...rest}>
+          {children}
+        </button>
+      );
+    },
+  };
+});
+
+const BASE: RoundCardData = {
+  id: "d-name",
+  key: "name",
+  questionTitle: "What is it called?",
+  questionBody: "The name the owner reads.",
+  choices: [],
+  recommendedChoice: null,
+  recommendedChoiceLabel: null,
+  recommendedAnswer: "Keep it on one page.",
+  dependsOn: [],
+  introducedBy: "interviewer",
+  repo: null,
+  state: "frontier",
+  answer: null,
+  supersession: null,
+  deferralReason: null,
+  restatementText: null,
+  restatementNotes: null,
+  restatementReason: null,
+  replacedBy: null,
+  settledBy: null,
+  adrWorthy: false,
+  consequences: null,
+  giveUp: null,
+  costNotStated: false,
+  attentionLevel: null,
+  levelReason: null,
+  dispositionTarget: null,
+  settledAt: null,
+  reopenedAt: null,
+  withdrawnAt: null,
+  awaitingPlacementSince: null,
+  createdAt: "2026-12-05T00:00:00.000Z",
+  sortOrder: 0,
+  draft: null,
+};
+
+const TWO_CHOICES: RoundCardData["choices"] = [
+  { label: "Grill Room", rationale: "Says what it does." },
+  { label: "Hot Seat", rationale: "Shorter." },
+];
+
+const OWN_ANSWER = {
+  answerKind: "own-answer",
+  answer: "Something else",
+} as RoundCardData["draft"];
+
+const ROW_1 = {
+  attentionLevel: "quick-look",
+  levelReason: "Close, but cheap to change later.",
+} as const;
+const ROW_4 = {
+  attentionLevel: "your-taste",
+  levelReason: "Pure taste, and cheap to change.",
+} as const;
+const ROW_7_GIVE_UP = "Old exports vanish after 30 days.";
+const ROW_14 = {
+  ...ROW_4,
+  choices: TWO_CHOICES,
+  recommendedChoice: 0,
+} as const;
+
+function render(
+  overrides: Partial<RoundCardData> = {},
+  props: { foldable?: boolean; expanded?: boolean } = {},
+  Component: typeof RoundCard = RoundCard,
+  renderMarkup: typeof renderToStaticMarkup = renderToStaticMarkup,
+): string {
+  for (const map of [clicks, variants, classes]) {
+    for (const key of Object.keys(map)) delete map[key];
+  }
+  return renderMarkup(
+    <Component
+      card={{ ...BASE, ...overrides }}
+      index={0}
+      disabled={false}
+      foldable={props.foldable ?? false}
+      expanded={props.expanded ?? true}
+      onExpandedChange={() => {}}
+    />,
+  ).replace(/&#x27;/g, "'");
+}
+
+/** Where the opening tag of the element carrying the test id starts. */
+function openingIndex(markup: string, testId: string): number {
+  const at = markup.indexOf(`data-testid="${testId}"`);
+  if (at < 0) throw new Error(`no element with data-testid="${testId}"`);
+  return markup.lastIndexOf("<", at);
+}
+
+/** The opening tag of the element carrying the test id. */
+function openingTag(markup: string, testId: string): string {
+  const start = openingIndex(markup, testId);
+  return markup.slice(start, markup.indexOf(">", start) + 1);
+}
+
+/** The element's whole markup, its own tag counted to its matching close. */
+function outerMarkup(markup: string, testId: string): string {
+  const start = openingIndex(markup, testId);
+  const tag = /^<(\w+)/.exec(markup.slice(start))![1]!;
+  const tokens = new RegExp(`<${tag}[\\s>]|</${tag}>`, "g");
+  tokens.lastIndex = start;
+  let depth = 0;
+  for (let match = tokens.exec(markup); match; match = tokens.exec(markup)) {
+    depth += match[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return markup.slice(start, match.index + match[0].length);
+  }
+  throw new Error(`unclosed element with data-testid="${testId}"`);
+}
+
+/** The element's text, nested elements included. */
+function text(markup: string, testId: string): string {
+  const outer = outerMarkup(markup, testId);
+  return outer
+    .slice(outer.indexOf(">") + 1)
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&");
+}
+
+function attribute(markup: string, testId: string, name: string): string {
+  const match = new RegExp(`${name}="([^"]*)"`).exec(
+    openingTag(markup, testId),
+  );
+  if (!match) throw new Error(`no ${name} on data-testid="${testId}"`);
+  return match[1]!;
+}
+
+/**
+ * The div depth at `to`, starting at `startDepth` at `from`: one more for each
+ * `<div` opened, one less for each `</div>` closed.
+ */
+function divDepth(
+  markup: string,
+  from: number,
+  to: number,
+  startDepth: number,
+): number {
+  const between = markup.slice(from, to);
+  return (
+    startDepth +
+    (between.match(/<div[\s>]/g) ?? []).length -
+    (between.match(/<\/div>/g) ?? []).length
+  );
+}
+
+/** The depth inside the recommendation block at the element's opening tag. */
+function depthInRecommendationBlock(markup: string, testId: string): number {
+  const blockStart = openingIndex(markup, "recommendation-block");
+  const afterBlockTag = markup.indexOf(">", blockStart) + 1;
+  return divDepth(markup, afterBlockTag, openingIndex(markup, testId), 1);
+}
+
+function classesOf(tag: string): string[] {
+  return (/class="([^"]*)"/.exec(tag)?.[1] ?? "").split(/\s+/);
+}
+
+describe("the attention level in the header", () => {
+  it("row 1: shows the level and its reason inside the header, stamp first", () => {
+    const html = render(ROW_1);
+    expect(text(html, "attention-level")).toBe("Quick look");
+    expect(attribute(html, "attention-level", "data-level")).toBe("quick-look");
+    expect(text(html, "level-reason")).toBe(
+      "Close, but cheap to change later.",
+    );
+    const headerStart = html.indexOf("<header");
+    const headerEnd = html.indexOf("</header>");
+    const stamp = openingIndex(html, "attention-level");
+    const reason = openingIndex(html, "level-reason");
+    expect(stamp).toBeGreaterThan(headerStart);
+    expect(reason).toBeLessThan(headerEnd);
+    expect(stamp).toBeLessThan(reason);
+  });
+
+  it("row 2: looks the name up per level (Confirm)", () => {
+    const html = render({
+      attentionLevel: "confirm",
+      levelReason: "High stakes, clear answer.",
+    });
+    expect(text(html, "attention-level")).toBe("Confirm");
+    expect(attribute(html, "attention-level", "data-level")).toBe("confirm");
+    expect(text(html, "level-reason")).toBe("High stakes, clear answer.");
+  });
+
+  it("row 3: Think it through", () => {
+    const html = render({
+      attentionLevel: "think-it-through",
+      levelReason: "Costly for you if wrong, and a close call.",
+    });
+    expect(text(html, "attention-level")).toBe("Think it through");
+    expect(attribute(html, "attention-level", "data-level")).toBe(
+      "think-it-through",
+    );
+    expect(text(html, "level-reason")).toBe(
+      "Costly for you if wrong, and a close call.",
+    );
+  });
+
+  it("row 4: Your taste", () => {
+    const html = render(ROW_4);
+    expect(text(html, "attention-level")).toBe("Your taste");
+    expect(attribute(html, "attention-level", "data-level")).toBe("your-taste");
+    expect(text(html, "level-reason")).toBe("Pure taste, and cheap to change.");
+  });
+
+  it("row 5: a card with no level shows neither the level nor a reason", () => {
+    const html = render();
+    expect(html).not.toContain('data-testid="attention-level-row');
+    expect(html).not.toContain('data-testid="attention-level"');
+    expect(html).not.toContain('data-testid="level-reason"');
+  });
+
+  it("row 5a: a level without a reason shows the level alone", () => {
+    const html = render({ attentionLevel: "confirm", levelReason: null });
+    expect(text(html, "attention-level")).toBe("Confirm");
+    expect(html).not.toContain('data-testid="level-reason"');
+    expect(html).not.toContain("null");
+  });
+
+  it("row 6: a folded card still shows the level row, outside the fold toggle", () => {
+    const html = render(
+      {
+        ...ROW_1,
+        draft: { answerKind: "accepted-recommendation", answer: null },
+      },
+      { foldable: true, expanded: false },
+    );
+    expect(attribute(html, "round-card", "data-folded")).toBe("true");
+    expect(text(html, "attention-level")).toBe("Quick look");
+    expect(text(html, "level-reason")).toBe(
+      "Close, but cheap to change later.",
+    );
+
+    const row = openingIndex(html, "attention-level-row");
+    const before = html.slice(0, row);
+    const opened = (before.match(/<button[\s>]/g) ?? []).length;
+    const closed = (before.match(/<\/button>/g) ?? []).length;
+    expect(opened).toBe(closed);
+
+    const headerStart = html.indexOf("<header");
+    const afterHeaderTag = html.indexOf(">", headerStart) + 1;
+    expect(divDepth(html, afterHeaderTag, row, 0)).toBe(0);
+    expect(openingIndex(html, "card-header-row")).toBeGreaterThan(headerStart);
+    expect(openingIndex(html, "card-header-row")).toBeLessThan(row);
+    expect(row).toBeLessThan(html.indexOf("</header>"));
+  });
+});
+
+describe("the give-up row and the cost-not-stated marker", () => {
+  it("row 7: the give-up row sits inside the block, under the reasoning", () => {
+    const html = render({
+      attentionLevel: "confirm",
+      levelReason: "High stakes, clear answer.",
+      giveUp: ROW_7_GIVE_UP,
+    });
+    expect(text(html, "give-up-label")).toBe("What it gives up");
+    expect(text(html, "give-up-text")).toBe(ROW_7_GIVE_UP);
+
+    const row = html.indexOf('data-testid="give-up-row"');
+    expect(row).toBeGreaterThan(
+      html.indexOf('data-testid="recommendation-block"'),
+    );
+    expect(row).toBeGreaterThan(html.indexOf("Keep it on one page."));
+    expect(row).toBeLessThan(html.indexOf('data-testid="steering-move"'));
+    expect(depthInRecommendationBlock(html, "give-up-row")).toBeGreaterThanOrEqual(
+      1,
+    );
+  });
+
+  it("row 7a: the line is shown as the interviewer wrote it", () => {
+    const line = "Gives up nothing: it beats every alternative on every count.";
+    const html = render({ giveUp: line });
+    expect(text(html, "give-up-text")).toBe(line);
+  });
+
+  it("row 8: the row does not depend on a level", () => {
+    const html = render({ giveUp: ROW_7_GIVE_UP, attentionLevel: null });
+    expect(html).toContain('data-testid="give-up-row"');
+  });
+
+  it("row 9: no row on a card without a recommendation", () => {
+    const html = render({ giveUp: ROW_7_GIVE_UP, recommendedAnswer: "" });
+    expect(html).not.toContain('data-testid="give-up-row"');
+    expect(html).not.toContain('data-testid="cost-not-stated"');
+    expect(html).toContain("No recommendation");
+  });
+
+  it("row 10: nothing invented for an old card", () => {
+    const html = render();
+    expect(html).not.toContain('data-testid="give-up-row"');
+    expect(html).not.toContain('data-testid="cost-not-stated"');
+  });
+
+  it("row 11: the marker sits inside the block, with both strings", () => {
+    const html = render({ giveUp: null, costNotStated: true });
+    const marker = text(html, "cost-not-stated");
+    expect(marker).toContain("Cost not stated");
+    expect(marker).toContain(
+      "The interviewer did not say what this recommendation gives up.",
+    );
+    expect(html).not.toContain('data-testid="give-up-row"');
+    expect(
+      depthInRecommendationBlock(html, "cost-not-stated"),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("row 12: the marker replaces the row, whatever giveUp holds", () => {
+    const html = render({ giveUp: "Speed.", costNotStated: true });
+    expect(html).toContain('data-testid="cost-not-stated"');
+    expect(html).not.toContain('data-testid="give-up-row"');
+  });
+
+  it("row 13: no marker on a card without a recommendation", () => {
+    const html = render({ costNotStated: true, recommendedAnswer: "" });
+    expect(html).not.toContain('data-testid="cost-not-stated"');
+  });
+
+  it("row 20: the answered block stays one line, with no give-up row", () => {
+    const html = render({ giveUp: ROW_7_GIVE_UP, draft: OWN_ANSWER });
+    expect(html).toContain('data-testid="recommendation-block"');
+    expect(html).not.toContain('data-testid="give-up-row"');
+    expect(html).not.toContain('data-testid="cost-not-stated"');
+  });
+
+  it("row 20a: the marker shows only while unanswered", () => {
+    const html = render({
+      giveUp: null,
+      costNotStated: true,
+      draft: OWN_ANSWER,
+    });
+    expect(html).not.toContain('data-testid="cost-not-stated"');
+  });
+});
+
+describe("a Your taste card shows its recommendation as a lean", () => {
+  it("row 14: lean wording and look, unanswered", () => {
+    const html = render(ROW_14);
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("true");
+    expect(text(html, "recommendation-label")).toBe("The interviewer's lean");
+    expect(text(html, "accept-recommendation")).toBe("Take the lean");
+    expect(text(html, "recommended-badge")).toBe("Lean");
+    expect(attribute(html, "recommended-badge", "data-lean")).toBe("true");
+
+    const firstChip = openingIndex(html, "choice-chip");
+    const badge = openingIndex(html, "recommended-badge");
+    expect(badge).toBeGreaterThan(firstChip);
+    expect(badge).toBeLessThan(html.indexOf("</button>", firstChip));
+    expect(openingTag(html, "choice-chip")).toContain('data-recommended="true"');
+
+    expect(variants["accept-recommendation"]).toBeDefined();
+    expect(variants["accept-recommendation"]).not.toBe("default");
+    expect(
+      classes["accept-recommendation"]!
+        .split(/\s+/)
+        .filter((name) => name.includes("primary")),
+    ).toEqual([]);
+  });
+
+  it("row 14a: the lean does not wear the Ember recommendation look", () => {
+    const html = render(ROW_14);
+    expect(
+      classesOf(openingTag(html, "recommended-badge")).filter((name) =>
+        name.includes("primary"),
+      ),
+    ).toEqual([]);
+    expect(
+      classesOf(openingTag(html, "choice-chip")).filter((name) =>
+        name.includes("primary"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("row 14b: the lean depends on the level and a recommendation, not a marked choice", () => {
+    const html = render({
+      ...ROW_4,
+      choices: [],
+      recommendedChoice: null,
+      recommendedAnswer: "Keep it on one page.",
+    });
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("true");
+    expect(text(html, "recommendation-label")).toBe("The interviewer's lean");
+    expect(text(html, "accept-recommendation")).toBe("Take the lean");
+  });
+
+  it("row 15: lean wording, answered", () => {
+    const html = render({
+      ...ROW_14,
+      draft: { answerKind: "own-answer", answer: "Hot Seat" },
+    });
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("true");
+    expect(text(html, "recommendation-label")).toBe("The interviewer's lean");
+    expect(text(html, "accept-recommendation")).toBe("Take the lean instead");
+    expect(text(html, "recommended-badge")).toBe("Lean");
+    expect(attribute(html, "recommended-badge", "data-lean")).toBe("true");
+  });
+
+  it("row 17: only a Your taste card leans", () => {
+    const html = render({
+      ...ROW_14,
+      attentionLevel: "confirm",
+      levelReason: "High stakes, clear answer.",
+    });
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+    expect(text(html, "recommendation-label")).toBe("Recommended");
+    expect(text(html, "accept-recommendation")).toBe("Accept");
+    expect(variants["accept-recommendation"]).toBeUndefined();
+    expect(text(html, "recommended-badge")).toBe("Recommended");
+    expect(attribute(html, "recommended-badge", "data-lean")).toBe("false");
+  });
+
+  it("row 18: an old card reads as today", () => {
+    const html = render({ choices: TWO_CHOICES, recommendedChoice: 0 });
+    expect(text(html, "recommendation-label")).toBe("Recommended");
+    expect(text(html, "accept-recommendation")).toBe("Accept");
+    expect(text(html, "recommended-badge")).toBe("Recommended");
+    expect(attribute(html, "recommended-badge", "data-lean")).toBe("false");
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+  });
+
+  it("row 18a: an old answered card reads as today", () => {
+    const html = render({ draft: OWN_ANSWER });
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+    expect(text(html, "recommendation-label")).toBe("Recommended");
+    expect(text(html, "accept-recommendation")).toBe("Accept instead");
+  });
+
+  it("row 19: no lean without a recommendation", () => {
+    const html = render({ ...ROW_4, recommendedAnswer: "" });
+    expect(text(html, "recommendation-label")).toBe("Recommended");
+    expect(html).toContain("No recommendation");
+    expect(html).not.toContain('data-testid="accept-recommendation"');
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+  });
+
+  it("row 19b: the badge is a lean only when the card has a recommendation", () => {
+    const html = render({
+      ...ROW_4,
+      recommendedAnswer: "",
+      choices: TWO_CHOICES,
+      recommendedChoice: 0,
+    });
+    expect(text(html, "recommended-badge")).toBe("Recommended");
+    expect(attribute(html, "recommended-badge", "data-lean")).toBe("false");
+  });
+
+  it("row 19a: no lean without a recommendation, answered", () => {
+    const html = render({ ...ROW_4, recommendedAnswer: "", draft: OWN_ANSWER });
+    expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+    expect(text(html, "recommendation-label")).toBe("Recommended");
+    expect(html).not.toContain('data-testid="accept-recommendation"');
+  });
+
+  it("taking the lean saves an accepted recommendation", () => {
+    render(ROW_14);
+    mutate.mockClear();
+    clicks["accept-recommendation"]!();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith({
+      decisionId: "d-name",
+      answerKind: "accepted-recommendation",
+    });
+  });
+});
+
+describe("the level names", () => {
+  it("the tests compare against the shared names", () => {
+    expect(ATTENTION_LEVEL_NAMES).toEqual({
+      "quick-look": "Quick look",
+      confirm: "Confirm",
+      "think-it-through": "Think it through",
+      "your-taste": "Your taste",
+    });
+  });
+
+  it("the level name is read from ATTENTION_LEVEL_NAMES", async () => {
+    vi.resetModules();
+    vi.doMock("@shared/attention-level", () => ({
+      ATTENTION_LEVEL_NAMES: {
+        "quick-look": "Quick look",
+        confirm: "Check it",
+        "think-it-through": "Think it through",
+        "your-taste": "Your taste",
+      },
+    }));
+    try {
+      const { renderToStaticMarkup: freshRender } = await import(
+        "react-dom/server"
+      );
+      const { RoundCard: FreshRoundCard } = await import(
+        "@/components/workspace/round-card"
+      );
+      const html = render(
+        { attentionLevel: "confirm", levelReason: "High stakes, clear answer." },
+        {},
+        FreshRoundCard,
+        freshRender,
+      );
+      expect(text(html, "attention-level")).toBe("Check it");
+    } finally {
+      vi.doUnmock("@shared/attention-level");
+      vi.resetModules();
+    }
+  });
+});

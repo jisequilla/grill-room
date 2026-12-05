@@ -274,6 +274,7 @@ export const fakeScenarios: Record<string, Scenario> = {
   // worktrees' browsers running at once) still catches the running state
   // before it lands, rather than racing the workspace's 500 ms poll.
   "rate-limit-then-retry": { turns: rateLimitThenRetryTurns(), delayMs: 5_000 },
+  "attention-levels": { turns: attentionLevelsTurns() },
   "scout-project": { turns: scoutProjectTurns() },
   "scout-project-readiness": { turns: scoutProjectReadinessTurns() },
   "handoff-scout": { turns: handoffScoutTurns() },
@@ -1640,6 +1641,67 @@ export function rateLimitThenRetryTurns(): ScriptedTurn[] {
         aProposedDecision("shape", {
           title: "What shape should this take?",
           body: "The first thing to settle.",
+        }),
+      ]),
+    },
+  ];
+}
+
+/**
+ * One round of five cards, one per attention level and one with none, in an
+ * order that does not group them by level: Confirm, none, Your taste, Quick
+ * look, Think it through. Every card with a recommendation carries a give-up
+ * line; the unlevelled one has no recommendation. What `attention-levels`
+ * schedules.
+ */
+export function attentionLevelsTurns(): ScriptedTurn[] {
+  return [
+    {
+      kind: "propose-round",
+      result: aRound([
+        aProposedDecision("pricing", {
+          title: "How is it priced?",
+          recommendedAnswer: "Charge per seat.",
+          ownerCostly: true,
+          closeCall: false,
+          pureTaste: false,
+          levelReason: "High stakes, clear answer.",
+          giveUp: "The free tier's reach.",
+        }),
+        aProposedDecision("legacy", {
+          title: "Where does a first draft live?",
+        }),
+        aProposedDecision("name", {
+          title: "What is it called?",
+          choices: [
+            { label: "Grill Room", rationale: "Says what it does." },
+            { label: "Hot Seat", rationale: "Shorter." },
+          ],
+          recommendedChoice: 0,
+          recommendedAnswer: "Grill Room says what it does.",
+          ownerCostly: false,
+          closeCall: false,
+          pureTaste: true,
+          levelReason: "Pure taste, and cheap to change.",
+          giveUp: "Gives up nothing: it beats every alternative on every count.",
+        }),
+        aProposedDecision("retention", {
+          title: "How long are exports kept?",
+          recommendedAnswer: "Keep them for 30 days.",
+          ownerCostly: false,
+          closeCall: true,
+          pureTaste: false,
+          levelReason: "Close, but cheap to change later.",
+          giveUp: "Old exports vanish after 30 days.",
+        }),
+        aProposedDecision("storage", {
+          title: "Where does the data live?",
+          recommendedAnswer: "In Postgres.",
+          ownerCostly: true,
+          closeCall: true,
+          pureTaste: false,
+          levelReason: "Costly for you if wrong, and a close call.",
+          giveUp: "Offline use.",
         }),
       ]),
     },

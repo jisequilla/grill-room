@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { specRefusalReasons } from "../../actions/synthesize-spec.js";
+import { deriveAttentionLevel } from "../../shared/attention-level.js";
 import { validateProposal, type KeyedTreeDecision } from "../tree.js";
 import { InterviewerError } from "./errors.js";
 import {
@@ -836,5 +837,27 @@ describe("scripting proposals that break a tree rule", () => {
       "success",
     ]);
     expect(interviewer.remaining).toBe(0);
+  });
+});
+
+describe("the attention-levels scenario", () => {
+  it("the attention-levels scenario derives one card per level and one with none", () => {
+    const turns = fakeScenarios["attention-levels"]!.turns;
+    expect(turns).toHaveLength(1);
+    const turn = turns[0]!;
+    if (turn.kind !== "propose-round" || !("result" in turn)) {
+      throw new Error("expected one scripted propose-round result");
+    }
+    const levels = (turn.result as ProposeRoundResult).proposedDecisions.map(
+      ({ adrWorthy, ownerCostly, closeCall, pureTaste }) =>
+        deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste }),
+    );
+    expect(levels).toEqual([
+      "confirm",
+      null,
+      "your-taste",
+      "quick-look",
+      "think-it-through",
+    ]);
   });
 });
