@@ -769,6 +769,7 @@ describe("scout-project", () => {
               recommendedAnswer: "Page them",
               dependsOn: ["no-message-broker", "postgres-only"],
               ask: true,
+              giveUp: "Gives up: the other answers.",
             },
           ],
           pushBackResponses: [],

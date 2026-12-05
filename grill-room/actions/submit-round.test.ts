@@ -168,6 +168,7 @@ function proposal(
           decision.recommendedAnswer ?? `The usual answer to ${decision.key}`,
         dependsOn: decision.dependsOn ?? [],
         ask: decision.ask ?? true,
+        giveUp: `Gives up: the other answers to ${decision.key}.`,
       })),
       pushBackResponses: [],
       userDecisionPlacements: [],
@@ -941,6 +942,10 @@ describe("stale review", () => {
           choices: withRationales(verdict.choices ?? []),
           recommendedChoice: verdict.recommendedChoice ?? null,
           recommendedAnswer: verdict.recommendedAnswer ?? null,
+          giveUp:
+            verdict.verdict === "re-ask"
+              ? `Gives up: the other answers to ${verdict.key}.`
+              : null,
         })),
       },
     };
@@ -1251,6 +1256,7 @@ describe("stale review", () => {
               recommendedAnswer: "Not for the first version.",
               dependsOn: [],
               ask: true,
+              giveUp: "Gives up: offline use in the first version.",
             },
           ],
           done: null,

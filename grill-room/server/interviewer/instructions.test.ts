@@ -76,7 +76,7 @@ describe("the interviewer's instructions", () => {
   it("the addendum asks for the give-up line", () => {
     const flat = (s: string) => s.replace(/\s+/g, " ");
     const expected =
-      '`giveUp` names what the recommended choice gives up: the cost of picking it over the best alternative. When it is at least as good as every alternative on every count, say so plainly ("Gives up nothing: it beats every alternative on every count") instead of inventing a weakness.';
+      '`giveUp` names what the recommended choice gives up: the cost of picking it over the best alternative. When it is at least as good as every alternative on every count, say so plainly ("Gives up nothing: it beats every alternative on every count") instead of inventing a weakness. A recommendation without a `giveUp`, whether it is a `recommendedChoice` or `recommendedAnswer` text, is refused and you are asked again.';
     expect(flat(APP_ADDENDUM)).toContain(flat(expected));
   });
 

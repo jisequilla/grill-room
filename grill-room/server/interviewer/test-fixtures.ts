@@ -231,7 +231,7 @@ export function aProposeRoundResult(
         ask: true,
         adrWorthy: false,
         consequences: null,
-        giveUp: null,
+        giveUp: "Gives up: the single page's lower build cost.",
         ownerCostly: null,
         closeCall: null,
         pureTaste: null,

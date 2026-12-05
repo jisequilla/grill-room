@@ -45,6 +45,7 @@ describe("set-session-model", () => {
             recommendedAnswer: "A workspace",
             dependsOn: [],
             ask: true,
+            giveUp: "Gives up: the other answers.",
           },
         ],
         pushBackResponses: [],

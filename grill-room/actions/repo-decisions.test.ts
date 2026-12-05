@@ -139,6 +139,7 @@ function aProposal(
           recommendedAnswer: `The usual answer to ${key}`,
           dependsOn,
           ask,
+          giveUp: "Gives up: the other answers.",
         },
       ],
       pushBackResponses: [],
@@ -565,6 +566,7 @@ describe("project context on every turn", () => {
               recommendedAnswer: "Page them",
               dependsOn: ["no-message-broker"],
               ask: true,
+              giveUp: "Gives up: the other answers.",
             },
             {
               key: "channel",
@@ -575,6 +577,7 @@ describe("project context on every turn", () => {
               recommendedAnswer: "PagerDuty",
               dependsOn: [],
               ask: true,
+              giveUp: "Gives up: the other answers.",
             },
           ],
           pushBackResponses: [],

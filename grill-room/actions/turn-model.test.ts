@@ -52,6 +52,7 @@ describe("turn launch reads the session's current model", () => {
               recommendedAnswer: "A workspace",
               dependsOn: [],
               ask: true,
+              giveUp: "Gives up: the other answers.",
             },
           ],
           pushBackResponses: [],
