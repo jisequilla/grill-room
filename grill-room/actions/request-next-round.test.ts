@@ -1269,6 +1269,10 @@ describe("request-next-round", () => {
         staleDecisionKeys: ["storage"],
       } as unknown as Parameters<typeof buildPrompt>[0];
       expect(flat(buildPrompt(review))).toContain(flat(reAsk));
+
+      const reconfirm =
+        "- `reconfirm` when the old answer still holds. Leave the question fields null, the choices empty, `recommendedChoice` null, and `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason` null; give the reason it still holds.";
+      expect(flat(buildPrompt(review))).toContain(flat(reconfirm));
     });
 
     it("every give-up and judgment shape the round prompt describes is accepted", async () => {
