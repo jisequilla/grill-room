@@ -14,6 +14,9 @@ import type {
   AssessReadinessRequest,
   CheckConsistencyRequest,
   DecisionSnapshot,
+  ExploreDecisionRequest,
+  ExploredDecision,
+  ExploreSummaryRequest,
   FindSupersededRequest,
   HandoffScoutRequest,
   InterviewContext,
@@ -141,6 +144,68 @@ export function aCheckConsistencyRequest(
       kind,
       waitsFor,
     })),
+    rejectionReason: null,
+    previousResult: null,
+    ...overrides,
+  };
+}
+
+/** The decision the fake's `exploration` scenario proposes, as an exploration reads it. */
+export function anExploredDecision(
+  overrides: Partial<ExploredDecision> = {},
+): ExploredDecision {
+  return {
+    key: "storage",
+    title: "Where does the data live?",
+    body: "The app stores one owner's sessions.",
+    choices: [
+      { label: "SQLite file", rationale: "No server to run; one writer at a time." },
+      { label: "Postgres", rationale: "Many writers; a server to run." },
+    ],
+    recommendedChoice: 0,
+    recommendedAnswer: "One owner writes at a time, so a file is enough.",
+    dependsOn: [],
+    state: "frontier",
+    answer: null,
+    previousAnswers: [],
+    introducedBy: "interviewer",
+    repo: null,
+    adrWorthy: false,
+    giveUp: "Gives up: concurrent writers.",
+    ownerCostly: false,
+    closeCall: true,
+    pureTaste: false,
+    levelReason: "Close, but cheap to change later.",
+    previousRecommendation: null,
+    ...overrides,
+  };
+}
+
+export function anExploreDecisionRequest(
+  overrides: Partial<Omit<ExploreDecisionRequest, "kind">> = {},
+): ExploreDecisionRequest {
+  return {
+    kind: "explore-decision",
+    context: aContext({ decisions: [anExploredDecision()] }),
+    decision: anExploredDecision(),
+    messages: [],
+    rejectionReason: null,
+    previousResult: null,
+    ...overrides,
+  };
+}
+
+export function anExploreSummaryRequest(
+  overrides: Partial<Omit<ExploreSummaryRequest, "kind">> = {},
+): ExploreSummaryRequest {
+  return {
+    kind: "explore-summary",
+    context: aContext({ decisions: [anExploredDecision()] }),
+    decision: anExploredDecision(),
+    messages: [
+      { author: "interviewer", text: "SQLite is simpler; Postgres takes many writers." },
+      { author: "owner", text: "Why not Postgres?" },
+    ],
     rejectionReason: null,
     previousResult: null,
     ...overrides,

@@ -53,7 +53,15 @@ import {
   aScoutProjectRequest,
   aScoutProjectResult,
   aSynthesizeSpecRequest,
+  aContext,
+  anExploreDecisionRequest,
+  anExploreSummaryRequest,
 } from "./test-fixtures.js";
+import {
+  explorationReplies,
+  explorationSummary,
+  explorationTurns,
+} from "./fake-exploration.js";
 
 afterEach(() => {
   resetInterviewer();
@@ -836,5 +844,83 @@ describe("scripting proposals that break a tree rule", () => {
       "success",
     ]);
     expect(interviewer.remaining).toBe(0);
+  });
+});
+
+describe("the fake's exploration turns", () => {
+  it("serves scripted exploration turns", async () => {
+    const scripted = explorationTurns().slice(1);
+    const interviewer = createFakeInterviewer(scripted);
+
+    const results: unknown[] = [];
+    for (let reply = 0; reply < 8; reply += 1) {
+      results.push((await interviewer.exploreDecision(anExploreDecisionRequest())).result);
+    }
+    results.push((await interviewer.summarizeExploration(anExploreSummaryRequest())).result);
+
+    expect(results).toEqual(scripted.map((turn) => (turn as { result: unknown }).result));
+    expect(interviewer.requests.map((request) => request.kind)).toEqual([
+      ...Array<string>(8).fill("explore-decision"),
+      "explore-summary",
+    ]);
+  });
+
+  it("the exploration scenario scripts its turns in order", () => {
+    const turns = fakeScenarios.exploration!.turns;
+
+    expect(turns.map((turn) => turn.kind)).toEqual([
+      "propose-round",
+      ...Array<string>(8).fill("explore-decision"),
+      "explore-summary",
+    ]);
+    expect((turns[0] as { result: ProposeRoundResult }).result.proposedDecisions).toEqual([
+      {
+        key: "storage",
+        title: "Where does the data live?",
+        body: "The app stores one owner's sessions.",
+        choices: [
+          { label: "SQLite file", rationale: "No server to run; one writer at a time." },
+          { label: "Postgres", rationale: "Many writers; a server to run." },
+        ],
+        recommendedChoice: 0,
+        recommendedAnswer: "One owner writes at a time, so a file is enough.",
+        dependsOn: [],
+        ask: true,
+        adrWorthy: false,
+        consequences: null,
+        giveUp: "Gives up: concurrent writers.",
+        ownerCostly: false,
+        closeCall: true,
+        pureTaste: false,
+        levelReason: "Close, but cheap to change later.",
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "explore-decision",
+      () =>
+        createFakeInterviewer([
+          withResumeFallback({ kind: "explore-decision", result: explorationReplies.opening() }),
+        ]).exploreDecision(
+          anExploreDecisionRequest({ context: { ...aContext(), conversationId: "session-7" } }),
+        ),
+    ],
+    [
+      "explore-summary",
+      () =>
+        createFakeInterviewer([
+          withResumeFallback({ kind: "explore-summary", result: explorationSummary() }),
+        ]).summarizeExploration(
+          anExploreSummaryRequest({ context: { ...aContext(), conversationId: "session-7" } }),
+        ),
+    ],
+  ] as const)("never resumes a conversation for an exploration (%s)", async (_kind, run) => {
+    const error = await run().catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(InterviewerError);
+    expect((error as Error).message).toContain("no conversation to resume");
   });
 });
