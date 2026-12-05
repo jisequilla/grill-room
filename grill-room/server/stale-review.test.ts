@@ -518,6 +518,20 @@ describe("a stale re-ask without a give-up line", () => {
     });
   });
 
+  it("row 15, the attempt log: a corrected give-up line leaves no note", async () => {
+    const session = await aChainWithPendingProposals();
+
+    await reopenShapeAndReAskStorage(session.id, [
+      [onDisk(null)],
+      [onDisk("Gives up: sync across machines.")],
+    ]);
+
+    const attempts = await reviewAttempts(session.id);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual(["tree-rule-refusal", "success"]);
+    expect(attempts[0]!.reason).toBe(R("storage"));
+    expect(attempts[1]!.reason).toBeNull();
+  });
+
   it("row 15b: a recommended choice with blank text still needs the line", async () => {
     const session = await aChainWithPendingProposals();
     const choiceOnly = (giveUp: string | null) => ({ ...onDisk(giveUp), recommendedAnswer: "" });
