@@ -26,6 +26,11 @@ export type {
 } from "./claude-cli.js";
 export { loadRecording, registerRecording } from "./recording.js";
 export {
+  explorationReplies,
+  explorationSummary,
+  explorationTurns,
+} from "./fake-exploration.js";
+export {
   cannedInterviewTurns,
   createFakeInterviewer,
   createScenarioInterviewer,

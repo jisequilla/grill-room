@@ -29,6 +29,10 @@ import type {
   CheckConsistencyRequest,
   ConsistencyTicket,
   DecisionSnapshot,
+  ExplorationMessage,
+  ExploreDecisionRequest,
+  ExploredDecision,
+  ExploreSummaryRequest,
   HandoffScoutRequest,
   HandoffScoutTicket,
   InterviewContext,
@@ -254,7 +258,15 @@ function renderProjectContext(context: InterviewContext): string[] {
   ];
 }
 
-function renderContext(context: InterviewContext): string {
+/**
+ * The session and its tree. `answeringMode: false` leaves out the answering
+ * mode line, which describes how a round is proposed and means nothing to a
+ * request that proposes none.
+ */
+function renderContext(
+  context: InterviewContext,
+  { answeringMode = true }: { answeringMode?: boolean } = {},
+): string {
   const decisions =
     context.decisions.length > 0
       ? context.decisions.map(renderDecision).join("\n")
@@ -267,11 +279,15 @@ function renderContext(context: InterviewContext): string {
     "## The session",
     "",
     `Title: ${context.title ?? "(untitled)"}`,
-    `Answering mode: ${
-      context.answeringMode === "one-at-a-time"
-        ? "one question at a time — propose at most one decision with `ask` true"
-        : "whole round — ask the entire frontier at once"
-    }`,
+    ...(answeringMode
+      ? [
+          `Answering mode: ${
+            context.answeringMode === "one-at-a-time"
+              ? "one question at a time — propose at most one decision with `ask` true"
+              : "whole round — ask the entire frontier at once"
+          }`,
+        ]
+      : []),
     ...(context.docsFolder
       ? [`Docs folder (your working directory, read only): ${context.docsFolder}`]
       : []),
@@ -368,6 +384,8 @@ function renderTask(
     | CheckConsistencyRequest
     | SharpenCardsRequest
     | SharpenRewriteRequest
+    | ExploreDecisionRequest
+    | ExploreSummaryRequest
   >,
 ): string {
   switch (request.kind) {
@@ -1823,6 +1841,147 @@ function buildConsistencyPrompt(request: CheckConsistencyRequest): string {
     .trimEnd();
 }
 
+/** Opens every `explore-decision` prompt. */
+export const EXPLORE_DECISION_OPENING_LINE =
+  "You are exploring one decision of a grilling interview with its owner inside the Grill Room app, before they answer it. The design tree comes first, then the decision being explored, then the conversation so far, then your task.";
+
+/** Opens every `explore-summary` prompt. */
+export const EXPLORE_SUMMARY_OPENING_LINE =
+  "You are summarising, inside the Grill Room app, an exploration of one decision of a grilling interview. The design tree comes first, then the decision, then the whole conversation, then your task.";
+
+function renderJudgment(value: boolean | null): string {
+  if (value === null) return "not judged";
+  return value ? "yes" : "no";
+}
+
+/** The explored decision as the tree shows it, plus the give-up line, the judgments and the earlier recommendation. */
+function renderExploredDecision(decision: ExploredDecision): string[] {
+  const lines = [
+    renderDecision(decision),
+    `  gives up: ${decision.giveUp || "(not stated)"}`,
+    `  judgments: costly to reverse ${decision.adrWorthy ? "yes" : "no"}; costly for the owner ${renderJudgment(decision.ownerCostly)}; close call ${renderJudgment(decision.closeCall)}; pure taste ${renderJudgment(decision.pureTaste)}`,
+    `  level reason: ${decision.levelReason || "(none)"}`,
+  ];
+  const before = decision.previousRecommendation;
+  if (before) {
+    const index = before.recommendedChoice;
+    const choice = index === null ? undefined : decision.choices[index];
+    lines.push(
+      `  recommendation before this exploration: ${choice ? `${choice.label} — ` : ""}${before.recommendedAnswer} (gave up: ${before.giveUp || "(not stated)"})`,
+    );
+  }
+  return ["## The decision being explored", "", ...lines, ""];
+}
+
+/** The conversation, one heading per message, each followed by one blank line. */
+function renderExplorationMessages(messages: ExplorationMessage[]): string[] {
+  const body =
+    messages.length > 0
+      ? messages.flatMap((message) => [
+          message.author === "owner" ? "### The owner" : "### You",
+          "",
+          message.text.trimEnd(),
+          "",
+        ])
+      : ["(no messages)", ""];
+  return ["## The conversation so far", "", ...body];
+}
+
+function exploreDecisionTask(request: ExploreDecisionRequest): string[] {
+  const { decision } = request;
+  const opening = request.messages.length === 0;
+  const unjudged =
+    decision.ownerCostly === null ||
+    decision.closeCall === null ||
+    decision.pureTaste === null;
+  const variant = opening
+    ? [
+        decision.choices.length > 0
+          ? "Open with a comparison: give the pros and cons of every choice, the recommended one included."
+          : "This decision has no choices: name two or three realistic answers, your recommendation among them, and give the pros and cons of each.",
+        "Be as honest about the weaknesses of the recommended answer as about those of the others.",
+      ]
+    : ["Reply to the owner's last message."];
+  const rules = [
+    ...variant,
+    "Stay on this decision's question.",
+    "Anything about another decision, a settled decision or ground the tree does not cover yet goes in `offeredDecision`, as a decision the owner can add to the tree; do not resolve it here.",
+    "Never treat anything said in this conversation as the owner's answer: only the owner's answer on the card settles the decision.",
+    "When the conversation reaches a conclusion the owner could answer with, offer it in `preparedAnswer` for the owner to confirm on the card: `choice` indexes the choices as they stand after `addedChoice` is appended, or is null for an answer in the owner's own words, and `text` is the answer as it would be recorded.",
+    "When the conversation shows that the question itself is wrong, say so and set `pushBackSuggestion` with the reason; the owner pushes back on the card.",
+    "`addedChoice` is one new option with its own `rationale`, appended after the existing choices. You cannot remove, reword or reorder an existing choice.",
+    "Set `revisedRecommendation` only when the conversation changed your recommendation. Its `recommendedChoice` indexes the choices as they stand after `addedChoice` is appended, or is null when the recommendation is none of them; `recommendedAnswer` is the new reasoning, and `changeReason` says why it changed.",
+    "A revised recommendation names in `giveUp` what it gives up against the best alternative, or, when it beats every alternative on every count, says plainly that it gives up nothing; `giveUp` is null only when you can state neither.",
+    "Set `revisedJudgments` only when the conversation showed that the stakes, the closeness or the taste differ from the judgments above. It carries all three: `ownerCostly` is true when a wrong pick would cost the owner money, users or trust; `closeCall` is true when reasonable people could pick differently among the choices; `pureTaste` is true when the question is a matter of preference you cannot judge: naming, wording, look. Its `levelReason` is one new line saying whether stakes or closeness drove the level. Do not report a level; the app derives it.",
+    ...(unjudged
+      ? [
+          "This decision has not been judged yet: set `revisedJudgments` as soon as the conversation gives you grounds to judge it.",
+        ]
+      : []),
+    "`text` is always your message to the owner; every other part you do not use is null.",
+  ];
+  return [
+    opening ? "## Your task: open the exploration" : "## Your task: reply to the owner",
+    "",
+    ...rules.map((rule) => `- ${rule}`),
+  ];
+}
+
+function exploreSummaryTask(request: ExploreSummaryRequest): string[] {
+  const { decision } = request;
+  const rules = [
+    "Summarise the whole conversation for the decision's card and the final record. Report only what the conversation established.",
+    decision.choices.length > 0
+      ? "`choices` has one entry per choice, in the card's order, with its `label` exactly as the card shows it, its `pros` and its `cons`; when a choice has no real con, say so rather than leaving it empty."
+      : "This decision has no choices: `choices` has one entry for each of the two or three answers the conversation weighed, your recommendation among them, each with its `pros` and its `cons`.",
+    decision.previousRecommendation
+      ? "The recommendation changed during this exploration: `recommendationChange` says why, in one or two sentences."
+      : "The recommendation did not change: `recommendationChange` is null.",
+  ];
+  return [
+    "## Your task: summarise the exploration",
+    "",
+    ...rules.map((rule) => `- ${rule}`),
+  ];
+}
+
+/**
+ * An exploration reads the tree, the one decision and the conversation; it
+ * carries none of the grilling method and never proposes a round.
+ */
+function buildExploreDecisionPrompt(request: ExploreDecisionRequest): string {
+  return [
+    EXPLORE_DECISION_OPENING_LINE,
+    "",
+    renderContext(request.context, { answeringMode: false }),
+    "",
+    ...renderExploredDecision(request.decision),
+    ...(request.messages.length > 0
+      ? renderExplorationMessages(request.messages)
+      : []),
+    ...exploreDecisionTask(request),
+    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+  ]
+    .join("\n")
+    .trimEnd();
+}
+
+/** The summary of an exploration, from the whole conversation. */
+function buildExploreSummaryPrompt(request: ExploreSummaryRequest): string {
+  return [
+    EXPLORE_SUMMARY_OPENING_LINE,
+    "",
+    renderContext(request.context, { answeringMode: false }),
+    "",
+    ...renderExploredDecision(request.decision),
+    ...renderExplorationMessages(request.messages),
+    ...exploreSummaryTask(request),
+    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+  ]
+    .join("\n")
+    .trimEnd();
+}
+
 /**
  * Builds the prompt for one turn.
  *
@@ -1839,6 +1998,8 @@ export function buildPrompt(
   if (request.kind === "scout-project") return buildScoutPrompt(request);
   if (request.kind === "handoff-scout") return buildHandoffScoutPrompt(request);
   if (request.kind === "check-consistency") return buildConsistencyPrompt(request);
+  if (request.kind === "explore-decision") return buildExploreDecisionPrompt(request);
+  if (request.kind === "explore-summary") return buildExploreSummaryPrompt(request);
 
   const preamble = primed
     ? [

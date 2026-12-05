@@ -1,5 +1,6 @@
 import { DEMO_SCENARIO, loadDemoScenario } from "./demo-scenario.js";
 import { InterviewerError } from "./errors.js";
+import { explorationTurns } from "./fake-exploration.js";
 import { observeCall, schemaIssuesReason, type CallResult } from "./observe.js";
 import { READINESS_OVERRIDE_SENTENCE } from "./prompt.js";
 import { resultSchemas } from "./schemas.js";
@@ -9,6 +10,8 @@ import type {
   BreakIntoTicketsRequest,
   CheckConsistencyRequest,
   CliMetrics,
+  ExploreDecisionRequest,
+  ExploreSummaryRequest,
   FindSupersededRequest,
   HandoffScoutRequest,
   Interviewer,
@@ -22,7 +25,7 @@ import type {
   SharpenRewriteRequest,
   SynthesizeSpecRequest,
 } from "./types.js";
-import { isProjectScoutRequest } from "./types.js";
+import { isExploreRequest, isProjectScoutRequest } from "./types.js";
 
 /** The conversation id the fake hands back when the session has none yet. */
 export const FAKE_CONVERSATION_ID = "fake-conversation";
@@ -225,9 +228,11 @@ function isError(turn: ScriptedTurn): turn is ScriptedError {
   return "error" in turn;
 }
 
-/** The conversation a request resumes. A scout never resumes one, as with the real adapter. */
+/** The conversation a request resumes. A scout or an exploration never resumes one, as with the real adapter. */
 function conversationOf(request: InterviewerRequest): string | null {
-  return isProjectScoutRequest(request) ? null : request.context.conversationId;
+  return isProjectScoutRequest(request) || isExploreRequest(request)
+    ? null
+    : request.context.conversationId;
 }
 
 /**
@@ -284,6 +289,7 @@ export const fakeScenarios: Record<string, Scenario> = {
   "unproduced-inputs": { turns: unproducedInputsTurns() },
   "consistency-findings": { turns: consistencyFindingsTurns() },
   "consistency-check-rate-limited": { turns: consistencyCheckRateLimitedTurns() },
+  exploration: { turns: explorationTurns() },
   ...(demoScenario ? { [DEMO_SCENARIO]: demoScenario } : {}),
 };
 
@@ -642,6 +648,20 @@ function createScriptedInterviewer(
     ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"sharpen-rewrite">>
+      >,
+    exploreDecision: (
+      request: ExploreDecisionRequest,
+      observer?: ModelCallObserver,
+    ) =>
+      turn(request, observer) as Promise<
+        InterviewerTurn<ResultFor<"explore-decision">>
+      >,
+    summarizeExploration: (
+      request: ExploreSummaryRequest,
+      observer?: ModelCallObserver,
+    ) =>
+      turn(request, observer) as Promise<
+        InterviewerTurn<ResultFor<"explore-summary">>
       >,
   };
 }

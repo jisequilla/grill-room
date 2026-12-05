@@ -17,6 +17,8 @@ import type {
   BreakIntoTicketsRequest,
   CheckConsistencyRequest,
   CliMetrics,
+  ExploreDecisionRequest,
+  ExploreSummaryRequest,
   FindSupersededRequest,
   HandoffScoutRequest,
   Interviewer,
@@ -32,7 +34,7 @@ import type {
   SharpenRewriteRequest,
   SynthesizeSpecRequest,
 } from "./types.js";
-import { isProjectScoutRequest, SCOUT_MODEL } from "./types.js";
+import { isExploreRequest, isProjectScoutRequest, SCOUT_MODEL } from "./types.js";
 
 /** The command line invocation, as the runner receives it. */
 export interface CliInvocation {
@@ -237,9 +239,11 @@ function readableFolder(request: InterviewerRequest): string | null {
     : request.context.docsFolder;
 }
 
-/** The conversation a request resumes. A scout never resumes one. */
+/** The conversation a request resumes. A scout or an exploration never resumes one. */
 function conversationToResume(request: InterviewerRequest): string | null {
-  return isProjectScoutRequest(request) ? null : request.context.conversationId;
+  return isProjectScoutRequest(request) || isExploreRequest(request)
+    ? null
+    : request.context.conversationId;
 }
 
 export function buildCliArgs(
@@ -657,6 +661,20 @@ export function createClaudeCliInterviewer(
     ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"sharpen-rewrite">>
+      >,
+    exploreDecision: (
+      request: ExploreDecisionRequest,
+      observer?: ModelCallObserver,
+    ) =>
+      turn(request, observer) as Promise<
+        InterviewerTurn<ResultFor<"explore-decision">>
+      >,
+    summarizeExploration: (
+      request: ExploreSummaryRequest,
+      observer?: ModelCallObserver,
+    ) =>
+      turn(request, observer) as Promise<
+        InterviewerTurn<ResultFor<"explore-summary">>
       >,
   };
 }

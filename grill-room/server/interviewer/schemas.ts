@@ -782,6 +782,62 @@ export const checkConsistencyResultSchema = z.strictObject({
     .max(MAX_CONSISTENCY_FINDINGS),
 });
 
+/** A recommendation an exploration revised. */
+const revisedRecommendation = z.strictObject({
+  /** Index into the choices as they stand after this reply's `addedChoice` is appended, or null when the recommendation is none of them. */
+  recommendedChoice,
+  /** The new reasoning. */
+  recommendedAnswer: z.string().min(1),
+  /** What the new recommendation gives up against the best alternative, or that it gives up nothing; null when the interviewer states neither. */
+  giveUp: z.string().nullable(),
+  /** Why the recommendation changed. */
+  changeReason: z.string().min(1),
+});
+
+/** The three judgments and the line behind the level, restated together. */
+const revisedJudgments = z.strictObject({
+  ownerCostly: z.boolean(),
+  closeCall: z.boolean(),
+  pureTaste: z.boolean(),
+  levelReason: z.string().min(1),
+});
+
+/**
+ * One interviewer message of an exploration, and what it offers to change.
+ * No part removes, rewords or reorders a choice. Whether an index is in range
+ * needs the decision's choices, so the server checks it, not this schema.
+ */
+export const exploreDecisionResultSchema = z.strictObject({
+  /** The interviewer's message to the owner. */
+  text: z.string().min(1),
+  addedChoice: offeredChoice.nullable(),
+  revisedRecommendation: revisedRecommendation.nullable(),
+  revisedJudgments: revisedJudgments.nullable(),
+  /** `choice` indexes the choices as they stand after this reply's `addedChoice` is appended, or is null for an answer in the owner's own words. */
+  preparedAnswer: z
+    .strictObject({ choice: recommendedChoice, text: z.string().min(1) })
+    .nullable(),
+  pushBackSuggestion: z.strictObject({ reason: z.string().min(1) }).nullable(),
+  offeredDecision: z
+    .strictObject({ title: z.string().min(1), body: z.string() })
+    .nullable(),
+});
+
+/** What an exploration established, for the decision's card and the final record. */
+export const exploreSummaryResultSchema = z.strictObject({
+  choices: z
+    .array(
+      z.strictObject({
+        label: z.string().min(1),
+        pros: z.string().min(1),
+        cons: z.string().min(1),
+      }),
+    )
+    .min(1),
+  /** Why the recommendation changed during the exploration; null when it did not. */
+  recommendationChange: z.string().min(1).nullable(),
+});
+
 export const resultSchemas = {
   "propose-round": proposeRoundResultSchema,
   "review-stale": reviewStaleResultSchema,
@@ -794,6 +850,8 @@ export const resultSchemas = {
   "check-consistency": checkConsistencyResultSchema,
   "sharpen-cards": sharpenCardsResultSchema,
   "sharpen-rewrite": sharpenRewriteResultSchema,
+  "explore-decision": exploreDecisionResultSchema,
+  "explore-summary": exploreSummaryResultSchema,
 } as const;
 
 export type RequestKind = keyof typeof resultSchemas;
@@ -818,6 +876,8 @@ export type HandoffScoutResult = ResultFor<"handoff-scout">;
 export type CheckConsistencyResult = ResultFor<"check-consistency">;
 export type SharpenCardsResult = ResultFor<"sharpen-cards">;
 export type SharpenRewriteResult = ResultFor<"sharpen-rewrite">;
+export type ExploreDecisionResult = ResultFor<"explore-decision">;
+export type ExploreSummaryResult = ResultFor<"explore-summary">;
 export type ConsistencyFinding = CheckConsistencyResult["findings"][number];
 export type ConsistencyPlace = ConsistencyFinding["at"];
 
