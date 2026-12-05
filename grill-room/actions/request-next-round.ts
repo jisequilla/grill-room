@@ -31,6 +31,8 @@ import {
 } from "../server/supersession.js";
 import {
   deferredFrontierIds,
+  giveUpGapNote,
+  giveUpRejection,
   neverAnsweredFrontierIds,
   storedAttentionFields,
   toTreeDecision,
@@ -367,10 +369,13 @@ export default defineAction({
       const technicalLevel =
         (await getTechnicalLevel(session!.ownerId)) ?? DEFAULT_TECHNICAL_LEVEL;
 
-      return askUntilAccepted<ProposeRoundResult>({
+      let attemptsAsked = 0;
+
+      const accepted = await askUntilAccepted<ProposeRoundResult>({
         conversationId: session!.conversationId,
         recorder,
         ask: async ({ conversationId, rejectionReason, observer }) => {
+          attemptsAsked += 1;
           const current = await loadDecisions();
           against = current.map(toKeyedTreeDecision);
           return interviewer.proposeRound(
@@ -396,18 +401,28 @@ export default defineAction({
             observer,
           );
         },
-        reasonsToRefuse: (result) =>
-          validateProposal(against, result.proposedDecisions, {
+        // On the last attempt, a recommendation with no give-up line no
+        // longer refuses the round: it is accepted and the gap noted below.
+        // Every other reason still refuses it.
+        reasonsToRefuse: (result) => {
+          const reasons = validateProposal(against, result.proposedDecisions, {
             pushBackResponses: result.pushBackResponses,
             userDecisionPlacements: result.userDecisionPlacements,
             done: result.done != null,
-          }).reasons,
+          }).reasons;
+          if (attemptsAsked > MAX_TURN_RETRIES) return reasons;
+          return [...reasons, ...giveUpReasons(result)];
+        },
         exhausted: (lastReason) =>
           new TurnRejected(
             "invalid-proposal",
             `The interviewer proposed a round that does not fit the design tree ${MAX_TURN_RETRIES + 1} times. Last reason: ${lastReason}`,
           ),
       });
+
+      const gaps = giveUpGapKeys(accepted.result);
+      if (gaps.length > 0) await recorder?.noted(giveUpGapNote(gaps));
+      return accepted;
     }
 
     async function answersOfLastSubmittedRound(): Promise<SubmittedAnswer[]> {
@@ -623,6 +638,27 @@ export default defineAction({
     }
   },
 });
+
+/** Every proposed decision, then every placement, in the order the interviewer gave them. */
+function proposedAndPlaced(result: ProposeRoundResult) {
+  return [...result.proposedDecisions, ...result.userDecisionPlacements];
+}
+
+/** One reason per proposed or placed recommendation that has no give-up line. */
+function giveUpReasons(result: ProposeRoundResult): string[] {
+  return proposedAndPlaced(result).flatMap((decision) => {
+    const rejection = giveUpRejection(decision);
+    return rejection ? [rejection] : [];
+  });
+}
+
+/** The keys of the recommendations stored without a give-up line, each once. */
+function giveUpGapKeys(result: ProposeRoundResult): string[] {
+  const keys = proposedAndPlaced(result)
+    .filter((decision) => giveUpRejection(decision) !== null)
+    .map((decision) => decision.key);
+  return [...new Set(keys)];
+}
 
 /** Consequences are kept only for a flagged decision, trimmed. */
 function storedConsequences(decision: {

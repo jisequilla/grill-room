@@ -214,6 +214,7 @@ function proposed(
     recommendedAnswer: "A workspace",
     dependsOn: [],
     ask: true,
+    giveUp: "Gives up: a second screen to build.",
     ...rest,
   };
 }
@@ -397,6 +398,7 @@ describe("request-next-round", () => {
                   "The workspace, because the tree beside the question is the point.",
                 dependsOn: [],
                 ask: true,
+                giveUp: "Gives up: the page's single scroll.",
               },
             ],
             pushBackResponses: [],
@@ -1175,6 +1177,7 @@ describe("request-next-round", () => {
       expect(
         await storedAfterProposal(
           proposed({
+            recommendedAnswer: "",
             giveUp: "   ",
             ownerCostly: false,
             closeCall: false,
@@ -1192,7 +1195,9 @@ describe("request-next-round", () => {
     });
 
     it("row 9: stores a proposal without the five fields as all null", async () => {
-      expect(await storedAfterProposal(proposed())).toEqual({
+      expect(
+        await storedAfterProposal(proposed({ recommendedAnswer: "", giveUp: undefined })),
+      ).toEqual({
         giveUp: null,
         ownerCostly: null,
         closeCall: null,
@@ -1245,6 +1250,428 @@ describe("request-next-round", () => {
     });
   });
 
+  describe("the give-up line is required", () => {
+    const R = (key: string) =>
+      `Decision "${key}" has a recommendation but no \`giveUp\`. Say what the recommended choice gives up against the best alternative, or say plainly that it gives up nothing because it beats every alternative on every count.`;
+
+    /** A decision with its own title, a recommendation and a give-up line unless overridden. */
+    function card(key: string, overrides: Parameters<typeof proposed>[0] = {}) {
+      return proposed({
+        key,
+        title: `What about ${key}?`,
+        giveUp: `Gives up: the other ${key}.`,
+        ...overrides,
+      });
+    }
+
+    /** A round that places user-added decisions, after any proposed ones. */
+    function placing(
+      placements: ReturnType<typeof proposed>[],
+      proposals: ReturnType<typeof proposed>[] = [],
+    ) {
+      return {
+        kind: "propose-round" as const,
+        result: {
+          proposedDecisions: proposals,
+          pushBackResponses: [],
+          userDecisionPlacements: placements,
+          done: null,
+        },
+      };
+    }
+
+    function proposeRequests(interviewer: ReturnType<typeof scriptInterviewer>) {
+      return interviewer.requests.filter((request) => request.kind === "propose-round");
+    }
+
+    function reasonOf(request: unknown) {
+      return (request as { rejectionReason: string | null }).rejectionReason;
+    }
+
+    async function storedGiveUp(sessionId: string, key: string) {
+      const rows = await getDb()
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.sessionId, sessionId));
+      const stored = rows.find((candidate) => candidate.key === key);
+      return { giveUp: stored?.giveUp, costNotStated: stored?.costNotStated };
+    }
+
+    async function proposalAttempts(sessionId: string) {
+      const latest = await findLatestTurn({ sessionId, turnKind: "propose-round" });
+      const turn = await getTurn.run({ turnId: latest!.id });
+      return turn.runs[0]!.attempts;
+    }
+
+    async function anAddedDecision(sessionId: string) {
+      const added = await addDecision.run({
+        sessionId,
+        title: "Should we support offline mode?",
+        body: "",
+      });
+      return added.key as string;
+    }
+
+    it("row 1: a round where every recommendation carries its line is accepted at once", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(
+          card("storage", { giveUp: "Gives up: speed." }),
+          card("budget", { giveUp: "Gives up: a monthly fee." }),
+          card("naming", { giveUp: "Gives up: the shorter name." }),
+        ),
+        round(card("fallback")),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(proposeRequests(interviewer)).toHaveLength(1);
+      expect([
+        await storedGiveUp(session.id, "storage"),
+        await storedGiveUp(session.id, "budget"),
+        await storedGiveUp(session.id, "naming"),
+      ]).toEqual([
+        { giveUp: "Gives up: speed.", costNotStated: false },
+        { giveUp: "Gives up: a monthly fee.", costNotStated: false },
+        { giveUp: "Gives up: the shorter name.", costNotStated: false },
+      ]);
+      const opened = await getCurrentRound.run({ sessionId: session.id });
+      expect(opened.round?.decisions.map((d) => d.key)).toEqual(["storage", "budget", "naming"]);
+    });
+
+    it("row 2: a missing line is sent back, and the corrected one is stored", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
+        round(card("storage"), card("budget", { giveUp: "Gives up: a monthly fee." }), card("naming")),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: a monthly fee.",
+        costNotStated: false,
+      });
+    });
+
+    it("row 3: the last attempt is accepted, marking only the card with no line", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
+        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
+        round(
+          card("storage", { giveUp: "Gives up: speed, third try." }),
+          card("budget", { giveUp: null }),
+          card("naming", { giveUp: "Gives up: the shorter name." }),
+        ),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(3);
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([R("budget"), R("budget")]);
+      const opened = await getCurrentRound.run({ sessionId: session.id });
+      expect(opened.round?.decisions.map((d) => d.key)).toEqual(["storage", "budget", "naming"]);
+      expect([
+        await storedGiveUp(session.id, "storage"),
+        await storedGiveUp(session.id, "budget"),
+        await storedGiveUp(session.id, "naming"),
+      ]).toEqual([
+        { giveUp: "Gives up: speed, third try.", costNotStated: false },
+        { giveUp: null, costNotStated: true },
+        { giveUp: "Gives up: the shorter name.", costNotStated: false },
+      ]);
+      expect(await getSession.run({ id: session.id })).toMatchObject({
+        turnStatus: "idle",
+        turnErrorCode: null,
+      });
+    });
+
+    it("row 4: a whitespace-only line counts as missing", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("budget", { giveUp: "   " })),
+        round(card("budget")),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+    });
+
+    it("row 5: an empty line counts as missing", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("budget", { giveUp: "" })),
+        round(card("budget")),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+    });
+
+    it("row 6: a decision with no recommendation needs no line", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("budget", { recommendedChoice: null, recommendedAnswer: "", giveUp: null })),
+        round(card("fallback")),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(proposeRequests(interviewer)).toHaveLength(1);
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: null,
+        costNotStated: false,
+      });
+    });
+
+    it("row 7: a whitespace-only recommendation still counts as one", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("budget", { recommendedChoice: null, recommendedAnswer: "   ", giveUp: null })),
+        round(card("budget", { recommendedChoice: null, recommendedAnswer: "   " })),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+      expect(await storedGiveUp(session.id, "budget")).toEqual({
+        giveUp: "Gives up: the other budget.",
+        costNotStated: false,
+      });
+    });
+
+    it("row 8: a recommended choice alone needs the line", async () => {
+      const session = await aSession();
+      const choice = { choices: ["Free", "Paid"], recommendedChoice: 1, recommendedAnswer: "" };
+      const interviewer = scriptInterviewer([
+        round(card("budget", { ...choice, giveUp: null })),
+        round(card("budget", choice)),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+    });
+
+    it("row 9: a recommended answer alone needs the line", async () => {
+      const session = await aSession();
+      const answer = { recommendedChoice: null, recommendedAnswer: "Charge monthly." };
+      const interviewer = scriptInterviewer([
+        round(card("budget", { ...answer, giveUp: null })),
+        round(card("budget", answer)),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R("budget"));
+    });
+
+    it("row 10: reasons and the note follow proposal order", async () => {
+      const session = await aSession();
+      const gaps = () =>
+        round(card("tone", { giveUp: null }), card("storage"), card("budget", { giveUp: null }));
+      const interviewer = scriptInterviewer([gaps(), gaps(), gaps()]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(3);
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([
+        `${R("tone")} ${R("budget")}`,
+        `${R("tone")} ${R("budget")}`,
+      ]);
+      expect([
+        (await storedGiveUp(session.id, "tone")).costNotStated,
+        (await storedGiveUp(session.id, "storage")).costNotStated,
+        (await storedGiveUp(session.id, "budget")).costNotStated,
+      ]).toEqual([true, false, true]);
+      const attempts = await proposalAttempts(session.id);
+      expect(attempts[2]!.kind).toBe("success");
+      expect(attempts[2]!.reason).toBe(
+        'Accepted after the last retry, with no give-up line on "tone", "budget".',
+      );
+    });
+
+    it("row 11: the gap is read from the stored result, not from earlier attempts", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        round(card("storage"), card("budget", { giveUp: null })),
+        round(card("storage"), card("budget", { giveUp: null })),
+        round(card("storage"), card("budget"), card("naming", { giveUp: null })),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(proposeRequests(interviewer)).toHaveLength(3);
+      expect([
+        (await storedGiveUp(session.id, "naming")).costNotStated,
+        (await storedGiveUp(session.id, "budget")).costNotStated,
+      ]).toEqual([true, false]);
+    });
+
+    it("row 12: the last attempt still fails on any other broken rule, naming only it", async () => {
+      const session = await aSession();
+      const cycle = () => {
+        const result = treeRuleViolation.cycle();
+        return {
+          kind: "propose-round" as const,
+          result: {
+            ...result,
+            proposedDecisions: [
+              ...result.proposedDecisions,
+              card("budget", { giveUp: null, dependsOn: [], ask: true }),
+            ],
+          },
+        };
+      };
+      scriptInterviewer([cycle(), cycle(), cycle()]);
+
+      const failure = await Promise.resolve(requestNextRound.run({ sessionId: session.id })).then(
+        () => null,
+        (error: Error) => error,
+      );
+
+      expect(failure).toBeInstanceOf(Error);
+      const stored = await getSession.run({ id: session.id });
+      expect(stored.turnErrorCode).toBe("invalid-proposal");
+      expect(stored.turnErrorMessage).toBe(
+        "The interviewer proposed a round that does not fit the design tree 3 times. Last reason: These decisions form a dependency cycle: fake-cycle-a, fake-cycle-b. Dependencies must point backwards only.",
+      );
+      const rows = await getDb()
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.sessionId, session.id));
+      expect(rows).toEqual([]);
+    });
+
+    it("row 13: a placement with no line is sent back, and the corrected one is stored", async () => {
+      const session = await aSession();
+      const key = await anAddedDecision(session.id);
+      const interviewer = scriptInterviewer([
+        placing([card(key, { giveUp: null })]),
+        placing([card(key, { giveUp: "Gives up: a second login." })]),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(R(key));
+      expect(await storedGiveUp(session.id, key)).toEqual({
+        giveUp: "Gives up: a second login.",
+        costNotStated: false,
+      });
+    });
+
+    it("row 14: a placement with no line on the last attempt is placed and marked", async () => {
+      const session = await aSession();
+      const key = await anAddedDecision(session.id);
+      const gap = () => placing([card(key, { giveUp: null })]);
+      const interviewer = scriptInterviewer([gap(), gap(), gap()]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(3);
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([R(key), R(key)]);
+      expect(await storedGiveUp(session.id, key)).toEqual({ giveUp: null, costNotStated: true });
+      const tree = await getTree.run({ sessionId: session.id });
+      expect(tree.decisions.find((d) => d.key === key)?.awaitingPlacementSince).toBeNull();
+      const attempts = await proposalAttempts(session.id);
+      expect(attempts[2]!.reason).toBe(
+        `Accepted after the last retry, with no give-up line on "${key}".`,
+      );
+    });
+
+    it("row 14b: proposals' reasons come before placements', whatever the keys", async () => {
+      const session = await aSession();
+      const key = await anAddedDecision(session.id);
+      expect(key < "zone").toBe(true);
+      const interviewer = scriptInterviewer([
+        placing([card(key, { giveUp: null })], [card("zone", { giveUp: null })]),
+        placing([card(key)], [card("zone")]),
+      ]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(`${R("zone")} ${R(key)}`);
+    });
+
+    it("row 14b-last: the note lists proposals before placements", async () => {
+      const session = await aSession();
+      const key = await anAddedDecision(session.id);
+      const gaps = () => placing([card(key, { giveUp: null })], [card("zone", { giveUp: null })]);
+      const interviewer = scriptInterviewer([gaps(), gaps(), gaps()]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      expect(proposeRequests(interviewer)).toHaveLength(3);
+      expect([
+        (await storedGiveUp(session.id, "zone")).costNotStated,
+        (await storedGiveUp(session.id, key)).costNotStated,
+      ]).toEqual([true, true]);
+      const attempts = await proposalAttempts(session.id);
+      expect(attempts[2]!.reason).toBe(
+        `Accepted after the last retry, with no give-up line on "zone", "${key}".`,
+      );
+    });
+
+    it("row 14d: a key placed twice gets a reason per entry and is noted once", async () => {
+      const session = await aSession();
+      const key = await anAddedDecision(session.id);
+      const twice = () => placing([card(key, { giveUp: null }), card(key, { giveUp: null })]);
+      const interviewer = scriptInterviewer([twice(), twice(), twice()]);
+
+      await requestNextRound.run({ sessionId: session.id });
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(3);
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([
+        `${R(key)} ${R(key)}`,
+        `${R(key)} ${R(key)}`,
+      ]);
+      const attempts = await proposalAttempts(session.id);
+      expect(attempts[2]!.reason).toBe(
+        `Accepted after the last retry, with no give-up line on "${key}".`,
+      );
+    });
+
+    it("row 14c: a placement that is not awaiting placement is still checked for its line", async () => {
+      const session = await aSession();
+      const interviewer = scriptInterviewer([
+        placing([card("ghost", { giveUp: null, dependsOn: [] })]),
+        round(),
+      ]);
+
+      await Promise.resolve(requestNextRound.run({ sessionId: session.id })).catch(() => null);
+
+      const requests = proposeRequests(interviewer);
+      expect(requests).toHaveLength(2);
+      expect(reasonOf(requests[1])).toBe(
+        `"ghost" in \`userDecisionPlacements\` is not a decision awaiting placement. ${R("ghost")}`,
+      );
+    });
+  });
+
   describe("the round prompt and the check agree", () => {
     const flat = (s: string) => s.replace(/\s+/g, " ");
 
@@ -1255,13 +1682,13 @@ describe("request-next-round", () => {
       const request = interviewer.requests[0]!;
 
       const bullet =
-        "- Every entry of `proposedDecisions` and `userDecisionPlacements` also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`. `ownerCostly` is true when a wrong pick would cost the owner money, users or trust, judged separately from `adrWorthy`: a price or a promise to users can be costly for the owner and cheap to rebuild. `closeCall` is true when reasonable people could pick differently among the choices. `pureTaste` is true when the question is a matter of preference you cannot judge: naming, wording, look. Do not report a level; the app derives it. `levelReason` is one line saying whether stakes or closeness drove the level. On a low-stakes close call it says the call was close but cheap to change later; on a taste question that is costly to change it says so.";
+        "- Every entry of `proposedDecisions` and `userDecisionPlacements` also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`. `ownerCostly` is true when a wrong pick would cost the owner money, users or trust, judged separately from `adrWorthy`: a price or a promise to users can be costly for the owner and cheap to rebuild. `closeCall` is true when reasonable people could pick differently among the choices. `pureTaste` is true when the question is a matter of preference you cannot judge: naming, wording, look. Do not report a level; the app derives it. `levelReason` is one line saying whether stakes or closeness drove the level. On a low-stakes close call it says the call was close but cheap to change later; on a taste question that is costly to change it says so. An entry with a recommendation (a `recommendedChoice` or `recommendedAnswer` text) and no `giveUp` is refused and asked again.";
       for (const primed of [false, true]) {
         expect(flat(buildPrompt(request, { primed }))).toContain(flat(bullet));
       }
 
       const reAsk =
-        "It also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`, judged for the updated question as in a round.";
+        "It also carries `giveUp`, `ownerCostly`, `closeCall`, `pureTaste` and `levelReason`, judged for the updated question as in a round. A re-ask that leaves `recommendedAnswer` null keeps the stored recommendation, so it still needs `giveUp`.";
       const review = {
         ...request,
         kind: "review-stale" as const,
@@ -3427,6 +3854,55 @@ describe("propose-round turn records", () => {
     const turn = await proposalTurn(session.id);
     expect(turn.outcome).toBe("succeeded");
     expect(await roundTurnIds(session.id)).toEqual([turn.id]);
+  });
+
+  it("a give-up gap let through on the last attempt is noted on that attempt", async () => {
+    const session = await aSession();
+    const R = (key: string) =>
+      `Decision "${key}" has a recommendation but no \`giveUp\`. Say what the recommended choice gives up against the best alternative, or say plainly that it gives up nothing because it beats every alternative on every count.`;
+    const card = (key: string, giveUp: string | null) =>
+      proposed({ key, title: `What about ${key}?`, giveUp });
+    const gap = (storageLine: string) =>
+      round(card("storage", storageLine), card("budget", null), card("naming", "Gives up: the shorter name."));
+    scriptInterviewer([
+      gap("Gives up: speed."),
+      gap("Gives up: speed."),
+      gap("Gives up: speed, third try."),
+    ]);
+
+    await requestNextRound.run({ sessionId: session.id });
+
+    const attempts = await onlyRunAttempts(session.id);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual([
+      "tree-rule-refusal",
+      "tree-rule-refusal",
+      "success",
+    ]);
+    expect(attempts[0]!.reason).toBe(R("budget"));
+    expect(attempts[1]!.reason).toBe(R("budget"));
+    expect(attempts[2]!.reason).toBe(
+      'Accepted after the last retry, with no give-up line on "budget".',
+    );
+  });
+
+  it("a corrected give-up line leaves no note", async () => {
+    const session = await aSession();
+    const card = (key: string, giveUp: string | null) =>
+      proposed({ key, title: `What about ${key}?`, giveUp });
+    scriptInterviewer([
+      round(card("storage", "Gives up: speed."), card("budget", null), card("naming", "Gives up: the shorter name.")),
+      round(
+        card("storage", "Gives up: speed."),
+        card("budget", "Gives up: a monthly fee."),
+        card("naming", "Gives up: the shorter name."),
+      ),
+    ]);
+
+    await requestNextRound.run({ sessionId: session.id });
+
+    const attempts = await onlyRunAttempts(session.id);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual(["tree-rule-refusal", "success"]);
+    expect(attempts[1]!.reason).toBeNull();
   });
 
   it("stops a turn whose budget is spent and keeps every attempt", async () => {

@@ -116,6 +116,7 @@ function proposal(key: string, dependsOn: string[] = []): ScriptedTurn {
           recommendedAnswer: `The usual answer to ${key}`,
           dependsOn,
           ask: true,
+          giveUp: `Gives up: the other answers to ${key}.`,
         },
       ],
       pushBackResponses: [],

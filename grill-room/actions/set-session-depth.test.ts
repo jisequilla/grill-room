@@ -313,6 +313,7 @@ describe("set-session-depth after the interview starts", () => {
               recommendedAnswer: "A workspace",
               dependsOn: [],
               ask: true,
+              giveUp: "Gives up: the other answers.",
               adrWorthy: false,
               consequences: null,
             },

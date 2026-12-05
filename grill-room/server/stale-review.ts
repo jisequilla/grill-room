@@ -29,6 +29,8 @@ import type { ReviewStaleResult } from "./interviewer/index.js";
 import { getTechnicalLevel } from "./owner-profiles.js";
 import {
   deriveTreeStates,
+  giveUpGapNote,
+  giveUpRejection,
   recommendedChoiceRejection,
   storedAttentionFields,
   transitiveDependencies,
@@ -242,12 +244,37 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
       return row ? portKey(row) : id;
     };
     const staleKeys = group.staleIds.map(keyOf);
+    const staleRowByKey = new Map(
+      group.staleIds.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [[keyOf(id), row] as const] : [];
+      }),
+    );
+    let attemptsAsked = 0;
 
-    return askUntilAccepted<ReviewStaleResult>({
+    // One per re-ask of a stale decision whose recommendation, the kept one
+    // included, has no give-up line, in `reviews` order. A ruling on any other
+    // key is already refused as not one of the stale decisions.
+    const giveUpGaps = (result: ReviewStaleResult) =>
+      result.reviews.flatMap((review) => {
+        if (review.verdict !== "re-ask") return [];
+        const row = staleRowByKey.get(review.decisionKey);
+        if (!row) return [];
+        const rejection = giveUpRejection({
+          key: review.decisionKey,
+          recommendedChoice: review.recommendedChoice,
+          recommendedAnswer: review.recommendedAnswer ?? row.recommendedAnswer,
+          giveUp: review.giveUp,
+        });
+        return rejection ? [{ key: review.decisionKey, rejection }] : [];
+      });
+
+    const accepted = await askUntilAccepted<ReviewStaleResult>({
       conversationId: resumeFrom,
       recorder,
-      ask: async ({ conversationId, rejectionReason, observer }) =>
-        interviewer.reviewStale(
+      ask: async ({ conversationId, rejectionReason, observer }) => {
+        attemptsAsked += 1;
+        return interviewer.reviewStale(
           {
             kind: "review-stale",
             context: {
@@ -267,14 +294,25 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
             rejectionReason,
           },
           observer,
-        ),
-      reasonsToRefuse: (result) => reviewRejectionReasons(staleKeys, result),
+        );
+      },
+      // On the last attempt, a re-ask with no give-up line no longer refuses
+      // the review: it is applied and the gap noted below.
+      reasonsToRefuse: (result) => {
+        const reasons = reviewRejectionReasons(staleKeys, result);
+        if (attemptsAsked > MAX_TURN_RETRIES) return reasons;
+        return [...reasons, ...giveUpGaps(result).map((gap) => gap.rejection)];
+      },
       exhausted: (lastReason) =>
         new TurnRejected(
           "invalid-review",
           `The interviewer reviewed the stale decisions wrongly ${MAX_TURN_RETRIES + 1} times. Last reason: ${lastReason}`,
         ),
     });
+
+    const gaps = [...new Set(giveUpGaps(accepted.result).map((gap) => gap.key))];
+    if (gaps.length > 0) await recorder?.noted(giveUpGapNote(gaps));
+    return accepted;
   }
 
   /**
@@ -346,8 +384,13 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
             recommendedChoice: review.recommendedChoice,
             recommendedAnswer:
               review.recommendedAnswer ?? row.recommendedAnswer,
-            // A re-asked question is judged afresh: nulls replace the old values.
-            ...storedAttentionFields(review),
+            // A re-asked question is judged afresh: nulls replace the old
+            // values. A kept recommendation still needs its give-up line.
+            ...storedAttentionFields({
+              ...review,
+              recommendedAnswer:
+                review.recommendedAnswer ?? row.recommendedAnswer,
+            }),
             updatedAt: now,
           })
           .where(eq(schema.decisions.id, row.id));

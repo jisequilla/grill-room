@@ -695,16 +695,24 @@ export function storedText(value: string | null | undefined): string | null {
   return t ? t : null;
 }
 
-/** The give-up line and attention judgments as a decision row stores them. */
-export function storedAttentionFields(reported: {
-  giveUp: string | null;
-  ownerCostly: boolean | null;
-  closeCall: boolean | null;
-  pureTaste: boolean | null;
-  levelReason: string | null;
-}) {
+/**
+ * The give-up line and attention judgments as a decision row stores them.
+ * `costNotStated` marks a recommendation stored without its give-up line,
+ * which only the last attempt of a turn lets through.
+ */
+export function storedAttentionFields(
+  reported: RecommendationShown & {
+    giveUp: string | null;
+    ownerCostly: boolean | null;
+    closeCall: boolean | null;
+    pureTaste: boolean | null;
+    levelReason: string | null;
+  },
+) {
   return {
     giveUp: storedText(reported.giveUp),
+    costNotStated:
+      hasRecommendation(reported) && storedText(reported.giveUp) === null,
     ownerCostly: reported.ownerCostly,
     closeCall: reported.closeCall,
     pureTaste: reported.pureTaste,
@@ -779,6 +787,37 @@ export interface ProposedDecision {
   /** Checked against `consequences`: a flagged decision needs them. */
   adrWorthy?: boolean;
   consequences?: string | null;
+}
+
+/** What the card would show as a recommendation. */
+export interface RecommendationShown {
+  recommendedChoice: number | null | undefined;
+  recommendedAnswer: string | null | undefined;
+}
+
+/**
+ * Whether the card shows a recommendation: a marked chip, or any
+ * `recommendedAnswer` text at all, untrimmed, as the card tests it.
+ */
+export function hasRecommendation(shown: RecommendationShown): boolean {
+  return shown.recommendedChoice != null || Boolean(shown.recommendedAnswer);
+}
+
+/** Why a recommendation cannot be stored without its give-up line, or null when it can. */
+export function giveUpRejection(
+  decision: RecommendationShown & {
+    key: string;
+    giveUp: string | null | undefined;
+  },
+): string | null {
+  if (!hasRecommendation(decision)) return null;
+  if (storedText(decision.giveUp) !== null) return null;
+  return `Decision "${decision.key}" has a recommendation but no \`giveUp\`. Say what the recommended choice gives up against the best alternative, or say plainly that it gives up nothing because it beats every alternative on every count.`;
+}
+
+/** The attempt-log note on a result the last attempt accepted with give-up gaps. */
+export function giveUpGapNote(keys: readonly string[]): string {
+  return `Accepted after the last retry, with no give-up line on ${keys.map((key) => `"${key}"`).join(", ")}.`;
 }
 
 /** Why a flagged decision cannot be stored without Consequences, or null when it can. */

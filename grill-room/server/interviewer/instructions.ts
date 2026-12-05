@@ -69,7 +69,9 @@ window. You are running it inside Grill Room, so six things differ.
    the cost of picking it over the best alternative. When it is at least as
    good as every alternative on every count, say so plainly ("Gives up
    nothing: it beats every alternative on every count") instead of inventing a
-   weakness.
+   weakness. A recommendation without a \`giveUp\`, whether it is a
+   \`recommendedChoice\` or \`recommendedAnswer\` text, is refused and you are
+   asked again.
 6. **A loose end is only superseded when a settled decision truly answers it.**
    When you are asked to find superseded loose ends, be conservative. A partial
    overlap is not a supersession: the settled decision has to answer the whole

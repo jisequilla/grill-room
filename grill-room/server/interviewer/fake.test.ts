@@ -838,3 +838,45 @@ describe("scripting proposals that break a tree rule", () => {
     expect(interviewer.remaining).toBe(0);
   });
 });
+
+describe("the fake's recommendations and their give-up lines", () => {
+  it("every recommendation a scenario scripts carries a give-up line", () => {
+    type Entry = {
+      key?: string;
+      decisionKey?: string;
+      verdict?: string;
+      recommendedChoice?: number | null;
+      recommendedAnswer?: string | null;
+      giveUp?: string | null;
+    };
+    const recommends = (entry: Entry) =>
+      entry.recommendedChoice != null || Boolean(entry.recommendedAnswer);
+    const hasLine = (entry: Entry) => (entry.giveUp ?? "").trim() !== "";
+
+    const missing: string[] = [];
+    for (const [name, scenario] of Object.entries(fakeScenarios)) {
+      scenario.turns.forEach((turn, index) => {
+        if (!("result" in turn)) return;
+        if (turn.kind === "propose-round") {
+          const result = turn.result as {
+            proposedDecisions: Entry[];
+            userDecisionPlacements: Entry[];
+          };
+          for (const entry of [...result.proposedDecisions, ...result.userDecisionPlacements]) {
+            if (recommends(entry) && !hasLine(entry)) missing.push(`${name}[${index}] ${entry.key}`);
+          }
+        }
+        if (turn.kind === "review-stale") {
+          const result = turn.result as { reviews: Entry[] };
+          for (const entry of result.reviews) {
+            if (entry.verdict === "re-ask" && recommends(entry) && !hasLine(entry)) {
+              missing.push(`${name}[${index}] ${entry.decisionKey}`);
+            }
+          }
+        }
+      });
+    }
+
+    expect(missing).toEqual([]);
+  });
+});

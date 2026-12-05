@@ -56,6 +56,7 @@ function proposal(
         recommendedAnswer: `The usual answer to ${decision.key}`,
         dependsOn: decision.dependsOn ?? [],
         ask: decision.ask ?? true,
+        giveUp: `Gives up: the other answers to ${decision.key}.`,
       })),
       pushBackResponses: [],
       userDecisionPlacements: [],
@@ -86,6 +87,10 @@ function review(
         choices: withRationales([]),
         recommendedChoice: null,
         recommendedAnswer: null,
+        giveUp:
+          verdict.verdict === "re-ask"
+            ? `Gives up: the other answers to ${verdict.key}.`
+            : null,
       })),
     },
   };
