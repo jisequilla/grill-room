@@ -502,6 +502,12 @@ describe("a Your taste card shows its recommendation as a lean", () => {
     expect(text(html, "recommended-badge")).toBe("Recommended");
     expect(attribute(html, "recommended-badge", "data-lean")).toBe("false");
     expect(attribute(html, "recommendation-block", "data-lean")).toBe("false");
+    expect(classesOf(openingTag(html, "choice-chip"))).toContain(
+      "border-primary/50",
+    );
+    expect(classesOf(openingTag(html, "recommended-badge"))).toContain(
+      "bg-primary/10",
+    );
   });
 
   it("row 18a: an old answered card reads as today", () => {

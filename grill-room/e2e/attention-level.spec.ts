@@ -70,9 +70,11 @@ test("a round shows each card's level, its reason, its give-up line and the lean
     if (expected.level === null) {
       await expect(card.getByTestId("attention-level-row")).toHaveCount(0);
       await expect(card.getByTestId("give-up-row")).toHaveCount(0);
-      await expect(card.getByTestId("recommendation-block")).toContainText(
-        "No recommendation",
-      );
+      await expect(
+        card
+          .getByTestId("recommendation-block")
+          .getByText("No recommendation", { exact: true }),
+      ).toBeVisible();
       continue;
     }
     await expect(card.getByTestId("attention-level")).toHaveText(
