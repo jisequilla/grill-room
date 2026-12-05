@@ -6,13 +6,21 @@
 import { randomUUID } from "node:crypto";
 
 import { getDbExec, getRuntimeDatabaseUrl } from "@agent-native/core/db";
+import { eq } from "@agent-native/core/db/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { applyMigrations } from "../../test/db.js";
+import { applyMigrations, getDb, schema } from "../../test/db.js";
 import { IN_MEMORY_DATABASE_URL } from "../../test/setup.js";
 import { hashExportContent } from "../export.js";
 import { parseStoredReadiness, storeReadiness } from "../readiness.js";
 import { appMigrations, MIGRATIONS_TABLE } from "./migrations.js";
+
+interface DeclaredIndex {
+  name: string;
+  unique?: boolean;
+  columns: { name: string }[];
+  where?: { queryChunks: unknown[] };
+}
 
 async function dropSchema(): Promise<void> {
   if (getRuntimeDatabaseUrl() !== IN_MEMORY_DATABASE_URL) {
@@ -936,5 +944,475 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
     const columns = rows.map((row) => String(row.column_name));
     expect(columns).toContain("project_id");
     expect(columns).not.toContain("owner_id");
+  });
+});
+
+describe("attention-and-explorations migration", () => {
+  beforeEach(dropSchema);
+
+  const NEW_DECISION_COLUMNS = [
+    "give_up",
+    "cost_not_stated",
+    "owner_costly",
+    "close_call",
+    "pure_taste",
+    "level_reason",
+    "previous_recommendation_json",
+    "recommendation_change_reason",
+    "level_changed_by_exploration",
+    "choices_added_by_exploration_json",
+  ].join(", ");
+
+  const now = new Date().toISOString();
+
+  async function insertSession(): Promise<string> {
+    const id = randomUUID();
+    await getDbExec().execute({
+      sql: `INSERT INTO gr_sessions (id, title, idea, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+      args: [id, "Grill Room", "An idea.", now, now],
+    });
+    return id;
+  }
+
+  async function insertDecision(sessionId: string): Promise<string> {
+    const id = randomUUID();
+    await getDbExec().execute({
+      sql: `INSERT INTO gr_decisions (id, session_id, question_title, question_body, offered_choices_json, depends_on_json, introduced_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [id, sessionId, "How long is a payout held?", "", "[]", "[]", "interviewer", now, now],
+    });
+    return id;
+  }
+
+  async function insertRound(sessionId: string): Promise<string> {
+    const id = randomUUID();
+    await getDbExec().execute({
+      sql: `INSERT INTO gr_rounds (id, session_id, created_at) VALUES (?, ?, ?)`,
+      args: [id, sessionId, now],
+    });
+    return id;
+  }
+
+  async function insertExploration(
+    sessionId: string,
+    decisionId: string,
+    extra: { state?: string; roundId?: string } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    const optional: Record<string, string | undefined> = {
+      round_id: extra.roundId,
+      state: extra.state,
+    };
+    const given = Object.entries(optional).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    );
+    const columns = ["id", "session_id", "decision_id", ...given.map(([name]) => name), "created_at", "updated_at"];
+    await getDbExec().execute({
+      sql: `INSERT INTO gr_decision_explorations (${columns.join(", ")})
+            VALUES (${columns.map(() => "?").join(", ")})`,
+      args: [id, sessionId, decisionId, ...given.map(([, value]) => value), now, now],
+    });
+    return id;
+  }
+
+  async function insertMessage(
+    explorationId: string,
+    seq: number,
+    author: string,
+    payload: string | null,
+  ): Promise<void> {
+    await getDbExec().execute({
+      sql: `INSERT INTO gr_exploration_messages (id, exploration_id, seq, author, text, payload_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      args: [randomUUID(), explorationId, seq, author, `message ${seq}`, payload, now],
+    });
+  }
+
+  async function count(table: string): Promise<number> {
+    const { rows } = await getDbExec().execute(`SELECT COUNT(*)::int AS n FROM ${table}`);
+    return (rows[0] as { n: number }).n;
+  }
+
+  it("adds ten nullable columns to an existing decision, leaving adr_worthy and consequences as they were", async () => {
+    const migration = appMigrations.find((entry) => entry.name === "attention-and-explorations")!;
+    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    await applyMigrations(before, MIGRATIONS_TABLE);
+
+    const sessionId = await insertSession();
+    const decisionId = await insertDecision(sessionId);
+    await getDbExec().execute({
+      sql: `UPDATE gr_decisions SET adr_worthy = true, consequences = ? WHERE id = ?`,
+      args: ["It locks the schema.", decisionId],
+    });
+
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+
+    const { rows } = await getDbExec().execute({
+      sql: `SELECT ${NEW_DECISION_COLUMNS}, adr_worthy, consequences FROM gr_decisions WHERE id = ?`,
+      args: [decisionId],
+    });
+    expect(rows).toEqual([
+      {
+        give_up: null,
+        cost_not_stated: null,
+        owner_costly: null,
+        close_call: null,
+        pure_taste: null,
+        level_reason: null,
+        previous_recommendation_json: null,
+        recommendation_change_reason: null,
+        level_changed_by_exploration: null,
+        choices_added_by_exploration_json: null,
+        adr_worthy: true,
+        consequences: "It locks the schema.",
+      },
+    ]);
+  });
+
+  it("stores a value in each new column", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const decisionId = await insertDecision(await insertSession());
+    const previous = '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
+
+    await getDbExec().execute({
+      sql: `UPDATE gr_decisions SET give_up = ?, cost_not_stated = ?, owner_costly = ?, close_call = ?, pure_taste = ?,
+              level_reason = ?, previous_recommendation_json = ?, recommendation_change_reason = ?,
+              level_changed_by_exploration = ?, choices_added_by_exploration_json = ?
+            WHERE id = ?`,
+      args: [
+        "Gives up: one more line per card.",
+        null,
+        true,
+        false,
+        true,
+        "High stakes, clear answer.",
+        previous,
+        "The exploration found a cheaper option.",
+        true,
+        "[3]",
+        decisionId,
+      ],
+    });
+
+    const { rows } = await getDbExec().execute({
+      sql: `SELECT ${NEW_DECISION_COLUMNS} FROM gr_decisions WHERE id = ?`,
+      args: [decisionId],
+    });
+    expect(rows).toEqual([
+      {
+        give_up: "Gives up: one more line per card.",
+        cost_not_stated: null,
+        owner_costly: true,
+        close_call: false,
+        pure_taste: true,
+        level_reason: "High stakes, clear answer.",
+        previous_recommendation_json: previous,
+        recommendation_change_reason: "The exploration found a cheaper option.",
+        level_changed_by_exploration: true,
+        choices_added_by_exploration_json: "[3]",
+      },
+    ]);
+  });
+
+  it("creates the exploration tables and their indexes", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const decisionId = await insertDecision(sessionId);
+    const explorationId = await insertExploration(sessionId, decisionId);
+
+    const exploration = await getDbExec().execute({
+      sql: `SELECT state, summary, round_id FROM gr_decision_explorations WHERE id = ?`,
+      args: [explorationId],
+    });
+    expect(exploration.rows).toEqual([{ state: "open", summary: null, round_id: null }]);
+
+    await insertMessage(explorationId, 10, "interviewer", '{"addChoice":null}');
+    await insertMessage(explorationId, 2, "owner", null);
+    const messages = await getDbExec().execute({
+      sql: `SELECT seq, author, text, payload_json FROM gr_exploration_messages WHERE exploration_id = ? ORDER BY seq`,
+      args: [explorationId],
+    });
+    expect(messages.rows).toEqual([
+      { seq: 2, author: "owner", text: "message 2", payload_json: null },
+      { seq: 10, author: "interviewer", text: "message 10", payload_json: '{"addChoice":null}' },
+    ]);
+
+    const indexes = await getDbExec().execute({
+      sql: `SELECT indexname, tablename FROM pg_indexes WHERE indexname IN (?, ?, ?) ORDER BY indexname`,
+      args: [
+        "gr_idx_decision_explorations_decision",
+        "gr_idx_decision_explorations_one_open",
+        "gr_idx_exploration_messages_seq",
+      ],
+    });
+    expect(indexes.rows).toEqual([
+      { indexname: "gr_idx_decision_explorations_decision", tablename: "gr_decision_explorations" },
+      { indexname: "gr_idx_decision_explorations_one_open", tablename: "gr_decision_explorations" },
+      { indexname: "gr_idx_exploration_messages_seq", tablename: "gr_exploration_messages" },
+    ]);
+
+    const partial = await getDbExec().execute({
+      sql: `SELECT indexdef FROM pg_indexes WHERE indexname = ?`,
+      args: ["gr_idx_decision_explorations_one_open"],
+    });
+    expect((partial.rows[0] as { indexdef: string }).indexdef).toContain("WHERE (state = 'open'::text)");
+  });
+
+  it("refuses a second message at the same seq", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const explorationId = await insertExploration(sessionId, await insertDecision(sessionId));
+    await insertMessage(explorationId, 0, "owner", null);
+
+    await expect(insertMessage(explorationId, 0, "interviewer", null)).rejects.toThrow();
+    expect(await count("gr_exploration_messages")).toBe(1);
+  });
+
+  it("deletes a decision's explorations and their messages with the decision", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const decisionId = await insertDecision(sessionId);
+    const explorationId = await insertExploration(sessionId, decisionId);
+    await insertMessage(explorationId, 0, "owner", null);
+
+    await getDbExec().execute({ sql: `DELETE FROM gr_decisions WHERE id = ?`, args: [decisionId] });
+
+    expect(await count("gr_decision_explorations")).toBe(0);
+    expect(await count("gr_exploration_messages")).toBe(0);
+  });
+
+  it("deletes a session's explorations with the session", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const explorerSession = await insertSession();
+    const otherSession = await insertSession();
+    const otherDecision = await insertDecision(otherSession);
+    const explorationId = await insertExploration(explorerSession, otherDecision);
+    await insertMessage(explorationId, 0, "owner", null);
+
+    await getDbExec().execute({ sql: `DELETE FROM gr_sessions WHERE id = ?`, args: [explorerSession] });
+
+    expect(await count("gr_decision_explorations")).toBe(0);
+    expect(await count("gr_exploration_messages")).toBe(0);
+  });
+
+  it("keeps an exploration when its round is deleted", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const decisionId = await insertDecision(sessionId);
+    const roundId = await insertRound(sessionId);
+    const explorationId = await insertExploration(sessionId, decisionId, { roundId });
+    await insertMessage(explorationId, 0, "owner", null);
+
+    await getDbExec().execute({ sql: `DELETE FROM gr_rounds WHERE id = ?`, args: [roundId] });
+
+    const exploration = await getDbExec().execute({
+      sql: `SELECT id, round_id FROM gr_decision_explorations`,
+    });
+    expect(exploration.rows).toEqual([{ id: explorationId, round_id: null }]);
+    expect(await count("gr_exploration_messages")).toBe(1);
+  });
+
+  it("refuses a second open exploration in a session, but not a done one", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const first = await insertDecision(sessionId);
+    const second = await insertDecision(sessionId);
+    await insertExploration(sessionId, first);
+
+    await expect(insertExploration(sessionId, second)).rejects.toThrow();
+    await insertExploration(sessionId, second, { state: "done" });
+    await insertExploration(sessionId, second, { state: "archived" });
+
+    const otherSession = await insertSession();
+    await insertExploration(otherSession, await insertDecision(otherSession));
+    expect(await count("gr_decision_explorations")).toBe(4);
+  });
+
+  it("declares in Drizzle exactly the indexes the migration created", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const tables = [schema.decisionExplorations, schema.explorationMessages];
+
+    const declared = tables.flatMap((drizzleTable) => {
+      const symbols = (name: string) => Symbol.for(`drizzle:${name}`);
+      const carrier = drizzleTable as unknown as Record<symbol, unknown>;
+      const builder = carrier[symbols("ExtraConfigBuilder")] as (columns: unknown) => Record<string, { config: DeclaredIndex }>;
+      return Object.values(builder(carrier[symbols("ExtraConfigColumns")])).map(({ config }) => ({
+        name: config.name,
+        table: carrier[symbols("Name")] as string,
+        unique: Boolean(config.unique),
+        columns: config.columns.map((column) => column.name),
+        where: config.where ? config.where.queryChunks.flatMap((chunk) => (chunk as { value?: string[] }).value ?? []).join("") : null,
+      }));
+    });
+
+    const { rows } = await getDbExec().execute(
+      `SELECT indexname, tablename, indexdef FROM pg_indexes WHERE tablename IN ('gr_decision_explorations', 'gr_exploration_messages') AND indexname NOT LIKE '%_pkey' ORDER BY indexname`,
+    );
+    const actual = (rows as { indexname: string; tablename: string; indexdef: string }[]).map((row) => {
+      const definition = /^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING btree \((.*?)\)(?: WHERE \((.*)\))?$/.exec(row.indexdef);
+      return {
+        name: row.indexname,
+        table: row.tablename,
+        unique: definition?.[1] !== undefined,
+        columns: definition?.[2]?.split(", "),
+        where: definition?.[3]?.replace(/::text/g, "") ?? null,
+      };
+    });
+
+    expect(declared).toEqual([
+      { name: "gr_idx_decision_explorations_decision", table: "gr_decision_explorations", unique: false, columns: ["decision_id"], where: null },
+      { name: "gr_idx_decision_explorations_one_open", table: "gr_decision_explorations", unique: true, columns: ["session_id"], where: "state = 'open'" },
+      { name: "gr_idx_exploration_messages_seq", table: "gr_exploration_messages", unique: true, columns: ["exploration_id", "seq"], where: null },
+    ]);
+    expect(actual).toEqual(declared);
+  });
+
+  it("round-trips the new columns and tables through the Drizzle schema", async () => {
+    await applyMigrations(appMigrations, MIGRATIONS_TABLE);
+    const sessionId = await insertSession();
+    const decisionId = randomUUID();
+    const explorationId = randomUUID();
+    const messageId = randomUUID();
+    const previous = '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
+    const db = getDb();
+
+    await db.insert(schema.decisions).values({
+      id: decisionId,
+      sessionId,
+      questionTitle: "How long is a payout held?",
+      introducedBy: "interviewer",
+      createdAt: now,
+      updatedAt: now,
+      giveUp: "g",
+      costNotStated: true,
+      ownerCostly: false,
+      closeCall: true,
+      pureTaste: true,
+      levelReason: "r",
+      previousRecommendationJson: previous,
+      recommendationChangeReason: "c",
+      levelChangedByExploration: false,
+      choicesAddedByExplorationJson: "[3]",
+    });
+    await db.insert(schema.decisionExplorations).values({
+      id: explorationId,
+      sessionId,
+      decisionId,
+      state: "done",
+      summary: "s",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.explorationMessages).values({
+      id: messageId,
+      explorationId,
+      seq: 0,
+      author: "interviewer",
+      text: "t",
+      payloadJson: "{}",
+      createdAt: now,
+    });
+
+    const [decision] = await db.select().from(schema.decisions).where(eq(schema.decisions.id, decisionId));
+    expect({
+      giveUp: decision!.giveUp,
+      costNotStated: decision!.costNotStated,
+      ownerCostly: decision!.ownerCostly,
+      closeCall: decision!.closeCall,
+      pureTaste: decision!.pureTaste,
+      levelReason: decision!.levelReason,
+      previousRecommendationJson: decision!.previousRecommendationJson,
+      recommendationChangeReason: decision!.recommendationChangeReason,
+      levelChangedByExploration: decision!.levelChangedByExploration,
+      choicesAddedByExplorationJson: decision!.choicesAddedByExplorationJson,
+    }).toEqual({
+      giveUp: "g",
+      costNotStated: true,
+      ownerCostly: false,
+      closeCall: true,
+      pureTaste: true,
+      levelReason: "r",
+      previousRecommendationJson: previous,
+      recommendationChangeReason: "c",
+      levelChangedByExploration: false,
+      choicesAddedByExplorationJson: "[3]",
+    });
+    const [exploration] = await db
+      .select()
+      .from(schema.decisionExplorations)
+      .where(eq(schema.decisionExplorations.id, explorationId));
+    expect(exploration).toEqual({
+      id: explorationId,
+      sessionId,
+      decisionId,
+      roundId: null,
+      state: "done",
+      summary: "s",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const [message] = await db
+      .select()
+      .from(schema.explorationMessages)
+      .where(eq(schema.explorationMessages.id, messageId));
+    expect(message).toEqual({
+      id: messageId,
+      explorationId,
+      seq: 0,
+      author: "interviewer",
+      text: "t",
+      payloadJson: "{}",
+      createdAt: now,
+    });
+
+    const rawDecision = await getDbExec().execute({
+      sql: `SELECT ${NEW_DECISION_COLUMNS} FROM gr_decisions WHERE id = ?`,
+      args: [decisionId],
+    });
+    expect(rawDecision.rows).toEqual([
+      {
+        give_up: "g",
+        cost_not_stated: true,
+        owner_costly: false,
+        close_call: true,
+        pure_taste: true,
+        level_reason: "r",
+        previous_recommendation_json: previous,
+        recommendation_change_reason: "c",
+        level_changed_by_exploration: false,
+        choices_added_by_exploration_json: "[3]",
+      },
+    ]);
+    const rawExploration = await getDbExec().execute({
+      sql: `SELECT id, session_id, decision_id, round_id, state, summary, created_at, updated_at FROM gr_decision_explorations WHERE id = ?`,
+      args: [explorationId],
+    });
+    expect(rawExploration.rows).toEqual([
+      {
+        id: explorationId,
+        session_id: sessionId,
+        decision_id: decisionId,
+        round_id: null,
+        state: "done",
+        summary: "s",
+        created_at: now,
+        updated_at: now,
+      },
+    ]);
+    const rawMessage = await getDbExec().execute({
+      sql: `SELECT id, exploration_id, seq, author, text, payload_json, created_at FROM gr_exploration_messages WHERE id = ?`,
+      args: [messageId],
+    });
+    expect(rawMessage.rows).toEqual([
+      {
+        id: messageId,
+        exploration_id: explorationId,
+        seq: 0,
+        author: "interviewer",
+        text: "t",
+        payload_json: "{}",
+        created_at: now,
+      },
+    ]);
   });
 });
