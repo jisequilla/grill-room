@@ -1032,6 +1032,8 @@ describe("the fake's exploration turns", () => {
     expect(error).not.toBeInstanceOf(InterviewerError);
     expect((error as Error).message).toContain("no conversation to resume");
   });
+});
+
 describe("the attention-levels scenario", () => {
   it("the attention-levels scenario derives one card per level and one with none", () => {
     const turns = fakeScenarios["attention-levels"]!.turns;
