@@ -155,7 +155,7 @@ async function changedBy(
   const cards = await scripted(...replies);
   await openWithReplyOwed(cards, card, values);
   const before = await decisionRow(cards[card]);
-  await takeReplies(cards[card], replies.length);
+  await expect(takeReplies(cards[card], replies.length)).resolves.toBeUndefined();
   const after = await decisionRow(cards[card]);
   return { cards, before, after };
 }
@@ -691,7 +691,7 @@ describe("what the app refuses", () => {
   async function expectAccepted(reply: Reply) {
     const cards = await scripted(reply);
     await openWithReplyOwed(cards);
-    await retryExplorationReply(cards.storage);
+    await expect(retryExplorationReply(cards.storage)).resolves.toBeDefined();
     expect(asked(cards)).toEqual([FIRST_CALL]);
     expect(await storedReplies()).toEqual([reply]);
   }
@@ -860,10 +860,12 @@ describe("what the app refuses", () => {
     const cards = await twoCards({ kind: "explore-summary", result: strange });
     await openWithReplyOwed(cards);
 
-    const finished = await finishExploration(cards.storage, false);
+    await expect(finishExploration(cards.storage, false)).resolves.toMatchObject({
+      exploration: { state: "done" },
+    });
 
-    expect(finished.exploration).toMatchObject({ state: "done" });
-    expect(finished.exploration!.summary).toEqual(strange);
+    const { exploration } = await getExploration(cards.storage);
+    expect(exploration!.summary).toEqual(strange);
     expect(cards.interviewer.requests).toHaveLength(1);
   });
 
@@ -876,11 +878,12 @@ describe("what the app refuses", () => {
     expect(replies).toHaveLength(Object.keys(explorationReplies).length);
 
     await startExploration(cards.storage);
+    expect(cards.interviewer.requests).toHaveLength(1);
     for (let sent = 1; sent < replies.length; sent += 1) {
       await sendExplorationMessage(cards.storage, "Go on.");
+      expect(cards.interviewer.requests).toHaveLength(sent + 1);
     }
 
-    expect(cards.interviewer.requests).toHaveLength(replies.length);
     const { messages } = await everything();
     expect(
       messages
