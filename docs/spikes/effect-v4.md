@@ -8,7 +8,7 @@ Use them for new code that can fail in ways a caller must tell apart, and for ex
 
 - **Both catch the same thing.** With a new failure code, today's code compiles with 0 errors. A and B each stop with 1.
 - **B is smaller here.** B is 155 lines and A is 188. 23 of A's lines only convert between promises and Effects; B has none.
-- **B needs nothing installed.** Effect adds 88 MB to `node_modules`. The lint rule that catches a forgotten Effect needs a separate tool, whose Oxlint integration does not support the versions this repo pins.
+- **B needs nothing installed.** Effect adds 88 MB to `node_modules`. Catching a forgotten Effect takes a second tool, `@effect/tsgo`. Its compiler supports this repo's TypeScript; its Oxlint rules need newer Oxlint versions than this repo pins.
 - **Effect won one part clearly.** The time limit with cancellation is 7 lines in A and 21 in B. One time limit does not pay for the rest.
 
 Look at Effect again if a feature needs several concurrent model calls that are cancelled together, or retries with schedules. Neither was tested here.
@@ -29,6 +29,8 @@ Three things limit this evidence:
 | Lines, without blanks and comments | Not compared: today's code serves every request kind | 188 | 155 |
 | Lines that only convert at a boundary | 0 | 23 | 0 |
 | Time limit with cancellation | None | 7 lines | 21 lines |
+| Test effort | Not applicable | One shared file and one fake clock | The same |
+| Learning cost for this builder | None | The v4 pages and type files read first; some v3 names have changed | None |
 | Existing tests passing unedited, once wired in | 4,618 of 4,618 | 4,618 of 4,618 | 4,618 of 4,618 |
 | `pnpm typecheck`, median of 6 | 2.22 s | 2.28 s | 2.25 s |
 | Added to `node_modules` | 0 | 88 MB | 0 |
@@ -127,7 +129,13 @@ Lines without blanks and comments, on `spike/effect-v4`:
 | **Total** | **188** | **155** |
 | Only converts at a boundary | 23 | 0 |
 
-Both also share `contract.ts`, 91 lines.
+Both also share `contract.ts`, 91 lines. Each count comes from `grep -cvE '^\s*(//|/?\*|$)' <file>`. The other two line counts are these ranges at `56ac44d`, under `grill-room/server/typed-failures/`:
+
+| Count | Ranges |
+|---|---|
+| 23 converting lines in A | `effect/accept-findings.ts` 15–23, 46, 52, 70 and 74–75; `effect/ask-once.ts` 47, 110 and 121–126; `effect/call-failed.ts` 15 |
+| Time limit in A, 7 lines | `effect/ask-once.ts` 30–36 |
+| Time limit in B, 21 lines | `plain/ask-once.ts` 28–48 |
 
 | Boundary | A | B |
 |---|---|---|
@@ -200,9 +208,9 @@ probe.ts(7,3): error TS377001: This Effect value is neither yielded nor used in 
 exit 1
 ```
 
-It has two costs:
+That used its patched compiler. Running it through this repo's `agent-native typecheck` was not tried. It has two costs:
 
-- **Versions.** `@effect/tsgo@0.81.1` [supports](https://github.com/Effect-TS/tsgo#supported-package-versions) TypeScript 7.0.2, which this repo uses. For linting it supports Oxlint 1.98 to 1.100 and oxlint-tsgolint 7.1.2000. This repo has 1.87.0 and 7.0.2004, so both would need an upgrade first.
+- **Versions, for the Oxlint route only.** `@effect/tsgo@0.81.1` [supports](https://github.com/Effect-TS/tsgo#supported-package-versions) TypeScript 7.0.2, which this repo uses. For Oxlint rules it supports Oxlint 1.98 to 1.100 and oxlint-tsgolint 7.1.2000. This repo has 1.87.0 and 7.0.2004, so both would need an upgrade first.
 - **Size.** It installed at 289 MB on this machine.
 
 ## Question 6: how well does an agent write each?
