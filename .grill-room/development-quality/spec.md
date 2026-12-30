@@ -132,6 +132,7 @@ Small gaps can go in at any point after the reformat.
 
 - CI runs on every pull request, on hosted runners, with the fake interviewer and no secrets.
 - Typecheck runs before lint, because it writes the generated types that lint needs.
+- The browser tests are split across machines before CI becomes required, because one machine takes up to 15 minutes.
 - It lands as not required. It becomes required after 10 pull request runs in a row with no failure caused by the environment or by timing.
 - The rule on `main` then requires the checks, and the administrator bypass is removed. In an emergency the owner edits the rule.
 - The owner makes the change to the GitHub rule, or confirms it in a typed message. No agent changes it alone.
@@ -151,6 +152,7 @@ Small gaps can go in at any point after the reformat.
 ### Naming
 
 - A one-page convention covers verbs, what a name promises about the return value, and how a function that can fail or return nothing is named.
+- It follows Clean Code: one word per concept, and a function either answers or changes something. `get…` returns the value or fails, `find…` may find nothing, and `create…` stores something or is a factory function.
 - Domain words come from the glossary.
 - The reviewer template gains a naming check. A misleading name is a should-fix. A name that is only unattractive is a nit.
 - It applies to new and changed code. There is no mass rename.
@@ -161,6 +163,7 @@ Small gaps can go in at any point after the reformat.
 - Both versions must pass the same tests.
 - The report compares failure cases the compiler catches, code size, test effort, conversion needed at the framework's boundaries, and how well an agent writes each style.
 - The spike ends in a recommendation. The owner decides, and nothing is merged from it.
+- **Decided:** plain typed results for new code that can fail, and for existing code when it is rewritten. No Effect for now. The three rules that go with it are in the report: the unhandled-promise lint rule, a review check for ignored results, and a required failure handler (or a `throw`) where nobody uses the success value.
 
 ### Records
 
