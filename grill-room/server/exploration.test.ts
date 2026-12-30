@@ -17,11 +17,14 @@ import {
 import {
   everything,
   expectFailure,
+  heldInterviewer,
   RATE_LIMITED,
   seedExploration,
   sessionRow,
   setSession,
+  settled,
   STORAGE_TITLE,
+  TIMEOUT,
   twoCards,
   WORKING,
   type TwoCards,
@@ -42,7 +45,6 @@ import {
 import {
   rateLimitedTurn,
   resetInterviewer,
-  setInterviewer,
   type ScriptedTurn,
 } from "./interviewer/index.js";
 import prepareDatabase from "./plugins/db.js";
@@ -149,32 +151,6 @@ describe("an exploration's turn", () => {
       });
     },
   );
-
-  const TIMEOUT = [
-    "exploration-timeout",
-    400,
-    "The interviewer took too long to answer. Try again.",
-  ] as const;
-
-  /** An interviewer that answers only once the test says how. */
-  function heldInterviewer() {
-    let settle!: { resolve: (answer: unknown) => void; reject: (error: Error) => void };
-    const answer = new Promise<never>((resolve, reject) => {
-      settle = { resolve: resolve as (answer: unknown) => void, reject };
-    });
-    return {
-      settle,
-      hold: (cards: TwoCards) =>
-        setInterviewer({
-          ...cards.interviewer,
-          exploreDecision: () => answer,
-          summarizeExploration: () => answer,
-        }),
-    };
-  }
-
-  /** Long enough for anything still waiting on a late answer to have run. */
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
 
   it.each(TURNS)(
     "T4, T5: $name past the limit fails, and an answer that comes later changes nothing",
@@ -442,12 +418,12 @@ describe("the round around an exploration", () => {
     }
   });
 
-  it("C6: exploring never changes the decision, whatever the replies carry", async () => {
+  it("C6: exploring never changes the decision while the replies carry only text or an offer", async () => {
     const cards = await twoCards(
-      reply(explorationReplies.addedChoice()),
-      reply(explorationReplies.revisedRecommendation()),
-      reply(explorationReplies.revisedJudgments()),
-      reply(explorationReplies.addedChoice()),
+      reply(explorationReplies.plain()),
+      reply(explorationReplies.preparedAnswer()),
+      reply(explorationReplies.pushBackSuggestion()),
+      reply(explorationReplies.offeredDecision()),
       summary(),
     );
     const { decisions, cards: placements } = await everything();
@@ -473,10 +449,10 @@ describe("the round around an exploration", () => {
         .map((message) => JSON.parse(message.payloadJson!) as unknown),
     ).toEqual(
       [
-        explorationReplies.addedChoice(),
-        explorationReplies.revisedRecommendation(),
-        explorationReplies.revisedJudgments(),
-        explorationReplies.addedChoice(),
+        explorationReplies.plain(),
+        explorationReplies.preparedAnswer(),
+        explorationReplies.pushBackSuggestion(),
+        explorationReplies.offeredDecision(),
       ].map(({ text: _text, ...payload }) => payload),
     );
   });

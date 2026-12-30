@@ -13,7 +13,10 @@ import requestNextRound from "../actions/request-next-round.js";
 import { explorationTurns } from "../server/interviewer/fake-exploration.js";
 import {
   scriptInterviewer,
+  setInterviewer,
+  type ExploreDecisionResult,
   type FakeInterviewer,
+  type InterviewerTurn,
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
 import type {
@@ -94,6 +97,48 @@ export async function twoCards(...turns: ScriptedTurn[]): Promise<TwoCards> {
     interviewer,
   };
 }
+
+/** An interviewer that answers only once the test says how. */
+export function heldInterviewer() {
+  let settle!: { resolve: (answer: unknown) => void; reject: (error: Error) => void };
+  const answer = new Promise<never>((resolve, reject) => {
+    settle = { resolve: resolve as (answer: unknown) => void, reject };
+  });
+  return {
+    settle,
+    hold: (cards: TwoCards) =>
+      setInterviewer({
+        ...cards.interviewer,
+        exploreDecision: () => answer,
+        summarizeExploration: () => answer,
+      }),
+  };
+}
+
+/** Hold each reply asked for on its own: one entry per call made, which answers it. */
+export function heldReplies(
+  cards: TwoCards,
+): ((result: ExploreDecisionResult) => void)[] {
+  const calls: ((result: ExploreDecisionResult) => void)[] = [];
+  setInterviewer({
+    ...cards.interviewer,
+    exploreDecision: () =>
+      new Promise<InterviewerTurn<ExploreDecisionResult>>((resolve) => {
+        calls.push((result) => resolve({ result, conversationId: "held" }));
+      }),
+  });
+  return calls;
+}
+
+/** Long enough for anything still waiting on a late answer to have run. */
+export const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+/** The failure of a turn the interviewer did not answer within the limit. */
+export const TIMEOUT = [
+  "exploration-timeout",
+  400,
+  "The interviewer took too long to answer. Try again.",
+] as const;
 
 /** Stamped well before any test runs, so a write to a seeded row shows. */
 export const SEEDED_AT = "2026-01-01T00:00:00.000Z";
