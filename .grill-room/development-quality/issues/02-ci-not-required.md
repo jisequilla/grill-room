@@ -29,7 +29,8 @@ There is no CI: the repository has no workflows, so nothing outside the agents' 
 
 - The step order of `check` in the `justfile`, with plain `pnpm test`. Not `scripts/verify-wave.sh`, which orders the steps differently and sets its own worker count.
 - The `e2e` recipe in the `justfile`, for the Playwright command. Call that command directly: `just` is not on the runner.
-- `playwright.config.ts` and `test/setup.ts` already set the fake interviewer, `AUTH_DISABLED` and an isolated database, so the workflow sets none of them.
+- `playwright.config.ts` sets the fake interviewer, `AUTH_DISABLED` and an isolated database for the browser tests. `test/setup.ts` sets the last two for the unit tests, which put in their own fake where they need one. So the workflow sets none of them, in either job.
+- The browser job adds `--reporter=list,html` to the Playwright command, so that the log names each test. `html` stays in the list, because the option replaces the configured reporters. Set `PLAYWRIGHT_HTML_OPEN=never`.
 - Never pass `--pm-on-fail` to pnpm.
 
 ## Known risks on a Linux runner
@@ -45,10 +46,10 @@ Each line is proved by a run URL or a quoted log, because a workflow can only be
 1. Both jobs pass on this ticket's own pull request, while it is still a draft.
 2. Each failure row is shown once, on a throwaway draft pull request that starts from this ticket's branch and is closed afterwards. Type, lint and unit failures are separate pushes, each made after the previous run ended, because `checks` stops at its first failure. Proof: one run URL per failure.
 3. The artifact from the browser failure holds a trace, and `pnpm exec playwright show-trace <trace.zip>` shows the failing step. The setting is `retain-on-failure` everywhere: today's `on-first-retry` never records one, because retries are off.
-4. The passing browser run has no artifact, and its log shows no `demo.spec.ts`.
+4. The passing browser run has no artifact, and its log names the tests that ran, none from `demo.spec.ts`. Planted bug, shown once on the throwaway pull request: drop `--project=chromium`, and `demo.spec.ts` appears in the log.
 5. A second push during a run cancels the older one. Proof: the cancelled run's URL.
 6. The "Set up job" log shows read-only permissions, and the workflow file contains no `secrets.`.
-7. The `checks` log prints the CPU count and the resulting number of Vitest workers. The PR body quotes both, with each job's duration.
+7. A step in `checks` prints `os.cpus().length` and the `test.maxWorkers` value loaded from `vitest.config.ts`, which is not edited. The PR body quotes both, with each job's duration.
 
 ## When something fails only on the runner
 

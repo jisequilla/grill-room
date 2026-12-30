@@ -10,40 +10,71 @@ A function that throws does not say so in its type. Server and action code throw
 
 ## What to build
 
-The consistency check, from the Claude command to the accepted result. Today that path crosses `runCli` and `classifyFailure` in `claude-cli.ts`, `askUntilAccepted` in `turn.ts`, and `consistency.ts`.
+The consistency check, from the Claude command to the accepted result, built twice:
 
 - **Version A:** Effect v4.
 - **Version B:** plain TypeScript, with a discriminated union for the result and no new dependency.
 
-Both keep today's behaviour and add one thing: a time limit on the Claude command, which today has none. Both expose the same function, so one set of tests covers them. A runs its Effect inside that function:
+Both keep today's behaviour and add one thing: a time limit on each call of the Claude command, which today has none. Each version has the two parts below, with the same signatures, so one set of tests covers both. A runs its Effects inside them.
 
 ```ts
-(runCli: CliRunner, request, facts, limitMs: number) =>
-  Promise<{ ok: true; result } | { ok: false; code: InterviewerErrorCode | "timed-out" }>
+type Failure = {
+  code: InterviewerErrorCode; // on the spike branch, this union gains "timed-out"
+  message: string;            // what the owner reads today
+  detail: string;
+  rawOutput: string | null;
+  reason: string;
+  metrics: CliMetrics | null;
+};
+
+// Replaces what `attempt` does for a check-consistency request in claude-cli.ts.
+askOnce(runCli: CliRunner, request: CheckConsistencyRequest, limitMs: number):
+  Promise<{ ok: true; turn: InterviewerTurn<CheckConsistencyResult> } | { ok: false; failure: Failure }>
+
+// Replaces askUntilAccepted and keepValidFindings in `scan`, in consistency.ts.
+acceptFindings(ask, facts: ConsistencyFacts, recorder: AttemptRecorder | null):
+  Promise<{ ok: true; result: CheckConsistencyResult; dropped: string | null } | { ok: false; failure: Failure }>
 ```
+
+`ask` takes what `askUntilAccepted` passes today, and returns what `askOnce` returns. The builder may add a parameter that today's code needs, such as the environment, to both versions alike.
+
+`CliInvocation` gains an optional `signal: AbortSignal`. That is how a runner is told to stop, in both versions.
+
+### Shared tests
+
+They join the two parts over a fake `runCli`, with a real recorder replaced by a stub that logs its calls.
 
 | `runCli` gives, in order | Expected | Calls |
 |---|---|---|
-| Valid, supported findings | Success | 1 |
-| A 429 on stderr, exit 1 | `rate-limited` | 1 |
+| Exit 0, valid and supported findings | Success, `dropped` null | 1 |
+| Exit 1, a 429 on stderr | `rate-limited` | 1 |
+| Exit 1, "not logged in" on stderr | `not-logged-in` | 1 |
+| Exit 1, text that matches no pattern | `failed` | 1 |
 | Spawn error `ENOENT` | `cli-missing` | 1 |
-| Output that is not JSON | `malformed-output`, not retried | 1 |
-| A finding with an unsupported quote, then a valid reply | Success | 2 |
-| An unsupported quote three times | Success, with the invalid findings dropped | 3 |
-| No reply within `limitMs` | `timed-out`, and the command is told to stop | 1 |
+| Exit 0, output that is not JSON | `malformed-output`, not retried | 1 |
+| Exit 0, JSON that does not fit the result schema | `malformed-output`, not retried | 1 |
+| An unsupported quote, then a valid reply | Success, with one `refused` call on the recorder | 2 |
+| An unsupported quote three times | Success, with the invalid findings left out and named in `dropped` | 3 |
+| No reply within `limitMs` | `timed-out`, and `signal` is aborted | 1 |
+| An unsupported quote after 0.6 × `limitMs`, then a valid reply after another 0.6 × `limitMs` | Success: the limit is per call | 2 |
 
-`CliRunner` has no way to stop a command today. Each version may extend it, and the report compares how.
+Each failure row compares `code` and `message`.
 
-After the shared tests pass, wire each version into `consistency.ts` in place of today's path, each on its own commit.
+### Wiring
+
+After the shared tests pass, wire each version in, each on its own commit, starting from the same parent:
+
+- The real adapter's `checkConsistency` calls `askOnce`, and throws an `InterviewerError` built from the failure. The `Interviewer` port keeps its signature, so the fake interviewer and the tests that script it stay as they are.
+- `scan` calls `acceptFindings`. Its `ask` calls the port and turns a thrown `InterviewerError` back into a failure. A failure leaves `scan` as the same thrown error as today, so the turn bookkeeping does not change.
 
 ## Questions
 
-1. Which failures must a caller handle before the code compiles? Write A and B so that the compiler requires every code to be handled. Then add a new code, and count the compile errors in today's code, in A and in B.
-2. How much code is each, and how much changes at the boundary with agent-native's promise-based actions, Zod and the database work around the check?
+1. Which failures must a caller handle before the code compiles? Write A and B so that the compiler requires every code to be handled. Then add a code named `overloaded`, and count the compile errors in today's code, in A and in B.
+2. How much code is each, and how much of it only converts at a boundary: the port, agent-native's promise-based actions, Zod and the database work?
 3. With each version wired in, how many existing tests pass without edits, and what do the others need?
 4. How would each spread through the app gradually? The Effect pages read so far do not cover this. Check the migration guide and the official documentation, and cite the URL for each claim.
 5. What happens to typecheck time and installed size with Effect, and what lint or editor tooling does it need?
-6. How well does an agent write each? Give the same prompt to two fresh `sonnet` agents, one per version: "show the owner a separate message for `timed-out`". Compare whether tests and typecheck pass on the first attempt, and the size of the diff.
+6. How well does an agent write each? Give the same prompt to two fresh `sonnet` agents, one per wired version, each in its own copy: "show the owner a separate message for `timed-out`". They may edit `grill-room/app/` as well as `grill-room/server/`. Compare whether tests and typecheck pass on the first attempt, and the size of the diff. The report includes both diffs.
 
 ## Acceptance
 
@@ -60,11 +91,11 @@ The code goes on a second branch, `spike/effect-v4`, pushed so that the report c
 ## Files
 
 - In the PR: `docs/spikes/effect-v4.md`
-- On `spike/effect-v4` only: `grill-room/package.json`, `grill-room/pnpm-lock.yaml`, new files under `grill-room/server/`, and any existing file under `grill-room/server/` that wiring needs
+- On `spike/effect-v4` only: `grill-room/package.json`, `grill-room/pnpm-lock.yaml`, new files under `grill-room/server/`, and any existing file under `grill-room/server/` or `grill-room/app/` that the wiring or the new code needs to compile
 
 ## Builds on
 
-`grill-room/server/interviewer/claude-cli.ts` (`CliRunner`, `classifyFailure`), `grill-room/server/interviewer/errors.ts` (`InterviewerErrorCode`), `grill-room/server/turn.ts` (`askUntilAccepted`, `MAX_TURN_RETRIES`), `grill-room/server/consistency.ts`, `grill-room/actions/check-consistency.test.ts`
+`grill-room/server/interviewer/claude-cli.ts` (`CliRunner`, `CliInvocation`, `classifyFailure`, `attempt`), `grill-room/server/interviewer/errors.ts` (`InterviewerErrorCode`), `grill-room/server/turn.ts` (`askUntilAccepted`, `MAX_TURN_RETRIES`), `grill-room/server/turn-recorder.ts` (`AttemptRecorder`), `grill-room/server/consistency.ts` (`scan`, `keepValidFindings`), `grill-room/actions/check-consistency.test.ts`
 
 ## Verify
 
