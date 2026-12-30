@@ -6,16 +6,24 @@ Bead gr-rib3.4. A function that throws does not say so in its type. This spike b
 
 Use them for new code that can fail in ways a caller must tell apart, and for existing code when it is rewritten. Do not adopt Effect now.
 
-- **Both catch the same thing.** With a new failure code, today's code compiles with 0 errors. A and B each stop with 1.
+- **Both catch a new failure code.** Today's code compiles with 0 errors. A and B both stop.
+- **Only Effect catches a dropped result.** A caller that runs the call and ignores its result stops compiling in A, if the caller's type declares no failure. In B it compiles, and the failure is lost. This matters most for calls whose success value nobody uses, such as writes: nothing else leads the caller to look at the result. Today's `throw` would still surface there, so for those calls a plain result is a step back unless something forces the check.
 - **B is smaller here.** B is 155 lines and A is 188. 23 of A's lines only convert between promises and Effects; B has none.
-- **B needs nothing installed.** Effect adds 88 MB to `node_modules`. Catching a forgotten Effect takes a second tool, `@effect/tsgo`. Its compiler supports this repo's TypeScript; its Oxlint rules need newer Oxlint versions than this repo pins.
+- **B needs no new package.** Effect adds 88 MB to `node_modules`. Both need a check for a call that is never run or awaited. For B it is `typescript/no-floating-promises`, which the installed Oxlint has but this repo has turned off. For A it is `@effect/tsgo`, a second tool. Its compiler supports this repo's TypeScript; its Oxlint rules need newer Oxlint versions than this repo pins.
 - **Effect won one part clearly.** The time limit with cancellation is 7 lines in A and 21 in B. One time limit does not pay for the rest.
+
+Plain results need these rules with them:
+
+1. **Turn on `typescript/no-floating-promises`.** It reports a call that is never awaited. On `spike/effect-v4` it has 1 finding in the whole app.
+2. **Have reviewers check for ignored results.** No rule in the installed Oxlint reports them.
+3. **For a call whose success value nobody uses, take the failure handler as a required argument**, or keep throwing. Leaving out a required handler is a compile error. See "Making a dropped result fail in B".
 
 Look at Effect again if a feature needs several concurrent model calls that are cancelled together, or retries with schedules. Neither was tested here.
 
-Three things limit this evidence:
+Four things limit this evidence:
 
 - **The fixed signatures favour B.** The ticket makes both parts return promises, so A enters and leaves Effect in each part. If both parts and their callers were Effects, the conversions between them would go, and the ones at the app's edge would stay.
+- **The result shape favours B too.** Both parts return `{ ok: false, failure }`, which is B's own result type. A has to turn its tagged errors into it.
 - **The agent comparison says nothing about either style.** Neither agent had to open the A or B code (question 6).
 - **The builder is more fluent in plain TypeScript.** See "How the two were built".
 
@@ -24,7 +32,8 @@ Three things limit this evidence:
 | | Today | A: Effect v4 | B: plain TypeScript |
 |---|---|---|---|
 | Failures visible in the type | No | Yes, inside Effect code; lost at `runPromise` | Yes |
-| Compile errors after adding a code | 0 | 1, and it names the new code | 1, and it does not name it |
+| Compile errors after adding a code | 0 | 1, and it names the new code | 1 as built, without the name; 2 with `satisfies never`, one of which names it |
+| Compile error when the result is dropped | Not applicable: a `throw` still surfaces | Yes, where the caller declares no failure | No |
 | Shared tests | Not applicable: no time limit | 14 of 14 | 14 of 14 |
 | Lines, without blanks and comments | Not compared: today's code serves every request kind | 188 | 155 |
 | Lines that only convert at a boundary | 0 | 23 | 0 |
@@ -34,7 +43,7 @@ Three things limit this evidence:
 | Existing tests passing unedited, once wired in | 4,618 of 4,618 | 4,618 of 4,618 | 4,618 of 4,618 |
 | `pnpm typecheck`, median of 6 | 2.22 s | 2.28 s | 2.25 s |
 | Added to `node_modules` | 0 | 88 MB | 0 |
-| Extra tooling | None | Optional: `@effect/tsgo`, to catch a forgotten Effect | None |
+| Check for a call never run or awaited | `no-floating-promises`, off today | `@effect/tsgo`, not installed; also `no-floating-promises` for `runPromise` | `no-floating-promises`, off today |
 | Agent task: tests and typecheck on first attempt | Not run | Pass | Pass |
 | Agent task: diff | Not run | +45 −1, in 4 files | +4, in 2 files |
 
@@ -85,6 +94,11 @@ AssertionError: expected undefined to be true // Object.is equality
 AssertionError: expected false to be true // Object.is equality
 ```
 
+Two things the shared tests do not check, each confirmed by a planted change that left all 28 passing:
+
+- **When a call times out.** They check that it does. With both limits multiplied by 1.5, nothing fails.
+- **The conversation id carried to the next attempt.** With `conversationId = null` after each attempt in both versions, nothing fails. The consistency check never resumes a conversation, so its behaviour does not depend on this.
+
 One set of Vitest fake timers drove both versions, so neither was easier to test. Effect has its own [TestClock](https://effect.website/docs/v4/testing/testclock), which was not needed.
 
 ## Question 1: which failures must a caller handle?
@@ -104,18 +118,61 @@ The same uncommitted line, `| "overloaded"`, was then added to `InterviewerError
 
 Both wired branches hold both versions, so each reported both errors. The table assigns each error by its path. Each version has one place that handles codes, so the count shows that the compiler asks, not how often.
 
+B's error does not name the new code because of how B was written, not because of a limit in plain TypeScript. With `default: return failure.code satisfies never;` added to its `switch`, the same edit gives two errors, and the second names the code:
+
+```
+plain/accept-findings.ts(16,7): error TS2322: Type 'string' is not assignable to type 'Failed'.
+plain/accept-findings.ts(16,27): error TS1360: Type '"overloaded"' does not satisfy the expected type 'never'.
+```
+
 Neither version covers the screens. The owner's headlines are in a `Record<string, string>` in `turn-panels.tsx`, so a code with no headline still compiles.
 
 ### What still gets through
 
-A probe file, type-checked on `spike/effect-v4-b` and then deleted, tried ways of losing a failure:
+Probe files, type-checked on the spike code and then deleted, tried ways of losing a failure. The lint results use the installed Oxlint 1.87.0 with `typescript/no-floating-promises` and `no-unused-expressions` on; this repo has both off.
 
 | Mistake | A | B |
 |---|---|---|
 | Use the result without checking for failure | Error, where a type with no failure is declared | Error |
-| Call it and ignore the result | Compiles, and the work never runs | Compiles, and the failure is lost |
+| Never run or awaited | Compiles, and the work never runs. Lint reports a bare `eff;` but not a bare call, `effCall();`. `@effect/tsgo` reports both | Compiles, and the work runs unwatched. Lint reports it |
+| Run, result dropped | Error, where a type with no failure is declared. With an inferred type it compiles, and the failure stays in the caller's type | Compiles, and lint is silent. The failure is lost |
 | Cross back to a promise with `Effect.runPromise` | Compiles, and the promise's type has no failure | Not applicable |
 | `throw` inside the function | Compiles, invisible in the type | Compiles, invisible in the type |
+
+The dropped result, in both versions:
+
+```ts
+export const aDropped: Effect.Effect<void> = Effect.gen(function* () { yield* eff; });
+export async function bDropped() { await plain(); }
+```
+
+```
+probe.ts(8,14): error TS2322: Type 'Effect<void, CallFailed, never>' is not assignable to type 'Effect<void, never, never>'.
+```
+
+That is the only error: `bDropped` gives none. A's advantage lasts only while the caller is an Effect too. A's public `askOnce` returns a promise of the shared result, and `await askOnce(…);` with its result dropped compiles there as well.
+
+### Making a dropped result fail in B
+
+| Tried | Result on `await plain();` |
+|---|---|
+| Oxlint 1.87.0 with every category on, and the TypeScript, Unicorn, Oxc, import, promise, Node, Vitest, JSDoc and React plugins | No finding about the dropped result, only style rules |
+| `no-restricted-syntax`, to ban the pattern | Not available: `Rule 'no-restricted-syntax' not found in plugin 'eslint'` |
+| A small custom Oxlint plugin (`jsPlugins`) that reports a bare `await` of the functions it is given by name | Works: `results(no-dropped-result): The result of plain is dropped: check its failure.` |
+| A required failure handler instead of a returned failure | Works, in the types alone: leaving it out is an error |
+
+```ts
+declare const write: (onFailure: (failure: Failure) => void) => Promise<void>;
+export async function noHandler() { await write(); }
+```
+
+```
+probe.ts(14,43): error TS2554: Expected 1 arguments, but got 0.
+```
+
+- **No built-in rule was found**, and TypeScript itself does not report an unused return value.
+- **The custom plugin** was only a trial. It matches names, not types, so its list has to be maintained.
+- **The required handler** needs no tooling. An empty handler still compiles, but it is visible in review. It suits writes. Where the caller needs the success value, the returned result already forces the check.
 
 ## Question 2: how much code, and how much only converts?
 
@@ -197,7 +254,7 @@ These differences are within the spread between runs, except the files and lines
 
 **Installed size: 88 MB** (90,036 KB, from `du -sk`), on top of 1.6 GB. It is one package with no dependencies: the lockfile gains 8 lines.
 
-**Tooling.** The onboarding page says Effect needs [no required tooling](https://effect.website/docs/v4/onboarding). Without any, a forgotten Effect compiles in silence. The [devtools page](https://effect.website/docs/v4/getting-started/devtools) offers `@effect/tsgo`, a patched TypeScript compiler with an editor service and lint rules. On a small file with two forgotten Effects, outside the repo:
+**Tooling.** B needs only `typescript/no-floating-promises`, which is installed and turned off. For A, the onboarding page says Effect needs [no required tooling](https://effect.website/docs/v4/onboarding). Without any, a forgotten Effect compiles in silence, and stock Oxlint reports only some of them (question 1). The [devtools page](https://effect.website/docs/v4/getting-started/devtools) offers `@effect/tsgo`, a patched TypeScript compiler with an editor service and lint rules. On a small file with two forgotten Effects, outside the repo:
 
 ```
 == stock tsc
