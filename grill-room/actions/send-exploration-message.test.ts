@@ -82,6 +82,10 @@ describe("send-exploration-message", () => {
       text: "  Why not Postgres?\n",
     });
 
+    expect(whenAsked!.messages.map(({ text }) => text)).toEqual([
+      "Compared.",
+      "Why not Postgres?",
+    ]);
     expect(sent).toEqual({
       decisionId: storage,
       exploration: {
@@ -96,10 +100,6 @@ describe("send-exploration-message", () => {
         replyOwed: false,
       },
     });
-    expect(whenAsked!.messages.map(({ text }) => text)).toEqual([
-      "Compared.",
-      "Why not Postgres?",
-    ]);
     expect(whenAsked!.explorations[0]!.updatedAt > SEEDED_AT).toBe(true);
     expect(interviewer.requests).toHaveLength(1);
     expect(interviewer.requests[0]).toMatchObject({

@@ -565,8 +565,8 @@ describe("apply-reopen-batch waits for an open exploration", () => {
 
   it("C10: applies while another session has an exploration open", async () => {
     const other = await twoCards();
-    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
     const { sessionId } = await aSettledChain(nothingMore, nothingMore);
+    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
 
     const result = await applyReopenBatch.run({
       sessionId,
