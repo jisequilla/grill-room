@@ -568,3 +568,47 @@ describe("get-current-round's explorations", () => {
     });
   });
 });
+
+describe("get-current-round's running turn", () => {
+  useTestDatabase();
+  afterEach(resetInterviewer);
+
+  const runningTurnKind = async (sessionId: string) =>
+    (await getCurrentRound.run({ sessionId })).runningTurnKind;
+
+  it.each([
+    ["K1", "explore-decision"],
+    ["K2", "propose-round"],
+  ])("%s: names the %s turn a working session is running", async (_row, turnKind) => {
+    const { sessionId } = await twoCards();
+    await setSession(sessionId, WORKING);
+    await createTurn({ sessionId, turnKind, model: "fable" });
+    expect(await runningTurnKind(sessionId)).toBe(turnKind);
+  });
+
+  it("K2: names it when no round is open", async () => {
+    const { sessionId, roundId } = await twoCards();
+    await getDb()
+      .update(schema.rounds)
+      .set({ submissionState: "submitted" })
+      .where(eq(schema.rounds.id, roundId));
+    await setSession(sessionId, WORKING);
+    await createTurn({ sessionId, turnKind: "propose-round", model: "fable" });
+    expect(await getCurrentRound.run({ sessionId })).toMatchObject({
+      round: null,
+      runningTurnKind: "propose-round",
+    });
+  });
+
+  it("K3: nothing on an idle session, whatever record was left unfinished", async () => {
+    const { sessionId } = await twoCards();
+    await createTurn({ sessionId, turnKind: "explore-decision", model: "fable" });
+    expect(await runningTurnKind(sessionId)).toBeNull();
+  });
+
+  it("K4: nothing on a working session with no turn record", async () => {
+    const { sessionId } = await twoCards();
+    await setSession(sessionId, WORKING);
+    expect(await runningTurnKind(sessionId)).toBeNull();
+  });
+});

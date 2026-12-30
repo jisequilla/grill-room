@@ -20,6 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { TreeDecision } from "@/lib/decisions";
+import {
+  cardExploration,
+  isExploringTurn,
+  submitHold,
+  type ExplorationRequest,
+  type SubmitHold,
+} from "@/lib/exploration";
 import { roundCardAnchorId } from "@/lib/review-digest";
 import { summarizeRound, type RoundSummary } from "@/lib/round-summary";
 
@@ -66,6 +73,31 @@ function roundSummaryText(
   return parts.join(" · ");
 }
 
+/** What the submit bar says about an exploration that holds the round, if anything. */
+function submitHoldText(
+  hold: SubmitHold | null,
+  t: ReturnType<typeof useT>,
+): string | null {
+  switch (hold?.reason) {
+    case "finish":
+      return t("workspace.submitBlocked", { title: hold.title });
+    case "opening":
+      return t("workspace.submitBlockedOpening");
+    default:
+      return null;
+  }
+}
+
+/** What the round needs to know of the workspace's exploration, and how its cards act on it. */
+export interface RoundExploration {
+  /** This tab's exploration request that has not settled yet, or null. */
+  requestKind: ExplorationRequest["kind"] | null;
+  /** The decision the panel is open on, or null while it is closed. */
+  panelDecisionId: string | null;
+  onOpen: (decisionId: string, how: "start" | "continue") => void;
+  onFinish: (decisionId: string) => void;
+}
+
 /** Whether a round exists, or undefined while the rounds are still unknown. */
 export function roundsExist(
   rounds: { rounds: readonly unknown[] } | undefined,
@@ -95,6 +127,7 @@ export function RoundPanel({
   onSubmit,
   isSubmitting,
   onOpenDecision,
+  exploration,
 }: {
   round: RoundResult | undefined;
   isLoading: boolean;
@@ -122,6 +155,7 @@ export function RoundPanel({
   isSubmitting: boolean;
   /** Opens the decision sheet, which is how a loose end is read in full. */
   onOpenDecision: (decisionId: string) => void;
+  exploration: RoundExploration;
 }) {
   const t = useT();
   // The card the user is working on. An answered card folds to its question
@@ -163,8 +197,13 @@ export function RoundPanel({
   );
 
   // The stored status, not the pending promise: a turn outlives the request
-  // that started it, so a reload mid-turn must land here too.
-  if (round.turnStatus === "working") {
+  // that started it, so a reload mid-turn must land here too. An exploration's
+  // turn is the exception: the owner goes on answering cards while it runs.
+  const exploringTurn = isExploringTurn(
+    round.runningTurnKind,
+    exploration.requestKind !== null,
+  );
+  if (round.turnStatus === "working" && !exploringTurn) {
     return (
       <div>
         {batch}
@@ -243,6 +282,12 @@ export function RoundPanel({
   const complete = cards.length > 0 && answered === cards.length;
   const roundId = round.round.id;
   const summary = summarizeRound(cards);
+  const hold = submitHold({
+    openDecision: round.openExplorationDecision,
+    runningTurnKind: round.runningTurnKind,
+    requestKind: exploration.requestKind,
+  });
+  const holdText = submitHoldText(hold, t);
 
   return (
     <div>
@@ -269,6 +314,17 @@ export function RoundPanel({
               foldable={cards.length > 1}
               expanded={expandedId === card.id}
               onExpandedChange={(open) => setExpandedId(open ? card.id : null)}
+              exploration={cardExploration({
+                decisionId: card.id,
+                explorationState: card.explorationState,
+                answered: card.draft !== null,
+                openDecision: round.openExplorationDecision,
+                turnStatus: round.turnStatus,
+                requestPending: exploration.requestKind !== null,
+                panelDecisionId: exploration.panelDecisionId,
+              })}
+              onOpenExploration={(how) => exploration.onOpen(card.id, how)}
+              onFinishExploration={() => exploration.onFinish(card.id)}
             />
           </div>
         ))}
@@ -300,14 +356,27 @@ export function RoundPanel({
             {t("workspace.progress", { answered, total: cards.length })}
           </span>
         </div>
-        <Button
-          type="button"
-          disabled={!complete || isSubmitting}
-          onClick={() => onSubmit(roundId)}
-        >
-          {isSubmitting && <Spinner className="size-4" />}
-          {t(isSubmitting ? "workspace.submitting" : "workspace.submitRound")}
-        </Button>
+        <div className="flex min-w-0 items-center gap-3">
+          {holdText === null ? null : (
+            <p
+              id="submit-blocked"
+              className="min-w-0 text-right text-sm text-muted-foreground"
+              data-testid="submit-blocked"
+            >
+              {holdText}
+            </p>
+          )}
+          <Button
+            type="button"
+            className="shrink-0"
+            disabled={!complete || isSubmitting || hold !== null}
+            aria-describedby={holdText === null ? undefined : "submit-blocked"}
+            onClick={() => onSubmit(roundId)}
+          >
+            {isSubmitting && <Spinner className="size-4" />}
+            {t(isSubmitting ? "workspace.submitting" : "workspace.submitRound")}
+          </Button>
+        </div>
       </div>
     </div>
   );

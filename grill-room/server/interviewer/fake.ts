@@ -1,6 +1,10 @@
 import { DEMO_SCENARIO, loadDemoScenario } from "./demo-scenario.js";
 import { InterviewerError } from "./errors.js";
-import { explorationTurns } from "./fake-exploration.js";
+import {
+  explorationTurns,
+  explorePanelFailuresTurns,
+  explorePanelTurns,
+} from "./fake-exploration.js";
 import { observeCall, schemaIssuesReason, type CallResult } from "./observe.js";
 import { READINESS_OVERRIDE_SENTENCE } from "./prompt.js";
 import { resultSchemas } from "./schemas.js";
@@ -290,6 +294,12 @@ export const fakeScenarios: Record<string, Scenario> = {
   "consistency-findings": { turns: consistencyFindingsTurns() },
   "consistency-check-rate-limited": { turns: consistencyCheckRateLimitedTurns() },
   exploration: { turns: explorationTurns() },
+  // Long enough to reload the page while the interviewer writes.
+  "explore-panel": { turns: explorePanelTurns(), delayMs: 5_000 },
+  "explore-panel-failures": {
+    turns: explorePanelFailuresTurns(rateLimitedTurn),
+    delayMs: 1_000,
+  },
   ...(demoScenario ? { [DEMO_SCENARIO]: demoScenario } : {}),
 };
 

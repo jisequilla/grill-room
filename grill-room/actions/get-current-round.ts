@@ -13,10 +13,11 @@ import {
   sessionHasRounds,
 } from "../server/readiness.js";
 import { describeDecisions } from "../server/tree.js";
+import { findRunningTurn } from "../server/turn-records.js";
 
 export default defineAction({
   description:
-    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, the id of the turn that proposed the round (null for a round from before turn records existed), and its exploration's state and last summary (null when never explored). Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the idea's readiness judgment (null when none, or when it judged an earlier idea), whether the idea can still be edited (no round yet, no turn working), and the decision whose exploration is open (null when none is).",
+    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, the id of the turn that proposed the round (null for a round from before turn records existed), and its exploration's state and last summary (null when never explored). Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the kind of the turn that is running (null when none is), the idea's readiness judgment (null when none, or when it judged an earlier idea), whether the idea can still be edited (no round yet, no turn working), and the decision whose exploration is open (null when none is).",
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
   }),
@@ -37,6 +38,11 @@ export default defineAction({
       state: session.state,
       doneSummary: session.doneSummary,
       turnStatus: session.turnStatus,
+      /** The kind of the turn that is running, or null. A record left unfinished by a session that is not working is not running. */
+      runningTurnKind:
+        session.turnStatus === "working"
+          ? ((await findRunningTurn(sessionId))?.turnKind ?? null)
+          : null,
       turnStartedAt: session.turnStartedAt,
       turnError: session.turnErrorCode
         ? {

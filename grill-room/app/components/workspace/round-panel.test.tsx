@@ -37,11 +37,20 @@ vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
   };
 });
 
+const NOT_EXPLORING: Parameters<typeof RoundPanel>[0]["exploration"] = {
+  requestKind: null,
+  panelDecisionId: null,
+  onOpen: () => {},
+  onFinish: () => {},
+};
+
 const NO_ROUND = {
   sessionId: "s1",
   round: null,
   state: "interviewing",
   turnStatus: "idle",
+  runningTurnKind: null,
+  openExplorationDecision: null,
 } as unknown as Parameters<typeof RoundPanel>[0]["round"];
 
 function render(hasRounds: boolean | undefined): string {
@@ -60,6 +69,7 @@ function render(hasRounds: boolean | undefined): string {
       onSubmit={() => {}}
       isSubmitting={false}
       onOpenDecision={() => {}}
+      exploration={NOT_EXPLORING}
     />,
   );
 }
@@ -116,6 +126,8 @@ function card(attentionLevel: Level, index: number, draft: unknown = null) {
     attentionLevel,
     levelReason: null,
     draft,
+    explorationState: null,
+    explorationSummary: null,
   };
 }
 
@@ -128,12 +140,17 @@ function renderCards(
   cards: ReturnType<typeof card>[],
   Panel: typeof RoundPanel = RoundPanel,
   renderMarkup: typeof renderToStaticMarkup = renderToStaticMarkup,
+  session: Record<string, unknown> = {},
+  exploration: Partial<typeof NOT_EXPLORING> = {},
 ): string {
   const round = {
     sessionId: "s1",
     round: { id: roundId, decisions: cards },
     state: "interviewing",
     turnStatus: "idle",
+    runningTurnKind: null,
+    openExplorationDecision: null,
+    ...session,
   } as unknown as Parameters<typeof RoundPanel>[0]["round"];
   return renderMarkup(
     <Panel
@@ -150,6 +167,7 @@ function renderCards(
       onSubmit={() => {}}
       isSubmitting={false}
       onOpenDecision={() => {}}
+      exploration={{ ...NOT_EXPLORING, ...exploration }}
     />,
   );
 }
@@ -253,5 +271,133 @@ describe("the round summary line", () => {
       vi.doUnmock("@shared/attention-level");
       vi.resetModules();
     }
+  });
+});
+
+describe("the round while a card is explored", () => {
+  const TITLE = "Where does the data live?";
+  const OPEN = { openExplorationDecision: { id: "d0", title: TITLE } };
+  const working = (runningTurnKind: string | null) => ({
+    turnStatus: "working",
+    runningTurnKind,
+    turnStartedAt: null,
+  });
+  const answered = [card(null, 0, DRAFT), card(null, 1, DRAFT)];
+  const halfAnswered = [card(null, 0), card(null, 1, DRAFT)];
+
+  const show = (
+    cards: ReturnType<typeof card>[],
+    session: Record<string, unknown> = {},
+    exploration: Partial<typeof NOT_EXPLORING> = {},
+  ) =>
+    renderCards("r", cards, RoundPanel, renderToStaticMarkup, session, exploration);
+
+  const cardCount = (markup: string) =>
+    markup.split('data-testid="round-card"').length - 1;
+  const hasWorkingPanel = (markup: string) =>
+    markup.includes('data-testid="turn-working"');
+  /** Whether the submit button is disabled, and the reason beside it. */
+  function submit(markup: string) {
+    const button = /<button([^>]*)>Submit round<\/button>/.exec(markup)!;
+    const reason = /data-testid="submit-blocked"[^>]*>(.*?)<\/p>/.exec(markup);
+    const describedBy = /aria-describedby="([^"]*)"/.exec(button[1]!)?.[1];
+    if (reason) expect(markup).toContain(`id="${describedBy}"`);
+    else expect(describedBy).toBeUndefined();
+    return {
+      disabled: / disabled=/.test(button[1]!),
+      reason: reason ? reason[1]!.replace(/&quot;/g, '"') : null,
+    };
+  }
+  const FINISH = `Finish exploring "${TITLE}" to submit.`;
+  const OPENING = "The interviewer is opening an exploration.";
+
+  it.each([
+    ["explore-decision", null],
+    ["explore-summary", null],
+    [null, "start"],
+    [null, "send"],
+    [null, "retry"],
+    [null, "finish"],
+  ] as const)(
+    "P1: keeps the cards while working on %s with a %s request",
+    (kind, requestKind) => {
+      const markup = show(halfAnswered, { ...working(kind), ...OPEN }, { requestKind });
+      expect(cardCount(markup)).toBe(2);
+      expect(hasWorkingPanel(markup)).toBe(false);
+      expect(markup).toContain('data-testid="steering-move"');
+    },
+  );
+
+  it.each([
+    ["propose-round", null, {}],
+    ["propose-round", null, OPEN],
+    ["propose-round", "send", OPEN],
+    ["review-stale", null, OPEN],
+    [null, null, {}],
+    [null, null, OPEN],
+  ] as const)(
+    "P2: shows the working panel while working on %s with a %s request",
+    (kind, requestKind, open) => {
+      const markup = show(answered, { ...working(kind), ...open }, { requestKind });
+      expect(hasWorkingPanel(markup)).toBe(true);
+      expect(cardCount(markup)).toBe(0);
+    },
+  );
+
+  it("P3: an open exploration holds a complete round, and says which", () => {
+    expect(submit(show(answered, OPEN))).toEqual({ disabled: true, reason: FINISH });
+  });
+
+  it("P4: the reason shows with a card unanswered too", () => {
+    expect(submit(show(halfAnswered, OPEN))).toEqual({
+      disabled: true,
+      reason: FINISH,
+    });
+  });
+
+  it("P3: stands while the open exploration's own turn runs", () => {
+    for (const kind of ["explore-decision", "explore-summary"]) {
+      expect(submit(show(answered, { ...working(kind), ...OPEN }))).toEqual({
+        disabled: true,
+        reason: FINISH,
+      });
+    }
+  });
+
+  it("P5: a first opening holds the round, from another tab or this one", () => {
+    const blocked = { disabled: true, reason: OPENING };
+    expect(submit(show(answered, working("explore-decision")))).toEqual(blocked);
+    expect(submit(show(answered, {}, { requestKind: "start" }))).toEqual(blocked);
+    expect(submit(show(halfAnswered, {}, { requestKind: "start" }))).toEqual(blocked);
+  });
+
+  it("P6: an exploration that is just ending holds the round without a reason", () => {
+    const silent = { disabled: true, reason: null };
+    expect(submit(show(answered, working("explore-summary")))).toEqual(silent);
+    expect(submit(show(answered, {}, { requestKind: "finish" }))).toEqual(silent);
+  });
+
+  it("P7: submits as ever with nothing explored", () => {
+    expect(submit(show(answered))).toEqual({ disabled: false, reason: null });
+    expect(submit(show(halfAnswered))).toEqual({ disabled: true, reason: null });
+  });
+
+  it("gives each card its own exploration", () => {
+    const cards = [
+      { ...card(null, 0), explorationState: "open" },
+      { ...card(null, 1) },
+    ] as ReturnType<typeof card>[];
+    const markers = (markup: string) =>
+      markup.split('data-testid="exploration-open"').length - 1;
+
+    const closed = show(cards, OPEN);
+    expect(markers(closed)).toBe(1);
+    expect(closed.indexOf('data-testid="exploration-open"')).toBeLessThan(
+      closed.indexOf(`id="${roundCardAnchorId("d1")}"`),
+    );
+    expect(closed).toContain('data-testid="explore-reason"');
+
+    expect(markers(show(cards, OPEN, { panelDecisionId: "d0" }))).toBe(0);
+    expect(markers(show(cards, OPEN, { panelDecisionId: "d1" }))).toBe(1);
   });
 });

@@ -949,6 +949,57 @@ describe("the fake's exploration turns", () => {
     }
   });
 
+  /** What a scenario serves, in order: each result's text, or the kind of its error. */
+  const served = (name: string) =>
+    fakeScenarios[name]!.turns.slice(1).map((turn) => {
+      if ("error" in turn) return [turn.kind, turn.error.code];
+      const { result } = turn as { result: unknown };
+      return [turn.kind, result];
+    });
+
+  it("the explore-panel scenarios open on storage and tone", () => {
+    for (const name of ["explore-panel", "explore-panel-failures"]) {
+      const [round] = fakeScenarios[name]!.turns;
+      const { proposedDecisions } = (round as { result: ProposeRoundResult }).result;
+      const exploration = explorationTurns()[0] as { result: ProposeRoundResult };
+      expect(proposedDecisions).toEqual([
+        ...exploration.result.proposedDecisions,
+        expect.objectContaining({
+          key: "tone",
+          title: "How blunt?",
+          choices: [],
+          recommendedAnswer: "Blunt",
+          giveUp: "Gives up: a gentle voice.",
+          ownerCostly: null,
+          closeCall: null,
+          pureTaste: null,
+          levelReason: null,
+        }),
+      ]);
+    }
+  });
+
+  it("explore-panel serves an opening, a reply and a summary, slowly enough to reload", () => {
+    expect(fakeScenarios["explore-panel"]!.delayMs).toBe(5_000);
+    expect(served("explore-panel")).toEqual([
+      ["explore-decision", explorationReplies.opening()],
+      ["explore-decision", explorationReplies.plain()],
+      ["explore-summary", explorationSummary()],
+    ]);
+  });
+
+  it("explore-panel-failures fails the opening and the reply once, and the summary twice", () => {
+    expect(fakeScenarios["explore-panel-failures"]!.delayMs).toBe(1_000);
+    expect(served("explore-panel-failures")).toEqual([
+      ["explore-decision", "rate-limited"],
+      ["explore-decision", explorationReplies.opening()],
+      ["explore-decision", "rate-limited"],
+      ["explore-decision", explorationReplies.plain()],
+      ["explore-summary", "rate-limited"],
+      ["explore-summary", "rate-limited"],
+    ]);
+  });
+
   const PARTS = [
     "addedChoice",
     "revisedRecommendation",
