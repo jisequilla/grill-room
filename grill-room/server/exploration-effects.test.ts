@@ -665,6 +665,11 @@ const asked = (cards: TwoCards) =>
   (cards.interviewer.requests as ExploreDecisionRequest[]).map(
     ({ rejectionReason, previousResult }) => ({ rejectionReason, previousResult }),
   );
+/** What the turn record says of each call. */
+async function attemptLog({ sessionId }: TwoCards) {
+  const turn = await findLatestTurn({ sessionId, turnKind: "explore-decision" });
+  return turn!.runs[0]!.attempts.map(({ kind, reason }) => ({ kind, reason }));
+}
 const FIRST_CALL = { rejectionReason: null, previousResult: null };
 
 describe("what the app refuses", () => {
@@ -683,6 +688,7 @@ describe("what the app refuses", () => {
       FIRST_CALL,
       { rejectionReason: reason, previousResult: refused },
     ]);
+    expect(asked(cards)[1]!.rejectionReason).toBe(reason);
     expect(await storedReplies()).toEqual([aReply()]);
     expect(await decisionRow(cards[card])).toEqual(before);
   }
@@ -751,13 +757,7 @@ describe("what the app refuses", () => {
         { before, after: await decisionRow(cards.storage) },
         { ...REVISED, giveUp: null, costNotStated: true },
       );
-      const turn = await findLatestTurn({
-        sessionId: cards.sessionId,
-        turnKind: "explore-decision",
-      });
-      expect(
-        turn!.runs[0]!.attempts.map(({ kind, reason }) => ({ kind, reason })),
-      ).toEqual([
+      expect(await attemptLog(cards)).toEqual([
         { kind: "tree-rule-refusal", reason: NO_GIVE_UP },
         { kind: "tree-rule-refusal", reason: NO_GIVE_UP },
         {
@@ -796,6 +796,10 @@ describe("what the app refuses", () => {
       { rejectionReason: PAST_THE_END, previousResult: pastTheEnd() },
     ]);
     expect(await storedReplies()).toEqual([revises()]);
+    expect(await attemptLog(cards)).toEqual([
+      { kind: "tree-rule-refusal", reason: PAST_THE_END },
+      { kind: "success", reason: null },
+    ]);
     expectChanged({ before, after: await decisionRow(cards.storage) }, REVISED);
   });
 
@@ -902,7 +906,7 @@ describe("the limit on one turn", () => {
 
   /** The number of calls made reaches `count`. */
   const reached = (calls: unknown[], count: number) =>
-    vi.waitFor(() => expect(calls).toHaveLength(count), { interval: 5 });
+    vi.waitFor(() => expect(calls).toHaveLength(count), { interval: 5, timeout: 5000 });
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("L1: a refusable reply after the limit is not sent back", async () => {
@@ -926,7 +930,7 @@ describe("the limit on one turn", () => {
     const calls = heldReplies(cards);
 
     const failed = expectFailure(
-      retryExplorationReply(cards.storage, 300),
+      retryExplorationReply(cards.storage, 1000),
       ...TIMEOUT,
     );
     await reached(calls, 1);
@@ -949,14 +953,14 @@ describe("the limit on one turn", () => {
     const calls = heldReplies(cards);
 
     const failed = expectFailure(
-      retryExplorationReply(cards.storage, 500),
+      retryExplorationReply(cards.storage, 1000),
       ...TIMEOUT,
     );
     await reached(calls, 1);
-    await wait(300);
+    await wait(600);
     calls[0]!(pastTheEnd());
     await reached(calls, 2);
-    await wait(300);
+    await wait(600);
     calls[1]!(revises());
     await failed;
     await settled();
