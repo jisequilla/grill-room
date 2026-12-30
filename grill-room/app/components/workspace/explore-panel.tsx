@@ -73,10 +73,13 @@ export function ExplorePanel({
   onFinish,
   onClose,
   as: Title = "h4",
+  compact = false,
   className,
 }: ExplorePanelProps & {
   /** What the title is rendered as; a sheet names itself by its own title. */
   as?: ElementType;
+  /** Shares the column with the tree, so the conversation gets what height there is. */
+  compact?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -93,28 +96,38 @@ export function ExplorePanel({
     problem,
   });
   const { tryAgain } = view;
+  const saysSomething =
+    view.unanswered || view.problem !== null || tryAgain !== null;
 
-  // A new message is read from its first line, however long it is.
+  // What is being waited for, or what went wrong, stays in view at the end of
+  // the conversation. Otherwise a new message is read from its first line.
+  const status =
+    view.waiting !== null || saysSomething
+      ? `${view.waiting} ${view.unanswered} ${view.problem}`
+      : null;
   useEffect(() => {
-    if (scrollRef.current && lastMessageRef.current) {
-      scrollRef.current.scrollTop = lastMessageRef.current.offsetTop;
-    }
-  }, [messages.length]);
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    scroller.scrollTop =
+      status === null
+        ? (lastMessageRef.current?.offsetTop ?? 0)
+        : scroller.scrollHeight;
+  }, [messages.length, status, compact]);
 
   return (
     <div
       className={cn("flex min-h-0 flex-col outline-none", className)}
       data-testid="explore-panel"
     >
-      <div className="flex items-start gap-3 border-b px-4 py-3">
-        <Title className="min-w-0 flex-1 text-sm leading-snug font-medium text-balance text-foreground">
+      <div className="flex shrink-0 items-start gap-3 border-b px-4 py-1">
+        <Title className="min-w-0 py-2 flex-1 text-sm leading-snug font-medium text-balance text-foreground">
           {title}
         </Title>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="-my-1 -mr-2 size-9 shrink-0"
+          className="-mr-2 size-9 shrink-0"
           aria-label={t("workspace.exploreClose")}
           data-testid="explore-close"
           onClick={onClose}
@@ -125,27 +138,29 @@ export function ExplorePanel({
 
       <div
         ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-y-auto px-4 py-3"
+        className="relative min-h-0 flex-1 overflow-y-auto"
       >
         {exploration === undefined && request === null && !readFailed ? (
-          <Skeleton className="h-16 w-full" />
+          <div className="px-4 py-3">
+            <Skeleton className="h-16 w-full" />
+          </div>
         ) : null}
         {exploration === undefined && readFailed ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="px-4 py-3 text-sm text-muted-foreground">
             {t("workspace.exploreReadFailed")}
           </p>
         ) : null}
         <ol
           aria-live="polite"
           aria-label={t("workspace.exploreConversation")}
-          className="divide-y"
+          className="divide-y px-4"
           data-testid="explore-conversation"
         >
           {messages.map((message, index) => (
             <li
               key={message.key}
               ref={index === messages.length - 1 ? lastMessageRef : undefined}
-              className="py-3 first:pt-0 last:pb-0"
+              className="py-3"
               data-testid="explore-message"
               data-author={message.author}
             >
@@ -163,65 +178,70 @@ export function ExplorePanel({
             </li>
           ))}
         </ol>
-      </div>
+        {view.waiting ? (
+          <p
+            role="status"
+            className="relative bg-muted px-4 py-2.5 text-sm text-muted-foreground"
+            data-testid="explore-waiting"
+          >
+            <span
+              aria-hidden
+              className="absolute inset-x-0 top-0 h-0.5 bg-primary"
+            />
+            {t(
+              view.waiting === "summary"
+                ? "workspace.exploreWritingSummary"
+                : "workspace.exploreWriting",
+            )}
+          </p>
+        ) : null}
 
-      {view.waiting ? (
-        <p
-          role="status"
-          className="relative shrink-0 bg-muted px-4 py-2.5 text-sm text-muted-foreground"
-          data-testid="explore-waiting"
-        >
-          <span
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-0.5 bg-primary"
-          />
-          {t(
-            view.waiting === "summary"
-              ? "workspace.exploreWritingSummary"
-              : "workspace.exploreWriting",
-          )}
-        </p>
-      ) : null}
-
-      {view.unanswered || view.problem !== null || tryAgain ? (
-        <div
-          role="alert"
-          className="shrink-0 space-y-2 border-t bg-muted px-4 py-3 text-sm"
-          data-testid="explore-problem"
-        >
-          {view.unanswered ? <p>{t("workspace.exploreUnanswered")}</p> : null}
-          {view.problem !== null ? (
-            <p className="break-words text-muted-foreground">{view.problem}</p>
-          ) : null}
-          {tryAgain ? (
-            <div className="flex flex-wrap gap-2">
-              <PanelButton onClick={() => onTryAgain(tryAgain)}>
-                {t("workspace.retry")}
-              </PanelButton>
-              {view.endWithoutSummary ? (
-                <PanelButton onClick={() => onFinish(true)}>
-                  {t("workspace.exploreEndWithoutSummary")}
+        {saysSomething ? (
+          <div
+            role="alert"
+            className="space-y-2 border-t bg-muted px-4 py-3 text-sm"
+            data-testid="explore-problem"
+          >
+            {view.unanswered ? <p>{t("workspace.exploreUnanswered")}</p> : null}
+            {view.problem !== null ? (
+              <p className="break-words text-muted-foreground">{view.problem}</p>
+            ) : null}
+            {tryAgain ? (
+              <div className="flex flex-wrap gap-2">
+                <PanelButton onClick={() => onTryAgain(tryAgain)}>
+                  {t("workspace.retry")}
                 </PanelButton>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+                {view.endWithoutSummary ? (
+                  <PanelButton onClick={() => onFinish(true)}>
+                    {t("workspace.exploreEndWithoutSummary")}
+                  </PanelButton>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       {view.controls === "none" ? null : (
         <form
-          className="shrink-0 space-y-2 border-t px-4 py-3"
+          className={cn(
+            "shrink-0 space-y-2 border-t px-4",
+            compact ? "py-2" : "py-3",
+          )}
           onSubmit={(event) => {
             event.preventDefault();
             onSend();
           }}
         >
-          <Label htmlFor={boxId} className="text-xs">
+          <Label
+            htmlFor={boxId}
+            className={compact ? "sr-only" : "text-xs"}
+          >
             {t("workspace.exploreMessageLabel")}
           </Label>
           <Textarea
             id={boxId}
-            rows={2}
+            rows={compact ? 1 : 2}
             className="min-h-0 resize-none"
             value={draft}
             disabled={view.controls === "disabled"}
@@ -327,7 +347,7 @@ export function ExploreColumn({
         tabIndex={-1}
         className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card/50 outline-none"
       >
-        <ExplorePanel {...panel} className="flex-1" />
+        <ExplorePanel {...panel} compact={treeOpen} className="flex-1" />
       </div>
       {treeOpen ? (
         <div

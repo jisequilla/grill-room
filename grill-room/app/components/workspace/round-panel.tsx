@@ -332,7 +332,7 @@ export function RoundPanel({
 
       {/* Opaque, not translucent: a translucent bar renders the chips beneath
           it as legible ghosts, which reads as a rendering fault. */}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-4 rounded-t-xl border-t bg-background px-5 py-3">
+      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-xl border-t bg-background px-5 py-3">
         <div className="flex items-center gap-3">
           <div
             className="flex gap-1"
@@ -356,27 +356,26 @@ export function RoundPanel({
             {t("workspace.progress", { answered, total: cards.length })}
           </span>
         </div>
-        <div className="flex min-w-0 items-center gap-3">
-          {holdText === null ? null : (
-            <p
-              id="submit-blocked"
-              className="min-w-0 text-right text-sm text-muted-foreground"
-              data-testid="submit-blocked"
-            >
-              {holdText}
-            </p>
-          )}
-          <Button
-            type="button"
-            className="shrink-0"
-            disabled={!complete || isSubmitting || hold !== null}
-            aria-describedby={holdText === null ? undefined : "submit-blocked"}
-            onClick={() => onSubmit(roundId)}
+        {/* Beside the button where there is room, on a line of its own above
+            it where there is not. */}
+        {holdText === null ? null : (
+          <p
+            id="submit-blocked"
+            className="order-first basis-full text-sm text-muted-foreground sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0 sm:text-right"
+            data-testid="submit-blocked"
           >
-            {isSubmitting && <Spinner className="size-4" />}
-            {t(isSubmitting ? "workspace.submitting" : "workspace.submitRound")}
-          </Button>
-        </div>
+            {holdText}
+          </p>
+        )}
+        <Button
+          type="button"
+          disabled={!complete || isSubmitting || hold !== null}
+          aria-describedby={holdText === null ? undefined : "submit-blocked"}
+          onClick={() => onSubmit(roundId)}
+        >
+          {isSubmitting && <Spinner className="size-4" />}
+          {t(isSubmitting ? "workspace.submitting" : "workspace.submitRound")}
+        </Button>
       </div>
     </div>
   );

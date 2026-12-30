@@ -265,6 +265,7 @@ test.describe("at 1280 wide", () => {
     /** The round goes on, and the failure is said in the panel alone. */
     async function onlyThePanelSaysSo() {
       await expect(problem).toContainText(RATE_LIMITED);
+      await expect(at.tryAgain).toBeInViewport();
       await expect(at.cards).toHaveCount(2);
       await expect(page.getByTestId("turn-failed")).toHaveCount(0);
       await noToast(page);
