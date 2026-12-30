@@ -10,7 +10,7 @@ The gaps behind that:
 
 - **Style is not standard.** A formatter is installed and configured but never run: 358 files do not match it. The linter runs a single rule.
 - **First attempts often fail review.** Of the last eight logged tickets, seven needed a second round, mostly for weak tests or weak evidence.
-- **Large changes escape mutation testing.** Five saved workflow runs exceeded the mutation time budget in at least one round, and that round got no score.
+- **Large changes escape mutation testing.** Six saved workflow runs exceeded the mutation time budget in at least one round, and that round got no score.
 - **Failures are invisible in function types.** Server and action code throws in 54 places, and a `throw` does not appear in a signature. Other code returns typed failures, so there are two conventions.
 - **Names have no written convention.** The glossary fixes domain words, but nothing says how a function's name should relate to what it does and returns.
 - **Small gaps have piled up.** Browser tests are outside the typechecked files, browser traces are never recorded, the development guide is out of date, and dozens of review-nit beads are open.
@@ -144,7 +144,7 @@ Small gaps can go in at any point after the reformat.
 
 ### Mutation testing
 
-- The cause of the overruns is investigated first: slow initial test run, too many mutants, slow tests, or machine load.
+- Earlier spikes explain two of the six overruns. The cause of the others is investigated first: slow initial test run, too many mutants, slow tests, or machine load.
 - Whatever the fix, the lines a pull request's evidence claims are judged first, and unjudged lines are reported.
 - The gate's rule does not change: a surviving mutant blocks only on lines the evidence claims.
 
@@ -157,7 +157,7 @@ Small gaps can go in at any point after the reformat.
 
 ### Effect spike
 
-- One interviewer path, including its timeout, retry and rate-limit handling, is rebuilt twice on a throwaway branch: once with Effect v4, once with plain typed results.
+- One interviewer path, with its retry and rate-limit handling and a new time limit, is rebuilt twice on a throwaway branch: once with Effect v4, once with plain typed results.
 - Both versions must pass the same tests.
 - The report compares failure cases the compiler catches, code size, test effort, conversion needed at the framework's boundaries, and how well an agent writes each style.
 - The spike ends in a recommendation. The owner decides, and nothing is merged from it.
