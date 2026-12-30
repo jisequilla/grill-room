@@ -3,6 +3,7 @@ import { and, desc, eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
+import { changesOnCard } from "../server/exploration-effects.js";
 import {
   explorationsOnCards,
   openExplorationDecision,
@@ -16,7 +17,7 @@ import { describeDecisions } from "../server/tree.js";
 
 export default defineAction({
   description:
-    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, the id of the turn that proposed the round (null for a round from before turn records existed), and its exploration's state and last summary (null when never explored). Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the idea's readiness judgment (null when none, or when it judged an earlier idea), whether the idea can still be edited (no round yet, no turn working), and the decision whose exploration is open (null when none is).",
+    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, the id of the turn that proposed the round (null for a round from before turn records existed), and its exploration's state and last summary (null when never explored). Each card also says what an exploration changed on it (recommendationChanged with recommendationChangeReason, levelChanged, choicesAddedByExploration as indices into choices) and what the exploration offers for the owner to confirm: a preparedAnswer, a pushBackSuggestion, and the offeredDecisions not yet in the tree. An offer is not an answer and not a saved draft. Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the idea's readiness judgment (null when none, or when it judged an earlier idea), whether the idea can still be edited (no round yet, no turn working), and the decision whose exploration is open (null when none is).",
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
   }),
@@ -83,8 +84,10 @@ export default defineAction({
     const views = new Map(
       describeDecisions(rows).map((view) => [view.id, view]),
     );
+    const changes = new Map(rows.map((row) => [row.id, changesOnCard(row)]));
     const explorations = await explorationsOnCards(
       placements.map((placement) => placement.decisionId),
+      rows,
     );
 
     return {
@@ -98,8 +101,9 @@ export default defineAction({
         submittedAt: round.submittedAt,
         decisions: placements.flatMap((placement) => {
           const view = views.get(placement.decisionId);
-          if (!view) return [];
+          const changed = changes.get(placement.decisionId);
           const exploration = explorations.get(placement.decisionId);
+          if (!view || !changed || !exploration) return [];
           return [
             {
               ...view,
@@ -110,8 +114,8 @@ export default defineAction({
                     answerKind: placement.draftAnswerKind,
                   }
                 : null,
-              explorationState: exploration?.state ?? null,
-              explorationSummary: exploration?.summary ?? null,
+              ...changed,
+              ...exploration,
             },
           ];
         }),

@@ -5,7 +5,11 @@
  * An exploration belongs to a decision and is `open`, `done` or `archived`. A
  * decision has at most one that is not archived, and that is the only one this
  * module sees. A session has at most one open, and submitting its round waits
- * until it is done. Nothing here writes to a decision or a draft.
+ * until it is done.
+ *
+ * A reply may change the decision and clear its draft. That happens as the
+ * reply is stored, in the same transaction, and `exploration-effects.ts` says
+ * what changes.
  *
  * Every exchange is one interviewer turn under the session's turn lock, in a
  * conversation of its own. A turn that fails leaves the session `idle` rather
@@ -22,6 +26,13 @@ import {
   type ExplorationState,
 } from "../shared/session-constants.js";
 import { getDb, schema } from "./db/index.js";
+import {
+  applyReply,
+  replyGiveUpRejection,
+  replyRejectionReasons,
+  standingOffers,
+  type ExplorationOffers,
+} from "./exploration-effects.js";
 import { getInterviewer } from "./interviewer/index.js";
 import type {
   ExplorationMessage,
@@ -29,29 +40,34 @@ import type {
   ExploreDecisionResult,
   ExploreSummaryResult,
   InterviewContext,
-  InterviewerTurn,
-  ModelCallObserver,
   RecommendationBefore,
 } from "./interviewer/index.js";
 import { getTechnicalLevel } from "./owner-profiles.js";
 import { parseBatchProgress } from "./reopen-batch.js";
-import { deriveTreeStates, treeFacts, type DecisionRow } from "./tree.js";
+import {
+  deriveTreeStates,
+  giveUpGapNote,
+  treeFacts,
+  type DecisionRow,
+} from "./tree.js";
 import {
   completeTurn,
   findLatestCompletedTurn,
   findRunningTurn,
 } from "./turn-records.js";
-import { TURN_SUCCEEDED } from "./turn-recorder.js";
+import { TURN_SUCCEEDED, type TurnRecorder } from "./turn-recorder.js";
 import {
+  askUntilAccepted,
   decisionSnapshots,
   failIfTurnInProgress,
+  MAX_TURN_RETRIES,
   portKey,
   projectContextFor,
   runTurn,
   TurnRejected,
 } from "./turn.js";
 
-/** How long the owner waits for one reply or summary before the turn fails. */
+/** How long the owner waits for one reply or summary before the turn fails, however many calls it takes. */
 export const EXPLORATION_TIMEOUT_MS = 5 * 60 * 1000;
 
 const REPLY_TURN = "explore-decision";
@@ -170,7 +186,7 @@ export async function startExploration(
           createdAt: now,
           updatedAt: now,
         });
-        await addMessage(tx, id, 0, replyMessage(reply), now);
+        await addReply(tx, { explorationId: id, decisionId, seq: 0, reply, now });
       });
     },
   });
@@ -198,11 +214,15 @@ export async function sendExplorationMessage(
   failIfWorking(session);
   failIfLastTurnFailed(session);
 
-  await appendMessage(exploration.id, {
-    author: "owner",
-    text: trimmed,
-    payloadJson: null,
-  });
+  await appendMessage(exploration.id, (tx, seq, now) =>
+    addMessage(
+      tx,
+      exploration.id,
+      seq,
+      { author: "owner", text: trimmed, payloadJson: null },
+      now,
+    ),
+  );
   await replyToConversation({ decision, exploration, session, limitMs });
   return describe(decisionId);
 }
@@ -266,8 +286,8 @@ export async function finishExploration(
     turnKind: SUMMARY_TURN,
     failedMessage: "The exploration's summary failed.",
     limitMs,
-    ask: (context, explored, observer) =>
-      getInterviewer().summarizeExploration(
+    ask: async ({ context, explored, recorder }) => {
+      const turn = await getInterviewer().summarizeExploration(
         {
           kind: SUMMARY_TURN,
           context,
@@ -276,8 +296,10 @@ export async function finishExploration(
           rejectionReason: null,
           previousResult: null,
         },
-        observer,
-      ),
+        recorder?.observer,
+      );
+      return turn.result;
+    },
     store: (summary) => close(JSON.stringify(summary)),
   });
   return describe(decisionId);
@@ -320,13 +342,23 @@ export async function failIfExplorationOpen(
   });
 }
 
-/** What a round's cards show of their explorations, by decision id. A decision never explored is absent. */
+/** What a round's card shows of its decision's exploration, beside what it changed on the decision. */
+export interface ExplorationOnCard extends ExplorationOffers {
+  explorationState: "open" | "done" | null;
+  /** The last summary written, or null. */
+  explorationSummary: ExploreSummaryResult | null;
+}
+
+/**
+ * What a round's cards show of their explorations, one entry per decision id
+ * given. `sessionRows` is the session's whole tree: a decision offered and
+ * already in it is not offered again.
+ */
 export async function explorationsOnCards(
   decisionIds: string[],
-): Promise<
-  Map<string, { state: "open" | "done"; summary: ExploreSummaryResult | null }>
-> {
-  const rows = decisionIds.length
+  sessionRows: readonly DecisionRow[],
+): Promise<Map<string, ExplorationOnCard>> {
+  const explorations = decisionIds.length
     ? await getDb()
         .select()
         .from(schema.decisionExplorations)
@@ -337,11 +369,37 @@ export async function explorationsOnCards(
           ),
         )
     : [];
+  const messages = explorations.length
+    ? await getDb()
+        .select()
+        .from(schema.explorationMessages)
+        .where(
+          inArray(
+            schema.explorationMessages.explorationId,
+            explorations.map((exploration) => exploration.id),
+          ),
+        )
+        .orderBy(schema.explorationMessages.seq)
+    : [];
+  const treeTitles = sessionRows.map((row) => row.questionTitle);
+
   return new Map(
-    rows.map((row) => [
-      row.decisionId,
-      { state: liveState(row.state), summary: parseSummary(row.summary) },
-    ]),
+    decisionIds.map((decisionId) => {
+      const exploration = explorations.find(
+        (row) => row.decisionId === decisionId,
+      );
+      const payloads = messages
+        .filter((message) => message.explorationId === exploration?.id)
+        .map((message) => message.payloadJson);
+      return [
+        decisionId,
+        {
+          explorationState: exploration ? liveState(exploration.state) : null,
+          explorationSummary: parseSummary(exploration?.summary ?? null),
+          ...standingOffers(payloads, treeTitles),
+        },
+      ];
+    }),
   );
 }
 
@@ -417,8 +475,11 @@ function sessionDecisions(sessionId: string): Promise<DecisionRow[]> {
 }
 
 /** The open round a decision is a card of, or null. */
-async function openRoundOf(decisionId: string): Promise<string | null> {
-  const [placement] = await getDb()
+async function openRoundOf(
+  decisionId: string,
+  db: Writer = getDb(),
+): Promise<string | null> {
+  const [placement] = await db
     .select({ roundId: schema.rounds.id })
     .from(schema.roundDecisions)
     .innerJoin(
@@ -550,16 +611,37 @@ async function addMessage(
     .values({ id: randomUUID(), explorationId, seq, ...message, createdAt });
 }
 
-/** Add a message at the end of an exploration. */
+/** Store a reply: its message, and what it changes on the decision. */
+async function addReply(
+  tx: Writer,
+  input: {
+    explorationId: string;
+    decisionId: string;
+    seq: number;
+    reply: ExploreDecisionResult;
+    now: string;
+  },
+): Promise<void> {
+  const { explorationId, decisionId, seq, reply, now } = input;
+  await addMessage(tx, explorationId, seq, replyMessage(reply), now);
+  await applyReply(tx, {
+    decisionId,
+    roundId: await openRoundOf(decisionId, tx),
+    reply,
+    now,
+  });
+}
+
+/** Add a message at the end of an exploration, in one transaction with all that `add` writes. */
 async function appendMessage(
   explorationId: string,
-  message: NewMessage,
+  add: (tx: Writer, seq: number, now: string) => Promise<void>,
 ): Promise<void> {
   // Messages are only ever added at the end, so the next `seq` is their count.
   const seq = (await conversationOf(explorationId)).length;
   const now = new Date().toISOString();
   await getDb().transaction(async (tx) => {
-    await addMessage(tx, explorationId, seq, message, now);
+    await add(tx, seq, now);
     await tx
       .update(schema.decisionExplorations)
       .set({ updatedAt: now })
@@ -578,40 +660,97 @@ async function replyToConversation(input: {
   await askForReply({
     ...turn,
     messages: asRequestMessages(await conversationOf(exploration.id)),
-    store: (reply) => appendMessage(exploration.id, replyMessage(reply)),
+    store: (reply) =>
+      appendMessage(exploration.id, (tx, seq, now) =>
+        addReply(tx, {
+          explorationId: exploration.id,
+          decisionId: exploration.decisionId,
+          seq,
+          reply,
+          now,
+        }),
+      ),
   });
 }
 
-function askForReply(input: {
+/**
+ * Ask for a reply until the app can store it. On the last attempt a revised
+ * recommendation with no give-up line no longer refuses the reply: it is
+ * stored as a cost not stated, and the attempt log says so.
+ */
+async function askForReply(input: {
   session: SessionRow;
   decision: DecisionRow;
   messages: ExplorationMessage[];
   limitMs: number;
   store: (reply: ExploreDecisionResult) => Promise<void>;
 }): Promise<void> {
-  const { messages, ...turn } = input;
-  return runExplorationTurn<ExploreDecisionResult>({
+  const { messages, store, ...turn } = input;
+  const key = portKey(input.decision);
+  await runExplorationTurn<ExploreDecisionResult>({
     ...turn,
     turnKind: REPLY_TURN,
     failedMessage: "The interviewer's reply failed.",
-    ask: (context, explored, observer) =>
-      getInterviewer().exploreDecision(
-        {
-          kind: REPLY_TURN,
-          context,
-          decision: explored,
-          messages,
-          rejectionReason: null,
-          previousResult: null,
+    ask: async ({ context, explored, recorder, failIfLimitPassed }) => {
+      let attemptsAsked = 0;
+      let previousResult: ExploreDecisionResult | null = null;
+      const accepted = await askUntilAccepted<ExploreDecisionResult>({
+        conversationId: null,
+        recorder,
+        ask: async ({ rejectionReason, observer }) => {
+          failIfLimitPassed();
+          attemptsAsked += 1;
+          const reply = await getInterviewer().exploreDecision(
+            {
+              kind: REPLY_TURN,
+              context,
+              decision: explored,
+              messages,
+              rejectionReason,
+              previousResult,
+            },
+            observer,
+          );
+          previousResult = reply.result;
+          return reply;
         },
-        observer,
-      ),
+        reasonsToRefuse: (reply) => {
+          const reasons = replyRejectionReasons(explored, reply);
+          const gap = replyGiveUpRejection(key, reply);
+          return gap && attemptsAsked <= MAX_TURN_RETRIES
+            ? [...reasons, gap]
+            : reasons;
+        },
+        exhausted: (lastReason) =>
+          new TurnRejected(
+            "invalid-exploration",
+            `The interviewer replied to this exploration wrongly ${MAX_TURN_RETRIES + 1} times. Last reason: ${lastReason}`,
+          ),
+      });
+      return accepted.result;
+    },
+    store: async (reply, recorder) => {
+      if (replyGiveUpRejection(key, reply)) {
+        await recorder?.noted(giveUpGapNote([key]));
+      }
+      await store(reply);
+    },
   });
 }
 
+/** What one exploration turn asks the interviewer with. */
+interface ExplorationAsk {
+  context: InterviewContext;
+  explored: ExploredDecision;
+  recorder: TurnRecorder | null;
+  /** Throws once the owner has stopped waiting, so nothing more is asked. */
+  failIfLimitPassed: () => void;
+}
+
 /**
- * One interviewer call under the session's turn lock. The answer is stored
- * only if it arrives within the limit; one that comes later is dropped.
+ * One exchange with the interviewer under the session's turn lock. The answer
+ * is stored only if it arrives within the limit, which covers every call
+ * `ask` makes; one that comes later is dropped.
  */
 async function runExplorationTurn<Result>(input: {
   session: SessionRow;
@@ -619,12 +758,8 @@ async function runExplorationTurn<Result>(input: {
   turnKind: typeof REPLY_TURN | typeof SUMMARY_TURN;
   failedMessage: string;
   limitMs: number;
-  ask: (
-    context: InterviewContext,
-    decision: ExploredDecision,
-    observer: ModelCallObserver | undefined,
-  ) => Promise<InterviewerTurn<Result>>;
-  store: (result: Result) => Promise<void>;
+  ask: (turn: ExplorationAsk) => Promise<Result>;
+  store: (result: Result, recorder: TurnRecorder | null) => Promise<void>;
 }): Promise<void> {
   const { session, decision } = input;
   await runTurn({
@@ -635,11 +770,12 @@ async function runExplorationTurn<Result>(input: {
     take: async (recorder) => {
       const context = await explorationContext(session);
       const explored = exploredDecision(decision, context);
-      const turn = await withinLimit(
-        input.ask(context, explored, recorder?.observer),
+      const result = await withinLimit(
+        (failIfLimitPassed) =>
+          input.ask({ context, explored, recorder, failIfLimitPassed }),
         input.limitMs,
       );
-      await input.store(turn.result);
+      await input.store(result, recorder);
       // An exploration runs in a conversation of its own, so the session keeps
       // the one it has.
       return session.conversationId;
@@ -688,26 +824,31 @@ function exploredDecision(
   };
 }
 
-/** `answer`, or an `exploration-timeout` refusal once the limit passes. The call itself is not stopped. */
+/**
+ * What `ask` answers, or an `exploration-timeout` refusal once the limit
+ * passes. A call already made is not stopped; `ask` checks the limit before
+ * making another.
+ */
 async function withinLimit<Answer>(
-  answer: Promise<Answer>,
+  ask: (failIfLimitPassed: () => void) => Promise<Answer>,
   limitMs: number,
 ): Promise<Answer> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let passed: TurnRejected | null = null;
   const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new TurnRejected(
-            "exploration-timeout",
-            "The interviewer took too long to answer. Try again.",
-          ),
-        ),
-      limitMs,
-    );
+    timer = setTimeout(() => {
+      passed = new TurnRejected(
+        "exploration-timeout",
+        "The interviewer took too long to answer. Try again.",
+      );
+      reject(passed);
+    }, limitMs);
   });
+  const failIfLimitPassed = () => {
+    if (passed) throw passed;
+  };
   try {
-    return await Promise.race([answer, limit]);
+    return await Promise.race([ask(failIfLimitPassed), limit]);
   } finally {
     clearTimeout(timer);
   }

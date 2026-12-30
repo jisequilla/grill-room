@@ -123,6 +123,13 @@ const BASE: RoundCardData = {
   draft: null,
   explorationState: null,
   explorationSummary: null,
+  recommendationChanged: false,
+  recommendationChangeReason: null,
+  levelChanged: false,
+  choicesAddedByExploration: [],
+  preparedAnswer: null,
+  pushBackSuggestion: null,
+  offeredDecisions: [],
 };
 
 const TWO_CHOICES: RoundCardData["choices"] = [
