@@ -2798,6 +2798,7 @@ describe("get-current-round", () => {
       turnError: null,
       readiness: null,
       canEditIdea: true,
+      openExplorationDecision: null,
       round: null,
     });
   });

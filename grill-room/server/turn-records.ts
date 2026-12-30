@@ -324,6 +324,13 @@ export async function findLatestCompletedTurn(
 }
 
 /**
+ * The most `total_elapsed_ms`, an integer column, can hold: about 24 days. A
+ * turn abandoned by a server that died is closed whenever the next one starts,
+ * which may be later than that.
+ */
+const MAX_ELAPSED_MS = 2_147_483_647;
+
+/**
  * Complete a turn record once it stops, successfully or not: its outcome —
  * `"succeeded"`, or the failure code the turn stopped with — and its total
  * elapsed time since it started, spanning every run. Does nothing if the turn
@@ -342,8 +349,10 @@ export async function completeTurn(input: {
   if (!turn) return;
 
   const now = new Date().toISOString();
-  const totalElapsedMs =
-    new Date(now).getTime() - new Date(turn.startedAt).getTime();
+  const totalElapsedMs = Math.min(
+    new Date(now).getTime() - new Date(turn.startedAt).getTime(),
+    MAX_ELAPSED_MS,
+  );
 
   await db
     .update(schema.turns)

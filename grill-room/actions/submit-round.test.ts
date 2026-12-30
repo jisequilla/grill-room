@@ -8,13 +8,26 @@ import {
   type FakeInterviewer,
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
+import { explorationSummary } from "../server/interviewer/fake-exploration.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { decisionSnapshots } from "../server/turn.js";
 import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import {
+  expectFailure,
+  expectRefusal,
+  nothingMore,
+  RATE_LIMITED,
+  seedExploration,
+  setSession,
+  STORAGE_TITLE,
+  twoCards as twoCardRound,
+  WORKING,
+} from "../test/exploration.js";
 import addDecision from "./add-decision.js";
 import answerDecision from "./answer-decision.js";
 import createSession from "./create-session.js";
+import finishExploration from "./finish-exploration.js";
 import getCurrentRound from "./get-current-round.js";
 import getSession from "./get-session.js";
 import getTree from "./get-tree.js";
@@ -1674,5 +1687,113 @@ describe("submit-round records an accepted Leave-it choice as a builder's call",
     expect(snapshots.find((snapshot) => snapshot.key === "database")?.answer).toMatchObject({
       kind: "builders-call",
     });
+  });
+});
+
+describe("submit-round waits for an open exploration", () => {
+  useTestDatabase();
+  afterEach(resetInterviewer);
+
+  /** A round of two cards with a draft on each of `answered`, and `storage`'s exploration open. */
+  async function aRoundBeingExplored(
+    turns: ScriptedTurn[] = [],
+    answered: ("storage" | "tone")[] = ["storage", "tone"],
+  ) {
+    const cards = await twoCardRound(...turns);
+    for (const key of answered) {
+      await saveDraftAnswer.run({
+        decisionId: cards[key],
+        answerKind: "own-answer",
+        answer: "Mine",
+      });
+    }
+    await seedExploration({
+      ...cards,
+      decisionId: cards.storage,
+      state: "open",
+      messages: [["interviewer", "Compared."]],
+    });
+    return cards;
+  }
+
+  const refusal = [
+    "exploration-open",
+    409,
+    `Finish exploring "${STORAGE_TITLE}" before submitting the round.`,
+  ] as const;
+
+  it("C2: refuses with every card answered, changing nothing", async () => {
+    const { roundId, interviewer } = await aRoundBeingExplored();
+    await expectRefusal(
+      () => submitRound.run({ id: roundId }),
+      interviewer,
+      ...refusal,
+    );
+  });
+
+  it("C3: names the unanswered cards first", async () => {
+    const { roundId, interviewer } = await aRoundBeingExplored([], ["storage"]);
+    await expectRefusal(
+      () => submitRound.run({ id: roundId }),
+      interviewer,
+      "round_incomplete",
+      409,
+      "Answer every card before submitting the round. Still open: How blunt?.",
+    );
+  });
+
+  it("C4: names the exploration rather than the reply it is waiting for", async () => {
+    const { sessionId, roundId, interviewer } = await aRoundBeingExplored();
+    await setSession(sessionId, WORKING);
+    await expectRefusal(
+      () => submitRound.run({ id: roundId }),
+      interviewer,
+      ...refusal,
+    );
+  });
+
+  async function expectSubmitted(sessionId: string, roundId: string) {
+    await submitRound.run({ id: roundId });
+    const { rounds } = await listRounds.run({ sessionId });
+    expect(rounds.map(({ id, submissionState }) => ({ id, submissionState }))).toEqual([
+      { id: roundId, submissionState: "submitted" },
+    ]);
+  }
+
+  it("C5: submits once the exploration is finished with its summary", async () => {
+    const { sessionId, roundId, storage } = await aRoundBeingExplored([
+      { kind: "explore-summary", result: explorationSummary() },
+      nothingMore,
+    ]);
+    await finishExploration.run({ decisionId: storage, withoutSummary: false });
+    await expectSubmitted(sessionId, roundId);
+  });
+
+  it("C5: submits once the exploration is ended without one", async () => {
+    const { sessionId, roundId, storage } = await aRoundBeingExplored([
+      rateLimitedTurn("explore-summary"),
+      nothingMore,
+    ]);
+    await expectFailure(
+      finishExploration.run({ decisionId: storage, withoutSummary: false }),
+      ...RATE_LIMITED,
+    );
+    await finishExploration.run({ decisionId: storage, withoutSummary: true });
+    await expectSubmitted(sessionId, roundId);
+  });
+
+  it("C7: submits while another session has an exploration open", async () => {
+    const other = await twoCardRound();
+    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
+    const { sessionId, roundId, storage, tone } = await twoCardRound(nothingMore);
+    for (const decisionId of [storage, tone]) {
+      await saveDraftAnswer.run({ decisionId, answerKind: "deferred" });
+    }
+    scriptInterviewer([nothingMore, nothingMore]);
+
+    await submitRound.run({ id: roundId });
+
+    const { rounds } = await listRounds.run({ sessionId });
+    expect(rounds[0]).toMatchObject({ id: roundId, submissionState: "submitted" });
   });
 });

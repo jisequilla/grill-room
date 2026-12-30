@@ -121,6 +121,8 @@ const BASE: RoundCardData = {
   createdAt: "2026-12-05T00:00:00.000Z",
   sortOrder: 0,
   draft: null,
+  explorationState: null,
+  explorationSummary: null,
 };
 
 const TWO_CHOICES: RoundCardData["choices"] = [

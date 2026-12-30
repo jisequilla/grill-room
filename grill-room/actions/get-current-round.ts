@@ -4,6 +4,10 @@ import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
 import {
+  explorationsOnCards,
+  openExplorationDecision,
+} from "../server/exploration.js";
+import {
   canEditIdea,
   currentReadiness,
   sessionHasRounds,
@@ -12,7 +16,7 @@ import { describeDecisions } from "../server/tree.js";
 
 export default defineAction({
   description:
-    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, and the id of the turn that proposed the round (null for a round from before turn records existed). Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the idea's readiness judgment (null when none, or when it judged an earlier idea), and whether the idea can still be edited (no round yet, no turn working).",
+    "Read the round a session is currently answering, with each card's question, recommended answer, derived state, saved draft, the id of the turn that proposed the round (null for a round from before turn records existed), and its exploration's state and last summary (null when never explored). Also reports the session's state, its done-proposal summary when it has one, whether the interviewer is working, idle, or failed, the idea's readiness judgment (null when none, or when it judged an earlier idea), whether the idea can still be edited (no round yet, no turn working), and the decision whose exploration is open (null when none is).",
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
   }),
@@ -42,6 +46,8 @@ export default defineAction({
         : null,
       readiness: await currentReadiness(session),
       canEditIdea: canEditIdea(session, await sessionHasRounds(sessionId)),
+      /** The decision whose exploration is open, which the round's submit waits for. */
+      openExplorationDecision: await openExplorationDecision(sessionId),
     };
 
     const [round] = await db
@@ -77,6 +83,9 @@ export default defineAction({
     const views = new Map(
       describeDecisions(rows).map((view) => [view.id, view]),
     );
+    const explorations = await explorationsOnCards(
+      placements.map((placement) => placement.decisionId),
+    );
 
     return {
       ...turn,
@@ -90,6 +99,7 @@ export default defineAction({
         decisions: placements.flatMap((placement) => {
           const view = views.get(placement.decisionId);
           if (!view) return [];
+          const exploration = explorations.get(placement.decisionId);
           return [
             {
               ...view,
@@ -100,6 +110,8 @@ export default defineAction({
                     answerKind: placement.draftAnswerKind,
                   }
                 : null,
+              explorationState: exploration?.state ?? null,
+              explorationSummary: exploration?.summary ?? null,
             },
           ];
         }),

@@ -3,6 +3,7 @@ import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
+import { failIfExplorationOpen } from "../server/exploration.js";
 import {
   applyReopenBatch,
   parseBatchProgress,
@@ -12,7 +13,7 @@ import { failIfTurnInProgress } from "../server/turn.js";
 
 export default defineAction({
   description:
-    "Apply a list of reopens whose answers are already decided, in order, and report what happened to each. A settled or stale decision is reopened, answered, and its round submitted — which runs the stale review, so a later item in the list may already be open again by the time the batch reaches it: it is then answered as a card of the open round, or as a loose end, or recorded as not reopenable and skipped. Stops at the first failure and returns what completed. Decisions in `newDecisions` are added once every item has landed. Refused while an interviewer turn is working or another batch is running.",
+    "Apply a list of reopens whose answers are already decided, in order, and report what happened to each. A settled or stale decision is reopened, answered, and its round submitted — which runs the stale review, so a later item in the list may already be open again by the time the batch reaches it: it is then answered as a card of the open round, or as a loose end, or recorded as not reopenable and skipped. Stops at the first failure and returns what completed. Decisions in `newDecisions` are added once every item has landed. Refused with exploration-open while an exploration of the session is open, and while an interviewer turn is working or another batch is running.",
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
     items: z
@@ -56,6 +57,8 @@ export default defineAction({
       .limit(1);
 
     if (!session) fail(`Session not found: ${sessionId}`, { statusCode: 404 });
+
+    await failIfExplorationOpen(sessionId, "applying a batch");
 
     failIfTurnInProgress(
       session,
