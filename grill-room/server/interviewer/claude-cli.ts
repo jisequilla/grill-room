@@ -42,6 +42,8 @@ export interface CliInvocation {
   args: string[];
   cwd: string;
   env: NodeJS.ProcessEnv;
+  /** Aborted when the caller stops waiting; the runner then stops the process. */
+  signal?: AbortSignal;
 }
 
 /** What a finished invocation produced. A runner reports failures here, not by throwing. */
@@ -96,6 +98,7 @@ function defaultRunner(invocation: CliInvocation): Promise<CliOutcome> {
     const child = spawn(invocation.command, invocation.args, {
       cwd: invocation.cwd,
       env: invocation.env,
+      signal: invocation.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });
 
@@ -118,7 +121,7 @@ function defaultRunner(invocation: CliInvocation): Promise<CliOutcome> {
 }
 
 /** Strips the nested-session markers from a copy of the given environment. */
-function childEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function childEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...source };
   for (const marker of NESTED_SESSION_MARKERS) delete env[marker];
   return env;
@@ -285,7 +288,7 @@ export function buildCliArgs(
 export const RECORD_TURNS_ENV_VAR = "GRILL_ROOM_RECORD_TURNS";
 
 /** Appends one accepted turn to the recording file, creating it if needed. */
-async function recordTurn(
+export async function recordTurn(
   file: string,
   kind: RequestKind,
   result: unknown,
@@ -297,7 +300,7 @@ async function recordTurn(
  * Turns a failed invocation into the most specific error code it supports,
  * carrying the call's metrics when it produced a parseable result.
  */
-function classifyFailure(
+export function classifyFailure(
   outcome: CliOutcome,
   summary: string,
   metrics?: CliMetrics,
@@ -348,7 +351,7 @@ function classifyFailure(
   return new InterviewerError("failed", summary, detail, extras);
 }
 
-interface CliEnvelope {
+export interface CliEnvelope {
   structured_output?: unknown;
   session_id?: unknown;
   is_error?: unknown;
@@ -361,7 +364,7 @@ interface CliEnvelope {
 }
 
 /** Stdout parsed as JSON, or null when it is not JSON. */
-function parsedOrNull(stdout: string): unknown {
+export function parsedOrNull(stdout: string): unknown {
   try {
     return JSON.parse(stdout);
   } catch {
@@ -406,6 +409,34 @@ function usageOf(envelope: unknown): Omit<CliMetrics, "toolCalls"> | null {
 }
 
 /**
+ * One attempt's metrics: the envelope's usage, and the tool calls its
+ * transcript lines from `since` on hold. A reader that throws reads as null:
+ * instrumentation never fails a turn.
+ */
+export function measure(
+  readToolCalls: ToolCallReader,
+  envelope: unknown,
+  child: { cwd: string; env: NodeJS.ProcessEnv; since: Date },
+): CliMetrics | undefined {
+  const usage = usageOf(envelope);
+  if (!usage) return undefined;
+  let toolCalls: CliMetrics["toolCalls"] = null;
+  if (usage.sessionId) {
+    try {
+      toolCalls = readToolCalls({
+        configDir: claudeConfigDir(child.env),
+        cwd: child.cwd,
+        sessionId: usage.sessionId,
+        since: child.since,
+      });
+    } catch {
+      toolCalls = null;
+    }
+  }
+  return { ...usage, toolCalls };
+}
+
+/**
  * The real adapter. One command line invocation per turn, every tool disabled,
  * output constrained by the request's JSON schema and validated again on return.
  */
@@ -418,33 +449,6 @@ export function createClaudeCliInterviewer(
   const sourceEnv = options.env ?? process.env;
   const recordingFile = sourceEnv[RECORD_TURNS_ENV_VAR];
   const readToolCalls = options.readToolCalls ?? readTranscriptToolCalls;
-
-  /**
-   * One attempt's metrics: the envelope's usage, and the tool calls its
-   * transcript lines from `since` on hold. A reader that throws reads as null:
-   * instrumentation never fails a turn.
-   */
-  function measure(
-    envelope: unknown,
-    child: { cwd: string; env: NodeJS.ProcessEnv; since: Date },
-  ): CliMetrics | undefined {
-    const usage = usageOf(envelope);
-    if (!usage) return undefined;
-    let toolCalls: CliMetrics["toolCalls"] = null;
-    if (usage.sessionId) {
-      try {
-        toolCalls = readToolCalls({
-          configDir: claudeConfigDir(child.env),
-          cwd: child.cwd,
-          sessionId: usage.sessionId,
-          since: child.since,
-        });
-      } catch {
-        toolCalls = null;
-      }
-    }
-    return { ...usage, toolCalls };
-  }
 
   async function attempt(
     request: InterviewerRequest,
@@ -474,7 +478,7 @@ export function createClaudeCliInterviewer(
         `The interviewer turn failed (exit code ${outcome.exitCode ?? "none"}).`,
         outcome.spawnError
           ? undefined
-          : measure(parsedOrNull(outcome.stdout), {
+          : measure(readToolCalls, parsedOrNull(outcome.stdout), {
               cwd: childCwd,
               env: childEnv,
               since: attemptStartedAt,
@@ -494,7 +498,7 @@ export function createClaudeCliInterviewer(
       );
     }
 
-    const metrics = measure(envelope, {
+    const metrics = measure(readToolCalls, envelope, {
       cwd: childCwd,
       env: childEnv,
       since: attemptStartedAt,

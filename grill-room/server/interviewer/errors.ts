@@ -14,6 +14,8 @@ export type InterviewerErrorCode =
   | "rate-limited"
   /** The turn produced output that is not valid against the request's schema. */
   | "malformed-output"
+  /** The command line did not answer within the call's time limit. */
+  | "timed-out"
   /** Any other failure of the turn. */
   | "failed";
 
