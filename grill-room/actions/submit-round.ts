@@ -4,12 +4,13 @@ import { z } from "zod";
 
 import { settle } from "../server/answer-change.js";
 import { getDb, schema } from "../server/db/index.js";
+import { failIfExplorationOpen } from "../server/exploration.js";
 import { failIfTurnInProgress } from "../server/turn.js";
 import requestNextRound from "./request-next-round.js";
 
 export default defineAction({
   description:
-    "Submit an open round: every card's draft becomes its decision's answer, the decisions settle, and the interviewer is asked for the next round. A decision that had an answer records it in history, the claims other decisions make about it are withdrawn, and the session's spec, if it has one, is marked not current; the whole submission lands in one transaction. Refuses a round that still has unanswered cards, and refuses while an interviewer turn is working.",
+    "Submit an open round: every card's draft becomes its decision's answer, the decisions settle, and the interviewer is asked for the next round. A decision that had an answer records it in history, the claims other decisions make about it are withdrawn, and the session's spec, if it has one, is marked not current; the whole submission lands in one transaction. Refuses a round that still has unanswered cards, refuses with exploration-open while an exploration of the session is open, and refuses while an interviewer turn is working.",
   schema: z.object({
     id: z.string().min(1).describe("Round id"),
   }),
@@ -59,6 +60,8 @@ export default defineAction({
         { errorCode: "round_incomplete", statusCode: 409 },
       );
     }
+
+    await failIfExplorationOpen(round.sessionId, "submitting the round");
 
     // The foreign key guarantees the round's session exists.
     const [session] = await db

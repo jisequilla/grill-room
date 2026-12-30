@@ -96,6 +96,10 @@ export function failIfTurnInProgress(
  * latest turn record of this `record.turnKind` stopped without succeeding,
  * the recorder continues it as a new run instead of starting a fresh turn —
  * see `resumeOrStartTurnRecorder`.
+ *
+ * `onFailure: "idle"` is for a turn the session can go on without: when it
+ * fails, the session is left idle with no error, and only the turn record and
+ * the thrown error say what happened.
  */
 export async function runTurn(input: {
   sessionId: string;
@@ -103,10 +107,12 @@ export async function runTurn(input: {
   failedMessage: string;
   /** The turn record to keep: the turn's kind and the model it runs on. */
   record?: { turnKind: string; model: string };
+  /** Where a failure leaves the session. Defaults to `"failed"`. */
+  onFailure?: "failed" | "idle";
   take: (recorder: TurnRecorder | null) => Promise<string | null>;
 }): Promise<void> {
   const db = getDb();
-  const { sessionId } = input;
+  const { sessionId, onFailure = "failed" } = input;
 
   // The session's turn status before this call touches it: `"failed"` is the
   // only way this call can be a manual retry, since retrying is just calling
@@ -156,9 +162,9 @@ export async function runTurn(input: {
     await db
       .update(schema.sessions)
       .set({
-        turnStatus: "failed",
-        turnErrorCode: code,
-        turnErrorMessage: message,
+        turnStatus: onFailure,
+        turnErrorCode: onFailure === "failed" ? code : null,
+        turnErrorMessage: onFailure === "failed" ? message : null,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(schema.sessions.id, sessionId));

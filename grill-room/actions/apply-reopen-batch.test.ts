@@ -13,6 +13,14 @@ import {
 } from "../server/interviewer/index.js";
 import type { BatchProgress } from "../server/reopen-batch.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import {
+  BATCH_RUNNING,
+  expectRefusal,
+  seedExploration,
+  setSession,
+  twoCards,
+  WORKING,
+} from "../test/exploration.js";
 import answerDecision from "./answer-decision.js";
 import applyReopenBatch from "./apply-reopen-batch.js";
 import createSession from "./create-session.js";
@@ -500,5 +508,77 @@ describe("apply-reopen-batch and answer-decision agree", () => {
     await expect(
       answerDecision.run({ decisionId: sync.id, answer: "Poll" }),
     ).rejects.toThrow(/not an unresolved loose end/);
+  });
+});
+
+describe("apply-reopen-batch waits for an open exploration", () => {
+  useTestDatabase();
+  afterEach(resetInterviewer);
+
+  /** The settled chain with a round open on `tone`, whose exploration is open. */
+  async function aChainBeingExplored() {
+    const chain = await aSettledChain(
+      proposal({ key: "tone", title: "What tone?" }),
+    );
+    const tone = (await treeBy(chain.sessionId)).tone!;
+    await seedExploration({
+      sessionId: chain.sessionId,
+      decisionId: tone.id,
+      state: "open",
+    });
+    return chain;
+  }
+
+  const refusal = [
+    "exploration-open",
+    409,
+    'Finish exploring "What tone?" before applying a batch.',
+  ] as const;
+
+  it("C8: refuses before any item is applied, changing nothing", async () => {
+    const { sessionId, interviewer } = await aChainBeingExplored();
+    await expectRefusal(
+      () =>
+        applyReopenBatch.run({
+          sessionId,
+          items: [{ decisionKey: "shape", answer: "A page, after all" }],
+        }),
+      interviewer,
+      ...refusal,
+    );
+    expect(await storedProgress(sessionId)).toBeNull();
+  });
+
+  it("C9: names the exploration ahead of the batch's other refusals", async () => {
+    const { sessionId, interviewer } = await aChainBeingExplored();
+    await setSession(sessionId, { ...WORKING, ...BATCH_RUNNING });
+    await expectRefusal(
+      () =>
+        applyReopenBatch.run({
+          sessionId,
+          items: [{ decisionKey: "no-such-key", answer: "Anything" }],
+        }),
+      interviewer,
+      ...refusal,
+    );
+  });
+
+  it("C10: applies while another session has an exploration open", async () => {
+    const other = await twoCards();
+    const { sessionId } = await aSettledChain(nothingMore, nothingMore);
+    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
+
+    const result = await applyReopenBatch.run({
+      sessionId,
+      items: [{ decisionKey: "sync", answer: "Push" }],
+    });
+
+    expect(result.outcomes.map(({ key, status }) => [key, status])).toEqual([
+      ["sync", "reopened"],
+    ]);
+    expect((await treeBy(sessionId)).sync?.answer).toEqual({
+      text: "Push",
+      kind: "own-answer",
+    });
   });
 });
