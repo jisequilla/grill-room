@@ -1,13 +1,19 @@
-import { withMigrationRuntime } from "@agent-native/core/db";
+import { getDbExec, withMigrationRuntime } from "@agent-native/core/db";
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import finishExplorationAction from "../actions/finish-exploration.js";
 import getCurrentRound from "../actions/get-current-round.js";
 import saveDraftAnswer from "../actions/save-draft-answer.js";
+import retryExplorationReplyAction from "../actions/retry-exploration-reply.js";
 import sendExplorationMessageAction from "../actions/send-exploration-message.js";
 import startExplorationAction from "../actions/start-exploration.js";
-import { getDb, schema, useTestDatabase } from "../test/db.js";
+import {
+  getDb,
+  rebuildTestSchema,
+  schema,
+  useTestDatabase,
+} from "../test/db.js";
 import {
   everything,
   expectFailure,
@@ -218,7 +224,12 @@ describe("an exploration's turn", () => {
 
   it("T4: the actions wait five minutes, and stop the clock once answered", async () => {
     expect(EXPLORATION_TIMEOUT_MS).toBe(300_000);
-    const cards = await twoCards(reply(), reply(), summary());
+    const cards = await twoCards(
+      reply(),
+      rateLimitedTurn("explore-decision"),
+      reply(),
+      summary(),
+    );
     const set = vi.spyOn(globalThis, "setTimeout");
     const clear = vi.spyOn(globalThis, "clearTimeout");
     const limits = () =>
@@ -227,10 +238,14 @@ describe("an exploration's turn", () => {
         .map((result) => result.value as unknown);
 
     await startExplorationAction.run({ decisionId: cards.storage });
-    await sendExplorationMessageAction.run({ decisionId: cards.storage, text: "Why?" });
+    await expectFailure(
+      sendExplorationMessageAction.run({ decisionId: cards.storage, text: "Why?" }),
+      ...RATE_LIMITED,
+    );
+    await retryExplorationReplyAction.run({ decisionId: cards.storage });
     await finishExplorationAction.run({ decisionId: cards.storage, withoutSummary: false });
 
-    expect(limits()).toHaveLength(3);
+    expect(limits()).toHaveLength(4);
     expect(clear.mock.calls.map(([timer]) => timer)).toEqual(
       expect.arrayContaining(limits()),
     );
@@ -380,6 +395,20 @@ describe("releasing abandoned explorations", () => {
 
     expect((await sessionRow(died.sessionId)).turnStatus).toBe("idle");
     expect((await turnRow(died.turnId)).outcome).toBe("abandoned");
+  });
+
+  it("the server starts on a database without the app's tables, which it creates before releasing", async () => {
+    const exec = getDbExec();
+    await exec.execute("DROP SCHEMA public CASCADE");
+    await exec.execute("CREATE SCHEMA public");
+    try {
+      await expect(
+        withMigrationRuntime(() => prepareDatabase(undefined)),
+      ).resolves.toBeUndefined();
+      expect(await getDb().select().from(schema.sessions)).toEqual([]);
+    } finally {
+      await rebuildTestSchema();
+    }
   });
 
   it("the server leaves an exploration that began while it was still starting", async () => {

@@ -180,6 +180,18 @@ describe("finish-exploration", () => {
     },
   );
 
+  it("F5: ends without a summary when the exploration last changed the moment the summary failed", async () => {
+    const { sessionId, storage, id, view } = await anOpenExploration([summaryFails]);
+    await expectFailure(finish(storage), ...RATE_LIMITED);
+    const failed = await findLatestCompletedTurn(sessionId);
+    await getDb()
+      .update(schema.decisionExplorations)
+      .set({ updatedAt: failed!.completedAt! })
+      .where(eq(schema.decisionExplorations.id, id));
+
+    expect(await finish(storage, true)).toEqual(view("done", null));
+  });
+
   it("F4: the summary can be asked for again after it failed", async () => {
     const { storage, view } = await anOpenExploration([summaryFails, summary]);
     await expectFailure(finish(storage), ...RATE_LIMITED);

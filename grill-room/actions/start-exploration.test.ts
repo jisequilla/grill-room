@@ -10,7 +10,13 @@ import {
   resetInterviewer,
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
-import { anExploredDecision } from "../server/interviewer/test-fixtures.js";
+import {
+  anExploredDecision,
+  aScoutProjectResult,
+  someProjectServerFacts,
+} from "../server/interviewer/test-fixtures.js";
+import { setTechnicalLevel } from "../server/owner-profiles.js";
+import { findLatestTurn } from "../server/turn-records.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import {
   BATCH_RUNNING,
@@ -121,7 +127,7 @@ describe("start-exploration", () => {
       ],
       projectContext: null,
       depth: (await sessionRow(sessionId)).depth,
-      technicalLevel: expect.any(String),
+      technicalLevel: "not-technical",
     });
 
     const { explorations, messages } = await everything();
@@ -151,7 +157,57 @@ describe("start-exploration", () => {
     ]);
   });
 
-  it("S1: tells the interviewer the recommendation the owner saw first, once it was revised", async () => {
+  it("S1: asks with the session's own model, mode, docs folder, depth, project and owner's level", async () => {
+    const { sessionId, storage, interviewer } = await twoCards(opening);
+    await setSession(sessionId, {
+      model: "opus",
+      answeringMode: "one-at-a-time",
+      docsFolder: "/somewhere/docs",
+      depth: "full-spec",
+    });
+    await setTechnicalLevel((await sessionRow(sessionId)).ownerId, "builder");
+    await getDb().insert(schema.scoutReports).values({
+      id: "report",
+      sessionId,
+      factsJson: JSON.stringify(someProjectServerFacts()),
+      resultJson: JSON.stringify(aScoutProjectResult()),
+      commitRead: "abc1234",
+      ideaRead: "An earlier idea.",
+      model: "sonnet",
+      ranAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    await startExploration.run({ decisionId: storage });
+
+    expect(interviewer.requests.map((request) => request.context)).toEqual([
+      {
+        sessionId,
+        idea: "A local app that grills me about an idea until it is decided.",
+        title: "Grill Room",
+        model: "opus",
+        answeringMode: "one-at-a-time",
+        docsFolder: "/somewhere/docs",
+        conversationId: null,
+        decisions: [
+          expect.objectContaining({ key: "storage" }),
+          expect.objectContaining({ key: "tone" }),
+        ],
+        projectContext: {
+          commitRead: "abc1234",
+          stale: true,
+          currentState: aScoutProjectResult().currentState,
+          droppedDecisions: [],
+        },
+        depth: "full-spec",
+        technicalLevel: "builder",
+      },
+    ]);
+    expect(
+      (await findLatestTurn({ sessionId, turnKind: "explore-decision" }))!.model,
+    ).toBe("opus");
+  });
+
+  it("S1: tells the interviewer the card's judgments, and the recommendation the owner saw first", async () => {
     const { storage, interviewer } = await twoCards(opening);
     const before = {
       recommendedChoice: 1,
@@ -160,13 +216,23 @@ describe("start-exploration", () => {
     };
     await getDb()
       .update(schema.decisions)
-      .set({ previousRecommendationJson: JSON.stringify(before) })
+      .set({
+        previousRecommendationJson: JSON.stringify(before),
+        adrWorthy: true,
+        ownerCostly: true,
+        pureTaste: true,
+      })
       .where(eq(schema.decisions.id, storage));
 
     await startExploration.run({ decisionId: storage });
 
     expect(interviewer.requests[0]).toMatchObject({
-      decision: anExploredDecision({ previousRecommendation: before }),
+      decision: anExploredDecision({
+        previousRecommendation: before,
+        adrWorthy: true,
+        ownerCostly: true,
+        pureTaste: true,
+      }),
     });
   });
 

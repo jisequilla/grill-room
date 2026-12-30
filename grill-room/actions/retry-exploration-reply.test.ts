@@ -85,7 +85,7 @@ describe("retry-exploration-reply", () => {
     ]);
   });
 
-  it("M7: refuses when the last message is the interviewer's", async () => {
+  it("M7: refuses when the last message is the interviewer's, after naming a working or failed turn", async () => {
     const cards = await twoCards();
     await seedExploration({
       ...cards,
@@ -98,13 +98,18 @@ describe("retry-exploration-reply", () => {
       ],
     });
 
+    const retry = () => retryExplorationReply.run({ decisionId: cards.storage });
     await expectRefusal(
-      () => retryExplorationReply.run({ decisionId: cards.storage }),
+      retry,
       cards.interviewer,
       "no-reply-owed",
       409,
       "The interviewer has already answered your last message.",
     );
+    await setSession(cards.sessionId, WORKING);
+    await expectRefusal(retry, cards.interviewer, ...REFUSALS.working);
+    await setSession(cards.sessionId, FAILED);
+    await expectRefusal(retry, cards.interviewer, ...REFUSALS.failed);
   });
 
   it("M9: with a reply owed, refuses while a turn works, on a failed session, and once done", async () => {
