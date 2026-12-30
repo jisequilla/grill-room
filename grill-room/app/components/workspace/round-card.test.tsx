@@ -760,9 +760,23 @@ describe("the card's exploration", () => {
     expect(text(html, "explore-reason").replace(/&quot;/g, '"')).toBe(
       `Finish exploring "${TITLE}" first.`,
     );
-    expect(attribute(html, "explore", "aria-describedby")).toBe(
-      attribute(html, "explore-reason", "id"),
+    const reasonId = attribute(html, "explore-reason", "id");
+    expect(reasonId).toContain(BASE.id);
+    expect(attribute(html, "explore", "aria-describedby")).toBe(reasonId);
+  });
+
+  it("C4: two cards of one page have a reason each", () => {
+    const [first, second] = ["d-name", "d-tone"].map((id) =>
+      attribute(
+        render(
+          { id },
+          { exploration: { ...EXPLORE, disabled: true, finishFirst: TITLE } },
+        ),
+        "explore-reason",
+        "id",
+      ),
     );
+    expect(first).not.toBe(second);
   });
 
   it.each([

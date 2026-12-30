@@ -1,7 +1,9 @@
 import type { AttentionLevel } from "@shared/attention-level";
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type { RoundCard } from "@/components/workspace/round-card";
 import { RoundPanel } from "@/components/workspace/round-panel";
 import { roundCardAnchorId } from "@/lib/review-digest";
 
@@ -399,5 +401,65 @@ describe("the round while a card is explored", () => {
 
     expect(markers(show(cards, OPEN, { panelDecisionId: "d0" }))).toBe(0);
     expect(markers(show(cards, OPEN, { panelDecisionId: "d1" }))).toBe(1);
+  });
+
+  /** For each `Explore` button of the round, whether it is disabled. */
+  const exploreButtons = (markup: string) =>
+    [...markup.matchAll(/<button[^>]*data-testid="explore"[^>]*>/g)].map(
+      ([tag]) => / disabled=/.test(tag),
+    );
+
+  it("C5: this tab's pending request disables Explore before the round says a turn works", () => {
+    const cards = cardsAt([null, null]);
+    expect(exploreButtons(show(cards))).toEqual([false, false]);
+    for (const requestKind of ["start", "send", "retry", "finish"] as const) {
+      expect(exploreButtons(show(cards, {}, { requestKind }))).toEqual([true, true]);
+    }
+  });
+
+  it("C3: an answered card has no Explore, even unfolded", () => {
+    // The only card of a round never folds, so the row Explore sits in shows.
+    const unanswered = show([card(null, 0)]);
+    const alone = show([card(null, 0, DRAFT)]);
+    expect(exploreButtons(unanswered)).toEqual([false]);
+    expect(alone).toContain("Write my own");
+    expect(exploreButtons(alone)).toEqual([]);
+  });
+
+  it("each card asks for its own exploration", async () => {
+    type CardProps = ComponentProps<typeof RoundCard>;
+    const rendered: CardProps[] = [];
+    vi.resetModules();
+    vi.doMock("@/components/workspace/round-card", () => ({
+      RoundCard: (props: CardProps) => {
+        rendered.push(props);
+        return null;
+      },
+    }));
+    try {
+      const { renderToStaticMarkup: freshRender } =
+        await import("react-dom/server");
+      const { RoundPanel: FreshRoundPanel } =
+        await import("@/components/workspace/round-panel");
+      const onOpen = vi.fn();
+      const onFinish = vi.fn();
+      renderCards("own", cardsAt([null, null]), FreshRoundPanel, freshRender, {}, {
+        onOpen,
+        onFinish,
+      });
+      const [first, second] = rendered;
+      first!.onOpenExploration("start");
+      second!.onOpenExploration("continue");
+      expect(onOpen.mock.calls).toEqual([
+        ["d0", "start"],
+        ["d1", "continue"],
+      ]);
+      expect(onFinish).not.toHaveBeenCalled();
+      second!.onFinishExploration();
+      expect(onFinish.mock.calls).toEqual([["d1"]]);
+    } finally {
+      vi.doUnmock("@/components/workspace/round-card");
+      vi.resetModules();
+    }
   });
 });

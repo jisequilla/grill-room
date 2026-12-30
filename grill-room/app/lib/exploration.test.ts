@@ -4,11 +4,13 @@ import {
   cardExploration,
   conversation,
   explorationReadDue,
+  explorePanelView,
   isExploringTurn,
   isRefusal,
   messageSaved,
   submitHold,
   type Exploration,
+  type ExplorationProblem,
 } from "@/lib/exploration";
 
 const OTHER = { id: "tone", title: "How blunt?" };
@@ -130,6 +132,17 @@ describe("submitHold", () => {
     ).toEqual({ reason: "finish", title: OWN.title });
   });
 
+  it("tells an opening from an exploration that is just ending", () => {
+    const hold = (
+      runningTurnKind: string | null,
+      requestKind: Parameters<typeof submitHold>[0]["requestKind"],
+    ) => submitHold({ openDecision: null, runningTurnKind, requestKind });
+    expect(hold("explore-decision", null)).toEqual({ reason: "opening" });
+    expect(hold(null, "start")).toEqual({ reason: "opening" });
+    expect(hold("explore-summary", null)).toEqual({ reason: "ending" });
+    expect(hold(null, "finish")).toEqual({ reason: "ending" });
+  });
+
   it("holds nothing for another kind of turn", () => {
     expect(
       submitHold({
@@ -221,6 +234,12 @@ describe("the message being sent", () => {
     expect(conversation(asked, again)).toHaveLength(3);
   });
 
+  it("is not taken for the interviewer saying the same words", () => {
+    const echoed = exploration(compared, message(1, "interviewer", "Why?"));
+    expect(messageSaved(echoed, sending)).toBe(false);
+    expect(conversation(echoed, sending)).toHaveLength(3);
+  });
+
   it("counts as not saved when the conversation could not be read", () => {
     expect(messageSaved(undefined, sending)).toBe(false);
   });
@@ -229,5 +248,76 @@ describe("the message being sent", () => {
     const retrying = { kind: "retry", decisionId: "storage" } as const;
     expect(conversation(exploration(compared), retrying)).toHaveLength(1);
     expect(conversation(null, null)).toEqual([]);
+  });
+});
+
+describe("explorePanelView", () => {
+  const exploration = (replyOwed: boolean): Exploration => ({
+    id: "e1",
+    state: "open",
+    summary: null,
+    messages: [],
+    replyOwed,
+  });
+  const failed = (during: ExplorationProblem["during"]): ExplorationProblem => ({
+    decisionId: "storage",
+    during,
+    refused: false,
+    coded: true,
+    unsent: false,
+    message: "Rate limited.",
+  });
+  const view = (overrides: Partial<Parameters<typeof explorePanelView>[0]>) =>
+    explorePanelView({
+      exploration: exploration(false),
+      turnStatus: "idle",
+      runningTurnKind: null,
+      request: null,
+      problem: null,
+      ...overrides,
+    });
+  const quiet = {
+    waiting: null,
+    unanswered: false,
+    problem: null,
+    tryAgain: null,
+    endWithoutSummary: false,
+  };
+  const otherTurn = {
+    turnStatus: "working",
+    runningTurnKind: "propose-round",
+  } as const;
+
+  it.each<[string, Parameters<typeof view>[0], unknown]>([
+    ["X4", {}, { ...quiet, controls: "enabled" }],
+    [
+      "X6",
+      { exploration: exploration(true) },
+      { ...quiet, unanswered: true, tryAgain: "retry", controls: "enabled" },
+    ],
+    [
+      "X6, with an old failed opening",
+      { exploration: exploration(true), problem: failed("start") },
+      { ...quiet, unanswered: true, tryAgain: "retry", controls: "enabled" },
+    ],
+    [
+      "X7",
+      { problem: failed("finish") },
+      {
+        ...quiet,
+        problem: "Rate limited.",
+        tryAgain: "finish",
+        endWithoutSummary: true,
+        controls: "enabled",
+      },
+    ],
+    ["X8", otherTurn, { ...quiet, controls: "disabled" }],
+    [
+      "X8, with a conversation nobody has read yet",
+      { exploration: undefined, ...otherTurn },
+      { ...quiet, controls: "none" },
+    ],
+  ])("%s", (_row, input, expected) => {
+    expect(view(input)).toEqual(expected);
   });
 });

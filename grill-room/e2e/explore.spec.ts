@@ -143,7 +143,8 @@ test.describe("at 1280 wide", () => {
     await expect(at.tab).toHaveAttribute("aria-expanded", "true");
     await expect(tree).toHaveCount(2);
     await expect(tree.first()).toBeInViewport();
-    await expect(at.messages).toBeInViewport();
+    // The conversation is shorter than its one message now: read from the top.
+    await expect(at.messages.getByText("Interviewer")).toBeInViewport();
     const boxes = await Promise.all(
       [at.panel, page.getByTestId("tree-tab-content"), at.tab].map((locator) =>
         locator.boundingBox(),
@@ -183,6 +184,7 @@ test.describe("at 1280 wide", () => {
     // 5. Closing the panel ends nothing.
     await at.tab.click();
     await expect(tree).toHaveCount(2);
+    await expect(at.messages.last().getByText("Interviewer")).toBeInViewport();
     await at.close.click();
     await expect(at.panel).toHaveCount(0);
     await expect(at.tab).toHaveCount(0);
@@ -253,6 +255,47 @@ test.describe("at 1280 wide", () => {
     await expect(at.waiting).toHaveCount(0);
     await expect(at.box).toBeEnabled();
     await expect(at.panel.getByTestId("explore-problem")).toHaveCount(0);
+
+    // A summary cut off the same way closes the panel once it is written,
+    // though this tab has no request of its own left to close it with.
+    const summarising = readings(page, "get-current-round", isWorking);
+    await at.done.click();
+    await summarising;
+    await page.reload();
+    await at.marker.getByRole("button", { name: "Continue" }).click();
+    await expect(at.waiting).toHaveText("Writing the summary…");
+    await expect(at.panel).toHaveCount(0);
+    await expect(at.storage.getByTestId("explore")).toHaveText("Explore again");
+  });
+
+  test("the panel stays behind when another session is opened", async ({
+    page,
+    request,
+  }) => {
+    const other = await createSession(page, {
+      title: "Another idea",
+      idea: "A tool that has nothing to explore yet.",
+    });
+    const at = await openRound(page, request, "explore-panel");
+    const explored = new URL(page.url()).pathname;
+    await at.storage.getByTestId("explore").click();
+    await expect(at.messages).toContainText(OPENING);
+    await at.box.fill("Half a thought");
+
+    // Links inside the app: the page is the same one from session to session.
+    const recent = page.getByTestId("recent-session");
+    await recent.and(page.locator(`[href="/sessions/${other}"]`)).click();
+    await expect(
+      page.getByRole("button", { name: "Start the interview" }),
+    ).toBeVisible();
+    await expect(at.panel).toHaveCount(0);
+    await expect(page.getByTestId("tree-tab")).toHaveCount(0);
+
+    await recent.and(page.locator(`[href="${explored}"]`)).click();
+    await expect(at.marker).toBeVisible();
+    await expect(at.panel).toHaveCount(0);
+    await at.marker.getByRole("button", { name: "Continue" }).click();
+    await expect(at.box).toHaveValue("");
   });
 
   test("an opening, a reply and a summary that fail each leave a way on", async ({
@@ -303,12 +346,18 @@ test.describe("at 1280 wide", () => {
     await expect(end).toHaveCount(0);
     await onlyThePanelSaysSo();
 
+    await at.box.fill("Half a thought");
     await end.click();
     await expect(at.panel).toHaveCount(0);
     await expect(at.marker).toHaveCount(0);
     await expect(at.storage.getByTestId("explore")).toHaveText("Explore again");
     await expect(at.cards).toHaveCount(2);
     await noToast(page);
+
+    // What was left in the box ended with the exploration.
+    await at.storage.getByTestId("explore").click();
+    await expect(at.box).toBeEnabled();
+    await expect(at.box).toHaveValue("");
   });
 
   test("a message that was never saved goes back to the box", async ({
@@ -358,6 +407,9 @@ test.describe("at 1280 wide", () => {
     await expect(at.messages.last()).toContainText(REPLY);
     await expect(at.owners).toHaveCount(1);
     await expect(at.box).toHaveValue("");
+    // Read again: while the reply was awaited no problem could show.
+    await expect(at.box).toBeEnabled();
+    await expect(problem).toHaveCount(0);
   });
 
   test("a failure with the panel closed is a toast, and a failed summary opens the panel", async ({
@@ -386,7 +438,15 @@ test.describe("at 1280 wide", () => {
     await expect(at.toast).toHaveCount(0);
 
     await at.close.click();
+    await expect(at.panel).toHaveCount(0);
+    const summarising = page.waitForRequest("**/actions/finish-exploration");
     await at.marker.getByRole("button", { name: "Done exploring" }).click();
+    await summarising;
+    // Read at once: the panel opens when the summary fails.
+    expect(await at.panel.count()).toBe(0);
+    await expect(
+      at.marker.getByRole("button", { name: "Done exploring" }),
+    ).toBeDisabled();
     await expect(
       at.panel.getByRole("button", { name: "End without a summary" }),
     ).toBeEnabled();

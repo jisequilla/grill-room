@@ -21,12 +21,48 @@ vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
   };
 });
 
+const { clicks, box } = vi.hoisted(() => ({
+  clicks: {} as Record<string, (() => void) | undefined>,
+  box: {} as { onChange?: (event: { target: { value: string } }) => void },
+}));
+
+// A static render runs no handler, so the button and the box record theirs
+// and render as they are.
+vi.mock("@/components/ui/button", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/components/ui/button")>();
+  return {
+    ...original,
+    Button: (props: ComponentProps<typeof original.Button>) => {
+      if (typeof props.children === "string") {
+        clicks[props.children] = props.onClick as () => void;
+      }
+      return <original.Button {...props} />;
+    },
+  };
+});
+vi.mock("@/components/ui/textarea", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/components/ui/textarea")>();
+  return {
+    ...original,
+    Textarea: (props: ComponentProps<typeof original.Textarea>) => {
+      box.onChange = props.onChange as typeof box.onChange;
+      return <original.Textarea {...props} />;
+    },
+  };
+});
+vi.mock("@/components/ui/skeleton", () => ({
+  Skeleton: () => <div data-testid="skeleton" />,
+}));
+
 type Props = ComponentProps<typeof ExplorePanel>;
 
 const TITLE = "Where does the data live?";
 const WRITING = "The interviewer is writing…";
 const WRITING_SUMMARY = "Writing the summary…";
 const UNANSWERED = "The interviewer did not answer.";
+const UNREAD = "Could not read the conversation.";
 
 const exploration = (
   messages: ["owner" | "interviewer", string][],
@@ -131,26 +167,35 @@ function buttonState(html: string, label: string) {
 /** Everything the owner reads in the panel and can press, state by state. */
 function shown(overrides: Partial<Props>) {
   const html = markup(<ExplorePanel {...props(overrides)} />);
-  const box = /<textarea([^>]*)>/.exec(html);
+  const textarea = /<textarea([^>]*)>/.exec(html);
   const problems = /data-testid="explore-problem"[^>]*>(.*?)(<form|$)/s.exec(html);
   const waiting = part(html, "p", "explore-waiting");
   expect(/<h4[^>]*>(.*?)<\/h4>/.exec(html)?.[1]).toBe(TITLE);
   expect(/<button[^>]*data-testid="explore-close"[^>]*>/.exec(html)![0]).not.toMatch(
     / disabled=/,
   );
+  const says = problems
+    ? [...problems[1]!.matchAll(/<p[^>]*>(.*?)<\/p>/gs)].map((match) =>
+        plain(match[1]!),
+      )
+    : [];
+  // The block is there only to say something.
+  expect(problems !== null).toBe(says.length > 0);
   return {
+    loading: html.includes('data-testid="skeleton"'),
+    unread: plain(html).includes(UNREAD),
     conversation: [
       ...html.matchAll(/<li[^>]*><p[^>]*>(.*?)<\/p>(.*?)<\/li>/gs),
     ].map((match) => `${match[1]}: ${plain(match[2]!)}`),
     waiting: waiting === null ? null : plain(waiting),
-    says: problems
-      ? [...problems[1]!.matchAll(/<p[^>]*>(.*?)<\/p>/gs)].map((match) =>
-          plain(match[1]!),
-        )
-      : [],
+    says,
     tryAgain: buttonState(html, "Try again"),
     end: buttonState(html, "End without a summary"),
-    box: box ? (/ disabled=/.test(box[1]!) ? "disabled" : "enabled") : "absent",
+    box: textarea
+      ? / disabled=/.test(textarea[1]!)
+        ? "disabled"
+        : "enabled"
+      : "absent",
     send: buttonState(html, "Send"),
     done: buttonState(html, "Done exploring"),
   };
@@ -161,7 +206,16 @@ const controls = (state: "absent" | "disabled" | "enabled") => ({
   send: state,
   done: state,
 });
-const quiet = { waiting: null, says: [], tryAgain: "absent", end: "absent" };
+const quiet = {
+  loading: false,
+  unread: false,
+  waiting: null,
+  says: [],
+  tryAgain: "absent",
+  end: "absent",
+};
+/** Before the conversation has been read. */
+const NOTHING_READ = { ...quiet, conversation: [], ...controls("absent") };
 
 const X1 = {
   ...quiet,
@@ -339,6 +393,90 @@ describe("ExplorePanel", () => {
     expect(shown(input)).toEqual(expected);
   });
 
+  it.each<[string, Partial<Props>, unknown]>([
+    ["being read", {}, { ...NOTHING_READ, loading: true }],
+    [
+      "being read while another kind of turn works",
+      working("propose-round"),
+      { ...NOTHING_READ, loading: true },
+    ],
+    ["that could not be read", { readFailed: true }, { ...NOTHING_READ, unread: true }],
+    ["whose first opening is awaited", { request: start }, X1],
+  ])("a conversation %s", (_row, input, expected) => {
+    expect(shown({ exploration: undefined, ...input })).toEqual(expected);
+  });
+
+  it("a conversation that was read stays when reading it again fails", () => {
+    expect(shown({ readFailed: true })).toEqual(X4);
+  });
+
+  it("X6: an old failed opening adds nothing to a reply that is owed", () => {
+    expect(
+      shown({ exploration: OWED, problem: problem("start", FAILED) }),
+    ).toEqual(X6);
+  });
+
+  it("the turn that is running says what is written, whatever this tab asked for", () => {
+    expect(shown({ request: finish, ...working("explore-decision") })).toEqual({
+      ...X3,
+      waiting: WRITING,
+    });
+    expect(
+      shown({ request: { ...start, first: false }, ...working("explore-decision") }),
+    ).toEqual({ ...X3, waiting: WRITING });
+    expect(shown({ request: send, ...working("explore-summary") })).toEqual({
+      ...X2,
+      waiting: WRITING_SUMMARY,
+    });
+  });
+
+  it("each control asks for its own thing", () => {
+    const asked: unknown[] = [];
+    const record =
+      (what: string) =>
+      (...args: unknown[]) =>
+        asked.push([what, ...args]);
+    const press = (label: string, overrides: Partial<Props> = {}) => {
+      markup(
+        <ExplorePanel
+          {...props({
+            onDraftChange: record("draft"),
+            onTryAgain: record("try again"),
+            onFinish: record("finish"),
+            ...overrides,
+          })}
+        />,
+      );
+      clicks[label]!();
+    };
+    press("Done exploring");
+    press("Try again", { exploration: null, problem: problem("start", FAILED) });
+    press("Try again", { exploration: OWED });
+    press("Try again", { problem: problem("finish", FAILED) });
+    clicks["End without a summary"]!();
+    box.onChange!({ target: { value: "And cost?" } });
+    expect(asked).toEqual([
+      ["finish", false],
+      ["try again", "start"],
+      ["try again", "retry"],
+      ["try again", "finish"],
+      ["finish", true],
+      ["draft", "And cost?"],
+    ]);
+  });
+
+  it("the box has two lines and a visible label, unless the panel is compact", () => {
+    const boxOf = (compact?: boolean) => {
+      const html = markup(<ExplorePanel {...props()} compact={compact} />);
+      return {
+        rows: /<textarea[^>]* rows="(\d+)"/.exec(html)![1],
+        hiddenLabel: /<label[^>]*class="[^"]*\bsr-only\b/.test(html),
+      };
+    };
+    expect(boxOf()).toEqual({ rows: "2", hiddenLabel: false });
+    expect(boxOf(true)).toEqual({ rows: "1", hiddenLabel: true });
+  });
+
   it("a message that failed before it was saved says so over X4", () => {
     expect(
       shown({ problem: problem("send", FAILED, { coded: false, unsent: true }) }),
@@ -388,13 +526,6 @@ describe("ExplorePanel", () => {
       />,
     );
     expect(html).toMatch(/<strong[^>]*>Postgres<\/strong>/);
-  });
-
-  it("says so when the conversation cannot be read", () => {
-    const html = markup(
-      <ExplorePanel {...props({ exploration: undefined, readFailed: true })} />,
-    );
-    expect(plain(html)).toContain("Could not read the conversation.");
   });
 });
 
