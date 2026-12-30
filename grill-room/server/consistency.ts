@@ -38,9 +38,7 @@ import type {
 import { numberRanges, ticketsAreCurrent } from "./tickets.js";
 import { type DerivedDecisionState, deriveTreeStates, treeFacts } from "./tree.js";
 import {
-  askUntilAccepted,
   decisionSnapshots,
-  MAX_TURN_RETRIES,
   portKey,
   projectContextFor,
   runTurn,
@@ -51,6 +49,8 @@ import {
   TURN_SUCCEEDED,
   type TurnRecorder,
 } from "./turn-recorder.js";
+import { errorOf, failureOf } from "./typed-failures/contract.js";
+import { acceptFindings } from "./typed-failures/plain/accept-findings.js";
 
 /** A session, as a consistency check needs it. */
 type ConsistencySession = typeof schema.sessions.$inferSelect;
@@ -350,52 +350,45 @@ async function scan(
   };
 
   const interviewer = getInterviewer();
-  let attemptsAsked = 0;
   let previousResult: CheckConsistencyResult | null = null;
 
-  const accepted = await askUntilAccepted<CheckConsistencyResult>({
-    conversationId: null,
-    recorder,
-    ask: async ({ rejectionReason, observer }) => {
-      attemptsAsked += 1;
-      const turn = await interviewer.checkConsistency(
-        {
-          kind: "check-consistency",
-          context: {
-            sessionId: session.id,
-            idea: session.idea,
-            title: session.title,
-            model: session.model,
-            answeringMode: session.answeringMode,
-            docsFolder: null,
-            conversationId: null,
-            decisions: await decisionSnapshots(rows),
-            projectContext: await projectContextFor(session),
-            depth: session.depth,
+  const accepted = await acceptFindings(
+    async ({ rejectionReason, observer }) => {
+      const context = {
+        sessionId: session.id,
+        idea: session.idea,
+        title: session.title,
+        model: session.model,
+        answeringMode: session.answeringMode,
+        docsFolder: null,
+        conversationId: null,
+        decisions: await decisionSnapshots(rows),
+        projectContext: await projectContextFor(session),
+        depth: session.depth,
+      };
+      try {
+        const turn = await interviewer.checkConsistency(
+          {
+            kind: "check-consistency",
+            context,
+            specMarkdown: spec.markdown,
+            tickets,
+            rejectionReason,
+            previousResult: rejectionReason === null ? null : previousResult,
           },
-          specMarkdown: spec.markdown,
-          tickets,
-          rejectionReason,
-          previousResult: rejectionReason === null ? null : previousResult,
-        },
-        observer,
-      );
-      previousResult = turn.result;
-      return turn;
+          observer,
+        );
+        previousResult = turn.result;
+        return { ok: true, turn };
+      } catch (error) {
+        if (isInterviewerError(error)) return { ok: false, failure: failureOf(error) };
+        throw error;
+      }
     },
-    // On the last attempt nothing refuses the result: the valid findings are
-    // kept and the invalid ones dropped below.
-    reasonsToRefuse: (result) =>
-      attemptsAsked > MAX_TURN_RETRIES ? [] : consistencyReasons(result, facts).flat(),
-    exhausted: (lastReason) =>
-      new TurnRejected(
-        "invalid-consistency",
-        `The interviewer returned consistency findings the spec and tickets do not support ${MAX_TURN_RETRIES + 1} times. Last reason: ${lastReason}`,
-      ),
-  });
-
-  const kept = keepValidFindings(accepted.result, consistencyReasons(accepted.result, facts));
-  if (kept.dropped) await recorder?.noted(kept.dropped);
+    facts,
+    recorder,
+  );
+  if (!accepted.ok) throw errorOf(accepted.failure);
 
   const earlier = await db
     .select()
@@ -418,9 +411,9 @@ async function scan(
     await tx
       .delete(schema.consistencyFindings)
       .where(eq(schema.consistencyFindings.sessionId, session.id));
-    if (kept.result.findings.length > 0) {
+    if (accepted.result.findings.length > 0) {
       await tx.insert(schema.consistencyFindings).values(
-        kept.result.findings.map((finding, index) => ({
+        accepted.result.findings.map((finding, index) => ({
           id: randomUUID(),
           sessionId: session.id,
           number: index + 1,

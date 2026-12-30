@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { appendFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
+import { errorOf } from "../typed-failures/contract.js";
+import { askOnce } from "../typed-failures/plain/ask-once.js";
 import { InterviewerError } from "./errors.js";
 import { observeCall, schemaIssuesReason, type CallResult } from "./observe.js";
 import { buildPrompt } from "./prompt.js";
@@ -78,7 +80,12 @@ export interface ClaudeCliOptions {
    * reading the command line's own transcript file.
    */
   readToolCalls?: ToolCallReader;
+  /** How long one consistency call may take. Defaults to {@link CONSISTENCY_CALL_LIMIT_MS}. */
+  consistencyLimitMs?: number;
 }
+
+/** A placeholder: no run has been measured to choose it. */
+const CONSISTENCY_CALL_LIMIT_MS = 10 * 60 * 1000;
 
 /**
  * Environment markers Claude Code sets for its own session. A nested launch
@@ -449,6 +456,7 @@ export function createClaudeCliInterviewer(
   const sourceEnv = options.env ?? process.env;
   const recordingFile = sourceEnv[RECORD_TURNS_ENV_VAR];
   const readToolCalls = options.readToolCalls ?? readTranscriptToolCalls;
+  const consistencyLimitMs = options.consistencyLimitMs ?? CONSISTENCY_CALL_LIMIT_MS;
 
   async function attempt(
     request: InterviewerRequest,
@@ -652,9 +660,17 @@ export function createClaudeCliInterviewer(
       request: CheckConsistencyRequest,
       observer?: ModelCallObserver,
     ) =>
-      turn(request, observer) as Promise<
-        InterviewerTurn<ResultFor<"check-consistency">>
-      >,
+      observeCall(
+        observer,
+        { requestKind: request.kind, call: 1, conversation: "new" },
+        async () => {
+          const settings = { command, cwd, env: sourceEnv, readToolCalls };
+          const asked = await askOnce(runCli, request, consistencyLimitMs, settings);
+          if (!asked.ok) throw errorOf(asked.failure);
+          const { turn, rawOutput, metrics } = asked;
+          return { turn, rawOutput, metrics: metrics ?? undefined };
+        },
+      ),
     sharpenCards: (request: SharpenCardsRequest, observer?: ModelCallObserver) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"sharpen-cards">>
