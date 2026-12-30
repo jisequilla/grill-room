@@ -59,7 +59,9 @@ jobs:
           cache-dependency-path: grill-room/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test --project=chromium --reporter=list,html
+      # The dev server's file watcher ignores test-results/ but not e2e/artifacts/.
+      # On Linux, the trace files written there slow every test more than the last.
+      - run: pnpm exec playwright test --project=chromium --reporter=list,html --output=test-results
         env:
           PLAYWRIGHT_HTML_OPEN: never
       - name: Upload the report, screenshots and traces
@@ -69,4 +71,4 @@ jobs:
           name: playwright-failure
           path: |
             grill-room/playwright-report/
-            grill-room/e2e/artifacts/
+            grill-room/test-results/
