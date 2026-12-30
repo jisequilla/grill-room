@@ -745,7 +745,7 @@ describe("scopeFor", () => {
       return [row.name, scopeFor(base, root, [])];
     });
     expect(actual).toEqual(rows.map((row) => [row.name, row.expected]));
-  });
+  }, 30000);
 
   it("scopeFor: each scope row", () => {
     const mutable = (name: string) => `export const ${name} = 1 + 2;\n`;
@@ -884,7 +884,7 @@ describe("scopeFor", () => {
       return [row.name, scopeFor(base, root, [])];
     });
     expect(actual).toEqual(rows.map((row) => [row.name, row.expected]));
-  });
+  }, 30000);
 
   it("main: wires testFiles into the Stryker command", () => {
     const stubs = mkdtempSync(path.join(tmpdir(), "mutate-stub-"));
@@ -1810,7 +1810,7 @@ describe("mutate-diff.test.ts: timeouts", () => {
     expect([inline, separate, none, dataLine].map(readTimeout)).toEqual([30000, 180000, null, null]);
   });
 
-  it("mutate-diff.test.ts: every test that starts the CLI or loads the test index has a timeout", () => {
+  it("mutate-diff.test.ts: every test that starts the CLI, loads the test index or builds a repository per row has a timeout", () => {
     const lines = readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n");
     const offenders: string[] = [];
     lines.forEach((line, start) => {
@@ -1821,8 +1821,10 @@ describe("mutate-diff.test.ts: timeouts", () => {
       const block = lines.slice(start, end + 1);
       const text = block.join("\n");
       const name = (text.match(/"([^"]+)"/) ?? [])[1] ?? "";
-      if (name === "mutate-diff.test.ts: every test that starts the CLI or loads the test index has a timeout") return;
-      if (!/\b(runCli|runStubbedCli|loadTestIndex)\(/.test(text)) return;
+      if (name === "mutate-diff.test.ts: every test that starts the CLI, loads the test index or builds a repository per row has a timeout") return;
+      const startsOrLoads = /\b(runCli|runStubbedCli|loadTestIndex)\(/.test(text);
+      const buildsPerRow = /rows\.map\(\(row\) => \{\s*const root = repos\.create/.test(text);
+      if (!startsOrLoads && !buildsPerRow) return;
       const runs = text.split(/\b(?:runCli|runStubbedCli)\(/).length - 1;
       const floor = Math.max(30000, 10000 * runs);
       const timeout = readTimeout(block);
