@@ -2,17 +2,18 @@
 
 Status: draft
 Route: hand loop, no mutation run
-Blocked by: 02, PR #309 and PR #310 merged, and no other pull request open that touches `grill-room/`
+Blocked by: PR #310 merged (02 and PR #309 are), and no other pull request open that touches `grill-room/`
 
 ## Intent
 
-The formatter is installed and configured but never run: 358 of 572 files differ from its output. This ticket formats everything once, then adds the check to every place we verify work, so that it cannot drift again.
+The formatter is installed and configured but never run: 358 of 572 files differ from its output. One pass is not always enough: with oxfmt 0.56.0, `server/export-bundle.ts`, `server/answer-change.test.ts` and `server/turn-records.test.ts` need two, and `server/interviewer/scenarios.test.ts` needs five, which join and reorder its comments (found in the review of PR #314). This ticket formats everything once, then adds the check to every place we verify work, so that it cannot drift again.
 
 ## Behaviour
 
 | Command or place | Expected |
 |---|---|
-| `pnpm fmt` | Formats every supported file in `grill-room/` |
+| `pnpm fmt` | Formats every supported file in `grill-room/`, and repeats until a pass changes nothing, at most 10 times. Then it exits 0 |
+| `pnpm fmt` when the tenth pass still changes a file | Non-zero exit, and the output names the file |
 | `pnpm fmt:check` on a formatted tree | Exit 0 |
 | `pnpm fmt:check` with one badly formatted file | Non-zero exit, and the output names the file |
 | Files covered | Everything the formatter supports, including `.agents/` skill files and `e2e/fixtures/` |
@@ -28,13 +29,13 @@ The `lint` step: its `package.json` script, its `justfile` recipe, `run_step lin
 
 ## Order of commits
 
-1. The scripts, checks, templates and their tests.
+1. The scripts, checks, templates and their tests, and `scenarios.test.ts` rewritten by hand so that one pass leaves its comments in place and in order.
 2. The output of `pnpm fmt`, and nothing else.
 3. `.git-blame-ignore-revs`, naming commit 2. The pull request is merged with a merge commit, as the rule on `main` requires, so that hash survives.
 
 ## Acceptance
 
-1. `fmt` and `fmt:check` behave as in the table, on small good and bad files: proved by `grill-room/scripts/format-config.test.ts`.
+1. `fmt` and `fmt:check` behave as in the table, on small good and bad files: proved by `grill-room/scripts/format-config.test.ts`. One case needs two passes. Planted bug: a limit of one pass.
 2. The wave script runs and reports the format step, and fails when it fails: proved by `scripts/test-verify-wave.sh`.
 3. The reviewer checks out commit 1, runs `pnpm fmt`, and gets a tree identical to commit 2 (`git diff --exit-code`).
 4. The full checks pass on the final commit, including `just e2e` and `just e2e-demo`. The demo matters because its fixture files are reformatted.
@@ -44,7 +45,7 @@ The `lint` step: its `package.json` script, its `justfile` recipe, `run_step lin
 
 - `grill-room/package.json`, `justfile`, `scripts/verify-wave.sh`, `scripts/test-verify-wave.sh`, `.github/workflows/checks.yml`
 - `.claude/templates/delegation/ticket.md`, `.claude/rules/worktrees.md`
-- `grill-room/scripts/format-config.test.ts` (new), `docs/adr/0003-formatter-and-wider-lint.md` (new), `.git-blame-ignore-revs` (new)
+- `grill-room/scripts/format.ts` (new, if `pnpm fmt` needs a script), `grill-room/server/interviewer/scenarios.test.ts` (comments only), `grill-room/scripts/format-config.test.ts` (new), `docs/adr/0003-formatter-and-wider-lint.md` (new), `.git-blame-ignore-revs` (new)
 - `grill-room/DEVELOPING.md`: the commands, and the `git blame` setup step
 - Commit 2 only: every file `pnpm fmt` changes
 
