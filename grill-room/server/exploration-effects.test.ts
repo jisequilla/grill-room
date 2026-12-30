@@ -483,6 +483,19 @@ describe("what a reply changes on the decision", () => {
     expect(deriveAttentionLevel(changed.after)).toBe("confirm");
   });
 
+  it("J7: nor does its level move when the owner's cost is judged low", async () => {
+    const cheap = { ...COSTLY, ownerCostly: false, closeCall: false };
+    const changed = await changedBy([judges(cheap)], {
+      values: { adrWorthy: true, closeCall: false },
+    });
+    expectChanged(changed, cheap);
+    expect(changed.after).toMatchObject({
+      adrWorthy: true,
+      levelChangedByExploration: null,
+    });
+    expect(deriveAttentionLevel(changed.after)).toBe("confirm");
+  });
+
   it("N1: text alone changes nothing on the decision", async () => {
     const { before, after } = await changedBy([aReply()]);
     expect(after).toEqual(before);
@@ -677,9 +690,14 @@ describe("what the app refuses", () => {
   afterEach(resetInterviewer);
 
   /** `refused` is sent back with exactly `reason`, and the next reply is stored in its place. */
-  async function expectRefused(refused: Reply, reason: string, card: Card = "storage") {
+  async function expectRefused(
+    refused: Reply,
+    reason: string,
+    card: Card = "storage",
+    values: DecisionValues = {},
+  ) {
     const cards = await scripted(refused, aReply());
-    await openWithReplyOwed(cards, card);
+    await openWithReplyOwed(cards, card, values);
     const before = await decisionRow(cards[card]);
 
     await retryExplorationReply(cards[card]);
@@ -739,6 +757,15 @@ describe("what the app refuses", () => {
     await expectRefused(
       adds({ label: " Postgres ", rationale: "Again." }),
       '`addedChoice` repeats the existing choice "Postgres". Offer a different one, or set `addedChoice` to null.',
+    );
+  });
+
+  it("V3: an added choice that repeats one stored with outer spaces", async () => {
+    await expectRefused(
+      adds({ label: "Postgres", rationale: "Again." }),
+      '`addedChoice` repeats the existing choice " Postgres ". Offer a different one, or set `addedChoice` to null.',
+      "storage",
+      { offeredChoicesJson: JSON.stringify(["SQLite file", " Postgres "]) },
     );
   });
 
@@ -1120,6 +1147,11 @@ describe("what the round's card reports", () => {
     expect(await offered(cards)).toEqual([PAYS, BACKS_UP]);
   });
 
+  it("O9: a later revision keeps a decision offered", async () => {
+    const cards = await exploredWith(offers(PAYS.title), revises());
+    expect(await offered(cards)).toEqual([PAYS]);
+  });
+
   it("O10: a decision offered again keeps its place and takes the later body", async () => {
     const cards = await exploredWith(
       offers(PAYS.title),
@@ -1159,9 +1191,25 @@ describe("what the round's card reports", () => {
     expect(await offered(cards)).toEqual([{ title: "who pays?", body: "" }]);
   });
 
+  it("O16: a title in the tree compares without its outer spaces", async () => {
+    const cards = await exploredWith(offers(PAYS.title), offers(BACKS_UP.title));
+    await setDecision(cards.tone, { questionTitle: " Who pays? " });
+    expect(await offered(cards)).toEqual([BACKS_UP]);
+  });
+
   it("a card never explored reports no change and no offer", async () => {
     const cards = await twoCards();
     expect(await cardFields(cards)).toEqual(NEVER_EXPLORED);
+    expect(await cardFields(cards, "tone")).toEqual(NEVER_EXPLORED);
+  });
+
+  it("a card never explored reports nothing of another card's exploration", async () => {
+    const cards = await exploredWith({ ...prepares("A"), offeredDecision: PAYS });
+    expect(await cardFields(cards)).toEqual({
+      ...NEVER_EXPLORED,
+      preparedAnswer: A,
+      offeredDecisions: [PAYS],
+    });
     expect(await cardFields(cards, "tone")).toEqual(NEVER_EXPLORED);
   });
 });
