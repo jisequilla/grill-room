@@ -21,6 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { TreeDecision } from "@/lib/decisions";
 import { roundCardAnchorId } from "@/lib/review-digest";
+import { summarizeRound, type RoundSummary } from "@/lib/round-summary";
+
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 
 type RoundResult = AgentNativeActionRegistry["get-current-round"]["result"];
 type Card = NonNullable<RoundResult["round"]>["decisions"][number];
@@ -41,6 +44,26 @@ function dotColour(draft: Card["draft"]): string {
   return LOOSE_END_DRAFT_KINDS.includes(draft.answerKind)
     ? "bg-owed"
     : "bg-settled";
+}
+
+/** "4 need you: 1 Think it through, 3 Confirm · 2 Quick look" */
+function roundSummaryText(
+  { needYou, levels, quickLook }: RoundSummary,
+  t: ReturnType<typeof useT>,
+): string {
+  const parts: string[] = [];
+  if (needYou > 0) {
+    const listed = levels
+      .map(({ level, count }) => `${count} ${ATTENTION_LEVEL_NAMES[level]}`)
+      .join(", ");
+    parts.push(
+      `${t("workspace.roundSummaryNeedYou", { count: needYou })}: ${listed}`,
+    );
+  }
+  if (quickLook > 0) {
+    parts.push(`${quickLook} ${ATTENTION_LEVEL_NAMES["quick-look"]}`);
+  }
+  return parts.join(" · ");
 }
 
 /** Whether a round exists, or undefined while the rounds are still unknown. */
@@ -219,12 +242,21 @@ export function RoundPanel({
   const answered = cards.filter((card) => card.draft !== null).length;
   const complete = cards.length > 0 && answered === cards.length;
   const roundId = round.round.id;
+  const summary = summarizeRound(cards);
 
   return (
     <div>
       {batch}
       {digest}
       <RoundNudge sessionId={round.sessionId} />
+      {summary && (
+        <p
+          className="mb-3 text-sm text-muted-foreground tabular-nums"
+          data-testid="round-summary"
+        >
+          {roundSummaryText(summary, t)}
+        </p>
+      )}
       {/* The stack clears the submit bar's own height, so the last card can be
           scrolled out from under it rather than read through it. */}
       <div className="space-y-3 pb-20">

@@ -494,6 +494,9 @@ const messages = {
     setAsideNotePlaceholder: "Why it is set aside, in one line",
     setAsideFailed: "Could not set that decision aside.",
 
+    roundSummaryNeedYou_one: "1 needs you",
+    roundSummaryNeedYou_other: "{{count}} need you",
+
     confirmSession: "Confirm shared understanding",
     confirmBlocked_one: "1 loose end has to be resolved first.",
     confirmBlocked_other: "{{count}} loose ends have to be resolved first.",
