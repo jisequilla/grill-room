@@ -26,7 +26,7 @@ An acceptance line about behaviour in a new source file also names its planted b
 **`preflight.md`**, the line that starts `3. **Contradictions.**` becomes:
 
 ````text
-3. **Contradictions.** The ticket conflicts with itself, with an existing rule in the code, or with a check that enforces it. For example, a prompt rule whose compliant answer the server check refuses. Run each acceptance check against the Behaviour table: it must fail for some input a row forbids and pass for every input a row allows. A check that cannot tell two rows apart, such as a grep that matches both a real citation and a kept example, is a contradiction. So is a table that leaves out a sentence or case the change must also cover. So is an acceptance line that says something never happens but names no planted bug. So is an acceptance line about behaviour in a new source file that names no planted bug. So is a row that cannot fail on its own rule:
+3. **Contradictions.** The ticket conflicts with itself, with an existing rule in the code, or with a check that enforces it. For example, a prompt rule whose compliant answer the server check refuses. Run each acceptance check against the Behaviour table: it must fail for some input a row forbids and pass for every input a row allows. A check that cannot tell two rows apart, such as a grep that matches both a real citation and a kept example, is a contradiction. So is a table that leaves out a sentence or case the change must also cover. So is an acceptance line that says something never happens but names no planted bug. So is an acceptance line about behaviour in a new source file, or about what re-wrapped or moved lines already do, that names no planted bug. So is a row that cannot fail on its own rule:
 ````
 
 **`preflight.md`**, the line that starts `4. **Boundary gaps.**` becomes:
@@ -38,7 +38,7 @@ An acceptance line about behaviour in a new source file also names its planted b
 **`.claude/rules/worktrees.md`**, the line that starts `- Each acceptance line names the test that proves it` becomes:
 
 ````text
-- Each acceptance line names the test that proves it, and that test must fail with the change reverted. A line that says something never happens names a planted bug instead, and its test must fail with that bug applied. A line about behaviour in a new source file, or about what re-wrapped or moved lines already do, names a planted bug too.
+- Each acceptance line names the test that proves it, and that test must fail with the change reverted. A line that says something never happens names a planted bug instead, and its test must fail with that bug applied. The same holds for a line about behaviour in a new source file, or about what re-wrapped or moved lines already do.
 ````
 
 What the rules mean for a ticket. This table explains the wording. It is not tested, because no code reads these sentences:
@@ -49,6 +49,7 @@ What the rules mean for a ticket. This table explains the wording. It is not tes
 | New source file, acceptance line with a planted bug | none for this rule |
 | New test file over an existing source file, new behaviour, no planted bug | none for this rule: the revert proves it |
 | Existing header re-wrapped, no line covering it | 4 |
+| Existing header re-wrapped, a line covering it with no planted bug | 3 |
 | Existing header re-wrapped, a line covering it with a planted bug | none for this rule |
 | A commit that only runs the formatter | none for this rule |
 

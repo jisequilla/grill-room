@@ -29,14 +29,17 @@ type Failure = {
 
 // Replaces what `attempt` does for a check-consistency request in claude-cli.ts.
 askOnce(runCli: CliRunner, request: CheckConsistencyRequest, limitMs: number):
-  Promise<{ ok: true; turn: InterviewerTurn<CheckConsistencyResult> } | { ok: false; failure: Failure }>
+  Promise<
+    | { ok: true; turn: InterviewerTurn<CheckConsistencyResult>; rawOutput: string; metrics: CliMetrics | null }
+    | { ok: false; failure: Failure }
+  >
 
 // Replaces askUntilAccepted and keepValidFindings in `scan`, in consistency.ts.
 acceptFindings(ask, facts: ConsistencyFacts, recorder: AttemptRecorder | null):
   Promise<{ ok: true; result: CheckConsistencyResult; dropped: string | null } | { ok: false; failure: Failure }>
 ```
 
-`ask` takes what `askUntilAccepted` passes today, and returns what `askOnce` returns. The builder may add a parameter that today's code needs, such as the environment, to both versions alike.
+`ask` takes what `askUntilAccepted` passes today, and returns `{ ok: true; turn }` or a failure. The builder may add a parameter that today's code needs, such as the environment, to both versions alike.
 
 `CliInvocation` gains an optional `signal: AbortSignal`. That is how a runner is told to stop, in both versions.
 
@@ -62,9 +65,9 @@ Each failure row compares `code` and `message`.
 
 ### Wiring
 
-After the shared tests pass, wire each version in, each on its own commit, starting from the same parent:
+After the shared tests pass, wire each version in on its own branch, both starting from the commit that holds the shared tests:
 
-- The real adapter's `checkConsistency` calls `askOnce`, and throws an `InterviewerError` built from the failure. The `Interviewer` port keeps its signature, so the fake interviewer and the tests that script it stay as they are.
+- The real adapter's `checkConsistency` calls `askOnce` through `observeCall`, as `attempt` is called today, so each call's raw output and metrics are still recorded. It throws an `InterviewerError` built from the failure. One test per version passes an observer and checks what it receives on success. The `Interviewer` port keeps its signature, so the fake interviewer and the tests that script it stay as they are.
 - `scan` calls `acceptFindings`. Its `ask` calls the port and turns a thrown `InterviewerError` back into a failure. A failure leaves `scan` as the same thrown error as today, so the turn bookkeeping does not change.
 
 ## Questions
@@ -86,20 +89,23 @@ After the shared tests pass, wire each version in, each on its own commit, start
 
 ## Branches
 
-The code goes on a second branch, `spike/effect-v4`, pushed so that the report can link to it. This ticket permits that branch, an exception to the rule of committing only on the worktree branch. It gets no PR and is never merged.
+The code goes on three pushed branches, so that the report can link to them. This ticket permits them, an exception to the rule of committing only on the worktree branch. They get no PR and are never merged.
+
+- `spike/effect-v4`: both versions and the shared tests, not wired in
+- `spike/effect-v4-a` and `spike/effect-v4-b`: one wired version each, both starting from the tip of `spike/effect-v4`
 
 ## Files
 
 - In the PR: `docs/spikes/effect-v4.md`
-- On `spike/effect-v4` only: `grill-room/package.json`, `grill-room/pnpm-lock.yaml`, new files under `grill-room/server/`, and any existing file under `grill-room/server/` or `grill-room/app/` that the wiring or the new code needs to compile
+- On the spike branches only: `grill-room/package.json`, `grill-room/pnpm-lock.yaml`, new files under `grill-room/server/`, and any existing file under `grill-room/server/` or `grill-room/app/` that the wiring or the new code needs to compile
 
 ## Builds on
 
-`grill-room/server/interviewer/claude-cli.ts` (`CliRunner`, `CliInvocation`, `classifyFailure`, `attempt`), `grill-room/server/interviewer/errors.ts` (`InterviewerErrorCode`), `grill-room/server/turn.ts` (`askUntilAccepted`, `MAX_TURN_RETRIES`), `grill-room/server/turn-recorder.ts` (`AttemptRecorder`), `grill-room/server/consistency.ts` (`scan`, `keepValidFindings`), `grill-room/actions/check-consistency.test.ts`
+`grill-room/server/interviewer/claude-cli.ts` (`CliRunner`, `CliInvocation`, `classifyFailure`, `attempt`), `grill-room/server/interviewer/observe.ts` (`observeCall`), `grill-room/server/interviewer/errors.ts` (`InterviewerErrorCode`), `grill-room/server/turn.ts` (`askUntilAccepted`, `MAX_TURN_RETRIES`), `grill-room/server/turn-recorder.ts` (`AttemptRecorder`), `grill-room/server/consistency.ts` (`scan`, `keepValidFindings`), `grill-room/actions/check-consistency.test.ts`
 
 ## Verify
 
-On `spike/effect-v4`, from `grill-room/`: the shared tests and `pnpm typecheck` exit 0. No test calls the real Claude command.
+On each spike branch, from `grill-room/`: the shared tests and `pnpm typecheck` exit 0. On the two wired branches, `pnpm test` runs too, and the report lists any failure as an answer to question 3. No test calls the real Claude command.
 
 ## Open questions
 
