@@ -344,15 +344,31 @@ describe("ticket.md", () => {
       "Numbered. Each line names the test that proves it. That test must fail when the change is reverted.",
     );
   });
+
+  it("the new-file and rewritten-line paragraph", () => {
+    const lines = readTemplate(".claude/templates/delegation/ticket.md");
+    const at = lines.findIndex((l) =>
+      l.startsWith("An acceptance line that says something never happens"),
+    );
+    expect(at).toBeGreaterThan(0);
+    expect(lines.slice(at + 1, at + 4)).toEqual([
+      "",
+      "An acceptance line about behaviour in a new source file also names its planted bug, because reverting a new file gives an import error and proves nothing. When the change re-wraps or moves existing lines, one acceptance line covers what those lines already do. It names its planted bug too, because its test passes with the change reverted. A format-only commit is exempt.",
+      "",
+    ]);
+  });
 });
 
 describe("worktrees.md and preflight.md", () => {
   it("the planted-bug rule", () => {
     expect(readTemplate(".claude/rules/worktrees.md")).toContain(
-      "- Each acceptance line names the test that proves it, and that test must fail with the change reverted. A line that says something never happens names a planted bug instead, and its test must fail with that bug applied.",
+      "- Each acceptance line names the test that proves it, and that test must fail with the change reverted. A line that says something never happens names a planted bug instead, and its test must fail with that bug applied. The same holds for a line about behaviour in a new source file, or about what re-wrapped or moved lines already do.",
     );
     expect(readTemplate(".claude/templates/delegation/preflight.md")).toContain(
-      "3. **Contradictions.** The ticket conflicts with itself, with an existing rule in the code, or with a check that enforces it. For example, a prompt rule whose compliant answer the server check refuses. Run each acceptance check against the Behaviour table: it must fail for some input a row forbids and pass for every input a row allows. A check that cannot tell two rows apart, such as a grep that matches both a real citation and a kept example, is a contradiction. So is a table that leaves out a sentence or case the change must also cover. So is an acceptance line that says something never happens but names no planted bug. So is a row that cannot fail on its own rule:",
+      "3. **Contradictions.** The ticket conflicts with itself, with an existing rule in the code, or with a check that enforces it. For example, a prompt rule whose compliant answer the server check refuses. Run each acceptance check against the Behaviour table: it must fail for some input a row forbids and pass for every input a row allows. A check that cannot tell two rows apart, such as a grep that matches both a real citation and a kept example, is a contradiction. So is a table that leaves out a sentence or case the change must also cover. So is an acceptance line that says something never happens but names no planted bug. So is an acceptance line about behaviour in a new source file, or about what re-wrapped or moved lines already do, that names no planted bug. So is a row that cannot fail on its own rule:",
+    );
+    expect(readTemplate(".claude/templates/delegation/preflight.md")).toContain(
+      "4. **Boundary gaps.** The acceptance lines need a file outside the ticket's file list. Or the change re-wraps or moves existing lines, and no acceptance line covers what those lines already do; a format-only commit is exempt.",
     );
   });
 });
