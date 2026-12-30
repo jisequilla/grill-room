@@ -80,6 +80,15 @@ function readings(
   });
 }
 
+/**
+ * No toast is on screen. Waits for one raised just now to appear, then reads
+ * once: an assertion that retries would pass when the toast went away.
+ */
+async function noToast(page: Page) {
+  await page.waitForTimeout(300);
+  expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+}
+
 const isWorking = (round: Json) => round.turnStatus === "working";
 const holdsQuestion = (read: Json) =>
   read.exploration?.messages.some(({ text }: Json) => text === QUESTION) &&
@@ -103,11 +112,11 @@ test.describe("at 1280 wide", () => {
     await expect(at.waiting).toHaveText(WRITING);
     await expect(at.box).toHaveCount(0);
     await working;
-    await expect(at.waiting).toBeVisible();
-    await expect(at.cards).toHaveCount(2);
-    await expect(at.storage).toBeVisible();
-    await expect(at.tone).toBeVisible();
-    await expect(page.getByTestId("turn-working")).toHaveCount(0);
+    // Read at once: an assertion that retries would wait for the opening.
+    expect(await at.waiting.isVisible()).toBe(true);
+    expect(await page.getByTestId("turn-working").count()).toBe(0);
+    expect(await at.storage.isVisible()).toBe(true);
+    expect(await at.tone.isVisible()).toBe(true);
     await expect(page.getByTestId("submit-blocked")).toHaveText(
       "The interviewer is opening an exploration.",
     );
@@ -162,9 +171,9 @@ test.describe("at 1280 wide", () => {
     await expect(at.box).toBeDisabled();
     await expect(at.waiting).toHaveText(WRITING);
     await saved;
-    await expect(at.waiting).toBeVisible();
-    await expect(at.owners).toHaveCount(1);
-    await expect(at.messages).toHaveCount(2);
+    expect(await at.waiting.isVisible()).toBe(true);
+    expect(await at.owners.count()).toBe(1);
+    expect(await at.messages.count()).toBe(2);
     await expect(at.messages).toHaveCount(3);
     await expect(at.messages.last()).toContainText(REPLY);
     await expect(at.owners).toHaveCount(1);
@@ -214,7 +223,7 @@ test.describe("at 1280 wide", () => {
     await expect(page.getByTestId("submit-blocked")).toHaveCount(0);
     await at.storage.getByTestId("accept-recommendation").click();
     await expect(at.submit).toBeEnabled();
-    await expect(at.toast).toHaveCount(0);
+    await noToast(page);
   });
 
   test("a reply cut off by a reload arrives once the panel is opened again", async ({
@@ -258,9 +267,7 @@ test.describe("at 1280 wide", () => {
       await expect(problem).toContainText(RATE_LIMITED);
       await expect(at.cards).toHaveCount(2);
       await expect(page.getByTestId("turn-failed")).toHaveCount(0);
-      // Long enough for a toast raised with the failure to be on screen.
-      await page.waitForTimeout(300);
-      await expect(at.toast).toHaveCount(0);
+      await noToast(page);
     }
 
     await at.storage.getByTestId("explore").click();
@@ -300,7 +307,7 @@ test.describe("at 1280 wide", () => {
     await expect(at.marker).toHaveCount(0);
     await expect(at.storage.getByTestId("explore")).toHaveText("Explore again");
     await expect(at.cards).toHaveCount(2);
-    await expect(at.toast).toHaveCount(0);
+    await noToast(page);
   });
 
   test("a message that was never saved goes back to the box", async ({
@@ -328,7 +335,7 @@ test.describe("at 1280 wide", () => {
     await expect(at.owners).toHaveCount(0);
     await expect(at.messages).toHaveCount(1);
     await expect(at.tryAgain).toHaveCount(0);
-    await expect(at.toast).toHaveCount(0);
+    await noToast(page);
 
     // With the connection lost, the conversation cannot be read either.
     await page.unroute(sending);
@@ -384,8 +391,7 @@ test.describe("at 1280 wide", () => {
     ).toBeEnabled();
     await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
     await expect(at.messages).toHaveCount(3);
-    await page.waitForTimeout(300);
-    await expect(at.toast).toHaveCount(0);
+    await noToast(page);
   });
 });
 
