@@ -3,6 +3,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Route,
 } from "@playwright/test";
 
 import { chooseScenario, createSession } from "./support";
@@ -24,6 +25,7 @@ const REPLY = "A second writer would only come with a second owner.";
 const WRITING = "The interviewer is writing…";
 const RATE_LIMITED = "The Claude subscription is rate limited right now.";
 const QUESTION = "Why not Postgres?";
+const HALF = "Half a thought";
 
 type Json = Record<string, any>;
 
@@ -78,6 +80,47 @@ function readings(
     if (body && holds(body as Json)) seen += 1;
     return seen >= count;
   });
+}
+
+/**
+ * Keeps the next request to an action waiting until the returned function is
+ * called, then settles it. Without `settle` the server answers it.
+ */
+async function hold(
+  page: Page,
+  action: string,
+  settle: (route: Route) => Promise<void> = (route) => route.continue(),
+) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    `**/_agent-native/actions/${action}`,
+    async (route) => {
+      await released;
+      await settle(route);
+    },
+    { times: 1 },
+  );
+  return release;
+}
+
+/** When each request that reads an exploration was made, from now on. */
+function explorationReads(page: Page) {
+  const reads: number[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_agent-native/actions/get-exploration")) {
+      reads.push(Date.now());
+    }
+  });
+  return {
+    /** How many are made in the next `ms`. */
+    async during(ms: number) {
+      const before = reads.length;
+      await page.waitForTimeout(ms);
+      return reads.length - before;
+    },
+    count: () => reads.length,
+  };
 }
 
 /**
@@ -437,6 +480,9 @@ test.describe("at 1280 wide", () => {
     await expect(at.messages.last()).toContainText(REPLY);
     await expect(at.toast).toHaveCount(0);
 
+    await at.box.fill(HALF);
+    await at.tab.click();
+    await expect(at.tab).toHaveAttribute("aria-expanded", "true");
     await at.close.click();
     await expect(at.panel).toHaveCount(0);
     const summarising = page.waitForRequest("**/actions/finish-exploration");
@@ -452,7 +498,183 @@ test.describe("at 1280 wide", () => {
     ).toBeEnabled();
     await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
     await expect(at.messages).toHaveCount(3);
+    await expect(at.tab).toHaveAttribute("aria-expanded", "false");
+    await expect(at.box).toHaveValue(HALF);
     await noToast(page);
+
+    // A panel opened again before the summary fails is left as the owner has it.
+    await at.close.click();
+    const fail = await hold(page, "finish-exploration");
+    await at.marker.getByRole("button", { name: "Done exploring" }).click();
+    await at.marker.getByRole("button", { name: "Continue" }).click();
+    await at.tab.click();
+    await expect(at.tab).toHaveAttribute("aria-expanded", "true");
+    fail();
+    await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
+    await expect(at.tab).toHaveAttribute("aria-expanded", "true");
+    await expect(at.box).toHaveValue(HALF);
+    await noToast(page);
+  });
+
+  test("a request that settles once another session is open leaves that one alone", async ({
+    page,
+    request,
+  }) => {
+    /** A session whose exploration has its opening, and the link to it. */
+    async function explored() {
+      const at = await openRound(page, request, "explore-panel");
+      await at.storage.getByTestId("explore").click();
+      await expect(at.messages).toContainText(OPENING);
+      await expect(at.box).toBeEnabled();
+      const { pathname } = new URL(page.url());
+      const link = page
+        .getByTestId("recent-session")
+        .and(page.locator(`[href="${pathname}"]`));
+      return { ...at, pathname, link };
+    }
+    const other = await explored();
+    const at = await explored();
+    // The scenario has a reply before its summary.
+    await at.box.fill(QUESTION);
+    await at.send.click();
+    await expect(at.messages.last()).toContainText(REPLY);
+    await at.close.click();
+
+    /** `Done exploring` on the marker, then the other session's panel in use. */
+    async function finishAndLeave() {
+      await at.marker.getByRole("button", { name: "Done exploring" }).click();
+      await other.link.click();
+      await page.waitForURL(`**${other.pathname}`);
+      await other.marker.getByRole("button", { name: "Continue" }).click();
+      await other.box.fill(HALF);
+    }
+    async function otherIsAsItWas() {
+      await expect(other.panel).toHaveCount(1);
+      await expect(other.box).toHaveValue(HALF);
+      await expect(other.box).toBeEnabled();
+      await expect(other.panel.getByTestId("explore-problem")).toHaveCount(0);
+    }
+
+    // It fails: a toast, since the panel that is open is not its own.
+    const FAILURE = "The summary could not be written.";
+    const fail = await hold(page, "finish-exploration", (route) =>
+      route.fulfill({
+        status: 502,
+        json: { error: FAILURE, errorCode: "interviewer-failed" },
+      }),
+    );
+    await finishAndLeave();
+    fail();
+    await expect(at.toast).toHaveCount(1);
+    await expect(at.toast).toContainText(FAILURE);
+    await otherIsAsItWas();
+
+    // It succeeds: the panel that is open does not close.
+    await at.link.click();
+    await page.waitForURL(`**${at.pathname}`);
+    const succeed = await hold(page, "finish-exploration");
+    await finishAndLeave();
+    const settled = readings(
+      page,
+      "get-exploration",
+      (read) => read.exploration?.state === "done",
+    );
+    succeed();
+    await settled;
+    // Long enough for a panel that is going to close to have closed.
+    await page.waitForTimeout(1_000);
+    await otherIsAsItWas();
+  });
+
+  test("the conversation is read while its panel is open and its turn runs, at the round's pace", async ({
+    page,
+    request,
+  }) => {
+    const reads = explorationReads(page);
+    const at = await openRound(page, request, "explore-panel");
+    expect(reads.count()).toBe(0);
+
+    // The round is read every 3 s while it says a turn works.
+    const opening = readings(page, "get-current-round", isWorking);
+    await at.storage.getByTestId("explore").click();
+    await opening;
+    await page.waitForTimeout(300);
+    expect(await reads.during(2_000)).toBeLessThanOrEqual(1);
+    expect(await at.waiting.isVisible()).toBe(true);
+
+    // Nothing is read once the turn is over and its last readings are in.
+    await expect(at.messages).toContainText(OPENING);
+    await expect(at.box).toBeEnabled();
+    await page.waitForTimeout(1_000);
+    expect(await reads.during(4_000)).toBe(0);
+
+    // Every 500 ms until the round says the turn works, which is kept from it.
+    const round = "**/_agent-native/actions/get-current-round*";
+    await page.route(round, async (route) => {
+      const response = await route.fetch();
+      const json = { ...(await response.json()), turnStatus: "idle", runningTurnKind: null };
+      await route.fulfill({ response, json });
+    });
+    await at.box.fill(QUESTION);
+    await at.send.click();
+    expect(await reads.during(2_000)).toBeGreaterThanOrEqual(2);
+    await page.unroute(round);
+    await expect(at.messages.last()).toContainText(REPLY);
+    await expect(at.box).toBeEnabled();
+    await page.waitForTimeout(1_000);
+
+    // Nor is it read for a turn that starts with the panel closed, or that
+    // ends when this tab has explored nothing since it was loaded.
+    await at.close.click();
+    await expect(at.panel).toHaveCount(0);
+    const before = reads.count();
+    const summarising = readings(page, "get-current-round", isWorking);
+    await at.marker.getByRole("button", { name: "Done exploring" }).click();
+    await summarising;
+    await page.waitForTimeout(300);
+    expect(reads.count()).toBe(before);
+    const stillSummarising = readings(page, "get-current-round", isWorking);
+    await page.reload();
+    await stillSummarising;
+    await expect(at.storage.getByTestId("explore")).toHaveText("Explore again");
+    await page.waitForTimeout(500);
+    expect(reads.count()).toBe(before);
+  });
+
+  test("a reply that came after the last poll is read once the turn is over", async ({
+    page,
+    request,
+  }) => {
+    const at = await openRound(page, request, "explore-panel");
+    await at.storage.getByTestId("explore").click();
+    await expect(at.messages).toContainText(OPENING);
+    const working = readings(page, "get-current-round", isWorking);
+    await at.box.fill(QUESTION);
+    await at.send.click();
+    await working;
+
+    // Every poll of the conversation is as old as the first, until the round
+    // has said that the turn is over.
+    let over = false;
+    let first: Json | undefined;
+    await page.route("**/_agent-native/actions/get-current-round*", async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      over ||= !isWorking(json);
+      await route.fulfill({ response, json });
+    });
+    await page.route("**/_agent-native/actions/get-exploration*", async (route) => {
+      if (over) return route.continue();
+      first ??= (await (await route.fetch()).json()) as Json;
+      await route.fulfill({ json: first });
+    });
+    await page.reload();
+    await at.marker.getByRole("button", { name: "Continue" }).click();
+    await expect(at.owners).toHaveText(`You${QUESTION}`);
+    expect(await at.waiting.isVisible()).toBe(true);
+    await expect(at.messages).toHaveCount(3);
+    await expect(at.messages.last()).toContainText(REPLY);
+    await expect(at.waiting).toHaveCount(0);
   });
 });
 
@@ -468,10 +690,20 @@ test.describe("at 390 wide", () => {
 
     const sheet = page.getByRole("dialog", { name: STORAGE });
     await expect(sheet.getByTestId("explore-panel")).toBeVisible();
+    await expect(sheet).toHaveAccessibleDescription(
+      "Your conversation with the interviewer about this card.",
+    );
     await expect(sheet.getByTestId("explore-waiting")).toHaveText(WRITING);
     await expect(at.panel).toHaveCount(1);
     await expect(at.tab).toHaveCount(0);
     await expect(at.messages).toContainText(OPENING);
+
+    // Wide enough for the sheet to leave some of the page beside it.
+    await page.setViewportSize({ width: 800, height: 844 });
+    await expect
+      .poll(() => sheet.boundingBox())
+      .toEqual({ x: 352, y: 0, width: 448, height: 844 });
+    await page.setViewportSize(PHONE);
 
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
