@@ -61,7 +61,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # The dev server's file watcher ignores test-results/ but not e2e/artifacts/.
       # On Linux, the trace files written there slow every test more than the last.
-      - run: pnpm exec playwright test --project=chromium --reporter=list,html --output=test-results
+      - run: pnpm exec playwright test --reporter=list,html --output=test-results
         env:
           PLAYWRIGHT_HTML_OPEN: never
       - name: Upload the report, screenshots and traces
