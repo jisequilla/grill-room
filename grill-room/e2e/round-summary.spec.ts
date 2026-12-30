@@ -24,8 +24,11 @@ test("a round starts with one line counting its cards by level", async ({
   const summary = page.getByTestId("round-summary");
   const line =
     "3 need you: 1 Think it through, 1 Confirm, 1 Your taste · 1 Quick look";
-  await expect(summary).toHaveText(line);
+  // The line is on screen first, so a count of no buttons cannot pass on an
+  // absent line.
+  await expect(summary).toBeVisible();
   await expect(summary.getByRole("button")).toHaveCount(0);
+  await expect(summary).toHaveText(line);
 
   const first = cards.nth(0);
   await first.getByTestId("accept-recommendation").click();
