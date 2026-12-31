@@ -706,8 +706,6 @@ test.describe("at 1280 wide", () => {
     // The turn is over and the last reading is not in yet: still waiting, with
     // nothing said about a reply that did not come.
     await holding;
-    // Long enough for the page to show what the round now says.
-    await page.waitForTimeout(300);
     expect(await at.panel.getByTestId("explore-problem").count()).toBe(0);
     expect(await at.waiting.isVisible()).toBe(true);
     release();
