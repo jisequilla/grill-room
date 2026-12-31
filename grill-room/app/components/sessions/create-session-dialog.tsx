@@ -115,7 +115,9 @@ export function CreateSessionDialog({
   const [screen, setScreen] = useState<1 | 2>(1);
   const [depth, setDepth] = useState<Depth>(DEFAULT_DEPTH);
   const [level, setLevel] = useState<TechnicalLevel | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // The setup button whose answer is pending, or null when nothing was sent.
+  const [pending, setPending] = useState<SetupAction | null>(null);
+  const submitting = pending !== null;
   // Whether the level on screen 2 is the owner's pick. Until then a
   // late-arriving profile may replace it.
   const levelIsUsersRef = useRef(false);
@@ -246,7 +248,7 @@ export function CreateSessionDialog({
 
   async function finishSetup(action: SetupAction) {
     if (submitting) return;
-    setSubmitting(true);
+    setPending(action);
     setDocsFolderError(null);
     const { title, idea, model, answeringMode, docsFolder, projectId } = form;
     const folder = docsFolder.trim();
@@ -269,7 +271,7 @@ export function CreateSessionDialog({
           depth: chosenDepth,
         }),
     });
-    setSubmitting(false);
+    setPending(null);
     // A refused create belongs on the form, where it can be fixed: the
     // mutation's own onError already put it beside the field or toasted it.
     if (!result.ok && result.failed === "session") {
@@ -337,6 +339,7 @@ export function CreateSessionDialog({
                 disabled={disabled.skip}
                 onClick={() => void finishSetup("skip")}
               >
+                {pending === "skip" && <Spinner className="size-4" />}
                 {t("sessions.skip")}
               </Button>
               <Button
@@ -344,8 +347,12 @@ export function CreateSessionDialog({
                 disabled={disabled.create}
                 onClick={() => void finishSetup("create")}
               >
-                {submitting && <Spinner className="size-4" />}
-                {t(submitting ? "sessions.creating" : "sessions.create")}
+                {pending === "create" && <Spinner className="size-4" />}
+                {t(
+                  pending === "create"
+                    ? "sessions.creating"
+                    : "sessions.create",
+                )}
               </Button>
             </DialogFooter>
           </div>

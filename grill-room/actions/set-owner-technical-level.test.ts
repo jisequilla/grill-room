@@ -133,14 +133,16 @@ describe("set-owner-technical-level", () => {
   });
 
   it("L3: a clear or an unknown level is refused before anything is written", async () => {
+    // The schema's own refusal, not the one of the guard behind it.
+    const refusedBySchema = /^Invalid action parameters — technicalLevel:/;
     await expect(
       // @ts-expect-error a level is changed, never cleared
       setOwnerTechnicalLevel.run({ technicalLevel: null }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(refusedBySchema);
     await expect(
       // @ts-expect-error not a technical level
       setOwnerTechnicalLevel.run({ technicalLevel: "expert" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(refusedBySchema);
 
     expect(await getTechnicalLevel(LOCAL_OWNER_ID)).toBeNull();
   });

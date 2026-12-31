@@ -4688,12 +4688,14 @@ describe("what the adapter sends for exploration", () => {
   ] as const)(
     "A1: %s is constrained to its own schema, on the session's model, in a conversation of its own",
     async (kind, openingLine) => {
-      const { args, result, turn, error } = await exploreTurn(kind);
+      const { args, result, turn, error } = await exploreTurn(kind, {
+        model: "opus",
+      });
 
       expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(
         jsonSchemaFor(kind),
       );
-      expect(valueOf(args, "--model")).toBe("sonnet");
+      expect(valueOf(args, "--model")).toBe("opus");
       expect(args).not.toContain("--resume");
       expect(
         (valueOf(args, "-p") as string).startsWith(`${openingLine}\n`),
