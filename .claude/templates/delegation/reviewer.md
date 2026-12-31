@@ -19,6 +19,7 @@ Read `gh pr diff {{pr}}`, and `gh pr view {{pr}} --comments` for the body and an
 - **Scope.** Any file outside the ticket's Files must be named and justified in the PR body. An unnamed one blocks.
 - **PR body.** Flag claims the diff does not support.
 - **Mutation survivors.** Judge them as described under "Judging survivors".
+- **Names.** Check new functions, and existing ones whose name, return type or side effects change, against docs/agents/naming.md. A name that misleads about what the function returns, changes or can fail with is a should-fix. A name that is only unattractive is a nit.
 
 ## Your scratch worktree
 
