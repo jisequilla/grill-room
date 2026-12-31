@@ -98,16 +98,21 @@ test("a round shows each card's level, its reason, its give-up line and the lean
   );
 
   // 4: each card holds only its own controls, and nothing accepts in bulk.
-  const accepting = ["Write my own", "Accept", ...STEERING];
+  const accepting = ["Write my own", "Explore", "Accept", ...STEERING];
   for (const index of [0, 3, 4]) {
     expect(await buttonNames(cards.nth(index))).toEqual(accepting);
   }
   expect(await buttonNames(name)).toEqual([
     "Write my own",
+    "Explore",
     "Take the lean",
     ...STEERING,
   ]);
-  expect(await buttonNames(legacy)).toEqual(["Write my own", ...STEERING]);
+  expect(await buttonNames(legacy)).toEqual([
+    "Write my own",
+    "Explore",
+    ...STEERING,
+  ]);
   await expect(
     page.getByRole("button", { name: /\b(all|every|skim)\b/i }),
   ).toHaveCount(0);

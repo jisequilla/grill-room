@@ -5,6 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RoundCard } from "@/components/workspace/round-card";
 import type { RoundCard as RoundCardData } from "@/lib/decisions";
+import type { CardExploration } from "@/lib/exploration";
+
+const EXPLORE: CardExploration = {
+  show: "button",
+  again: false,
+  disabled: false,
+  finishFirst: null,
+};
 
 const { mutate, clicks, variants, classes } = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -39,7 +47,9 @@ vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
             catalog,
           );
         return typeof value === "string"
-          ? value
+          ? value.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+              String((rest[0] as Record<string, unknown>)[name]),
+            )
           : (frameworkT as (...args: unknown[]) => string)(key, ...rest);
       }) as typeof frameworkT;
     },
@@ -159,7 +169,14 @@ const ROW_14 = {
 
 function render(
   overrides: Partial<RoundCardData> = {},
-  props: { foldable?: boolean; expanded?: boolean } = {},
+  props: {
+    foldable?: boolean;
+    expanded?: boolean;
+    disabled?: boolean;
+    exploration?: CardExploration;
+    onOpenExploration?: (how: "start" | "continue") => void;
+    onFinishExploration?: () => void;
+  } = {},
   Component: typeof RoundCard = RoundCard,
   renderMarkup: typeof renderToStaticMarkup = renderToStaticMarkup,
 ): string {
@@ -170,10 +187,13 @@ function render(
     <Component
       card={{ ...BASE, ...overrides }}
       index={0}
-      disabled={false}
+      disabled={props.disabled ?? false}
       foldable={props.foldable ?? false}
       expanded={props.expanded ?? true}
       onExpandedChange={() => {}}
+      exploration={props.exploration ?? EXPLORE}
+      onOpenExploration={props.onOpenExploration ?? (() => {})}
+      onFinishExploration={props.onFinishExploration ?? (() => {})}
     />,
   ).replace(/&#x27;/g, "'");
 }
@@ -397,6 +417,9 @@ describe("the header row keeps what the header held", () => {
         foldable: true,
         expanded: false,
         onExpandedChange,
+        exploration: EXPLORE,
+        onOpenExploration: () => {},
+        onFinishExploration: () => {},
       });
       return null;
     }
@@ -680,6 +703,150 @@ describe("a Your taste card shows its recommendation as a lean", () => {
       decisionId: "d-name",
       answerKind: "accepted-recommendation",
     });
+  });
+});
+
+describe("the card's exploration", () => {
+  const TITLE = "Where does the data live?";
+  const isDisabled = (html: string, testId: string) =>
+    / disabled(=|[\s>])/.test(openingTag(html, testId));
+  const nothingShown = (html: string) =>
+    ["explore", "explore-reason", "exploration-open"].every(
+      (testId) => !html.includes(`data-testid="${testId}"`),
+    );
+
+  it("C1, C3: shows nothing", () => {
+    expect(nothingShown(render({}, { exploration: { show: "nothing" } }))).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ["unanswered", {}, { foldable: true }],
+    ["answered", { draft: OWN_ANSWER }, { foldable: true, expanded: true }],
+    ["folded", { draft: OWN_ANSWER }, { foldable: true, expanded: false }],
+  ])("C2: an %s card shows the marker with both buttons", (_name, card, props) => {
+    const html = render(card, {
+      ...props,
+      exploration: { show: "marker", finishDisabled: false },
+    });
+    expect(attribute(html, "round-card", "data-folded")).toBe(
+      String(props.foldable && "expanded" in props && !props.expanded),
+    );
+    expect(text(html, "exploration-open")).toBe(
+      "Exploration openContinueDone exploring",
+    );
+    expect(text(html, "explore-continue")).toBe("Continue");
+    expect(text(html, "explore-finish")).toBe("Done exploring");
+    expect(isDisabled(html, "explore-continue")).toBe(false);
+    expect(isDisabled(html, "explore-finish")).toBe(false);
+    expect(html).not.toContain('data-testid="explore"');
+  });
+
+  it("C2: while a turn works, Done exploring is disabled and Continue is not", () => {
+    const html = render(
+      {},
+      { exploration: { show: "marker", finishDisabled: true } },
+    );
+    expect(isDisabled(html, "explore-finish")).toBe(true);
+    expect(isDisabled(html, "explore-continue")).toBe(false);
+  });
+
+  it.each([
+    [false, "Explore"],
+    [true, "Explore again"],
+  ])("C4: disabled with a reason tied to the button (again: %s)", (again, label) => {
+    const html = render(
+      {},
+      {
+        exploration: { ...EXPLORE, again, disabled: true, finishFirst: TITLE },
+      },
+    );
+    expect(text(html, "explore")).toBe(label);
+    expect(isDisabled(html, "explore")).toBe(true);
+    expect(text(html, "explore-reason").replace(/&quot;/g, '"')).toBe(
+      `Finish exploring "${TITLE}" first.`,
+    );
+    const reasonId = attribute(html, "explore-reason", "id");
+    expect(reasonId).toContain(BASE.id);
+    expect(attribute(html, "explore", "aria-describedby")).toBe(reasonId);
+  });
+
+  it("C4: two cards of one page have a reason each", () => {
+    const [first, second] = ["d-name", "d-tone"].map((id) =>
+      attribute(
+        render(
+          { id },
+          { exploration: { ...EXPLORE, disabled: true, finishFirst: TITLE } },
+        ),
+        "explore-reason",
+        "id",
+      ),
+    );
+    expect(first).not.toBe(second);
+  });
+
+  it.each([
+    [false, "Explore"],
+    [true, "Explore again"],
+  ])("C5: disabled with no text (again: %s)", (again, label) => {
+    const html = render(
+      {},
+      { exploration: { ...EXPLORE, again, disabled: true } },
+    );
+    expect(text(html, "explore")).toBe(label);
+    expect(isDisabled(html, "explore")).toBe(true);
+    expect(openingTag(html, "explore")).not.toContain("aria-describedby");
+    expect(html).not.toContain('data-testid="explore-reason"');
+  });
+
+  it.each([
+    [false, "Explore"],
+    [true, "Explore again"],
+  ])("C6: enabled, right after Write my own and in its style (again: %s)", (again, label) => {
+    const html = render(
+      { choices: TWO_CHOICES },
+      { exploration: { ...EXPLORE, again } },
+    );
+    expect(text(html, "explore")).toBe(label);
+    expect(isDisabled(html, "explore")).toBe(false);
+    expect(html).not.toContain('data-testid="explore-reason"');
+
+    const start = openingIndex(html, "explore");
+    const writeOwn = html.lastIndexOf("<button", start - 1);
+    const before = html.slice(writeOwn, start);
+    expect(before.replace(/<[^>]+>/g, "")).toBe("Write my own");
+    expect(before.endsWith("</button>")).toBe(true);
+    expect(variants.explore).toBe("outline");
+    expect(classesOf(openingTag(html, "explore"))).toEqual(
+      classesOf(before.slice(0, before.indexOf(">") + 1)),
+    );
+  });
+
+  it("a round being submitted disables the button too", () => {
+    expect(isDisabled(render({}, { disabled: true }), "explore")).toBe(true);
+  });
+
+  it("each button asks for its own thing", () => {
+    const onOpenExploration = vi.fn();
+    const onFinishExploration = vi.fn();
+    render({}, { onOpenExploration, onFinishExploration });
+    clicks.explore!();
+    expect(onOpenExploration.mock.calls).toEqual([["start"]]);
+
+    render(
+      {},
+      {
+        exploration: { show: "marker", finishDisabled: false },
+        onOpenExploration,
+        onFinishExploration,
+      },
+    );
+    clicks["explore-continue"]!();
+    expect(onOpenExploration.mock.calls).toEqual([["start"], ["continue"]]);
+    expect(onFinishExploration).not.toHaveBeenCalled();
+    clicks["explore-finish"]!();
+    expect(onFinishExploration).toHaveBeenCalledTimes(1);
   });
 });
 

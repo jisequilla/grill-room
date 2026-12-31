@@ -1,9 +1,10 @@
-import type { ScriptedTurn } from "./fake.js";
+import type { rateLimitedTurn, ScriptedTurn } from "./fake.js";
 import type { ResultFor } from "./schemas.js";
 
 /**
  * The scripted exploration of one decision, `storage`: the round that asks
  * it, an opening, a plain reply, one reply per optional part, and a summary.
+ * Then the two scenarios of the panel the owner explores a card in.
  * Kept apart from `fake.ts` so it needs no fixture; its values are literals,
  * which `anExploredDecision` in `test-fixtures.ts` copies.
  */
@@ -131,5 +132,68 @@ export function explorationTurns(): ScriptedTurn[] {
     { kind: "explore-decision", result: explorationReplies.pushBackSuggestion() },
     { kind: "explore-decision", result: explorationReplies.offeredDecision() },
     { kind: "explore-summary", result: explorationSummary() },
+  ];
+}
+
+/** The round of {@link explorationTurns} plus `tone`, a card with no choices and no attention judgments. */
+function twoCardRound(): ScriptedTurn {
+  const round = explorationTurns()[0] as Extract<
+    ScriptedTurn,
+    { kind: "propose-round"; result: unknown }
+  >;
+  return {
+    ...round,
+    result: {
+      ...round.result,
+      proposedDecisions: [
+        ...round.result.proposedDecisions,
+        {
+          key: "tone",
+          title: "How blunt?",
+          body: "",
+          choices: [],
+          recommendedChoice: null,
+          recommendedAnswer: "Blunt",
+          dependsOn: [],
+          ask: true,
+          adrWorthy: false,
+          consequences: null,
+          giveUp: "Gives up: a gentle voice.",
+          ownerCostly: null,
+          closeCall: null,
+          pureTaste: null,
+          levelReason: null,
+        },
+      ],
+    },
+  };
+}
+
+/** Two cards, then an exploration that goes well: an opening, one reply and a summary. */
+export function explorePanelTurns(): ScriptedTurn[] {
+  return [
+    twoCardRound(),
+    { kind: "explore-decision", result: explorationReplies.opening() },
+    { kind: "explore-decision", result: explorationReplies.plain() },
+    { kind: "explore-summary", result: explorationSummary() },
+  ];
+}
+
+/**
+ * Two cards, then an exploration whose opening and reply each fail once and
+ * whose summary fails twice. The failure is passed in: `fake.ts` calls this as
+ * it loads, so importing it from there would be a cycle.
+ */
+export function explorePanelFailuresTurns(
+  rateLimited: typeof rateLimitedTurn,
+): ScriptedTurn[] {
+  return [
+    twoCardRound(),
+    rateLimited("explore-decision"),
+    { kind: "explore-decision", result: explorationReplies.opening() },
+    rateLimited("explore-decision"),
+    { kind: "explore-decision", result: explorationReplies.plain() },
+    rateLimited("explore-summary"),
+    rateLimited("explore-summary"),
   ];
 }

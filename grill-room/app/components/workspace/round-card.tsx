@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { readsAsDeferral } from "@/lib/deferral-words";
+import type { CardExploration } from "@/lib/exploration";
 import {
   ANSWER_KIND_LABEL_KEY,
   type RoundAnswerKind,
@@ -106,6 +107,9 @@ export function RoundCard({
   foldable,
   expanded,
   onExpandedChange,
+  exploration,
+  onOpenExploration,
+  onFinishExploration,
 }: {
   card: RoundCardData;
   index: number;
@@ -115,6 +119,11 @@ export function RoundCard({
   /** Whether this is the card the user is working on, which never folds. */
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
+  /** What the card shows of its exploration. */
+  exploration: CardExploration;
+  /** `Explore` and `Explore again` start the exploration; `Continue` only opens the panel. */
+  onOpenExploration: (how: "start" | "continue") => void;
+  onFinishExploration: () => void;
 }) {
   const t = useT();
   const [move, setMove] = useState<TypedMove | null>(null);
@@ -130,6 +139,7 @@ export function RoundCard({
     },
   });
 
+  const exploreReasonId = `explore-reason-${card.id}`;
   const draft = card.draft;
   const busy = disabled || isPending;
   const canFold = foldable && draft !== null;
@@ -248,6 +258,37 @@ export function RoundCard({
                 {card.levelReason}
               </span>
             ) : null}
+          </div>
+        ) : null}
+        {exploration.show === "marker" ? (
+          <div
+            className="flex flex-wrap items-center gap-2 pl-7"
+            data-testid="exploration-open"
+          >
+            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs tracking-[0.04em] text-foreground/80 uppercase">
+              {t("workspace.explorationOpen")}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border border-border bg-transparent hover:bg-accent"
+              data-testid="explore-continue"
+              onClick={() => onOpenExploration("continue")}
+            >
+              {t("workspace.exploreContinue")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border border-border bg-transparent hover:bg-accent"
+              data-testid="explore-finish"
+              disabled={exploration.finishDisabled}
+              onClick={onFinishExploration}
+            >
+              {t("workspace.exploreDone")}
+            </Button>
           </div>
         ) : null}
       </header>
@@ -414,6 +455,41 @@ export function RoundCard({
                 <IconPencil className="size-3.5" />
                 {t("workspace.writeOwn")}
               </Button>
+              {exploration.show === "button" ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={disabled || exploration.disabled}
+                    className="h-9 rounded-full border border-border bg-transparent px-3.5 text-sm font-medium hover:border-foreground/40 hover:bg-accent"
+                    data-testid="explore"
+                    aria-describedby={
+                      exploration.finishFirst === null
+                        ? undefined
+                        : exploreReasonId
+                    }
+                    onClick={() => onOpenExploration("start")}
+                  >
+                    {t(
+                      exploration.again
+                        ? "workspace.exploreAgain"
+                        : "workspace.explore",
+                    )}
+                  </Button>
+                  {exploration.finishFirst === null ? null : (
+                    <p
+                      id={exploreReasonId}
+                      className="text-xs text-muted-foreground"
+                      data-testid="explore-reason"
+                    >
+                      {t("workspace.exploreElsewhere", {
+                        title: exploration.finishFirst,
+                      })}
+                    </p>
+                  )}
+                </>
+              ) : null}
             </div>
           </div>
 
