@@ -39,7 +39,8 @@ jobs:
             const { config } = await loadConfigFromFile({ command: "serve", mode: "test" }, "vitest.config.ts");
             console.log(`os.cpus().length=${os.cpus().length} test.maxWorkers=${config.test.maxWorkers}`);
           '
-      # Typecheck runs first because it writes .generated/.
+      - run: pnpm fmt:check
+      # Typecheck runs before lint because it writes .generated/, which lint reads.
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test

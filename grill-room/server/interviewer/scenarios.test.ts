@@ -594,11 +594,11 @@ describe("named scenarios for every request kind", () => {
     expect(interviewer.remainingFor(session.id)).toBe(0);
   });
 
+  // This test runs the scenario's real, un-mocked `delayMs` twice in
+  // sequence (the rate-limited attempt, then the manual retry), so it
+  // needs more than vitest's default 5 s test timeout.
   it(
     "rate-limit-then-retry scripts a rate limit that stops the turn, then a manual retry that succeeds",
-    // This test runs the scenario's real, un-mocked `delayMs` twice in
-    // sequence (the rate-limited attempt, then the manual retry), so it
-    // needs more than vitest's default 5 s test timeout.
     async () => {
       const session = await aSession();
       const interviewer = useScenario(session.id, "rate-limit-then-retry");

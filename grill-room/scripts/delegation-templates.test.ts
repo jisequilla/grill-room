@@ -359,6 +359,24 @@ describe("ticket.md", () => {
   });
 });
 
+describe("ticket.md and worktrees.md", () => {
+  it("the verify commands start with the format check", () => {
+    const ticket = readTemplate(".claude/templates/delegation/ticket.md");
+    expect(ticket[ticket.indexOf("## Verify") + 2]).toBe(
+      "The exact commands, run from `grill-room/`, and what passing looks like. Name `pnpm fmt:check`, `pnpm test`, `pnpm typecheck` and `pnpm lint` (exit 0, no findings). Include `just e2e` when the ticket changes what the user sees.",
+    );
+
+    const rules = readTemplate(".claude/rules/worktrees.md");
+    const subagent = rules.slice(
+      rules.indexOf("## The subagent"),
+      rules.indexOf("## Browser checks"),
+    );
+    expect(subagent).toContain(
+      "- Runs the verification the prompt names in the foreground, and reports only once every command has finished. For grill-room that is `pnpm fmt:check`, `pnpm test`, `pnpm typecheck` and `pnpm lint` from `grill-room/`, plus `just e2e` when the ticket touches the UI.",
+    );
+  });
+});
+
 describe("worktrees.md and preflight.md", () => {
   it("the planted-bug rule", () => {
     expect(readTemplate(".claude/rules/worktrees.md")).toContain(

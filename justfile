@@ -151,6 +151,9 @@ demo:
     webp_size=$(stat -f%z ../docs/media/demo.webp 2>/dev/null || stat -c%s ../docs/media/demo.webp)
     echo "docs/media/demo.webp: ${webp_size} bytes"
 
+fmt-check:
+    pnpm fmt:check
+
 typecheck:
     pnpm typecheck
 
@@ -158,7 +161,7 @@ lint:
     pnpm lint
 
 # Everything that should pass before a merge
-check: typecheck lint test e2e
+check: fmt-check typecheck lint test e2e
 
 doctor:
     pnpm doctor

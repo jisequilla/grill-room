@@ -10,6 +10,8 @@
     "build": "agent-native build",
     "start": "agent-native start",
     "typecheck": "agent-native typecheck",
+    "fmt": "tsx scripts/format.ts",
+    "fmt:check": "oxfmt -c .oxfmtrc.json --check",
     "lint": "oxlint --type-aware",
     "action": "agent-native action",
     "script": "agent-native script",

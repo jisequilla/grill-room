@@ -16,9 +16,20 @@ This guide is for development-mode agents editing this app's source code. For ap
 - **Build:** `pnpm build` (React Router build — client + SSR + Nitro server)
 - **Start:** `node .output/server/index.mjs` (production)
 - **Unit/action tests:** `pnpm test` (vitest, the action boundary — see "Testing Decisions" in `.grill-room/grill-room/spec.md`)
+- **Format:** `pnpm fmt` (oxfmt over every supported file in `grill-room/`, repeated until nothing changes; `pnpm fmt <dir>` for one folder)
+- **Format check:** `pnpm fmt:check` (changes nothing, and names each file that is not formatted; `pnpm fmt:check <dir>` for one folder)
 - **Lint:** `pnpm lint` (oxlint, type-aware, one rule)
 - **Browser smoke test:** `pnpm test:e2e` (Playwright — see below)
 - **Both:** `pnpm test:all`
+- **Everything before a merge:** `just check`, from the repo root (format check, typecheck, lint, unit/action tests, browser tests)
+
+## Git blame
+
+One commit reformatted the whole app. `git blame` skips it after this step, once per clone, from the repo root:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
 
 ## Testing
 
