@@ -372,3 +372,81 @@ describe("worktrees.md and preflight.md", () => {
     );
   });
 });
+
+const NAMES_BULLET =
+  "- **Names.** Check new functions, and existing ones whose name, return type or side effects change, against docs/agents/naming.md. A name that misleads about what the function returns, changes or can fail with is a should-fix. A name that is only unattractive is a nit.";
+
+const NAMING_RULES = [
+  "`is…`, `has…`, `can…`",
+  "`find…`",
+  "`get…`",
+  "`load…`",
+  "`parse…`",
+  "`build…`, `format…`",
+  "`create…`",
+  "`update…`, `delete…`, `save…`",
+  "`assert…`",
+  "`use…`",
+];
+
+const namingRows = (naming: string): string[][] => {
+  const lines = naming.split("\n");
+  const header = lines.findIndex((l) => l.startsWith("| Rule |"));
+  const body = lines.slice(header + 2);
+  return body
+    .slice(
+      0,
+      body.findIndex((l) => !l.startsWith("|")),
+    )
+    .map((l) =>
+      l
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+};
+
+describe("naming convention", () => {
+  it("reviewer.md: the names bullet", () => {
+    const lines = REVIEWER.split("\n");
+    const afterHeading = lines.slice(lines.indexOf("## What to check") + 1);
+    const fromFirstBullet = afterHeading.slice(
+      afterHeading.findIndex((l) => l.startsWith("- ")),
+    );
+    const bullets = fromFirstBullet.slice(
+      0,
+      fromFirstBullet.findIndex((l) => !l.startsWith("- ")),
+    );
+    expect(bullets[bullets.length - 1]).toBe(NAMES_BULLET);
+  });
+
+  it("naming.md: every rule is present", () => {
+    const naming = readFileSync(repoPath("docs/agents/naming.md"), "utf8");
+    expect(namingRows(naming).map(([rule]) => rule)).toEqual(NAMING_RULES);
+  });
+
+  it("naming.md: every example exists", () => {
+    const naming = readFileSync(repoPath("docs/agents/naming.md"), "utf8");
+    const examples = namingRows(naming).flatMap((row) => {
+      const m = /^`(\w+)` in `([^`]+)`$/.exec(row[2] ?? "");
+      return m ? [{ name: m[1], path: m[2] }] : [];
+    });
+    expect(examples).toHaveLength(10);
+    const missing = examples.filter(
+      ({ name, path }) =>
+        !new RegExp(`\\b(function ${name}\\b|const ${name}\\s*=)`).test(
+          readFileSync(repoPath(path), "utf8"),
+        ),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("CLAUDE.md points at the naming convention", () => {
+    const lines = readFileSync(repoPath("CLAUDE.md"), "utf8").split("\n");
+    const paragraph = lines[lines.indexOf("### Domain docs") + 2];
+    expect(paragraph).toMatch(/^Single-context: /);
+    expect(
+      paragraph.endsWith(" Function names follow `docs/agents/naming.md`."),
+    ).toBe(true);
+  });
+});
