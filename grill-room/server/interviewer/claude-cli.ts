@@ -333,9 +333,9 @@ async function recordTurn(
 
 /** A time limit as the user reads it: seconds under a minute, minutes from there. */
 function formatLimit(limitMs: number): string {
-  return limitMs < 60_000
-    ? `${limitMs / 1000} seconds`
-    : `${limitMs / 60_000} minutes`;
+  if (limitMs < 60_000) return `${limitMs / 1000} seconds`;
+  const minutes = limitMs / 60_000;
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
 }
 
 /**

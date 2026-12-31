@@ -4965,6 +4965,7 @@ describe("the time limit of a call", () => {
 
     it.each([
       [300, "0.3 seconds"],
+      [60_000, "1 minute"],
       [600_000, "10 minutes"],
       [1_800_000, "30 minutes"],
     ])("a limit of %d reads as %s", async (limitMs, words) => {
