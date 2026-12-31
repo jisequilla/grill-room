@@ -69,7 +69,8 @@ test("a record changed from outside fills every field, and the panel stays open"
   await expect(form.promptMissing).toHaveValue("The file boundaries.");
   await expect(form.notes).toHaveValue("First notes.");
 
-  await callAction(request, "set-build-record", {
+  // The ticket status stays as it is, so the record alone has to fill the form.
+  const outside = {
     sessionId,
     ticketNumber: 1,
     model: "opus",
@@ -77,18 +78,25 @@ test("a record changed from outside fills every field, and the panel stays open"
     escalated: false,
     promptMissing: "The verify command.",
     notes: "Second notes.",
-    ticketStatus: "done",
-  });
+  };
+  await callAction(request, "set-build-record", outside);
 
   // The closed row names the stored model too: the page has read the change.
-  await expect(page.getByTestId("build-record-trigger-1")).toContainText(
-    "opus",
-  );
+  const trigger = page.getByTestId("build-record-trigger-1");
+  await expect(trigger).toContainText("opus");
   await expect(form.model).toBeVisible();
   await expect(form.model).toHaveValue("opus");
-  await expect(form.status).toHaveText("Done");
+  await expect(form.status).toHaveText("In progress");
   await expect(form.passed).toBeChecked();
   await expect(form.escalated).not.toBeChecked();
   await expect(form.promptMissing).toHaveValue("The verify command.");
   await expect(form.notes).toHaveValue("Second notes.");
+
+  await callAction(request, "set-build-record", {
+    ...outside,
+    ticketStatus: "done",
+  });
+  await expect(trigger).toContainText("Done");
+  await expect(form.status).toHaveText("Done");
+  await expect(form.model).toBeVisible();
 });

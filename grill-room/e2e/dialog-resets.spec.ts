@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -47,6 +53,22 @@ function createRepoWithVerifyRecipe(): string {
   execFileSync("git", ["-C", root, "init", "-q"], { env, stdio: "ignore" });
   writeFileSync(path.join(root, "justfile"), "verify:\n    true\n");
   return root;
+}
+
+const VALID_TRACKER = [
+  "tickets_dir: .tickets",
+  'ticket_format: "{seq}-{slug}"',
+  "commands:",
+  "  claim: claim {id}",
+];
+
+/** Declares the tracker of the repository at `root`, as the front matter of its tracker document. */
+function declareTracker(root: string, lines: string[]): void {
+  mkdirSync(path.join(root, "docs/agents"), { recursive: true });
+  writeFileSync(
+    path.join(root, "docs/agents/issue-tracker.md"),
+    ["---", ...lines, "---", ""].join("\n"),
+  );
 }
 
 test("a decision half typed and cancelled is gone when the dialog opens again", async ({
@@ -277,6 +299,9 @@ test.describe("a batch of changes", () => {
 });
 
 test.describe("a project", () => {
+  const ROOT_HINT =
+    "Any folder inside the repository. It is resolved to the git root; Grill Room never writes to git there.";
+
   function fieldsOf(dialog: Locator) {
     return {
       root: dialog.getByLabel("Repository folder"),
@@ -288,8 +313,29 @@ test.describe("a project", () => {
       tracker: dialog.getByLabel("Tracker"),
       visibility: dialog.getByLabel("Export folder visibility"),
       logging: dialog.getByLabel("Log build records"),
+      recipe: dialog.getByTestId("project-delivery-recipe"),
+      review: dialog.getByTestId("project-adversarial-review"),
+      preflight: dialog.getByTestId("project-preflight-step"),
+      inFlight: dialog.getByTestId("project-max-tickets-in-flight"),
       cancel: dialog.getByRole("button", { name: "Cancel" }),
     };
+  }
+
+  /** The line under each field: a hint, a suggestion or an error. */
+  function hintsOf(dialog: Locator) {
+    return {
+      root: dialog.locator("#project-root-hint"),
+      verify: dialog.locator("#project-verify-hint"),
+      working: dialog.locator("#project-export-hint"),
+      slug: dialog.locator("#project-slug-hint"),
+      visibility: dialog.locator("#project-visibility-hint"),
+    };
+  }
+
+  async function choose(page: Page, select: Locator, option: string) {
+    await select.click();
+    await page.getByRole("option", { name: option }).click();
+    await expect(page.getByRole("listbox")).toBeHidden();
   }
 
   function editButton(page: Page, name: string): Locator {
@@ -305,8 +351,19 @@ test.describe("a project", () => {
       .getByRole("button", { name: "Add project" });
   }
 
-  /** Leaves the folder field, and waits until the form shows what the detection found there. */
-  async function leaveFolder(page: Page, dialog: Locator, root: string) {
+  /**
+   * Leaves a field that starts a detection, the folder or the working folder,
+   * and waits until the form shows what was found. An edit opens with the focus
+   * on the folder, so a test that opens another form afterwards leaves it this
+   * way first: an answer that comes later would fill the other form.
+   */
+  async function leaveField(
+    page: Page,
+    dialog: Locator,
+    field: Locator,
+    root: string,
+  ) {
+    await field.focus();
     const answered = page.waitForResponse(
       (response) =>
         response.url().includes("/actions/suggest-project-defaults") &&
@@ -324,39 +381,78 @@ test.describe("a project", () => {
     request,
   }) => {
     const name = `Cancelled edit ${Date.now()}`;
+    const root = createRepoWithVerifyRecipe();
     const project = await registerProject(request, {
-      root: createRepoWithVerifyRecipe(),
+      root,
       verifyCommand: "pnpm test",
       workingExportFolder: ".scratch",
+      durableExportFolder: "docs/architecture",
       name,
     });
-    // Every field away from its default, so that a leftover shows.
+    // Every field away from its default, so that a default or a leftover shows.
     await callAction(request, "update-project", {
       id: project.id,
       slugPattern: "{date}-{slug}",
       trackerKind: "beads",
       buildRecordLogging: true,
       visibility: "ignored",
+      deliveryRecipe: "pull-request",
+      adversarialReview: false,
+      preflightStep: false,
+      maxTicketsInFlight: 2,
     });
 
     await page.goto("/projects");
     const dialog = page.getByRole("dialog");
     const fields = fieldsOf(dialog);
+    const hints = hintsOf(dialog);
+
+    async function expectSavedProject() {
+      await expect(fields.root).toHaveValue(root);
+      await expect(hints.root).toHaveText(`Git root: ${root}`);
+      await expect(fields.name).toHaveValue(name);
+      await expect(fields.name).toHaveAttribute("placeholder", name);
+      await expect(fields.verify).toHaveValue("pnpm test");
+      await expect(fields.durable).toHaveValue("docs/architecture");
+      await expect(fields.working).toHaveValue(".scratch");
+      await expect(fields.slug).toHaveValue("{date}-{slug}");
+      await expect(fields.tracker).toHaveText("Beads");
+      await expect(fields.visibility).toHaveText("Ignored by git");
+      await expect(fields.logging).toBeChecked();
+      await expect(fields.recipe).toHaveText(/Pull request/);
+      await expect(fields.review).not.toBeChecked();
+      await expect(fields.preflight).not.toBeChecked();
+      await expect(fields.inFlight).toHaveValue("2");
+    }
+
     await editButton(page, name).click();
-    await expect(fields.name).toHaveValue(name);
+    await expectSavedProject();
+    await leaveField(page, dialog, fields.root, root);
     await fields.name.fill("Another name");
+    await fields.verify.fill("pnpm check");
+    await fields.durable.fill("docs/other");
+    await fields.slug.fill("other-{slug}");
+    await choose(page, fields.tracker, "Markdown");
+    await choose(page, fields.visibility, "Tracked by git");
+    await fields.logging.click();
+    await choose(page, fields.recipe, "Local merge");
+    await fields.review.click();
+    await fields.preflight.click();
+    await fields.inFlight.fill("5");
     await fields.cancel.click();
     await expect(dialog).toBeHidden();
 
     await editButton(page, name).click();
-    await expect(fields.name).toHaveValue(name);
-    await expect(fields.slug).toHaveValue("{date}-{slug}");
+    await expectSavedProject();
+    await leaveField(page, dialog, fields.root, root);
     await fields.cancel.click();
     await expect(dialog).toBeHidden();
 
     await newButton(page).click();
     await expect(fields.root).toHaveValue("");
+    await expect(hints.root).toHaveText(ROOT_HINT);
     await expect(fields.name).toHaveValue("");
+    await expect(fields.name).toHaveAttribute("placeholder", "");
     await expect(fields.verify).toHaveValue("");
     await expect(fields.durable).toHaveValue("");
     await expect(fields.working).toHaveValue("");
@@ -366,12 +462,112 @@ test.describe("a project", () => {
     await expect(fields.logging).not.toBeChecked();
   });
 
-  test("a new project opened after an edit takes the suggested verify command", async ({
+  test("suggestions for a new project, cancelled, are gone when the dialog opens again", async ({
+    page,
+  }) => {
+    const root = createRepoWithVerifyRecipe();
+    declareTracker(root, VALID_TRACKER);
+
+    await page.goto("/projects");
+    const dialog = page.getByRole("dialog");
+    const fields = fieldsOf(dialog);
+    const hints = hintsOf(dialog);
+    await newButton(page).click();
+    await fields.root.fill(root);
+    await leaveField(page, dialog, fields.root, root);
+    await expect(fields.working).toHaveValue(".tickets");
+    // The visibility is read for the working folder, so it follows that field.
+    await leaveField(page, dialog, fields.working, root);
+    await expect(hints.visibility).toHaveText(/^Seeded from git check-ignore/);
+    await expect(hints.root).toHaveText(`Git root: ${root}`);
+    await expect(hints.verify).toHaveText(/^Suggested from/);
+    await expect(hints.working).toHaveText(/^Suggested from/);
+    await expect(hints.slug).toHaveText(/^Suggested from/);
+    await expect(fields.name).toHaveAttribute(
+      "placeholder",
+      path.basename(root),
+    );
+    await fields.cancel.click();
+    await expect(dialog).toBeHidden();
+
+    await newButton(page).click();
+    await expect(fields.root).toHaveValue("");
+    await expect(hints.root).toHaveText(ROOT_HINT);
+    await expect(fields.name).toHaveAttribute("placeholder", "");
+    await expect(fields.verify).toHaveValue("");
+    await expect(hints.verify).toHaveCount(0);
+    await expect(fields.working).toHaveValue("");
+    await expect(hints.working).toHaveText(/^Tickets, handoff and briefs/);
+    await expect(fields.slug).toHaveValue("{slug}");
+    await expect(hints.slug).toHaveText(/^The name of each session's folder/);
+    await expect(hints.visibility).toHaveCount(0);
+  });
+
+  test("a refused folder for a new project, cancelled, leaves no error when the dialog opens again", async ({
+    page,
+  }) => {
+    const missing = path.join(createFolder(), "missing");
+
+    await page.goto("/projects");
+    const dialog = page.getByRole("dialog");
+    const fields = fieldsOf(dialog);
+    const hints = hintsOf(dialog);
+    await newButton(page).click();
+    await fields.root.fill(missing);
+    await page.keyboard.press("Tab");
+    await expect(hints.root).toHaveText("That folder does not exist.");
+    await fields.cancel.click();
+    await expect(dialog).toBeHidden();
+
+    await newButton(page).click();
+    await expect(hints.root).toHaveText(ROOT_HINT);
+    await expect(fields.root).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("a project whose tracker cannot be read says so, and the next one edited does not", async ({
+    page,
+    request,
+  }) => {
+    const suffix = Date.now();
+    const broken = `Broken tracker ${suffix}`;
+    const plain = `No tracker ${suffix}`;
+    const brokenRoot = createRepoWithVerifyRecipe();
+    declareTracker(brokenRoot, ["tickets_dir: .tickets"]);
+    for (const [name, root] of [
+      [broken, brokenRoot],
+      [plain, createRepoWithVerifyRecipe()],
+    ]) {
+      await registerProject(request, {
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+        name,
+      });
+    }
+
+    await page.goto("/projects");
+    const dialog = page.getByRole("dialog");
+    const diagnostic = dialog.getByText(/is missing "ticket_format"/);
+    await editButton(page, broken).click();
+    await expect(diagnostic).toBeVisible();
+    await leaveField(page, dialog, fieldsOf(dialog).root, brokenRoot);
+    await fieldsOf(dialog).cancel.click();
+    await expect(dialog).toBeHidden();
+
+    await editButton(page, plain).click();
+    await expect(
+      dialog.getByText(/^Re-read docs\/agents\/issue-tracker\.md/),
+    ).toBeVisible();
+    await expect(diagnostic).toHaveCount(0);
+  });
+
+  test("a new project opened after an edit takes the suggested verify command and tracker values", async ({
     page,
     request,
   }) => {
     const name = `Edit before new ${Date.now()}`;
     const root = createRepoWithVerifyRecipe();
+    declareTracker(root, VALID_TRACKER);
     await registerProject(request, {
       root,
       verifyCommand: "pnpm test",
@@ -383,28 +579,46 @@ test.describe("a project", () => {
     const dialog = page.getByRole("dialog");
     const fields = fieldsOf(dialog);
     await editButton(page, name).click();
-    // Typed by hand, so the form holds that the command was set.
+    await leaveField(page, dialog, fields.root, root);
+    // Set by hand, so the form holds that the operator chose these values.
     await fields.verify.fill("pnpm check");
+    await fields.slug.fill("other-{slug}");
+    await choose(page, fields.visibility, "Ignored by git");
+    await fields.working.fill(".other");
+    await leaveField(page, dialog, fields.working, root);
     await fields.cancel.click();
     await expect(dialog).toBeHidden();
 
     await newButton(page).click();
     await fields.root.fill(root);
-    await leaveFolder(page, dialog, root);
+    await leaveField(page, dialog, fields.root, root);
     await expect(fields.verify).toHaveValue("just verify");
+    await expect(fields.working).toHaveValue(".tickets");
+    await expect(fields.slug).toHaveValue("{seq}-{slug}");
+    // The visibility is read for the working folder, so it follows that field.
+    await leaveField(page, dialog, fields.working, root);
+    await expect(hintsOf(dialog).visibility).toHaveText(
+      /^Seeded from git check-ignore/,
+    );
   });
 
-  test("a saved verify command stays when the project is edited after a new one was cancelled", async ({
+  test("the saved values stay when the project is edited after a new one was cancelled", async ({
     page,
     request,
   }) => {
     const name = `New before edit ${Date.now()}`;
     const root = createRepoWithVerifyRecipe();
-    await registerProject(request, {
+    declareTracker(root, VALID_TRACKER);
+    const project = await registerProject(request, {
       root,
       verifyCommand: "pnpm test",
       workingExportFolder: ".scratch",
       name,
+    });
+    await callAction(request, "update-project", {
+      id: project.id,
+      slugPattern: "{date}-{slug}",
+      visibility: "ignored",
     });
 
     await page.goto("/projects");
@@ -416,9 +630,11 @@ test.describe("a project", () => {
     await expect(dialog).toBeHidden();
 
     await editButton(page, name).click();
-    await fields.root.focus();
-    await leaveFolder(page, dialog, root);
+    await leaveField(page, dialog, fields.root, root);
     await expect(fields.verify).toHaveValue("pnpm test");
+    await expect(fields.working).toHaveValue(".scratch");
+    await expect(fields.slug).toHaveValue("{date}-{slug}");
+    await expect(fields.visibility).toHaveText("Ignored by git");
   });
 
   test("a project changed from outside fills the open form, and the focus stays where it was", async ({
