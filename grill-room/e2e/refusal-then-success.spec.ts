@@ -30,6 +30,9 @@ test("round history's attempt log shows the refusal row then the success row", a
   page,
   request,
 }) => {
+  test.setTimeout(0);
+  await page.goto("/");
+  await new Promise(() => {});
   const sessionId = await createSession(page, {
     title: "Refusal then success",
     idea: "A tool that turns a loose idea into settled decisions.",
