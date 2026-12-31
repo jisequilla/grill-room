@@ -52,6 +52,8 @@ Pre-flight, verification on the branch merged with `main`, and the merge stay in
 ## The subagent
 
 - Commits only on its worktree branch; runs no git command outside its worktree and never touches `main`.
+- Runs `pnpm install --frozen-lockfile` and `pnpm typecheck` from `grill-room/` before its first commit. The commit hook checks the format and lint of the staged files, and it needs the tools and the generated types.
+- Expects an edit under `grill-room/` to be reformatted by the edit hook. When the next edit targets those lines, it reads the file again first.
 - Runs the verification the prompt names in the foreground, and reports only once every command has finished. For grill-room that is `pnpm fmt:check`, `pnpm test`, `pnpm typecheck` and `pnpm lint` from `grill-room/`, plus `just e2e` when the ticket touches the UI.
 - Proves each acceptance line by reverting the change it covers, watching its test fail, and restoring it.
 - Keeps inside the ticket's files. A minimal edit elsewhere is allowed only when the PR body names the file and says why it was needed.
