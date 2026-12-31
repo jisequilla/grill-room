@@ -390,12 +390,17 @@ test.describe("at 1280 wide", () => {
     await onlyThePanelSaysSo();
 
     await at.box.fill("Half a thought");
+    // An exploration that ended closes the panel even when it cannot be read
+    // again: what was read last still says it is open.
+    const reading = "**/_agent-native/actions/get-exploration*";
+    await page.route(reading, (route) => route.abort());
     await end.click();
     await expect(at.panel).toHaveCount(0);
     await expect(at.marker).toHaveCount(0);
     await expect(at.storage.getByTestId("explore")).toHaveText("Explore again");
     await expect(at.cards).toHaveCount(2);
     await noToast(page);
+    await page.unroute(reading);
 
     // What was left in the box ended with the exploration.
     await at.storage.getByTestId("explore").click();
@@ -513,6 +518,22 @@ test.describe("at 1280 wide", () => {
     await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
     await expect(at.tab).toHaveAttribute("aria-expanded", "true");
     await expect(at.box).toHaveValue(HALF);
+    await noToast(page);
+  });
+
+  test("a request that succeeds with its panel closed says nothing", async ({
+    page,
+    request,
+  }) => {
+    const at = await openRound(page, request, "explore-panel");
+    await at.storage.getByTestId("explore").click();
+    await expect(at.waiting).toHaveText(WRITING);
+    await at.close.click();
+    await expect(at.panel).toHaveCount(0);
+    // Enabled again once the request of this tab has settled.
+    await expect(
+      at.marker.getByRole("button", { name: "Done exploring" }),
+    ).toBeEnabled();
     await noToast(page);
   });
 
@@ -654,8 +675,13 @@ test.describe("at 1280 wide", () => {
     await working;
 
     // Every poll of the conversation is as old as the first, until the round
-    // has said that the turn is over.
+    // has said that the turn is over. Readings made after that are kept
+    // waiting until they are released.
     let over = false;
+    let held = () => {};
+    const holding = new Promise<void>((resolve) => (held = resolve));
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
     let first: Json | undefined;
     await page.route("**/_agent-native/actions/get-current-round*", async (route) => {
       const response = await route.fetch();
@@ -664,7 +690,11 @@ test.describe("at 1280 wide", () => {
       await route.fulfill({ response, json });
     });
     await page.route("**/_agent-native/actions/get-exploration*", async (route) => {
-      if (over) return route.continue();
+      if (over) {
+        held();
+        await released;
+        return route.continue();
+      }
       first ??= (await (await route.fetch()).json()) as Json;
       await route.fulfill({ json: first });
     });
@@ -672,6 +702,16 @@ test.describe("at 1280 wide", () => {
     await at.marker.getByRole("button", { name: "Continue" }).click();
     await expect(at.owners).toHaveText(`You${QUESTION}`);
     expect(await at.waiting.isVisible()).toBe(true);
+
+    // The turn is over and the last reading is not in yet: still waiting, with
+    // nothing said about a reply that did not come.
+    await holding;
+    // Long enough for the page to show what the round now says.
+    await page.waitForTimeout(300);
+    expect(await at.panel.getByTestId("explore-problem").count()).toBe(0);
+    expect(await at.waiting.isVisible()).toBe(true);
+    release();
+
     await expect(at.messages).toHaveCount(3);
     await expect(at.messages.last()).toContainText(REPLY);
     await expect(at.waiting).toHaveCount(0);
