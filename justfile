@@ -7,9 +7,10 @@ lock := "data/pglite.agent-native-pglite.lock"
 default:
     @just --list
 
-# Install dependencies
+# Install dependencies and turn on the commit hook
 setup:
     pnpm install
+    bash "$(git rev-parse --show-toplevel)/scripts/setup-hooks.sh"
 
 # Register a project for session exports: flags for every registry field (see grill-room/actions/register-project.ts, e.g. --workingExportFolder and --durableExportFolder), root defaults to the current git top-level
 [positional-arguments]

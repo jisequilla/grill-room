@@ -9,6 +9,7 @@ if [ -n "$_local_staged" ]; then
   echo >&2 "Unstage with: git restore --staged local/"
   exit 1
 fi
+"$(dirname "$0")/../../scripts/check-staged.sh" || exit 1
 
 # --- BEGIN BEADS INTEGRATION v1.3.0 ---
 # This section is managed by beads. Do not remove these markers.
