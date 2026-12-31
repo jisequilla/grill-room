@@ -106,6 +106,14 @@ export function rateLimitedTurn(
   return { kind, error: new InterviewerError("rate-limited", message) };
 }
 
+/** A turn whose call was stopped at its time limit. */
+export function timedOutTurn(
+  kind: RequestKind,
+  message = "The interviewer did not answer within 10 minutes, so the call was stopped.",
+): ScriptedError {
+  return { kind, error: new InterviewerError("timed-out", message) };
+}
+
 /** A turn whose output fails the kind's schema. Anything not matching it will do. */
 export function schemaInvalidTurn(
   kind: RequestKind,
@@ -283,6 +291,9 @@ export const fakeScenarios: Record<string, Scenario> = {
   // worktrees' browsers running at once) still catches the running state
   // before it lands, rather than racing the workspace's 500 ms poll.
   "rate-limit-then-retry": { turns: rateLimitThenRetryTurns(), delayMs: 5_000 },
+  // No delay: the browser test reads the notices right after the retry, before
+  // one raised by the failure could have gone away.
+  "timed-out-then-retry": { turns: timedOutThenRetryTurns() },
   "attention-levels": { turns: attentionLevelsTurns() },
   "scout-project": { turns: scoutProjectTurns() },
   "scout-project-readiness": { turns: scoutProjectReadinessTurns() },
@@ -1724,6 +1735,25 @@ export function refusalThenSuccessTurns(): ScriptedTurn[] {
 export function rateLimitThenRetryTurns(): ScriptedTurn[] {
   return [
     rateLimitedTurn("propose-round"),
+    {
+      kind: "propose-round",
+      result: aRound([
+        aProposedDecision("shape", {
+          title: "What shape should this take?",
+          body: "The first thing to settle.",
+        }),
+      ]),
+    },
+  ];
+}
+
+/**
+ * A round proposal whose call is stopped at its time limit, then accepted on a
+ * manual retry. What `timed-out-then-retry` schedules.
+ */
+export function timedOutThenRetryTurns(): ScriptedTurn[] {
+  return [
+    timedOutTurn("propose-round"),
     {
       kind: "propose-round",
       result: aRound([

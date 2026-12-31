@@ -134,6 +134,7 @@ export function TurnWorkingPanel({
  */
 export const HEADLINE_KEY_BY_CODE: Record<string, string> = {
   "rate-limited": "workspace.errorRateLimited",
+  "timed-out": "workspace.errorTimedOut",
   "cli-missing": "workspace.errorCliMissing",
   "not-logged-in": "workspace.errorNotLoggedIn",
   "malformed-output": "workspace.errorMalformed",
@@ -142,6 +143,7 @@ export const HEADLINE_KEY_BY_CODE: Record<string, string> = {
 
 export const HINT_KEY_BY_CODE: Record<string, string> = {
   "rate-limited": "workspace.errorRateLimitedHint",
+  "timed-out": "workspace.errorTimedOutHint",
   "cli-missing": "workspace.errorCliMissingHint",
   "not-logged-in": "workspace.errorNotLoggedInHint",
 };

@@ -1,5 +1,8 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import {
   appendFile,
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -10,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import {
@@ -31,7 +34,12 @@ import {
   SHARPEN_CARDS_OPENING_LINE,
   SHARPEN_REWRITE_OPENING_LINE,
 } from "./prompt.js";
-import { jsonSchemaFor, type CheckConsistencyResult } from "./schemas.js";
+import {
+  jsonSchemaFor,
+  resultSchemas,
+  type CheckConsistencyResult,
+  type RequestKind,
+} from "./schemas.js";
 import {
   aNotReadyVerdict,
   aSharpenCardsRequest,
@@ -39,6 +47,7 @@ import {
   aSharpeningRound,
   aSharpenRewriteRequest,
   aSharpenRewriteResult,
+  aCheckConsistencyRequest,
   aContext,
   aDecision,
   anAssessReadinessRequest,
@@ -52,25 +61,35 @@ import {
   someHandoffFactPack,
   aProposeRoundRequest,
   aProposeRoundResult,
+  aReviewStaleRequest,
   aScoutProjectRequest,
   aScoutProjectResult,
+  aSynthesizeSpecRequest,
   someProjectServerFacts,
 } from "./test-fixtures.js";
 import { transcriptPath, type TranscriptQuery } from "./transcript-tools.js";
 import { SCOUT_MODEL } from "./types.js";
 import type {
   CheckConsistencyRequest,
+  Interviewer,
   ModelCallEnd,
   ModelCallObserver,
   SharpenCardsRequest,
   SharpenRewriteRequest,
 } from "./types.js";
 
+/** Calls the real `spawn`, except where a test replaces it for one call. */
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return { ...actual, spawn: vi.fn(actual.spawn) };
+});
+
 /**
  * The contract test for the real adapter. The command line is never invoked:
  * the runner that wraps `child_process.spawn` is injected, and these tests
  * assert on exactly what the adapter would have spawned and on how it reads
- * what came back.
+ * what came back. The time limit's tests run the default runner instead, on a
+ * small script of their own or on a mocked `spawn`.
  */
 
 /** A well-formed envelope, as the command line's `--output-format json` returns. */
@@ -4698,4 +4717,353 @@ describe("what the adapter sends for exploration", () => {
       expect(withoutFolder.args).not.toContain("--add-dir");
     },
   );
+});
+
+/** Whether the process still exists. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Waits until the process has ended, for at most `withinMs`. Says whether it did. */
+async function hasEnded(pid: number, withinMs: number): Promise<boolean> {
+  const deadline = Date.now() + withinMs;
+  while (isAlive(pid) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return !isAlive(pid);
+}
+
+/**
+ * A shell script to run as the adapter's `command`. It stores its process id
+ * first, and the test's end kills that process whatever the test's result, so
+ * a failing test leaves nothing running.
+ */
+async function aCommand(
+  body: string,
+): Promise<{ command: string; pid: () => Promise<number> }> {
+  const dir = await mkdtemp(path.join(tmpdir(), "grill-room-command-"));
+  const command = path.join(dir, "command.sh");
+  const pidFile = path.join(dir, "pid");
+  const pid = async () => Number(await readFile(pidFile, "utf8"));
+  onTestFinished(async () => {
+    const started = await pid().catch(() => null);
+    if (started !== null && isAlive(started)) process.kill(started, "SIGKILL");
+    await rm(dir, { recursive: true, force: true });
+  });
+  await writeFile(command, `#!/bin/sh\necho $$ > "${pidFile}"\n${body}\n`);
+  await chmod(command, 0o755);
+  return { command, pid };
+}
+
+const PROCESS_LIMIT_MS = 2_000;
+
+describe("the time limit of a call", () => {
+  it("a command still running at its limit is stopped", async () => {
+    const { command, pid } = await aCommand(
+      "echo partial answer\necho a warning >&2\nexec sleep 600",
+    );
+
+    const error = await createClaudeCliInterviewer({
+      command,
+      callLimitMs: PROCESS_LIMIT_MS,
+    })
+      .proposeRound(aProposeRoundRequest())
+      .catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(InterviewerError);
+    expect(error).toMatchObject({
+      code: "timed-out",
+      message:
+        "The interviewer did not answer within 2 seconds, so the call was stopped.",
+      detail: "a warning\n\npartial answer",
+      rawOutput: null,
+      metrics: null,
+    });
+    // Sooner than the kill that follows an ignored SIGTERM.
+    expect(await hasEnded(await pid(), 3_000)).toBe(true);
+  }, 15_000);
+
+  it("a command that ignores SIGTERM is killed", async () => {
+    // An ignored signal stays ignored in the program `exec` starts.
+    const { command, pid } = await aCommand("trap '' TERM\nexec sleep 600");
+
+    const error = await createClaudeCliInterviewer({
+      command,
+      callLimitMs: PROCESS_LIMIT_MS,
+    })
+      .proposeRound(aProposeRoundRequest())
+      .catch((thrown: unknown) => thrown);
+
+    const rejectedAt = Date.now();
+    const child = await pid();
+    expect(error).toMatchObject({ code: "timed-out" });
+    expect(isAlive(child)).toBe(true);
+    expect(await hasEnded(child, 8_000)).toBe(true);
+    expect(Date.now() - rejectedAt).toBeGreaterThan(4_000);
+  }, 15_000);
+
+  it("a complete result from a command that never exits is not used", async () => {
+    const { command } = await aCommand(
+      `cat <<'ENVELOPE'\n${anEnvelope()}\nENVELOPE\nexec sleep 600`,
+    );
+
+    const settled = await createClaudeCliInterviewer({
+      command,
+      callLimitMs: PROCESS_LIMIT_MS,
+    })
+      .proposeRound(aProposeRoundRequest())
+      .catch((thrown: unknown) => thrown);
+
+    expect(settled).toMatchObject({
+      code: "timed-out",
+      detail: anEnvelope(),
+      rawOutput: null,
+      metrics: null,
+    });
+  }, 15_000);
+
+  describe("timers and signals after the command ends", () => {
+    const LIMIT_MS = 1_000;
+
+    /** Starts a call whose child process is a mock, on fake timers. */
+    async function aMockedCall() {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      let exited = false;
+      const kill = vi.fn((_signal: NodeJS.Signals) => !exited);
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+        kill,
+      });
+      child.on("exit", () => {
+        exited = true;
+      });
+      vi.mocked(spawn).mockImplementationOnce(
+        () => child as unknown as ChildProcess,
+      );
+      const settled = vi.fn();
+      void createClaudeCliInterviewer({ callLimitMs: LIMIT_MS })
+        .proposeRound(aProposeRoundRequest())
+        .then(settled, settled);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+      return { child, kill, settled };
+    }
+
+    it("finishes in time: no timer is left and no signal is sent", async () => {
+      const { child, kill, settled } = await aMockedCall();
+
+      await vi.advanceTimersByTimeAsync(LIMIT_MS - 1);
+      child.stdout.emit("data", Buffer.from(anEnvelope()));
+      child.emit("exit", 0);
+      child.emit("close", 0);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(kill).toHaveBeenCalledTimes(0);
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ result: aProposeRoundResult() }),
+      );
+    });
+
+    it("fails to start: no timer is left and no signal is sent", async () => {
+      const { child, kill, settled } = await aMockedCall();
+
+      child.emit(
+        "error",
+        Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(kill).toHaveBeenCalledTimes(0);
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "cli-missing" }),
+      );
+    });
+
+    it("ends 1 second after SIGTERM: no second signal is sent", async () => {
+      const { child, kill, settled } = await aMockedCall();
+
+      await vi.advanceTimersByTimeAsync(LIMIT_MS - 1);
+      expect(kill).toHaveBeenCalledTimes(0);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(kill.mock.calls).toEqual([["SIGTERM"]]);
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "timed-out" }),
+      );
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      child.emit("exit", null, "SIGTERM");
+      child.emit("close", null, "SIGTERM");
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(kill).toHaveBeenCalledTimes(1);
+    });
+
+    it("never ends: SIGKILL follows SIGTERM after exactly 5 seconds", async () => {
+      const { kill } = await aMockedCall();
+
+      await vi.advanceTimersByTimeAsync(LIMIT_MS + 4_999);
+      expect(kill.mock.calls).toEqual([["SIGTERM"]]);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("exits but never closes its output: timed out at the limit", async () => {
+      const { child, settled } = await aMockedCall();
+
+      child.emit("exit", 0);
+      await vi.advanceTimersByTimeAsync(LIMIT_MS - 1);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "timed-out" }),
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("a time limit wins over what stderr says", () => {
+    async function timedOutError(
+      outcome: Partial<CliOutcome>,
+      callLimitMs?: number,
+    ): Promise<unknown> {
+      const runner = recordingRunner([
+        { stdout: "", stderr: "", exitCode: null, timedOut: true, ...outcome },
+      ]);
+      return createClaudeCliInterviewer({
+        runCli: runner.runCli,
+        callLimitMs,
+        readToolCalls: () => ({}),
+      })
+        .proposeRound(aProposeRoundRequest())
+        .catch((thrown: unknown) => thrown);
+    }
+
+    it.each(["", "Claude usage limit reached", "Please run /login"])(
+      "stderr %j",
+      async (stderr) => {
+        expect(await timedOutError({ stderr })).toMatchObject({
+          code: "timed-out",
+          detail: stderr,
+        });
+      },
+    );
+
+    it.each([
+      [300, "0.3 seconds"],
+      [600_000, "10 minutes"],
+      [1_800_000, "30 minutes"],
+    ])("a limit of %d reads as %s", async (limitMs, words) => {
+      expect(await timedOutError({}, limitMs)).toMatchObject({
+        message: `The interviewer did not answer within ${words}, so the call was stopped.`,
+      });
+    });
+
+    it.each([null, 0])(
+      "a complete envelope on stdout is neither used nor measured, exit code %s",
+      async (exitCode) => {
+        const stdout = anEnvelope({
+          usage: { input_tokens: 100, output_tokens: 20 },
+          total_cost_usd: 0.5,
+        });
+
+        expect(await timedOutError({ stdout, exitCode })).toMatchObject({
+          code: "timed-out",
+          detail: stdout,
+          rawOutput: null,
+          metrics: null,
+        });
+      },
+    );
+  });
+
+  it("a timed-out resume does not start a new conversation", async () => {
+    const runner = recordingRunner([
+      { stdout: "", stderr: "", exitCode: null, timedOut: true },
+      ok(anEnvelope()),
+    ]);
+
+    const settled = await createClaudeCliInterviewer({ runCli: runner.runCli })
+      .proposeRound(
+        aProposeRoundRequest({
+          context: aContext({ conversationId: "session-7" }),
+        }),
+      )
+      .catch((thrown: unknown) => thrown);
+
+    expect(runner.invocations).toHaveLength(1);
+    expect(settled).toMatchObject({ code: "timed-out" });
+  });
+
+  describe("each request kind has its limit", () => {
+    const callFor: Record<
+      RequestKind,
+      (interviewer: Interviewer) => Promise<unknown>
+    > = {
+      "propose-round": (port) => port.proposeRound(aProposeRoundRequest()),
+      "review-stale": (port) => port.reviewStale(aReviewStaleRequest()),
+      "find-superseded": (port) =>
+        port.findSuperseded(aFindSupersededRequest()),
+      "synthesize-spec": (port) =>
+        port.synthesizeSpec(aSynthesizeSpecRequest()),
+      "break-into-tickets": (port) =>
+        port.breakIntoTickets({
+          kind: "break-into-tickets",
+          context: aContext(),
+          specMarkdown: "## Problem Statement",
+          greenfield: false,
+          verifyCommand: "pnpm test",
+          userStories: [],
+          rejectionReason: null,
+        }),
+      "assess-readiness": (port) =>
+        port.assessReadiness(anAssessReadinessRequest()),
+      "scout-project": (port) => port.scoutProject(aScoutProjectRequest()),
+      "handoff-scout": (port) => port.scoutHandoff(aHandoffScoutRequest()),
+      "check-consistency": (port) =>
+        port.checkConsistency(aCheckConsistencyRequest()),
+      "sharpen-cards": (port) => port.sharpenCards(aSharpenCardsRequest()),
+      "sharpen-rewrite": (port) =>
+        port.sharpenRewrite(aSharpenRewriteRequest()),
+      "explore-decision": (port) =>
+        port.exploreDecision(anExploreDecisionRequest()),
+      "explore-summary": (port) =>
+        port.summarizeExploration(anExploreSummaryRequest()),
+    };
+
+    /** The limit the runner was given. The call itself fails; only the invocation counts. */
+    async function limitOf(
+      kind: RequestKind,
+      callLimitMs?: number,
+    ): Promise<number | undefined> {
+      const runner = recordingRunner([
+        { stdout: "", stderr: "stop here", exitCode: 1 },
+      ]);
+      await callFor[kind](
+        createClaudeCliInterviewer({ runCli: runner.runCli, callLimitMs }),
+      ).catch(() => undefined);
+      return runner.invocations[0]?.limitMs;
+    }
+
+    it.each(Object.keys(resultSchemas) as RequestKind[])("%s", async (kind) => {
+      expect(await limitOf(kind)).toBe(
+        kind === "handoff-scout" ? 1_800_000 : 600_000,
+      );
+      expect(await limitOf(kind, 300)).toBe(300);
+    });
+  });
 });

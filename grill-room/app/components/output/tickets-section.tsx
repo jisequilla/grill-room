@@ -44,19 +44,10 @@ import {
   type Turn,
 } from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode, actionErrorDetails } from "@/lib/decisions";
+import { TICKETS_SILENT_ERROR_CODES } from "@/lib/silent-error-codes";
 import { TICKET_STATUS_LABEL_KEY } from "@/lib/ticket-labels";
 
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
-
-const SILENT_ERROR_CODES = new Set([
-  "turn-in-progress",
-  "cli-missing",
-  "not-logged-in",
-  "rate-limited",
-  "malformed-output",
-  "invalid-tickets",
-  "failed",
-]);
 
 /** `set-ticket-blocked-by` refusals shown inline under the ticket row, never as a toast. */
 const INLINE_BLOCKED_BY_ERROR_CODES = new Set([
@@ -174,7 +165,7 @@ export function TicketsSection({
         setConfirmForce(true);
         return;
       }
-      if (SILENT_ERROR_CODES.has(code ?? "")) return;
+      if (TICKETS_SILENT_ERROR_CODES.has(code ?? "")) return;
       toast.error(
         actionErrorMessage(error) ?? t("output.breakIntoTicketsFailed"),
       );

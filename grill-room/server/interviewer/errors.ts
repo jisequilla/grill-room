@@ -3,7 +3,8 @@ import type { CliMetrics } from "./types.js";
 /**
  * The failure vocabulary of the interviewer port. Callers distinguish these to
  * decide what the user is told: a rate limit is not a defect, a missing or
- * logged-out CLI is a setup problem, and malformed output is worth a retry.
+ * logged-out CLI is a setup problem, a timed-out call was stopped by the app,
+ * and malformed output is worth a retry.
  */
 export type InterviewerErrorCode =
   /** The Claude Code command line is not installed or not on the PATH. */
@@ -12,6 +13,8 @@ export type InterviewerErrorCode =
   | "not-logged-in"
   /** The shared subscription pool is exhausted. Not an interviewer defect. */
   | "rate-limited"
+  /** The command line was still running at its time limit, so it was stopped. */
+  | "timed-out"
   /** The turn produced output that is not valid against the request's schema. */
   | "malformed-output"
   /** Any other failure of the turn. */
