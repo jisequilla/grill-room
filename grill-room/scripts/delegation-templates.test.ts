@@ -376,6 +376,21 @@ describe("worktrees.md and preflight.md", () => {
 const NAMES_BULLET =
   "- **Names.** Check new functions, and existing ones whose name, return type or side effects change, against docs/agents/naming.md. A name that misleads about what the function returns, changes or can fail with is a should-fix. A name that is only unattractive is a nit.";
 
+const TYPED_RESULTS_BULLET =
+  "- **Typed results.** `docs/agents/typed-results.md` applies to new and rewritten code. A result whose failure is dropped is a `blocker`: a bare `await` or call of a function that returns `{ ok: false, … }`, or a result that is read without checking `ok`. New code that throws a failure its caller must tell apart is a `should-fix`, unless nobody uses the function's success value.";
+
+const whatToCheckBullets = (): string[] => {
+  const lines = REVIEWER.split("\n");
+  const afterHeading = lines.slice(lines.indexOf("## What to check") + 1);
+  const fromFirstBullet = afterHeading.slice(
+    afterHeading.findIndex((l) => l.startsWith("- ")),
+  );
+  return fromFirstBullet.slice(
+    0,
+    fromFirstBullet.findIndex((l) => !l.startsWith("- ")),
+  );
+};
+
 const NAMING_RULES = [
   "`is…`, `has…`, `can…`",
   "`find…`",
@@ -408,16 +423,8 @@ const namingRows = (naming: string): string[][] => {
 
 describe("naming convention", () => {
   it("reviewer.md: the names bullet", () => {
-    const lines = REVIEWER.split("\n");
-    const afterHeading = lines.slice(lines.indexOf("## What to check") + 1);
-    const fromFirstBullet = afterHeading.slice(
-      afterHeading.findIndex((l) => l.startsWith("- ")),
-    );
-    const bullets = fromFirstBullet.slice(
-      0,
-      fromFirstBullet.findIndex((l) => !l.startsWith("- ")),
-    );
-    expect(bullets[bullets.length - 1]).toBe(NAMES_BULLET);
+    const bullets = whatToCheckBullets();
+    expect(bullets[bullets.length - 2]).toBe(NAMES_BULLET);
   });
 
   it("naming.md: every rule is present", () => {
@@ -448,5 +455,12 @@ describe("naming convention", () => {
     expect(
       paragraph.endsWith(" Function names follow `docs/agents/naming.md`."),
     ).toBe(true);
+  });
+});
+
+describe("reviewer.md", () => {
+  it("the typed results bullet closes the What to check list", () => {
+    const bullets = whatToCheckBullets();
+    expect(bullets[bullets.length - 1]).toBe(TYPED_RESULTS_BULLET);
   });
 });
