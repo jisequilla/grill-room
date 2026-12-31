@@ -133,12 +133,12 @@ export class HookCheckout {
   }
 }
 
-const findProgram = (name: string): string =>
+const getProgramPath = (name: string): string =>
   execFileSync("/bin/sh", ["-c", 'command -v "$1"', "sh", name], {
     encoding: "utf8",
   }).trim();
 
-export function useHookCheckouts() {
+export function createHookCheckouts() {
   const folders: string[] = [];
 
   afterEach(() => {
@@ -160,7 +160,7 @@ export function useHookCheckouts() {
       }
       symlinkSync(process.execPath, join(folder, "bin/node"));
       for (const name of ["git", "jq"]) {
-        symlinkSync(findProgram(name), join(folder, "bin", name));
+        symlinkSync(getProgramPath(name), join(folder, "bin", name));
       }
       const checkout = new HookCheckout(root, {
         // Without the folders that can hold `bd`.

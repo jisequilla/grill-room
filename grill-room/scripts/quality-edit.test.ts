@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type HookCheckout,
   type RunResult,
-  useHookCheckouts,
+  createHookCheckouts,
 } from "../test/hook-checkouts.js";
 import { repoPath } from "../test/repo-root.js";
 
@@ -33,7 +33,7 @@ const STABLE_ON_THIRD_PASS = `export async function loadRuleConflictLists(
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 const SILENT: RunResult = { code: 0, output: "" };
 
-const checkouts = useHookCheckouts();
+const checkouts = createHookCheckouts();
 
 /** Runs the hook as Claude Code does after an edit of `name` in `checkout`. */
 const runHook = (

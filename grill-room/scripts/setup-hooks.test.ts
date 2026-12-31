@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { HookCheckout, useHookCheckouts } from "../test/hook-checkouts.js";
+import { HookCheckout, createHookCheckouts } from "../test/hook-checkouts.js";
 import { repoPath } from "../test/repo-root.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const checkouts = useHookCheckouts();
+const checkouts = createHookCheckouts();
 
 describe("scripts/setup-hooks.sh", () => {
   it("run twice in a linked worktree, turns on the main checkout's hook for both", () => {

@@ -4,7 +4,10 @@ import { existsSync, readFileSync, symlinkSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { type HookCheckout, useHookCheckouts } from "../test/hook-checkouts.js";
+import {
+  type HookCheckout,
+  createHookCheckouts,
+} from "../test/hook-checkouts.js";
 import { repoPath } from "../test/repo-root.js";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -19,7 +22,7 @@ const NOT_FORMATTED = "staged files are not formatted";
 const NOT_CHECKED = "could not be checked";
 const FINDINGS = "lint findings";
 
-const checkouts = useHookCheckouts();
+const checkouts = createHookCheckouts();
 
 const createCheckout = (where: string): HookCheckout => {
   const main = checkouts.create();
