@@ -4,8 +4,7 @@
   "rules": {
     "typescript/no-unnecessary-type-parameters": "error",
     "typescript/no-floating-promises": "error",
-    "react/exhaustive-deps": "off",
-    "react/set-state-in-effect": "off"
+    "react/exhaustive-deps": "off"
   },
   "overrides": [
     {

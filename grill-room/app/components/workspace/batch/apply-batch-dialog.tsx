@@ -6,7 +6,7 @@ import {
 import { useT } from "@agent-native/core/client/i18n";
 import { IconAlertTriangle, IconStack2 } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -211,13 +211,18 @@ export function ApplyBatchDialog({
     { enabled: open && sessionId.length > 0 },
   );
 
-  useEffect(() => {
-    if (open) return;
-    setText("");
-    setRows(null);
-    setParseError(null);
-    setResult(null);
-  }, [open]);
+  // Emptied on close, not on open: a batch that ends while the dialog is
+  // closed leaves its summary for the next time it opens.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setText("");
+      setRows(null);
+      setParseError(null);
+      setResult(null);
+    }
+  }
 
   const { mutate, isPending } = useActionMutation("apply-reopen-batch", {
     timeoutMs: BATCH_TIMEOUT_MS,

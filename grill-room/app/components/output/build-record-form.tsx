@@ -123,15 +123,22 @@ export function BuildRecordForm({
 
   // Re-sync the form whenever the stored record changes underneath it (an
   // agent logging a build from the command line while this is open).
-  useEffect(() => {
+  // `updatedAt` stands for every field of the record.
+  const updatedAt = record?.updatedAt;
+  const storedStatus = row.ticket.status;
+  const [previous, setPrevious] = useState({ updatedAt, storedStatus });
+  if (
+    previous.updatedAt !== updatedAt ||
+    previous.storedStatus !== storedStatus
+  ) {
+    setPrevious({ updatedAt, storedStatus });
     setModel(record?.model ?? "");
     setFirstAttemptPassed(record?.firstAttemptPassed ?? false);
     setEscalated(record?.escalated ?? false);
     setPromptMissing(record?.promptMissing ?? "");
     setNotes(record?.notes ?? "");
-    setTicketStatus(row.ticket.status);
-    // oxlint-disable-next-line react/exhaustive-deps -- `updatedAt` stands for every field of the record
-  }, [record?.updatedAt, row.ticket.status]);
+    setTicketStatus(storedStatus);
+  }
 
   const { mutate, isPending } = useActionMutation("set-build-record", {
     onError: (error: unknown) => {

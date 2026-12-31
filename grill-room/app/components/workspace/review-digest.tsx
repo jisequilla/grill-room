@@ -1,6 +1,6 @@
 import { useT } from "@agent-native/core/client/i18n";
 import { IconChevronRight, IconHistory } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -284,18 +284,12 @@ export function ReviewDigestPanel({
 }) {
   const t = useT();
   const [open, setOpen] = useState(true);
-  // Read after mount only, so the server-rendered and first client render
-  // agree (neither has seen localStorage yet) and the panel never flashes
-  // visible before immediately hiding once a past dismissal loads.
-  const [ready, setReady] = useState(false);
-  const [dismissed, setDismissed] = useState<Dismissed | null>(null);
-
-  useEffect(() => {
+  const [dismissed, setDismissed] = useState(() => readDismissed(sessionId));
+  const [previousSessionId, setPreviousSessionId] = useState(sessionId);
+  if (previousSessionId !== sessionId) {
+    setPreviousSessionId(sessionId);
     setDismissed(readDismissed(sessionId));
-    setReady(true);
-  }, [sessionId]);
-
-  if (!ready) return null;
+  }
 
   const events = reviewEvents(decisions);
   const visible = visibleReviewEvents(events, {

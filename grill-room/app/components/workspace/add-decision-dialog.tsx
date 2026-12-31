@@ -4,7 +4,7 @@ import {
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
 import { IconPlus } from "@tabler/icons-react";
-import { useEffect, useState, type FormEvent, type RefObject } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -50,11 +50,14 @@ export function AddDecisionDialog({
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
-    setTitle("");
-    setBody("");
-  }, [open]);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setTitle("");
+      setBody("");
+    }
+  }
 
   const { mutate, isPending } = useActionMutation("add-decision", {
     onSuccess: () => setOpen(false),

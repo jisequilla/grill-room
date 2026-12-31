@@ -17,19 +17,21 @@ import {
  */
 async function refuseStorage(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const { getItem, setItem } = Storage.prototype;
-    const refuse = (key: string) => {
-      if (key.startsWith("grill-room"))
-        throw new DOMException("Storage is refused", "SecurityError");
-    };
-    Storage.prototype.getItem = function (key) {
-      refuse(key);
-      return getItem.call(this, key);
-    };
-    Storage.prototype.setItem = function (key, value) {
-      refuse(key);
-      setItem.call(this, key, value);
-    };
+    for (const method of ["getItem", "setItem"]) {
+      const original = Reflect.get(Storage.prototype, method) as (
+        this: Storage,
+        ...args: string[]
+      ) => unknown;
+      Reflect.set(
+        Storage.prototype,
+        method,
+        function (this: Storage, ...args: string[]) {
+          if (args[0]?.startsWith("grill-room"))
+            throw new DOMException("Storage is refused", "SecurityError");
+          return original.apply(this, args);
+        },
+      );
+    }
   });
 }
 

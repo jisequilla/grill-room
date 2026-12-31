@@ -44,9 +44,10 @@ git config --unset blame.ignoreRevsFile
 - oxlint's correctness rules: the core ones, and those of its TypeScript, unicorn, oxc and React plugins;
 - `typescript/no-floating-promises`: a promise is awaited, returned or marked with `void`;
 - `typescript/no-unnecessary-type-parameters`: a type parameter is used more than once;
-- the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only.
+- the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only;
+- `react/set-state-in-effect`: an effect does not set state as soon as it runs. No file turns this rule off. State that follows a prop is adjusted during rendering, as React's page "You Might Not Need an Effect" shows, and a stored value is read in the state's initial value.
 
-`react/set-state-in-effect` is off. `e2e/fixtures/` and `.agents/` are not linted.
+`e2e/fixtures/` and `.agents/` are not linted.
 
 Run `pnpm typecheck` once before `pnpm lint` in a new worktree. It writes the generated types that the type-aware rules read, and without them lint reports findings that are not real.
 
