@@ -20,12 +20,16 @@ There is one failure type, with a union in `code`. It is not one object type per
 export type Failure = { code: "rate-limited" | "timed-out"; message: string };
 export type Result<T> = { ok: true; value: T } | { ok: false; failure: Failure };
 
-export function readReply(reply: { status: number; text: string }): Result<string> {
+export function parseReply(reply: { status: number; text: string }): Result<string> {
   if (reply.status === 429) {
     return { ok: false, failure: { code: "rate-limited", message: "Too many calls." } };
   }
   if (reply.status === 408) {
     return { ok: false, failure: { code: "timed-out", message: "No reply in time." } };
+  }
+  if (reply.status !== 200) {
+    // No caller can act on this one, so it throws.
+    throw new Error(`Unexpected status ${reply.status}`);
   }
   return { ok: true, value: reply.text };
 }
@@ -37,7 +41,7 @@ A `switch` over the code ends with `default: return failure.code satisfies never
 
 ```ts
 export function describeReply(reply: { status: number; text: string }): string {
-  const result = readReply(reply);
+  const result = parseReply(reply);
   if (result.ok) return result.value;
 
   const { failure } = result;
