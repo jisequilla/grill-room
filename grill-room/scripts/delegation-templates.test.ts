@@ -417,7 +417,7 @@ describe("naming convention", () => {
       0,
       fromFirstBullet.findIndex((l) => !l.startsWith("- ")),
     );
-    expect(bullets.at(-1)).toBe(NAMES_BULLET);
+    expect(bullets[bullets.length - 1]).toBe(NAMES_BULLET);
   });
 
   it("naming.md: every rule is present", () => {
