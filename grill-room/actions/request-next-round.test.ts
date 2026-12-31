@@ -2794,6 +2794,7 @@ describe("get-current-round", () => {
       state: "interviewing",
       doneSummary: null,
       turnStatus: "idle",
+      runningTurnKind: null,
       turnStartedAt: null,
       turnError: null,
       readiness: null,

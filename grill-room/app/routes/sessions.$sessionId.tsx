@@ -26,6 +26,10 @@ import { BriefStrip } from "@/components/workspace/brief-strip";
 import { DecisionDetailSheet } from "@/components/workspace/decision-detail-sheet";
 import { DesignTree } from "@/components/workspace/design-tree";
 import { DocsFolderChip } from "@/components/workspace/docs-folder-chip";
+import {
+  ExploreColumn,
+  ExploreSheet,
+} from "@/components/workspace/explore-panel";
 import { HeaderOverflowMenu } from "@/components/workspace/header-overflow-menu";
 import { ReadinessPanel, ScoutReportPanel } from "@/components/workspace/readiness-panel";
 import { RoundHistory } from "@/components/workspace/round-history";
@@ -35,6 +39,7 @@ import { SessionDepthLevelControl } from "@/components/workspace/session-depth-l
 import { SessionModelControl } from "@/components/workspace/session-model-control";
 import { TreeFooter } from "@/components/workspace/tree-footer";
 import { TreeSheet, TreeSheetTrigger } from "@/components/workspace/tree-sheet";
+import { useExploration } from "@/hooks/use-exploration";
 import { APP_TITLE } from "@/lib/app-config";
 import {
   actionErrorCode,
@@ -235,7 +240,15 @@ export default function SessionWorkspaceRoute() {
     onSettled: refresh,
   });
 
+  const exploration = useExploration({
+    sessionId: id,
+    timeoutMs: TURN_TIMEOUT_MS,
+    turnPollMs: TURN_POLL_MS,
+    startingPollMs: STARTING_POLL_MS,
+  });
+
   const startingTurn =
+    exploration.requestPending ||
     nextRound.isPending ||
     submitRound.isPending ||
     assessReadiness.isPending ||
@@ -466,6 +479,13 @@ export default function SessionWorkspaceRoute() {
 
   if (!session) return null;
 
+  const settledCount = decisions.filter(
+    (decision) => decision.state === "settled",
+  ).length;
+  const decisionCount = decisions.filter(
+    (decision) => decision.withdrawnAt === null,
+  ).length;
+
   const treePanel = (
     <>
       <DesignTree
@@ -475,17 +495,20 @@ export default function SessionWorkspaceRoute() {
       />
       {decisions.length > 0 ? (
         <TreeFooter
-          settled={
-            decisions.filter((decision) => decision.state === "settled").length
-          }
-          total={
-            decisions.filter((decision) => decision.withdrawnAt === null).length
-          }
+          settled={settledCount}
+          total={decisionCount}
           looseEnds={looseEndCount}
         />
       ) : null}
     </>
   );
+
+  const explorePanel = {
+    ...exploration.panel,
+    title:
+      decisions.find((decision) => decision.id === exploration.subject)
+        ?.questionTitle ?? "",
+  };
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -595,6 +618,12 @@ export default function SessionWorkspaceRoute() {
                 onSubmit={(roundId) => submitRound.mutate({ id: roundId })}
                 isSubmitting={submitRound.isPending}
                 onOpenDecision={openDecision}
+                exploration={{
+                  requestKind: exploration.requestKind,
+                  panelDecisionId: exploration.panelDecisionId,
+                  onOpen: exploration.open,
+                  onFinish: exploration.finishFromMarker,
+                }}
               />
             </section>
 
@@ -612,16 +641,40 @@ export default function SessionWorkspaceRoute() {
           {/* The column is sized to reach the bottom of the viewport from
               where it starts unscrolled, which is the state this page is
               read in: the centre column is what scrolls. Below `lg` it is
-              hidden and the tree opens as a sheet from the header. */}
+              hidden and the tree opens as a sheet from the header. While a
+              card is explored the column holds that conversation, with the
+              tree in a tab at its bottom. */}
           <aside className="hidden min-w-0 flex-col lg:sticky lg:top-6 lg:flex lg:h-[calc(100dvh-15rem)] lg:self-start">
-            <h3 className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {t("workspace.treeHeading")}
-            </h3>
-            <div className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card/50">
-              {treePanel}
-            </div>
+            {exploration.isLg && exploration.panelDecisionId !== null ? (
+              <ExploreColumn
+                decisionId={exploration.panelDecisionId}
+                panel={explorePanel}
+                tree={treePanel}
+                settled={settledCount}
+                total={decisionCount}
+                treeOpen={exploration.treeOpen}
+                onToggleTree={exploration.toggleTree}
+              />
+            ) : (
+              <>
+                <h3 className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {t("workspace.treeHeading")}
+                </h3>
+                <div className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card/50">
+                  {treePanel}
+                </div>
+              </>
+            )}
           </aside>
         </div>
+
+        {!exploration.isLg && exploration.subject !== null ? (
+          <ExploreSheet
+            decisionId={exploration.subject}
+            open={exploration.panelOpen}
+            panel={explorePanel}
+          />
+        ) : null}
 
         <TreeSheet
           open={treeSheetOpen}
