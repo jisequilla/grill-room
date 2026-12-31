@@ -12,7 +12,10 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import type { DecisionDispositionTarget, TicketKind } from "../shared/session-constants.js";
+import type {
+  DecisionDispositionTarget,
+  TicketKind,
+} from "../shared/session-constants.js";
 import type { AdrConvention } from "./project-facts.js";
 import type { StoredReadiness } from "./readiness.js";
 import type { ScoutReportWithStaleness } from "./scout-report.js";
@@ -127,7 +130,9 @@ export interface ParsedExportManifest {
 
 /** The hash a manifest records for `content`: sha256 hex of it with every CRLF turned into LF. */
 export function hashExportContent(content: string): string {
-  return createHash("sha256").update(content.replace(/\r\n/g, "\n"), "utf8").digest("hex");
+  return createHash("sha256")
+    .update(content.replace(/\r\n/g, "\n"), "utf8")
+    .digest("hex");
 }
 
 export interface BuildExportManifestInput {
@@ -157,7 +162,9 @@ export interface BuildExportManifestInput {
  * The revision is one past the previous manifest's (a version-1 manifest
  * counts as revision 0), or 1 when there was none.
  */
-export function buildExportManifest(input: BuildExportManifestInput): ExportManifestV3 {
+export function buildExportManifest(
+  input: BuildExportManifestInput,
+): ExportManifestV3 {
   const previousHashes = new Map<string, string>();
   for (const file of input.previous?.files ?? []) {
     if (file.sha256 !== null) previousHashes.set(file.path, file.sha256);
@@ -171,7 +178,11 @@ export function buildExportManifest(input: BuildExportManifestInput): ExportMani
 
   for (const file of input.planned) {
     if (file.kept) keepEntry(file.relativePath);
-    else files.push({ path: file.relativePath, sha256: hashExportContent(file.content) });
+    else
+      files.push({
+        path: file.relativePath,
+        sha256: hashExportContent(file.content),
+      });
   }
   for (const relativePath of input.keptRemovals) keepEntry(relativePath);
 
@@ -206,14 +217,17 @@ function isNullableString(value: unknown): value is string | null {
  * malformed field). Null means "no previous export": a manifest is never
  * guessed at. Content with no `version` is read as version 1.
  */
-export function parseExportManifest(content: string): ParsedExportManifest | null {
+export function parseExportManifest(
+  content: string,
+): ParsedExportManifest | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
     return null;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    return null;
   const record = parsed as Record<string, unknown>;
   const files = record.files;
   if (!Array.isArray(files)) return null;
@@ -233,8 +247,14 @@ export function parseExportManifest(content: string): ParsedExportManifest | nul
   if (record.version !== 2 && record.version !== 3) return null;
   const { sessionId, revision, scoutCommit, headCommit } = record;
   if (typeof sessionId !== "string") return null;
-  if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) return null;
-  if (!isNullableString(scoutCommit) || !isNullableString(headCommit)) return null;
+  if (
+    typeof revision !== "number" ||
+    !Number.isInteger(revision) ||
+    revision < 1
+  )
+    return null;
+  if (!isNullableString(scoutCommit) || !isNullableString(headCommit))
+    return null;
   const entries: ExportManifestFile[] = [];
   for (const file of files) {
     if (typeof file !== "object" || file === null) return null;
@@ -243,7 +263,14 @@ export function parseExportManifest(content: string): ParsedExportManifest | nul
     entries.push({ path, sha256 });
   }
   if (record.version === 2) {
-    return { version: 2, sessionId, revision, scoutCommit, headCommit, files: entries };
+    return {
+      version: 2,
+      sessionId,
+      revision,
+      scoutCommit,
+      headCommit,
+      files: entries,
+    };
   }
 
   const { root, otherRootFolder } = record;
@@ -289,7 +316,13 @@ export interface PlanExportInput {
    * which imports this file) and rendered last among the issues; null or absent
    * for none. It is never one of {@link PlanExportInput.tickets}.
    */
-  adrTicket?: { number: number; slug: string; title: string; blockedBy: number[]; body: string } | null;
+  adrTicket?: {
+    number: number;
+    slug: string;
+    title: string;
+    blockedBy: number[];
+    body: string;
+  } | null;
 }
 
 /** Lowercase; anything not a letter or digit collapses to one hyphen; leading/trailing hyphens trimmed. */
@@ -370,7 +403,10 @@ export interface SlugPatternValues {
  * `{date}` and `{seq}` replaced by its value. Anything else in the pattern is
  * kept literally.
  */
-export function applySlugPattern(pattern: string, values: SlugPatternValues): string {
+export function applySlugPattern(
+  pattern: string,
+  values: SlugPatternValues,
+): string {
   return pattern
     .split("{slug}")
     .join(values.slug)
@@ -428,7 +464,10 @@ export function findSequencedFolder(
  * which also destroys `.` and `/`, so a slug like `../../evil` sanitizes down
  * to `evil` rather than escaping the bundle directory.
  */
-export function sanitizeTicketSlug(rawSlug: string, ticketNumber: number): string {
+export function sanitizeTicketSlug(
+  rawSlug: string,
+  ticketNumber: number,
+): string {
   const slug = slugify(rawSlug, 200);
   return slug.length > 0 ? slug : `ticket-${ticketNumber}`;
 }
@@ -445,12 +484,17 @@ export function padTicketNumber(number: number, totalTickets: number): string {
  * starts with a level-1 heading, in which case only the status line is
  * inserted right after it.
  */
-export function renderSpecFile(sessionTitle: string, specMarkdown: string): string {
+export function renderSpecFile(
+  sessionTitle: string,
+  specMarkdown: string,
+): string {
   const headingMatch = /^# .*(?:\r?\n|$)/.exec(specMarkdown);
 
   if (headingMatch) {
     const heading = headingMatch[0].replace(/\r?\n$/, "");
-    const rest = specMarkdown.slice(headingMatch[0].length).replace(/^\r?\n+/, "");
+    const rest = specMarkdown
+      .slice(headingMatch[0].length)
+      .replace(/^\r?\n+/, "");
     return `${heading}\n\n${STATUS_LINE}\n\n${rest}`;
   }
 
@@ -486,7 +530,9 @@ export function renderTicketFile(params: {
       ? `\nImplements: ${new Set(params.implements).size === 1 ? "user story" : "user stories"} ${numberRanges(params.implements)}`
       : "";
   const decisionsLine =
-    params.waitsFor === undefined && params.implementsDecisions && params.implementsDecisions.length > 0
+    params.waitsFor === undefined &&
+    params.implementsDecisions &&
+    params.implementsDecisions.length > 0
       ? `\nImplements decisions: ${params.implementsDecisions.map((key) => `\`${key}\``).join(", ")}`
       : "";
 
@@ -543,7 +589,9 @@ function field(label: string, value: string): string {
 function matchingChoice(decision: DecisionView) {
   const answer = decision.answer?.text?.trim() ?? "";
   if (answer.length === 0) return null;
-  return decision.choices.find((choice) => choice.label.trim() === answer) ?? null;
+  return (
+    decision.choices.find((choice) => choice.label.trim() === answer) ?? null
+  );
 }
 
 /**
@@ -558,8 +606,15 @@ function recommendedChoiceAccepted(decision: DecisionView) {
   return decision.choices[decision.recommendedChoice] ?? null;
 }
 
-function isSettledAs(decision: DecisionView, kinds: readonly string[]): boolean {
-  return decision.state === "settled" && decision.answer != null && kinds.includes(decision.answer.kind);
+function isSettledAs(
+  decision: DecisionView,
+  kinds: readonly string[],
+): boolean {
+  return (
+    decision.state === "settled" &&
+    decision.answer != null &&
+    kinds.includes(decision.answer.kind)
+  );
 }
 
 /** A full entry: a settled real answer, including a repo decision the interview reopened. */
@@ -567,8 +622,14 @@ function isEntry(decision: DecisionView): boolean {
   return isSettledAs(decision, ["accepted-recommendation", "own-answer"]);
 }
 
-function isDispositionedTo(decision: DecisionView, target: DecisionDispositionTarget): boolean {
-  return isSettledAs(decision, ["dispositioned"]) && decision.dispositionTarget === target;
+function isDispositionedTo(
+  decision: DecisionView,
+  target: DecisionDispositionTarget,
+): boolean {
+  return (
+    isSettledAs(decision, ["dispositioned"]) &&
+    decision.dispositionTarget === target
+  );
 }
 
 /** A repo decision the user kept as it stands. */
@@ -629,13 +690,18 @@ function citationPath(citation: string): string {
 }
 
 /** The ADR number a cited path carries under the project's numbering, or null. */
-function adrNumber(citedPath: string, adrConvention: AdrConvention | null): string | null {
+function adrNumber(
+  citedPath: string,
+  adrConvention: AdrConvention | null,
+): string | null {
   const numbering = adrConvention?.numbering;
   if (!adrConvention || !numbering) return null;
   if (path.posix.dirname(citedPath) !== adrConvention.folder) return null;
   const name = path.posix.basename(citedPath);
   if (/^\d{4}-\d{2}-\d{2}/.test(name) || /template/i.test(name)) return null;
-  const match = new RegExp(`^${escapeRegExp(numbering.prefix)}(\\d{1,9})(?:[-_].*)?\\.[mM][dD]$`).exec(name);
+  const match = new RegExp(
+    `^${escapeRegExp(numbering.prefix)}(\\d{1,9})(?:[-_].*)?\\.[mM][dD]$`,
+  ).exec(name);
   return match ? `${numbering.prefix}${match[1]}` : null;
 }
 
@@ -646,9 +712,11 @@ function amendsTargets(
   adrConvention: AdrConvention | null,
 ): string[] {
   const citations: string[] = [];
-  if (decision.introducedBy === "repo" && decision.repo) citations.push(decision.repo.citation);
+  if (decision.introducedBy === "repo" && decision.repo)
+    citations.push(decision.repo.citation);
   for (const replaced of repoDecisions) {
-    if (replaced.replacedBy?.id === decision.id && replaced.repo) citations.push(replaced.repo.citation);
+    if (replaced.replacedBy?.id === decision.id && replaced.repo)
+      citations.push(replaced.repo.citation);
   }
   const seen = new Set<string>();
   const targets: string[] = [];
@@ -668,13 +736,19 @@ function amendsTargets(
  * under (flagged on `adrWorthy` alone). None when the file is not written.
  * The suggestions follow this same list, so the two can never differ.
  */
-export function adrWorthyDecisions(decisions: readonly DecisionView[]): DecisionView[] {
+export function adrWorthyDecisions(
+  decisions: readonly DecisionView[],
+): DecisionView[] {
   const entries = decisions.filter(isEntry);
-  const hasOutOfScope = decisions.some((decision) => isDispositionedTo(decision, "out-of-scope"));
+  const hasOutOfScope = decisions.some((decision) =>
+    isDispositionedTo(decision, "out-of-scope"),
+  );
   if (entries.length === 0 && !hasOutOfScope) return [];
   return [
     ...entries.filter((decision) => decision.adrWorthy && !decision.replacedBy),
-    ...decisions.filter((decision) => isBuiltUnder(decision) && decision.adrWorthy),
+    ...decisions.filter(
+      (decision) => isBuiltUnder(decision) && decision.adrWorthy,
+    ),
   ].sort(byKey);
 }
 
@@ -683,7 +757,9 @@ function suggestionOf(decision: DecisionView): { key: string; title: string } {
 }
 
 /** The ADR suggestions as the generated ADR ticket lists them: key order, one per ADR-worthy decision. */
-export function adrSuggestionList(decisions: readonly DecisionView[]): { key: string; title: string }[] {
+export function adrSuggestionList(
+  decisions: readonly DecisionView[],
+): { key: string; title: string }[] {
   return adrWorthyDecisions(decisions).map(suggestionOf);
 }
 
@@ -707,7 +783,11 @@ function renderEntry(
     if (recommended.rationale.trim().length > 0) {
       lines.push(field("Why (interviewer's case)", recommended.rationale));
     }
-    const note = (decision.recommendedAnswer ?? decision.answer?.text ?? "").trim();
+    const note = (
+      decision.recommendedAnswer ??
+      decision.answer?.text ??
+      ""
+    ).trim();
     if (note.length > 0 && note !== recommended.label.trim()) {
       lines.push(field("Recommendation note (interviewer's)", note));
     }
@@ -723,11 +803,14 @@ function renderEntry(
 
   const dependencies = decision.dependsOn
     .map((id) => byId.get(id))
-    .filter((dependency): dependency is DecisionView => dependency !== undefined)
+    .filter(
+      (dependency): dependency is DecisionView => dependency !== undefined,
+    )
     .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
     .map(dependencyReference)
     .filter((reference): reference is string => reference !== null);
-  if (dependencies.length > 0) lines.push(field("Depends on", dependencies.join(", ")));
+  if (dependencies.length > 0)
+    lines.push(field("Depends on", dependencies.join(", ")));
 
   if (decision.replacedBy) {
     lines.push(
@@ -783,10 +866,16 @@ export function renderDecisionsFile(
   const byId = new Map(decisions.map((decision) => [decision.id, decision]));
 
   const entries = ordered.filter(isEntry);
-  const outOfScope = ordered.filter((decision) => isDispositionedTo(decision, "out-of-scope"));
+  const outOfScope = ordered.filter((decision) =>
+    isDispositionedTo(decision, "out-of-scope"),
+  );
   const builtUnder = ordered.filter(isBuiltUnder);
-  const repoDecisions = ordered.filter((decision) => decision.introducedBy === "repo" && decision.repo);
-  const worthyIds = new Set(adrWorthyDecisions(decisions).map((decision) => decision.id));
+  const repoDecisions = ordered.filter(
+    (decision) => decision.introducedBy === "repo" && decision.repo,
+  );
+  const worthyIds = new Set(
+    adrWorthyDecisions(decisions).map((decision) => decision.id),
+  );
 
   if (entries.length === 0 && outOfScope.length === 0) return null;
 
@@ -796,9 +885,19 @@ export function renderDecisionsFile(
   ];
 
   if (entries.length > 0) {
-    sections.push("## Decisions", ...entries.map((entry) =>
-        renderEntry(entry, order, byId, repoDecisions, adrConvention, worthyIds.has(entry.id)),
-      ));
+    sections.push(
+      "## Decisions",
+      ...entries.map((entry) =>
+        renderEntry(
+          entry,
+          order,
+          byId,
+          repoDecisions,
+          adrConvention,
+          worthyIds.has(entry.id),
+        ),
+      ),
+    );
   }
 
   if (outOfScope.length > 0) {
@@ -808,7 +907,9 @@ export function renderDecisionsFile(
         .map((decision) => {
           const title = `- **${oneLine(decision.questionTitle)}**`;
           const note = decision.answer?.text?.trim() ?? "";
-          return note.length > 0 ? `${title}: ${note.split(/\r?\n/).join("\n  ")}` : title;
+          return note.length > 0
+            ? `${title}: ${note.split(/\r?\n/).join("\n  ")}`
+            : title;
         })
         .join("\n"),
     );
@@ -821,7 +922,10 @@ export function renderDecisionsFile(
         .map((decision) => {
           const line = `- \`${decisionKey(decision)}\`: ${decision.repo?.citation ?? ""}`;
           if (!worthyIds.has(decision.id)) return line;
-          const consequences = (decision.consequences ?? "").trim().split(/\r?\n/).join("\n  ");
+          const consequences = (decision.consequences ?? "")
+            .trim()
+            .split(/\r?\n/)
+            .join("\n  ");
           return `${line} · ADR-worthy\n  Consequences: ${consequences}`;
         })
         .join("\n"),
@@ -837,21 +941,30 @@ function decisionText(decision: DecisionView): string {
     return `${decision.repo.statement.trim()}\nRecorded in the repo at ${decision.repo.citation}.`;
   }
   const recommended = recommendedChoiceAccepted(decision);
-  return (recommended ? recommended.label : (decision.answer?.text ?? "")).trim();
+  return (
+    recommended ? recommended.label : (decision.answer?.text ?? "")
+  ).trim();
 }
 
-function alternativeLines(decision: DecisionView, history: readonly PreviousAnswerView[]): string[] {
-  const picked = recommendedChoiceAccepted(decision) ?? matchingChoice(decision);
+function alternativeLines(
+  decision: DecisionView,
+  history: readonly PreviousAnswerView[],
+): string[] {
+  const picked =
+    recommendedChoiceAccepted(decision) ?? matchingChoice(decision);
   const lines = decision.choices
     .filter((choice) => choice !== picked)
     .map((choice) => {
       const rationale = oneLine(choice.rationale);
-      return rationale.length > 0 ? `- ${choice.label}: ${rationale}` : `- ${choice.label}:`;
+      return rationale.length > 0
+        ? `- ${choice.label}: ${rationale}`
+        : `- ${choice.label}:`;
     });
   const current = (decision.answer?.text ?? "").trim();
   const seen = new Set<string>();
   for (const entry of history) {
-    if (entry.kind !== "accepted-recommendation" && entry.kind !== "own-answer") continue;
+    if (entry.kind !== "accepted-recommendation" && entry.kind !== "own-answer")
+      continue;
     if (entry.operatorNotes !== null) continue;
     const text = (entry.text ?? "").trim();
     if (text.length === 0 || text === current || seen.has(text)) continue;
@@ -887,7 +1000,8 @@ function renderSuggestion(params: {
 }
 
 type ReadinessEvidenceItem = StoredReadiness["result"]["evidence"][number];
-type ScoutCurrentStateItem = ScoutReportWithStaleness["result"]["currentState"][number];
+type ScoutCurrentStateItem =
+  ScoutReportWithStaleness["result"]["currentState"][number];
 
 function evidenceLine(item: ReadinessEvidenceItem): string {
   return item.source === "repo"
@@ -898,7 +1012,8 @@ function evidenceLine(item: ReadinessEvidenceItem): string {
 export const READINESS_OVERRIDE_SENTENCE =
   "The owner started the interview although readiness judged the idea not ready.";
 
-const OVERRIDE_INTERVIEW_HOLDS = "decisions.md and spec.md hold what the interview settled.";
+const OVERRIDE_INTERVIEW_HOLDS =
+  "decisions.md and spec.md hold what the interview settled.";
 
 /**
  * `intent.md`'s "Readiness before the interview" section: the readiness
@@ -955,14 +1070,23 @@ function renderReadinessSection(
     lines.push("", "**Evidence**", "", ...result.evidence.map(evidenceLine));
   }
   if (result.unknowns.length > 0) {
-    lines.push("", "**Unknowns**", "", ...result.unknowns.map((unknown) => `- ${unknown}`));
+    lines.push(
+      "",
+      "**Unknowns**",
+      "",
+      ...result.unknowns.map((unknown) => `- ${unknown}`),
+    );
   }
 
   return lines.join("\n");
 }
 
 function statusLabel(status: ScoutCurrentStateItem["status"]): string {
-  return status === "built" ? "Built" : status === "partial" ? "Partial" : "Gap";
+  return status === "built"
+    ? "Built"
+    : status === "partial"
+      ? "Partial"
+      : "Gap";
 }
 
 function currentStateLine(item: ScoutCurrentStateItem): string {
@@ -975,7 +1099,9 @@ function currentStateLine(item: ScoutCurrentStateItem): string {
  * is left out) when the session has never been scouted; a note is added when
  * the report is stale.
  */
-function renderProjectStateSection(scoutReport: ScoutReportWithStaleness | null): string | null {
+function renderProjectStateSection(
+  scoutReport: ScoutReportWithStaleness | null,
+): string | null {
   if (scoutReport === null) return null;
 
   const lines = [
@@ -992,7 +1118,8 @@ function renderProjectStateSection(scoutReport: ScoutReportWithStaleness | null)
 }
 
 /** Labels the raw idea wherever it follows the spec's own opening. */
-export const ORIGINAL_IDEA_HEADING = "## The original idea, before the interview";
+export const ORIGINAL_IDEA_HEADING =
+  "## The original idea, before the interview";
 
 export type SpecOpeningSection = "Problem Statement" | "Solution";
 
@@ -1005,7 +1132,10 @@ const SECTION_END = /^\s*#{1,2}(\s|$)/;
  * the next level-1 or level-2 heading, with blank lines dropped from both
  * ends. Fenced code blocks are not tracked.
  */
-export function extractSpecSection(specMarkdown: string, name: SpecOpeningSection): string | null {
+export function extractSpecSection(
+  specMarkdown: string,
+  name: SpecOpeningSection,
+): string | null {
   const lines = specMarkdown.replace(/\r\n/g, "\n").split("\n");
   const headingIndex = lines.findIndex((line) => line.trim() === `## ${name}`);
   if (headingIndex === -1) return null;
@@ -1073,7 +1203,10 @@ export function planExport(input: PlanExportInput): ExportPlan {
   const totalTickets = input.tickets.length;
 
   const files: PlannedExportFile[] = [
-    { relativePath: "spec.md", content: renderSpecFile(input.sessionTitle, input.specMarkdown) },
+    {
+      relativePath: "spec.md",
+      content: renderSpecFile(input.sessionTitle, input.specMarkdown),
+    },
     {
       relativePath: INTENT_FILE,
       content: renderIntentFile(
@@ -1138,7 +1271,9 @@ export function planExport(input: PlanExportInput): ExportPlan {
   const repoDecisions = topologicalOrder(input.decisions).filter(
     (decision) => decision.introducedBy === "repo" && decision.repo,
   );
-  const entryIds = new Set(input.decisions.filter(isEntry).map((decision) => decision.id));
+  const entryIds = new Set(
+    input.decisions.filter(isEntry).map((decision) => decision.id),
+  );
   const adrSuggestionsWithoutTickets: { key: string; title: string }[] = [];
   for (const decision of adrWorthyDecisions(input.decisions)) {
     const key = decisionKey(decision);
@@ -1159,7 +1294,9 @@ export function planExport(input: PlanExportInput): ExportPlan {
         sessionTitle: input.sessionTitle,
         history: input.history[decision.id] ?? [],
         ticketLinks,
-        amends: entryIds.has(decision.id) ? amendsTargets(decision, repoDecisions, adrConvention) : [],
+        amends: entryIds.has(decision.id)
+          ? amendsTargets(decision, repoDecisions, adrConvention)
+          : [],
       }),
     });
   }

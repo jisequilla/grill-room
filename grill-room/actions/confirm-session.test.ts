@@ -57,9 +57,9 @@ describe("confirm-session", () => {
   it("refuses a session that is still interviewing", async () => {
     const session = await aSession();
 
-    await expect(
-      confirmSession.run({ sessionId: session.id }),
-    ).rejects.toThrow(/done proposal can be confirmed.*is interviewing/);
+    await expect(confirmSession.run({ sessionId: session.id })).rejects.toThrow(
+      /done proposal can be confirmed.*is interviewing/,
+    );
 
     expect(await getSession.run({ id: session.id })).toMatchObject({
       state: "interviewing",
@@ -100,9 +100,9 @@ describe("confirm-session", () => {
       .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
       .where(eq(schema.sessions.id, session.id));
 
-    await expect(
-      confirmSession.run({ sessionId: session.id }),
-    ).rejects.toThrow(/interviewer is working/);
+    await expect(confirmSession.run({ sessionId: session.id })).rejects.toThrow(
+      /interviewer is working/,
+    );
   });
 
   it("confirms once every loose end has a real answer or a disposition", async () => {

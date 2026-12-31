@@ -8,15 +8,15 @@ import { isModelLocked } from "./model-lock.js";
 
 describe("isModelLocked", () => {
   it("is unlocked for a fresh session (no conversation id, idle)", () => {
-    expect(
-      isModelLocked({ conversationId: null, turnStatus: "idle" }),
-    ).toBe(false);
+    expect(isModelLocked({ conversationId: null, turnStatus: "idle" })).toBe(
+      false,
+    );
   });
 
   it("is unlocked after a turn failed without ever setting a conversation id", () => {
-    expect(
-      isModelLocked({ conversationId: null, turnStatus: "failed" }),
-    ).toBe(false);
+    expect(isModelLocked({ conversationId: null, turnStatus: "failed" })).toBe(
+      false,
+    );
   });
 
   it.each(["idle", "working", "failed"] as const)(
@@ -29,8 +29,8 @@ describe("isModelLocked", () => {
   );
 
   it("is locked while a turn is working, even with no conversation id yet", () => {
-    expect(
-      isModelLocked({ conversationId: null, turnStatus: "working" }),
-    ).toBe(true);
+    expect(isModelLocked({ conversationId: null, turnStatus: "working" })).toBe(
+      true,
+    );
   });
 });

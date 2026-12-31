@@ -64,7 +64,11 @@ async function aProject(
     visibility?: ProjectVisibility;
   } = {},
 ) {
-  const root = repos.create({ files: options.files, gitignore: options.gitignore, commit: options.commit });
+  const root = repos.create({
+    files: options.files,
+    gitignore: options.gitignore,
+    commit: options.commit,
+  });
   const project = await registerProject.run({
     root,
     verifyCommand: "pnpm test",
@@ -89,7 +93,9 @@ async function aSession(title: string, projectId?: string) {
  */
 async function insertSpec(
   sessionId: string,
-  overrides: Partial<typeof schema.specs.$inferInsert> & { ticketsCurrent?: boolean } = {},
+  overrides: Partial<typeof schema.specs.$inferInsert> & {
+    ticketsCurrent?: boolean;
+  } = {},
 ) {
   const { ticketsCurrent, ...rest } = overrides;
   const now = new Date().toISOString();
@@ -111,7 +117,10 @@ async function insertSpec(
 
 async function insertTicket(
   sessionId: string,
-  overrides: Partial<typeof schema.tickets.$inferInsert> & { number: number; slug: string },
+  overrides: Partial<typeof schema.tickets.$inferInsert> & {
+    number: number;
+    slug: string;
+  },
 ) {
   const now = new Date().toISOString();
   const id = overrides.id ?? randomUUID();
@@ -145,7 +154,10 @@ async function aReadySession(
 ) {
   const { root, project } = await aProject(options);
   const session = await aSession(options.title ?? "Grill Room", project.id);
-  const blockerId = await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
+  const blockerId = await insertTicket(session.id, {
+    number: 1,
+    slug: "build-the-workspace",
+  });
   await insertTicket(session.id, {
     number: 2,
     slug: "store-on-disk",
@@ -170,12 +182,16 @@ async function pathExists(target: string): Promise<boolean> {
 }
 
 async function readManifest(bundleDir: string) {
-  return JSON.parse(await fs.readFile(path.join(bundleDir, EXPORT_MANIFEST_FILE), "utf8"));
+  return JSON.parse(
+    await fs.readFile(path.join(bundleDir, EXPORT_MANIFEST_FILE), "utf8"),
+  );
 }
 
 /** The paths the bundle's manifest lists, in order. */
 async function manifestPaths(bundleDir: string): Promise<string[]> {
-  return (await readManifest(bundleDir)).files.map((file: { path: string }) => file.path);
+  return (await readManifest(bundleDir)).files.map(
+    (file: { path: string }) => file.path,
+  );
 }
 
 /** Every file under `folder`, as absolute paths, not following symlinks. */
@@ -196,16 +212,18 @@ describe("preview-export and export-session", () => {
     await expect(previewExport.run({ sessionId: "missing" })).rejects.toThrow(
       "Session not found: missing",
     );
-    await expect(exportSession.run({ sessionId: "missing", slug: "x" })).rejects.toThrow(
-      "Session not found: missing",
-    );
+    await expect(
+      exportSession.run({ sessionId: "missing", slug: "x" }),
+    ).rejects.toThrow("Session not found: missing");
   });
 
   it("refuses to preview or export a session without a project", async () => {
     const session = await aSession("Grill Room");
     await insertSpec(session.id);
 
-    await expect(previewExport.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      previewExport.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "no-project",
     });
     await expect(
@@ -216,7 +234,9 @@ describe("preview-export and export-session", () => {
   it("refuses when the session has no spec, or the spec is not current", async () => {
     const { project } = await aProject();
     const noSpec = await aSession("No spec", project.id);
-    await expect(previewExport.run({ sessionId: noSpec.id })).rejects.toMatchObject({
+    await expect(
+      previewExport.run({ sessionId: noSpec.id }),
+    ).rejects.toMatchObject({
       errorCode: "spec-missing",
     });
 
@@ -277,13 +297,18 @@ describe("preview-export and export-session", () => {
       expect(preview.exportBlocked).toBe(false);
       expect(preview.exportBlockedReason).toBeNull();
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.handoffExported).toBe(true);
     });
   });
 
   it("previews without side effects, and writes exactly the files the preview listed", async () => {
-    const { root, session } = await aReadySession({ workingExportFolder: "docs/features" });
+    const { root, session } = await aReadySession({
+      workingExportFolder: "docs/features",
+    });
     await generateHandoff.run({ sessionId: session.id });
 
     const preview = await previewExport.run({ sessionId: session.id });
@@ -318,35 +343,53 @@ describe("preview-export and export-session", () => {
     ]);
     expect(await pathExists(path.join(root, "docs"))).toBe(false);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: preview.slug });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: preview.slug,
+    });
 
     expect(result.written).toEqual(preview.files);
     expect(result.bundleDir).toBe(bundleDir);
     expect(
-      [...(await listFiles(durableBundleDir)), ...(await listFiles(bundleDir))].sort(),
+      [
+        ...(await listFiles(durableBundleDir)),
+        ...(await listFiles(bundleDir)),
+      ].sort(),
     ).toEqual([...preview.files].sort());
   });
 
   it("creates missing folders and lays the bundle out as spec.md plus issues/NN-slug.md", async () => {
-    const { root, session, spec } = await aReadySession({ workingExportFolder: "a/b/c" });
+    const { root, session, spec } = await aReadySession({
+      workingExportFolder: "a/b/c",
+    });
     await generateHandoff.run({ sessionId: session.id });
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
     const bundleDir = path.join(root, "a", "b", "c", "grill-room");
     const durableBundleDir = path.join(root, "docs", "specs", "grill-room");
-    expect(await fs.readFile(path.join(durableBundleDir, "spec.md"), "utf8")).toBe(
-      `# Grill Room\n\nStatus: ready-for-agent\n\n${spec.markdown}`,
-    );
     expect(
-      await fs.readFile(path.join(bundleDir, "issues", "01-build-the-workspace.md"), "utf8"),
+      await fs.readFile(path.join(durableBundleDir, "spec.md"), "utf8"),
+    ).toBe(`# Grill Room\n\nStatus: ready-for-agent\n\n${spec.markdown}`);
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "issues", "01-build-the-workspace.md"),
+        "utf8",
+      ),
     ).toBe(
       "# 01 Ticket 1\n\nStatus: ready-for-agent\nBlocked by: none\n\nDo the work of ticket 1.",
     );
     expect(
-      await fs.readFile(path.join(bundleDir, "issues", "02-store-on-disk.md"), "utf8"),
-    ).toBe("# 02 Ticket 2\n\nStatus: ready-for-agent\nBlocked by: 01\n\nDo the work of ticket 2.");
-    expect(await fs.readFile(path.join(durableBundleDir, "intent.md"), "utf8")).toBe(
+      await fs.readFile(
+        path.join(bundleDir, "issues", "02-store-on-disk.md"),
+        "utf8",
+      ),
+    ).toBe(
+      "# 02 Ticket 2\n\nStatus: ready-for-agent\nBlocked by: 01\n\nDo the work of ticket 2.",
+    );
+    expect(
+      await fs.readFile(path.join(durableBundleDir, "intent.md"), "utf8"),
+    ).toBe(
       [
         "# Intent: Grill Room",
         "",
@@ -370,11 +413,19 @@ describe("preview-export and export-session", () => {
     );
     const handoffOpening =
       "# Handoff: Grill Room\n\n## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.\n\n## The original idea, before the interview\n\nA local app that grills me about an idea until it is decided.\n\n## Where things are\n\n";
-    const exportedHandoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(exportedHandoff.slice(0, handoffOpening.length)).toBe(handoffOpening);
+    const exportedHandoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(exportedHandoff.slice(0, handoffOpening.length)).toBe(
+      handoffOpening,
+    );
     const stored = await getHandoff.run({ sessionId: session.id });
     expect(stored.handoff!.markdown.startsWith(handoffOpening)).toBe(true);
-    expect(await manifestPaths(durableBundleDir)).toEqual(["spec.md", "intent.md"]);
+    expect(await manifestPaths(durableBundleDir)).toEqual([
+      "spec.md",
+      "intent.md",
+    ]);
     expect(await manifestPaths(bundleDir)).toEqual([
       "HANDOFF.md",
       "issues/01-build-the-workspace.md",
@@ -415,7 +466,10 @@ describe("preview-export and export-session", () => {
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
     expect(
-      await fs.readFile(path.join(root, "docs", "specs", "grill-room", "intent.md"), "utf8"),
+      await fs.readFile(
+        path.join(root, "docs", "specs", "grill-room", "intent.md"),
+        "utf8",
+      ),
     ).toBe(
       [
         "# Intent: Grill Room",
@@ -461,12 +515,20 @@ describe("preview-export and export-session", () => {
     expect(proposal.proposedSlug).toBe("export-anywhere-and-generate");
     expect(proposal.folderName).toBe("export-anywhere-and-generate");
 
-    const edited = await previewExport.run({ sessionId: session.id, slug: "  Handoff Bundle " });
+    const edited = await previewExport.run({
+      sessionId: session.id,
+      slug: "  Handoff Bundle ",
+    });
     expect(edited.proposedSlug).toBe("export-anywhere-and-generate");
     expect(edited.slug).toBe("handoff-bundle");
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "  Handoff Bundle " });
-    expect(result.bundleDir).toBe(path.join(root, ".scratch", "handoff-bundle"));
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "  Handoff Bundle ",
+    });
+    expect(result.bundleDir).toBe(
+      path.join(root, ".scratch", "handoff-bundle"),
+    );
     expect(result.written).toEqual(edited.files);
   });
 
@@ -492,15 +554,22 @@ describe("preview-export and export-session", () => {
   });
 
   it("applies a {date} pattern with the local date", async () => {
-    const { root, session } = await aReadySession({ slugPattern: "{date}-{slug}" });
+    const { root, session } = await aReadySession({
+      slugPattern: "{date}-{slug}",
+    });
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     const today = formatLocalDate(new Date());
     expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(result.folderName).toBe(`${today}-grill-room`);
-    expect(result.bundleDir).toBe(path.join(root, ".scratch", `${today}-grill-room`));
+    expect(result.bundleDir).toBe(
+      path.join(root, ".scratch", `${today}-grill-room`),
+    );
   });
 
   it("applies a {seq} pattern as 01 when the export folder has no numbered folders", async () => {
@@ -522,7 +591,10 @@ describe("preview-export and export-session", () => {
     });
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(result.folderName).toBe("08-grill-room");
     expect(result.bundleDir).toBe(path.join(root, ".scratch", "08-grill-room"));
@@ -535,10 +607,16 @@ describe("preview-export and export-session", () => {
     });
     await generateHandoff.run({ sessionId: session.id });
 
-    const first = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const first = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(first.folderName).toBe("05-grill-room");
 
-    const again = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+    const again = await previewExport.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(again.folderName).toBe("05-grill-room");
     expect(again.bundleExists).toBe(true);
   });
@@ -556,22 +634,31 @@ describe("preview-export and export-session", () => {
       path.join(bundleDir, "extra.md"),
     ];
     for (const file of handWritten) await fs.writeFile(file, "written by hand");
-    const durableSpec = path.join(root, "docs", "specs", "grill-room", "spec.md");
+    const durableSpec = path.join(
+      root,
+      "docs",
+      "specs",
+      "grill-room",
+      "spec.md",
+    );
     await fs.writeFile(durableSpec, "stale content");
 
-    await getDb()
-      .delete(schema.tickets)
-      .where(eq(schema.tickets.number, 2));
+    await getDb().delete(schema.tickets).where(eq(schema.tickets.number, 2));
     // A dropped ticket changes the handoff's fingerprint; without regenerating
     // it, export would now refuse with `handoff-stale`.
     await generateHandoff.run({ sessionId: session.id });
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     const dropped = path.join(bundleDir, "issues", "02-store-on-disk.md");
     const droppedBrief = path.join(bundleDir, "briefs", "02-store-on-disk.md");
     expect(preview.bundleExists).toBe(true);
     expect(preview.files).toContain(path.join(bundleDir, EXPORT_MANIFEST_FILE));
-    expect(preview.removals).toEqual(expect.arrayContaining([dropped, droppedBrief]));
+    expect(preview.removals).toEqual(
+      expect.arrayContaining([dropped, droppedBrief]),
+    );
     expect(preview.removals).toHaveLength(2);
 
     const result = await exportSession.run({
@@ -598,64 +685,96 @@ describe("preview-export and export-session", () => {
   it("removes nothing from a bundle that has no manifest", async () => {
     const { root, session } = await aReadySession({
       files: {
-        ".scratch/grill-room/issues/03-older-ticket.md": "from before manifests",
+        ".scratch/grill-room/issues/03-older-ticket.md":
+          "from before manifests",
         ".scratch/grill-room/issues/99-notes.md": "written by hand",
       },
     });
     await generateHandoff.run({ sessionId: session.id });
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(preview.bundleExists).toBe(true);
     expect(preview.removals).toEqual([]);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.removed).toEqual([]);
 
     const issues = path.join(root, ".scratch", "grill-room", "issues");
-    expect(await pathExists(path.join(issues, "03-older-ticket.md"))).toBe(true);
+    expect(await pathExists(path.join(issues, "03-older-ticket.md"))).toBe(
+      true,
+    );
     expect(await pathExists(path.join(issues, "99-notes.md"))).toBe(true);
   });
 
   it.each([
     ["unparseable JSON", "{ not json"],
     ["no files array", JSON.stringify({ version: 1 })],
-    ["a non-string entry", JSON.stringify({ version: 1, files: ["issues/03-old.md", 7] })],
-  ])("removes nothing when the manifest is malformed (%s)", async (_label, manifest) => {
-    const { root, session } = await aReadySession({
-      files: {
-        [`.scratch/grill-room/${EXPORT_MANIFEST_FILE}`]: manifest,
-        ".scratch/grill-room/issues/03-old.md": "listed by a broken manifest",
-      },
-    });
-    await generateHandoff.run({ sessionId: session.id });
+    [
+      "a non-string entry",
+      JSON.stringify({ version: 1, files: ["issues/03-old.md", 7] }),
+    ],
+  ])(
+    "removes nothing when the manifest is malformed (%s)",
+    async (_label, manifest) => {
+      const { root, session } = await aReadySession({
+        files: {
+          [`.scratch/grill-room/${EXPORT_MANIFEST_FILE}`]: manifest,
+          ".scratch/grill-room/issues/03-old.md": "listed by a broken manifest",
+        },
+      });
+      await generateHandoff.run({ sessionId: session.id });
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
-    expect(preview.removals).toEqual([]);
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
+      expect(preview.removals).toEqual([]);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect(result.removed).toEqual([]);
-    expect(
-      await pathExists(path.join(root, ".scratch", "grill-room", "issues", "03-old.md")),
-    ).toBe(true);
-  });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
+      expect(result.removed).toEqual([]);
+      expect(
+        await pathExists(
+          path.join(root, ".scratch", "grill-room", "issues", "03-old.md"),
+        ),
+      ).toBe(true);
+    },
+  );
 
   it("ignores manifest entries that climb out of the bundle", async () => {
     const { root, session } = await aReadySession({
       files: {
         [`.scratch/grill-room/${EXPORT_MANIFEST_FILE}`]: JSON.stringify({
           version: 1,
-          files: ["../sibling.md", "../../README.md", path.join(os.tmpdir(), "x.md")],
+          files: [
+            "../sibling.md",
+            "../../README.md",
+            path.join(os.tmpdir(), "x.md"),
+          ],
         }),
         ".scratch/sibling.md": "outside the bundle",
       },
     });
     await generateHandoff.run({ sessionId: session.id });
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(preview.removals).toEqual([]);
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect(await pathExists(path.join(root, ".scratch", "sibling.md"))).toBe(true);
+    expect(await pathExists(path.join(root, ".scratch", "sibling.md"))).toBe(
+      true,
+    );
     expect(await pathExists(path.join(root, "README.md"))).toBe(true);
   });
 
@@ -665,7 +784,10 @@ describe("preview-export and export-session", () => {
     const noTickets = await aSession("No tickets", project.id);
     await insertSpec(noTickets.id);
 
-    const preview = await previewExport.run({ sessionId: noTickets.id, slug: "no-tickets" });
+    const preview = await previewExport.run({
+      sessionId: noTickets.id,
+      slug: "no-tickets",
+    });
     expect(preview.exportBlocked).toBe(true);
     expect(preview.exportBlockedReason).toBe("handoff-missing");
 
@@ -691,7 +813,10 @@ describe("preview-export and export-session", () => {
     // succeeds here even though export will still skip the issue files below.
     await generateHandoff.run({ sessionId: staleTickets.id });
 
-    const second = await exportSession.run({ sessionId: staleTickets.id, slug: "stale" });
+    const second = await exportSession.run({
+      sessionId: staleTickets.id,
+      slug: "stale",
+    });
     expect(second.ticketsExported).toBe(false);
     expect(second.ticketsSkippedReason).toMatch(/out of date/i);
     expect(second.written).toEqual([
@@ -702,18 +827,24 @@ describe("preview-export and export-session", () => {
       path.join(root, ".scratch", "stale", "briefs", "01-stale-ticket.md"),
       path.join(root, ".scratch", "stale", EXPORT_MANIFEST_FILE),
     ]);
-    expect(await pathExists(path.join(root, ".scratch", "stale", "issues"))).toBe(false);
+    expect(
+      await pathExists(path.join(root, ".scratch", "stale", "issues")),
+    ).toBe(false);
   });
 
   it("shows the project's tracker diagnostic as a preview line", async () => {
     const { project, session } = await aReadySession();
     await getDb()
       .update(schema.projects)
-      .set({ trackerDiagnostic: "Tracker block is missing the key: ticket_format" })
+      .set({
+        trackerDiagnostic: "Tracker block is missing the key: ticket_format",
+      })
       .where(eq(schema.projects.id, project.id));
 
     const preview = await previewExport.run({ sessionId: session.id });
-    expect(preview.trackerDiagnostic).toBe("Tracker block is missing the key: ticket_format");
+    expect(preview.trackerDiagnostic).toBe(
+      "Tracker block is missing the key: ticket_format",
+    );
   });
 
   it("keeps a malicious ticket slug inside the bundle", async () => {
@@ -723,27 +854,41 @@ describe("preview-export and export-session", () => {
     await insertSpec(session.id, { ticketsCurrent: true });
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
     const durableBundleDir = path.join(root, "docs", "specs", "grill-room");
-    expect(result.written).toContain(path.join(bundleDir, "issues", "01-evil.md"));
-    expect(result.written).toContain(path.join(bundleDir, "briefs", "01-evil.md"));
+    expect(result.written).toContain(
+      path.join(bundleDir, "issues", "01-evil.md"),
+    );
+    expect(result.written).toContain(
+      path.join(bundleDir, "briefs", "01-evil.md"),
+    );
     for (const file of result.written) {
       expect(
-        file.startsWith(bundleDir + path.sep) || file.startsWith(durableBundleDir + path.sep),
+        file.startsWith(bundleDir + path.sep) ||
+          file.startsWith(durableBundleDir + path.sep),
       ).toBe(true);
     }
     expect(await pathExists(path.join(root, "evil.md"))).toBe(false);
-    expect(await pathExists(path.join(root, ".scratch", "evil.md"))).toBe(false);
+    expect(await pathExists(path.join(root, ".scratch", "evil.md"))).toBe(
+      false,
+    );
   });
 
   it("refuses a symlinked export folder that points outside the project root, writing nothing", async () => {
     const outside = repos.plainFolder();
-    const { root, session } = await aReadySession({ workingExportFolder: "exports" });
+    const { root, session } = await aReadySession({
+      workingExportFolder: "exports",
+    });
     await fs.symlink(outside, path.join(root, "exports"));
 
-    await expect(previewExport.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      previewExport.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "export-outside-root",
     });
     await expect(
@@ -770,7 +915,9 @@ describe("preview-export and export-session", () => {
 
   it("refuses a dangling symlink on the way to the bundle", async () => {
     const outside = repos.plainFolder();
-    const { root, session } = await aReadySession({ workingExportFolder: "exports" });
+    const { root, session } = await aReadySession({
+      workingExportFolder: "exports",
+    });
     await fs.symlink(path.join(outside, "not-yet"), path.join(root, "exports"));
 
     await expect(
@@ -781,16 +928,23 @@ describe("preview-export and export-session", () => {
   });
 
   it("accepts a symlinked export folder that stays inside the project root", async () => {
-    const { root, session } = await aReadySession({ workingExportFolder: "exports" });
+    const { root, session } = await aReadySession({
+      workingExportFolder: "exports",
+    });
     await generateHandoff.run({ sessionId: session.id });
     await fs.mkdir(path.join(root, "real-exports"));
-    await fs.symlink(path.join(root, "real-exports"), path.join(root, "exports"));
+    await fs.symlink(
+      path.join(root, "real-exports"),
+      path.join(root, "exports"),
+    );
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    expect(await pathExists(path.join(root, "real-exports", "grill-room", "HANDOFF.md"))).toBe(
-      true,
-    );
+    expect(
+      await pathExists(
+        path.join(root, "real-exports", "grill-room", "HANDOFF.md"),
+      ),
+    ).toBe(true);
   });
 
   it("pads ticket numbers to three digits once there are 100 or more tickets", async () => {
@@ -816,14 +970,26 @@ describe("preview-export and export-session", () => {
     await insertSpec(session.id, { ticketsCurrent: true });
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    expect(result.written).toContain(path.join(bundleDir, "issues", "001-ticket-1.md"));
-    expect(result.written).toContain(path.join(bundleDir, "issues", "100-ticket-100.md"));
-    expect(result.written).toContain(path.join(bundleDir, "briefs", "001-ticket-1.md"));
-    expect(result.written).toContain(path.join(bundleDir, "briefs", "100-ticket-100.md"));
-    for (const file of result.written) expect(file.startsWith(root + path.sep)).toBe(true);
+    expect(result.written).toContain(
+      path.join(bundleDir, "issues", "001-ticket-1.md"),
+    );
+    expect(result.written).toContain(
+      path.join(bundleDir, "issues", "100-ticket-100.md"),
+    );
+    expect(result.written).toContain(
+      path.join(bundleDir, "briefs", "001-ticket-1.md"),
+    );
+    expect(result.written).toContain(
+      path.join(bundleDir, "briefs", "100-ticket-100.md"),
+    );
+    for (const file of result.written)
+      expect(file.startsWith(root + path.sep)).toBe(true);
   });
 
   describe("post-export visibility report", () => {
@@ -831,7 +997,10 @@ describe("preview-export and export-session", () => {
       const { root, session } = await aReadySession();
       await generateHandoff.run({ sessionId: session.id });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       const bundleDir = path.join(root, ".scratch", "grill-room");
       expect(result.visibility.files).toEqual(
@@ -857,13 +1026,18 @@ describe("preview-export and export-session", () => {
       });
       await generateHandoff.run({ sessionId: session.id });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       const workingFiles = result.visibility.files.filter((file) =>
         file.relativePath.startsWith(".scratch/"),
       );
       expect(workingFiles.length).toBeGreaterThan(0);
-      expect(workingFiles.every((file) => file.visibility === "ignored")).toBe(true);
+      expect(workingFiles.every((file) => file.visibility === "ignored")).toBe(
+        true,
+      );
       expect(result.visibility.hasIgnored).toBe(true);
       expect(result.visibility.ignoredRemedy).toMatch(/cannot be committed/i);
       expect(result.visibility.ignoredRemedy).toContain(
@@ -886,7 +1060,10 @@ describe("preview-export and export-session", () => {
       await insertSpec(session.id, { ticketsCurrent: true });
       await generateHandoff.run({ sessionId: session.id });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       expect(result.visibility.hasIgnored).toBe(true);
       expect(result.visibility.mismatchWarning).toContain("tracked");
@@ -921,7 +1098,10 @@ describe("preview-export and export-session", () => {
       });
       await generateHandoff.run({ sessionId: session.id });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       expect(result.visibility.hasUntracked).toBe(false);
       expect(result.visibility.hasIgnored).toBe(false);
@@ -934,7 +1114,9 @@ describe("preview-export and export-session", () => {
   describe("decisions.md", () => {
     async function insertDecision(
       sessionId: string,
-      overrides: Partial<typeof schema.decisions.$inferInsert> & { key: string },
+      overrides: Partial<typeof schema.decisions.$inferInsert> & {
+        key: string;
+      },
     ) {
       const now = new Date().toISOString();
       const [row] = await getDb()
@@ -961,7 +1143,10 @@ describe("preview-export and export-session", () => {
         .select()
         .from(schema.sessions)
         .where(eq(schema.sessions.id, sessionId));
-      return { durable: row!.lastDurableExportFolder, working: row!.lastWorkingExportFolder };
+      return {
+        durable: row!.lastDurableExportFolder,
+        working: row!.lastWorkingExportFolder,
+      };
     }
 
     it("is previewed beside the spec, written, and listed in the manifest", async () => {
@@ -979,7 +1164,10 @@ describe("preview-export and export-session", () => {
         path.join(bundleDir, EXPORT_MANIFEST_FILE),
       ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: preview.slug });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: preview.slug,
+      });
 
       expect(result.written).toEqual(preview.files);
       expect(await fs.readFile(decisionsPath, "utf8")).toBe(
@@ -1005,7 +1193,10 @@ describe("preview-export and export-session", () => {
       const { root, session } = await aReadySession();
       const decision = await insertDecision(session.id, { key: "storage" });
       await generateHandoff.run({ sessionId: session.id });
-      const first = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const first = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       const bundleDir = path.join(root, "docs", "specs", "grill-room");
       const decisionsPath = path.join(bundleDir, "decisions.md");
@@ -1023,20 +1214,34 @@ describe("preview-export and export-session", () => {
         })
         .where(eq(schema.decisions.id, decision.id));
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(preview.files).not.toContain(decisionsPath);
       expect(preview.removals).toEqual([decisionsPath]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.removed).toEqual([decisionsPath]);
       expect(await pathExists(decisionsPath)).toBe(false);
-      expect(result.written).toEqual(first.written.filter((file) => file !== decisionsPath));
-      for (const file of result.written) expect(await pathExists(file)).toBe(true);
+      expect(result.written).toEqual(
+        first.written.filter((file) => file !== decisionsPath),
+      );
+      for (const file of result.written)
+        expect(await pathExists(file)).toBe(true);
     });
 
     it("stores both bundle folders on the session after a successful export, relative to the root", async () => {
-      const { session } = await aReadySession({ workingExportFolder: "docs/features" });
-      expect(await storedFolders(session.id)).toEqual({ durable: null, working: null });
+      const { session } = await aReadySession({
+        workingExportFolder: "docs/features",
+      });
+      expect(await storedFolders(session.id)).toEqual({
+        durable: null,
+        working: null,
+      });
       await generateHandoff.run({ sessionId: session.id });
 
       await exportSession.run({ sessionId: session.id, slug: "grill-room" });
@@ -1074,25 +1279,41 @@ describe("preview-export and export-session", () => {
     async function anExportedSession() {
       const ready = await aReadySession();
       await generateHandoff.run({ sessionId: ready.session.id });
-      const first = await exportSession.run({ sessionId: ready.session.id, slug: "grill-room" });
+      const first = await exportSession.run({
+        sessionId: ready.session.id,
+        slug: "grill-room",
+      });
       const bundleDir = path.join(ready.root, ".scratch", "grill-room");
-      const durableBundleDir = path.join(ready.root, "docs", "specs", "grill-room");
+      const durableBundleDir = path.join(
+        ready.root,
+        "docs",
+        "specs",
+        "grill-room",
+      );
       return { ...ready, first, bundleDir, durableBundleDir };
     }
 
     async function manifestHash(bundleDir: string, relativePath: string) {
       const manifest = await readManifest(bundleDir);
-      return manifest.files.find((file: { path: string }) => file.path === relativePath)?.sha256;
+      return manifest.files.find(
+        (file: { path: string }) => file.path === relativePath,
+      )?.sha256;
     }
 
     function editedFlags(entries: { relativePath: string; edited: boolean }[]) {
-      return Object.fromEntries(entries.map((entry) => [entry.relativePath, entry.edited]));
+      return Object.fromEntries(
+        entries.map((entry) => [entry.relativePath, entry.edited]),
+      );
     }
 
     it("records the session, revision 1, the HEAD commit and a hash of every file written", async () => {
-      const { root, session, first, bundleDir, durableBundleDir } = await anExportedSession();
+      const { root, session, first, bundleDir, durableBundleDir } =
+        await anExportedSession();
 
-      const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      const head = execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+      }).trim();
       for (const dir of [durableBundleDir, bundleDir]) {
         const manifest = await readManifest(dir);
         expect(manifest).toMatchObject({
@@ -1115,8 +1336,13 @@ describe("preview-export and export-session", () => {
       }
       for (const written of first.written) {
         if (written.endsWith(EXPORT_MANIFEST_FILE)) continue;
-        const dir = written.startsWith(durableBundleDir + path.sep) ? durableBundleDir : bundleDir;
-        const relativePath = path.relative(dir, written).split(path.sep).join("/");
+        const dir = written.startsWith(durableBundleDir + path.sep)
+          ? durableBundleDir
+          : bundleDir;
+        const relativePath = path
+          .relative(dir, written)
+          .split(path.sep)
+          .join("/");
         expect(await manifestHash(dir, relativePath)).toBe(
           hashExportContent(await fs.readFile(written, "utf8")),
         );
@@ -1133,21 +1359,34 @@ describe("preview-export and export-session", () => {
       const oldHash = await manifestHash(durableBundleDir, "spec.md");
       await fs.writeFile(specPath, EDITED);
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       const flags = editedFlags(preview.plannedWrites);
       expect(flags["spec.md"]).toBe(true);
-      expect(Object.entries(flags).filter(([, edited]) => edited)).toEqual([["spec.md", true]]);
+      expect(Object.entries(flags).filter(([, edited]) => edited)).toEqual([
+        ["spec.md", true],
+      ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.kept).toEqual([specPath]);
       expect(result.written).not.toContain(specPath);
-      expect(result.written).toContain(path.join(durableBundleDir, "intent.md"));
+      expect(result.written).toContain(
+        path.join(durableBundleDir, "intent.md"),
+      );
       expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
       expect(await manifestHash(durableBundleDir, "spec.md")).toBe(oldHash);
       expect(oldHash).not.toBe(hashExportContent(EDITED));
 
       // Still flagged by the next preview, since the manifest kept the old hash.
-      const again = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const again = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(editedFlags(again.plannedWrites)["spec.md"]).toBe(true);
     });
 
@@ -1166,9 +1405,14 @@ describe("preview-export and export-session", () => {
       expect(result.kept).toEqual([]);
       expect(result.written).toContain(specPath);
       expect(await fs.readFile(specPath, "utf8")).toBe(expected);
-      expect(await manifestHash(durableBundleDir, "spec.md")).toBe(hashExportContent(expected));
+      expect(await manifestHash(durableBundleDir, "spec.md")).toBe(
+        hashExportContent(expected),
+      );
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(editedFlags(preview.plannedWrites)["spec.md"]).toBe(false);
     });
 
@@ -1178,9 +1422,15 @@ describe("preview-export and export-session", () => {
       const content = await fs.readFile(specPath, "utf8");
       await fs.writeFile(specPath, content.replace(/\n/g, "\r\n"));
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(editedFlags(preview.plannedWrites)["spec.md"]).toBe(false);
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.kept).toEqual([]);
     });
 
@@ -1192,12 +1442,18 @@ describe("preview-export and export-session", () => {
       const bundleDir = path.join(root, "docs", "specs", "grill-room");
       const specPath = path.join(bundleDir, "spec.md");
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       const flags = editedFlags(preview.plannedWrites);
       expect(flags["spec.md"]).toBe(true);
       expect(flags["intent.md"]).toBe(false);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.kept).toEqual([specPath]);
       expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
       expect(await manifestPaths(bundleDir)).not.toContain("spec.md");
@@ -1212,8 +1468,10 @@ describe("preview-export and export-session", () => {
             version: 1,
             files: ["spec.md", "issues/03-old.md"],
           }),
-          "docs/specs/grill-room/spec.md": "written by an older export, then edited",
-          "docs/specs/grill-room/issues/03-old.md": "a ticket since dropped, then edited",
+          "docs/specs/grill-room/spec.md":
+            "written by an older export, then edited",
+          "docs/specs/grill-room/issues/03-old.md":
+            "a ticket since dropped, then edited",
         },
       });
       await generateHandoff.run({ sessionId: session.id });
@@ -1221,7 +1479,10 @@ describe("preview-export and export-session", () => {
       const specPath = path.join(bundleDir, "spec.md");
       const oldTicket = path.join(bundleDir, "issues", "03-old.md");
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(editedFlags(preview.plannedWrites)["spec.md"]).toBe(false);
       expect(preview.plannedRemovals).toEqual([
         {
@@ -1233,31 +1494,56 @@ describe("preview-export and export-session", () => {
         },
       ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(result.kept).toEqual([]);
       expect(result.written).toContain(specPath);
       expect(result.removed).toEqual([oldTicket]);
-      expect(await fs.readFile(specPath, "utf8")).not.toBe("written by an older export, then edited");
-      expect(await readManifest(bundleDir)).toMatchObject({ version: 3, revision: 1 });
+      expect(await fs.readFile(specPath, "utf8")).not.toBe(
+        "written by an older export, then edited",
+      );
+      expect(await readManifest(bundleDir)).toMatchObject({
+        version: 3,
+        revision: 1,
+      });
 
       // Once: the next edit is caught against the version-3 hash.
       await fs.writeFile(specPath, EDITED);
-      const next = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const next = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(next.kept).toEqual([specPath]);
       expect((await readManifest(bundleDir)).revision).toBe(2);
     });
 
     it("keeps an edited file the plan drops, and removes it when overridden", async () => {
       const { session, bundleDir } = await anExportedSession();
-      const droppedIssue = path.join(bundleDir, "issues", "02-store-on-disk.md");
-      const droppedBrief = path.join(bundleDir, "briefs", "02-store-on-disk.md");
-      const oldHash = await manifestHash(bundleDir, "issues/02-store-on-disk.md");
+      const droppedIssue = path.join(
+        bundleDir,
+        "issues",
+        "02-store-on-disk.md",
+      );
+      const droppedBrief = path.join(
+        bundleDir,
+        "briefs",
+        "02-store-on-disk.md",
+      );
+      const oldHash = await manifestHash(
+        bundleDir,
+        "issues/02-store-on-disk.md",
+      );
       await fs.writeFile(droppedIssue, "Ticket 2, rewritten by hand.");
 
       await getDb().delete(schema.tickets).where(eq(schema.tickets.number, 2));
       await generateHandoff.run({ sessionId: session.id });
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(preview.plannedRemovals).toEqual([
         {
           path: droppedBrief,
@@ -1275,12 +1561,19 @@ describe("preview-export and export-session", () => {
         },
       ]);
 
-      const kept = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const kept = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(kept.removed).toEqual([droppedBrief]);
       expect(kept.kept).toEqual([droppedIssue]);
-      expect(await fs.readFile(droppedIssue, "utf8")).toBe("Ticket 2, rewritten by hand.");
+      expect(await fs.readFile(droppedIssue, "utf8")).toBe(
+        "Ticket 2, rewritten by hand.",
+      );
       expect(await pathExists(droppedBrief)).toBe(false);
-      expect(await manifestHash(bundleDir, "issues/02-store-on-disk.md")).toBe(oldHash);
+      expect(await manifestHash(bundleDir, "issues/02-store-on-disk.md")).toBe(
+        oldHash,
+      );
 
       const removed = await exportSession.run({
         sessionId: session.id,
@@ -1290,18 +1583,26 @@ describe("preview-export and export-session", () => {
       expect(removed.removed).toEqual([droppedIssue]);
       expect(removed.kept).toEqual([]);
       expect(await pathExists(droppedIssue)).toBe(false);
-      expect(await manifestPaths(bundleDir)).not.toContain("issues/02-store-on-disk.md");
+      expect(await manifestPaths(bundleDir)).not.toContain(
+        "issues/02-store-on-disk.md",
+      );
     });
 
     it("keeps a file edited between the preview and the export", async () => {
       const { session, durableBundleDir } = await anExportedSession();
       const specPath = path.join(durableBundleDir, "spec.md");
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
       expect(preview.plannedWrites.every((write) => !write.edited)).toBe(true);
 
       await fs.writeFile(specPath, EDITED);
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       expect(result.kept).toEqual([specPath]);
       expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
@@ -1310,19 +1611,27 @@ describe("preview-export and export-session", () => {
     it.each([
       ["a path climbing out of the bundle", "../other/spec.md"],
       ["an absolute path", "/etc/hosts"],
-    ])("refuses an override outside the bundle (%s), writing nothing", async (_label, override) => {
-      const { session, bundleDir } = await anExportedSession();
-      const specPath = path.join(bundleDir, "spec.md");
-      await fs.writeFile(specPath, EDITED);
+    ])(
+      "refuses an override outside the bundle (%s), writing nothing",
+      async (_label, override) => {
+        const { session, bundleDir } = await anExportedSession();
+        const specPath = path.join(bundleDir, "spec.md");
+        await fs.writeFile(specPath, EDITED);
 
-      await expect(
-        exportSession.run({ sessionId: session.id, slug: "grill-room", overridePaths: [override] }),
-      ).rejects.toMatchObject({ errorCode: "override-outside-bundle" });
-      expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
-    });
+        await expect(
+          exportSession.run({
+            sessionId: session.id,
+            slug: "grill-room",
+            overridePaths: [override],
+          }),
+        ).rejects.toMatchObject({ errorCode: "override-outside-bundle" });
+        expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
+      },
+    );
 
     it("refuses an override that leaves the bundle through a symlink, writing nothing", async () => {
-      const { root, session, bundleDir, durableBundleDir } = await anExportedSession();
+      const { root, session, bundleDir, durableBundleDir } =
+        await anExportedSession();
       const elsewhere = path.join(root, "elsewhere");
       await fs.mkdir(elsewhere);
       await fs.writeFile(path.join(elsewhere, "spec.md"), "not the bundle's");
@@ -1334,11 +1643,16 @@ describe("preview-export and export-session", () => {
         exportSession.run({
           sessionId: session.id,
           slug: "grill-room",
-          overridePaths: ["docs/specs/grill-room/spec.md", ".scratch/grill-room/escape/spec.md"],
+          overridePaths: [
+            "docs/specs/grill-room/spec.md",
+            ".scratch/grill-room/escape/spec.md",
+          ],
         }),
       ).rejects.toMatchObject({ errorCode: "override-outside-bundle" });
       expect(await fs.readFile(specPath, "utf8")).toBe(EDITED);
-      expect(await fs.readFile(path.join(elsewhere, "spec.md"), "utf8")).toBe("not the bundle's");
+      expect(await fs.readFile(path.join(elsewhere, "spec.md"), "utf8")).toBe(
+        "not the bundle's",
+      );
     });
   });
 });
@@ -1361,7 +1675,12 @@ describe("export by lifetime", () => {
     rootRelativePath: string,
     flags: { edited?: boolean; kept?: boolean } = {},
   ): Entry {
-    return { root, rootRelativePath, edited: flags.edited ?? false, kept: flags.kept ?? false };
+    return {
+      root,
+      rootRelativePath,
+      edited: flags.edited ?? false,
+      kept: flags.kept ?? false,
+    };
   }
 
   /** The durable root's planned files, durable folder `docs/specs/a`, in plan order. */
@@ -1392,20 +1711,36 @@ describe("export by lifetime", () => {
    */
   async function planned(sessionId: string, overridePaths?: string[]) {
     const preview = await previewExport.run({ sessionId, slug: SLUG });
-    const plan = await planExportBundle({ sessionId, slug: SLUG, overridePaths });
-    const shape = (item: { root: string; rootRelativePath: string; edited: boolean }) => ({
+    const plan = await planExportBundle({
+      sessionId,
+      slug: SLUG,
+      overridePaths,
+    });
+    const shape = (item: {
+      root: string;
+      rootRelativePath: string;
+      edited: boolean;
+    }) => ({
       root: item.root,
       rootRelativePath: item.rootRelativePath,
       edited: item.edited,
     });
     expect(preview.plannedWrites.map(shape)).toEqual(plan.files.map(shape));
-    expect(preview.plannedRemovals.map(shape)).toEqual(plan.removals.map(shape));
-    const withKept = (item: Entry) => ({ ...shape(item), kept: item.kept }) as Entry;
-    return { files: plan.files.map(withKept), removals: plan.removals.map(withKept) };
+    expect(preview.plannedRemovals.map(shape)).toEqual(
+      plan.removals.map(shape),
+    );
+    const withKept = (item: Entry) =>
+      ({ ...shape(item), kept: item.kept }) as Entry;
+    return {
+      files: plan.files.map(withKept),
+      removals: plan.removals.map(withKept),
+    };
   }
 
   async function manifestOf(bundleDir: string) {
-    return parseExportManifest(await fs.readFile(path.join(bundleDir, MANIFEST), "utf8"));
+    return parseExportManifest(
+      await fs.readFile(path.join(bundleDir, MANIFEST), "utf8"),
+    );
   }
 
   /** A pre-split (version-2) manifest over `files`, as one bundle folder held them, hashing what is on disk. */
@@ -1441,14 +1776,19 @@ describe("export by lifetime", () => {
     };
     return {
       ...Object.fromEntries(
-        Object.entries(contents).map(([file, content]) => [`${folder}/${file}`, content]),
+        Object.entries(contents).map(([file, content]) => [
+          `${folder}/${file}`,
+          content,
+        ]),
       ),
       [`${folder}/${MANIFEST}`]: aV2Manifest(contents, 4),
     };
   }
 
   async function aSessionToExport(
-    options: Parameters<typeof aReadySession>[0] & { withDecision?: boolean } = {},
+    options: Parameters<typeof aReadySession>[0] & {
+      withDecision?: boolean;
+    } = {},
   ) {
     const ready = await aReadySession(options);
     if (options.withDecision) {
@@ -1469,7 +1809,11 @@ describe("export by lifetime", () => {
     return {
       ...ready,
       durable: path.join(ready.root, "docs", "specs", SLUG),
-      working: path.join(ready.root, options.workingExportFolder ?? ".scratch", SLUG),
+      working: path.join(
+        ready.root,
+        options.workingExportFolder ?? ".scratch",
+        SLUG,
+      ),
     };
   }
 
@@ -1506,7 +1850,10 @@ describe("export by lifetime", () => {
       expect(plan.files).toEqual(expected);
       expect(plan.removals).toEqual([]);
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: SLUG });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(preview.files).toEqual(absolute(root, expected));
       expect(preview.plannedWrites.map((write) => write.relativePath)).toEqual([
         "spec.md",
@@ -1521,15 +1868,24 @@ describe("export by lifetime", () => {
         MANIFEST,
       ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(result.written).toEqual(preview.files);
       expect(result.bundleDir).toBe(working);
       expect(result.durableBundleDir).toBe(durable);
 
       expect(await listFiles(durable)).toEqual(
-        ["spec.md", "intent.md", "decisions.md", MANIFEST].map((file) => path.join(durable, file)).sort(),
+        ["spec.md", "intent.md", "decisions.md", MANIFEST]
+          .map((file) => path.join(durable, file))
+          .sort(),
       );
-      for (const file of ["HANDOFF.md", "briefs/01-build-the-workspace.md", "briefs/02-store-on-disk.md"]) {
+      for (const file of [
+        "HANDOFF.md",
+        "briefs/01-build-the-workspace.md",
+        "briefs/02-store-on-disk.md",
+      ]) {
         const content = await fs.readFile(path.join(working, file), "utf8");
         expect(content, file).toContain("docs/specs/a/spec.md");
         expect(content, file).not.toContain("{{DOCS}}");
@@ -1545,7 +1901,11 @@ describe("export by lifetime", () => {
         revision: 1,
         root: "durable",
         otherRootFolder: ".scratch/a",
-        files: [{ path: "spec.md" }, { path: "intent.md" }, { path: "decisions.md" }],
+        files: [
+          { path: "spec.md" },
+          { path: "intent.md" },
+          { path: "decisions.md" },
+        ],
       });
       expect(await manifestOf(working)).toMatchObject({
         version: 3,
@@ -1568,13 +1928,21 @@ describe("export by lifetime", () => {
     it("durable root holds 07-x, working root 05-y: slug a gives 08-a", async () => {
       const { root, session } = await aReadySession({
         slugPattern: "{seq}-{slug}",
-        files: { "docs/specs/07-x/spec.md": "x", ".scratch/05-y/HANDOFF.md": "y" },
+        files: {
+          "docs/specs/07-x/spec.md": "x",
+          ".scratch/05-y/HANDOFF.md": "y",
+        },
       });
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: SLUG });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(preview.folderName).toBe("08-a");
       expect(preview.bundleDir).toBe(path.join(root, ".scratch", "08-a"));
-      expect(preview.durableBundleDir).toBe(path.join(root, "docs", "specs", "08-a"));
+      expect(preview.durableBundleDir).toBe(
+        path.join(root, "docs", "specs", "08-a"),
+      );
     });
 
     it("durable root holds 02-a, working root nothing: slug a reuses 02-a", async () => {
@@ -1583,7 +1951,10 @@ describe("export by lifetime", () => {
         files: { "docs/specs/02-a/spec.md": "an earlier export" },
       });
 
-      const preview = await previewExport.run({ sessionId: session.id, slug: SLUG });
+      const preview = await previewExport.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(preview.folderName).toBe("02-a");
       expect(preview.bundleDir).toBe(path.join(root, ".scratch", "02-a"));
     });
@@ -1591,16 +1962,25 @@ describe("export by lifetime", () => {
     it("durable root holds 04-a, working root 01-a: slug a reuses the highest, 04-a, and leaves 01-a as it is", async () => {
       const { root, session } = await aReadySession({
         slugPattern: "{seq}-{slug}",
-        files: { "docs/specs/04-a/spec.md": "newer", ".scratch/01-a/HANDOFF.md": "older" },
+        files: {
+          "docs/specs/04-a/spec.md": "newer",
+          ".scratch/01-a/HANDOFF.md": "older",
+        },
       });
       await generateHandoff.run({ sessionId: session.id });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(result.folderName).toBe("04-a");
       expect(result.bundleDir).toBe(path.join(root, ".scratch", "04-a"));
-      expect(await fs.readFile(path.join(root, ".scratch", "01-a", "HANDOFF.md"), "utf8")).toBe(
-        "older",
-      );
+      expect(
+        await fs.readFile(
+          path.join(root, ".scratch", "01-a", "HANDOFF.md"),
+          "utf8",
+        ),
+      ).toBe("older");
       expect(await listFiles(path.join(root, ".scratch", "01-a"))).toEqual([
         path.join(root, ".scratch", "01-a", "HANDOFF.md"),
       ]);
@@ -1615,8 +1995,13 @@ describe("export by lifetime", () => {
       expect(plan.files).toEqual([...durableWrites(), ...workingWrites()]);
       expect(plan.removals).toEqual([]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
-      expect(result.written).toEqual(absolute(root, [...durableWrites(), ...workingWrites()]));
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
+      expect(result.written).toEqual(
+        absolute(root, [...durableWrites(), ...workingWrites()]),
+      );
       expect(result.removed).toEqual([]);
       expect(result.kept).toEqual([]);
       expect(await manifestOf(durable)).toMatchObject({
@@ -1641,8 +2026,13 @@ describe("export by lifetime", () => {
       expect(plan.files).toEqual([...durableWrites(), ...workingWrites()]);
       expect(plan.removals).toEqual([]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
-      expect(result.written).toEqual(absolute(root, [...durableWrites(), ...workingWrites()]));
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
+      expect(result.written).toEqual(
+        absolute(root, [...durableWrites(), ...workingWrites()]),
+      );
       expect(result.removed).toEqual([]);
       expect(result.kept).toEqual([]);
       expect((await manifestOf(durable))!.revision).toBe(2);
@@ -1662,11 +2052,16 @@ describe("export by lifetime", () => {
       ]);
       expect(plan.removals).toEqual([]);
 
-      const kept = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const kept = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(kept.removed).toEqual([]);
       expect(kept.kept).toEqual([specPath]);
       expect(kept.written).toEqual(
-        absolute(root, [...durableWrites(), ...workingWrites()]).filter((file) => file !== specPath),
+        absolute(root, [...durableWrites(), ...workingWrites()]).filter(
+          (file) => file !== specPath,
+        ),
       );
       expect(await fs.readFile(specPath, "utf8")).toBe("Edited by hand.\n");
 
@@ -1681,7 +2076,9 @@ describe("export by lifetime", () => {
       });
       expect(written.kept).toEqual([]);
       expect(written.removed).toEqual([]);
-      expect(written.written).toEqual(absolute(root, [...durableWrites(), ...workingWrites()]));
+      expect(written.written).toEqual(
+        absolute(root, [...durableWrites(), ...workingWrites()]),
+      );
       expect(await fs.readFile(specPath, "utf8")).not.toBe("Edited by hand.\n");
     });
 
@@ -1704,9 +2101,14 @@ describe("export by lifetime", () => {
         entry("working", ".scratch/a/spec.md"),
       ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(result.removed).toEqual(
-        ["decisions.md", "intent.md", "spec.md"].map((file) => path.join(working, file)),
+        ["decisions.md", "intent.md", "spec.md"].map((file) =>
+          path.join(working, file),
+        ),
       );
       expect(result.kept).toEqual([path.join(durable, "spec.md")]);
       expect(result.written).toEqual(
@@ -1722,7 +2124,10 @@ describe("export by lifetime", () => {
         root: "durable",
         files: [{ path: "intent.md" }],
       });
-      expect(await manifestOf(working)).toMatchObject({ revision: 5, root: "working" });
+      expect(await manifestOf(working)).toMatchObject({
+        revision: 5,
+        root: "working",
+      });
     });
 
     it("first re-export of a v66 project (working .grill-room, a pre-split bundle in the durable folder): the durable root removes HANDOFF, issues and briefs, judging spec, intent and decisions against the old manifest; the working root is written fresh", async () => {
@@ -1732,7 +2137,10 @@ describe("export by lifetime", () => {
         withDecision: true,
       });
       // Hand-edited since that export: judged against the old manifest's hash.
-      await fs.writeFile(path.join(durable, "spec.md"), "old spec, edited by hand\n");
+      await fs.writeFile(
+        path.join(durable, "spec.md"),
+        "old spec, edited by hand\n",
+      );
 
       const durablePlan = [
         entry("durable", "docs/specs/a/spec.md", { edited: true, kept: true }),
@@ -1741,7 +2149,10 @@ describe("export by lifetime", () => {
         entry("durable", `docs/specs/a/${MANIFEST}`),
       ];
       const plan = await planned(session.id);
-      expect(plan.files).toEqual([...durablePlan, ...workingWrites(".grill-room/a")]);
+      expect(plan.files).toEqual([
+        ...durablePlan,
+        ...workingWrites(".grill-room/a"),
+      ]);
       expect(plan.removals).toEqual([
         entry("durable", "docs/specs/a/HANDOFF.md"),
         entry("durable", "docs/specs/a/briefs/01-build-the-workspace.md"),
@@ -1750,21 +2161,26 @@ describe("export by lifetime", () => {
         entry("durable", "docs/specs/a/issues/02-store-on-disk.md"),
       ]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(result.removed).toEqual(absolute(root, plan.removals));
       expect(result.kept).toEqual([path.join(durable, "spec.md")]);
       expect(result.written).toEqual(
-        absolute(root, [...durablePlan, ...workingWrites(".grill-room/a")]).filter(
-          (file) => file !== path.join(durable, "spec.md"),
-        ),
+        absolute(root, [
+          ...durablePlan,
+          ...workingWrites(".grill-room/a"),
+        ]).filter((file) => file !== path.join(durable, "spec.md")),
       );
       expect(await fs.readFile(path.join(durable, "spec.md"), "utf8")).toBe(
         "old spec, edited by hand\n",
       );
-      expect(await fs.readFile(path.join(durable, "decisions.md"), "utf8")).not.toBe(
-        "old decisions\n",
-      );
-      for (const removed of result.removed) expect(await pathExists(removed)).toBe(false);
+      expect(
+        await fs.readFile(path.join(durable, "decisions.md"), "utf8"),
+      ).not.toBe("old decisions\n");
+      for (const removed of result.removed)
+        expect(await pathExists(removed)).toBe(false);
       expect(await listFiles(working)).toEqual(
         absolute(root, workingWrites(".grill-room/a")).sort(),
       );
@@ -1802,7 +2218,10 @@ describe("export by lifetime", () => {
             headCommit: null,
             files: [
               { path: "spec.md", sha256: hashExportContent(content) },
-              { path: "HANDOFF.md", sha256: hashExportContent("a handoff that manifest lists\n") },
+              {
+                path: "HANDOFF.md",
+                sha256: hashExportContent("a handoff that manifest lists\n"),
+              },
             ],
           }),
         },
@@ -1815,7 +2234,10 @@ describe("export by lifetime", () => {
       ]);
       expect(plan.removals).toEqual([]);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: SLUG,
+      });
       expect(result.removed).toEqual([]);
       expect(result.kept).toEqual([path.join(durable, "spec.md")]);
       expect(result.written).toEqual(
@@ -1823,19 +2245,28 @@ describe("export by lifetime", () => {
           (file) => file !== path.join(durable, "spec.md"),
         ),
       );
-      expect(await fs.readFile(path.join(durable, "spec.md"), "utf8")).toBe(content);
+      expect(await fs.readFile(path.join(durable, "spec.md"), "utf8")).toBe(
+        content,
+      );
       expect(await pathExists(path.join(durable, "HANDOFF.md"))).toBe(true);
-      expect(await manifestOf(durable)).toMatchObject({ revision: 1, root: "durable" });
+      expect(await manifestOf(durable)).toMatchObject({
+        revision: 1,
+        root: "durable",
+      });
     });
 
-    it("overridePaths [\"spec.md\"]: refused override-outside-bundle, nothing written", async () => {
+    it('overridePaths ["spec.md"]: refused override-outside-bundle, nothing written', async () => {
       const { session, durable } = await aSessionToExport();
       await exportSession.run({ sessionId: session.id, slug: SLUG });
       const specPath = path.join(durable, "spec.md");
       await fs.writeFile(specPath, "Edited by hand.\n");
 
       await expect(
-        exportSession.run({ sessionId: session.id, slug: SLUG, overridePaths: ["spec.md"] }),
+        exportSession.run({
+          sessionId: session.id,
+          slug: SLUG,
+          overridePaths: ["spec.md"],
+        }),
       ).rejects.toMatchObject({ errorCode: "override-outside-bundle" });
       expect(await fs.readFile(specPath, "utf8")).toBe("Edited by hand.\n");
     });
@@ -1847,7 +2278,9 @@ describe("export by lifetime", () => {
     await fs.mkdir(path.join(root, "docs"));
     await fs.symlink(outside, path.join(root, "docs", "specs"));
 
-    await expect(previewExport.run({ sessionId: session.id, slug: SLUG })).rejects.toMatchObject({
+    await expect(
+      previewExport.run({ sessionId: session.id, slug: SLUG }),
+    ).rejects.toMatchObject({
       errorCode: "export-outside-root",
     });
     await expect(
@@ -1870,7 +2303,10 @@ describe("export writes grounded briefs", () => {
   ): Promise<void> {
     const loaded = await loadHandoffSource(sessionId);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
     await storeBriefGrounding({
       sessionId,
       result,
@@ -1882,7 +2318,10 @@ describe("export writes grounded briefs", () => {
     });
   }
 
-  async function readBrief(bundleDir: string, relativePath: string): Promise<string> {
+  async function readBrief(
+    bundleDir: string,
+    relativePath: string,
+  ): Promise<string> {
     return fs.readFile(path.join(bundleDir, "briefs", relativePath), "utf8");
   }
 
@@ -1911,7 +2350,11 @@ describe("export writes grounded briefs", () => {
     }[];
     const updated = briefs.map((brief) =>
       brief.ticketNumber === ticketNumber
-        ? { ...brief, markdown, ...(generatedSha256 === undefined ? {} : { generatedSha256 }) }
+        ? {
+            ...brief,
+            markdown,
+            ...(generatedSha256 === undefined ? {} : { generatedSha256 }),
+          }
         : brief,
     );
     await getDb()
@@ -1932,10 +2375,16 @@ describe("export writes grounded briefs", () => {
   it("HANDOFF says no delegation rules were found once a grounding read the rule sources and found none", async () => {
     const { root, session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    await groundNow(session.id, root, { ...aHandoffScoutResult(), rulesRead: true });
+    await groundNow(session.id, root, {
+      ...aHandoffScoutResult(),
+      rulesRead: true,
+    });
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    const handoff = await fs.readFile(path.join(root, ".scratch", "grill-room", "HANDOFF.md"), "utf8");
+    const handoff = await fs.readFile(
+      path.join(root, ".scratch", "grill-room", "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).toContain("No repository delegation rules were found:");
   });
 
@@ -1948,12 +2397,18 @@ describe("export writes grounded briefs", () => {
       rulesRead: true,
       delegationProposals: {
         ...base.delegationProposals,
-        pruneCommand: { command: "just prune-worktrees", citation: "CLAUDE.md:40" },
+        pruneCommand: {
+          command: "just prune-worktrees",
+          citation: "CLAUDE.md:40",
+        },
       },
     });
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    const handoff = await fs.readFile(path.join(root, ".scratch", "grill-room", "HANDOFF.md"), "utf8");
+    const handoff = await fs.readFile(
+      path.join(root, ".scratch", "grill-room", "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).not.toContain("No repository delegation rules were found");
   });
 
@@ -1963,7 +2418,10 @@ describe("export writes grounded briefs", () => {
     await groundNow(session.id, root);
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    const handoff = await fs.readFile(path.join(root, ".scratch", "grill-room", "HANDOFF.md"), "utf8");
+    const handoff = await fs.readFile(
+      path.join(root, ".scratch", "grill-room", "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).not.toContain("No repository delegation rules were found");
   });
 
@@ -1972,7 +2430,10 @@ describe("export writes grounded briefs", () => {
     await generateHandoff.run({ sessionId: session.id });
     await groundNow(session.id, root);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.groundedBriefs.sort()).toEqual([1, 2]);
     expect(result.ungroundedBriefs).toEqual([]);
     const bundleDir = path.join(root, ".scratch", "grill-room");
@@ -1991,22 +2452,33 @@ describe("export writes grounded briefs", () => {
     const second = await readBrief(bundleDir, "02-store-on-disk.md");
     expect(second).toContain("## Builds on");
     expect(second).toContain("The lag alert module.");
-    expect(second).toContain("created by ticket 01 at `src/ingest/lag-alert.ts`");
+    expect(second).toContain(
+      "created by ticket 01 at `src/ingest/lag-alert.ts`",
+    );
   });
 
   it("exports a brief edited through update-handoff verbatim, ignoring grounding", async () => {
     const { root, session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    const edited = "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
-    await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 1, markdown: edited }] });
+    const edited =
+      "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
+    await updateHandoff.run({
+      sessionId: session.id,
+      briefs: [{ ticketNumber: 1, markdown: edited }],
+    });
     await groundNow(session.id, root);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.ungroundedBriefs).toEqual([{ ticket: 1, reason: "edited" }]);
     expect(result.groundedBriefs).toEqual([2]);
     const bundleDir = path.join(root, ".scratch", "grill-room");
 
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(edited);
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      edited,
+    );
   });
 
   /** The default scout result with a rule on ticket 1 that requires a file outside its boundaries. */
@@ -2038,7 +2510,10 @@ describe("export writes grounded briefs", () => {
     await generateHandoff.run({ sessionId: session.id });
     await groundNow(session.id, root, aResultWithRuleConflict());
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.groundedBriefs).toContain(1);
     const bundleDir = path.join(root, ".scratch", "grill-room");
     const brief = await readBrief(bundleDir, "01-build-the-workspace.md");
@@ -2046,41 +2521,67 @@ describe("export writes grounded briefs", () => {
     expect(brief).toContain(
       "- `AGENTS.md:7` (Every change updates the changelog.) requires `CHANGELOG.md`, outside your file boundaries.",
     );
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).toContain(CONFLICT_LINE);
   });
 
   it("keeps a hand-edited brief verbatim while HANDOFF lists its rule conflict", async () => {
     const { root, session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    const edited = "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
-    await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 1, markdown: edited }] });
+    const edited =
+      "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
+    await updateHandoff.run({
+      sessionId: session.id,
+      briefs: [{ ticketNumber: 1, markdown: edited }],
+    });
     await groundNow(session.id, root);
     const bundleDir = path.join(root, ".scratch", "grill-room");
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(edited);
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      edited,
+    );
 
     await groundNow(session.id, root, aResultWithRuleConflict());
     const result = await exportSession.run({
       sessionId: session.id,
       slug: "grill-room",
-      overridePaths: [".scratch/grill-room/HANDOFF.md", ".scratch/grill-room/briefs/01-build-the-workspace.md"],
+      overridePaths: [
+        ".scratch/grill-room/HANDOFF.md",
+        ".scratch/grill-room/briefs/01-build-the-workspace.md",
+      ],
     });
-    expect(result.ungroundedBriefs).toContainEqual({ ticket: 1, reason: "edited" });
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(edited);
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    expect(result.ungroundedBriefs).toContainEqual({
+      ticket: 1,
+      reason: "edited",
+    });
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      edited,
+    );
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).toContain(CONFLICT_LINE);
   });
 
   it("keeps a hand-edited brief verbatim while HANDOFF lists its accepted rule conflict", async () => {
     const { root, session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    const edited = "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
-    await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 1, markdown: edited }] });
+    const edited =
+      "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
+    await updateHandoff.run({
+      sessionId: session.id,
+      briefs: [{ ticketNumber: 1, markdown: edited }],
+    });
     await groundNow(session.id, root);
     const bundleDir = path.join(root, ".scratch", "grill-room");
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(edited);
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      edited,
+    );
 
     await groundNow(session.id, root, aResultWithRuleConflict());
     await waiveRuleConflict.run({
@@ -2093,12 +2594,25 @@ describe("export writes grounded briefs", () => {
     const result = await exportSession.run({
       sessionId: session.id,
       slug: "grill-room",
-      overridePaths: [".scratch/grill-room/HANDOFF.md", ".scratch/grill-room/briefs/01-build-the-workspace.md"],
+      overridePaths: [
+        ".scratch/grill-room/HANDOFF.md",
+        ".scratch/grill-room/briefs/01-build-the-workspace.md",
+      ],
     });
-    expect(result.ungroundedBriefs).toContainEqual({ ticket: 1, reason: "edited" });
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(edited);
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoff).toContain(`${CONFLICT_LINE} Accepted: The changelog is written at release.`);
+    expect(result.ungroundedBriefs).toContainEqual({
+      ticket: 1,
+      reason: "edited",
+    });
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      edited,
+    );
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoff).toContain(
+      `${CONFLICT_LINE} Accepted: The changelog is written at release.`,
+    );
     expect(handoff).not.toContain(`${CONFLICT_LINE}\n`);
     expect(handoff).not.toContain("**Rule conflicts.**");
   });
@@ -2122,9 +2636,16 @@ describe("export writes grounded briefs", () => {
     const preview = await previewExport.run({ sessionId: session.id });
     expect(preview.groundingState).toBe("current");
     expect(preview.groundedBriefs).toContain(1);
-    expect(preview.ungroundedBriefs.some((entry: { ticket: number }) => entry.ticket === 1)).toBe(false);
+    expect(
+      preview.ungroundedBriefs.some(
+        (entry: { ticket: number }) => entry.ticket === 1,
+      ),
+    ).toBe(false);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.groundedBriefs).toContain(1);
     const bundleDir = path.join(root, ".scratch", "grill-room");
 
@@ -2143,7 +2664,10 @@ describe("export writes grounded briefs", () => {
     // handoff itself current (so export is not blocked) but leaves the
     // grounding — made for the handoff before this edit — stale with reason
     // `handoff-changed`.
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 2), blockedBy: [] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 2),
+      blockedBy: [],
+    });
     await generateHandoff.run({ sessionId: session.id });
 
     const preview = await previewExport.run({ sessionId: session.id });
@@ -2156,7 +2680,9 @@ describe("export writes grounded briefs", () => {
 
     const first = await readBrief(bundleDir, "01-build-the-workspace.md");
     expect(first).toContain("_Grounded at commit `");
-    expect(first).toContain("for an earlier version of the handoff (tickets or project settings)._");
+    expect(first).toContain(
+      "for an earlier version of the handoff (tickets or project settings)._",
+    );
     // The grounded content itself is still there under the stale line.
     expect(first).toContain("src/ingest/lag-alert.ts");
   });
@@ -2173,11 +2699,23 @@ describe("export writes grounded briefs", () => {
 
     const loaded = await loadHandoffSource(session.id);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
-    const ticket1 = loaded.source.tickets.find((ticket) => ticket.number === 1)!;
-    const bundlePath = bundlePathFor(loaded.source.project.visibility, loaded.source.project.rootPath, bundleDir);
-    const expected = fillBundlePath(renderBrief(loaded.source, ticket1), bundlePath, "docs/specs/grill-room");
+    const ticket1 = loaded.source.tickets.find(
+      (ticket) => ticket.number === 1,
+    )!;
+    const bundlePath = bundlePathFor(
+      loaded.source.project.visibility,
+      loaded.source.project.rootPath,
+      bundleDir,
+    );
+    const expected = fillBundlePath(
+      renderBrief(loaded.source, ticket1),
+      bundlePath,
+      "docs/specs/grill-room",
+    );
 
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(expected);
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      expected,
+    );
   });
 
   it("an older-template handoff with one brief hand-edited: the untouched brief still matches its baseline and is grounded, the edited one is not", async () => {
@@ -2189,14 +2727,23 @@ describe("export writes grounded briefs", () => {
     // `editedAt` is still null at this point.
     const olderTemplateText =
       "# Brief 02: Store on disk\n\nAn older rendering of this brief, before a template wording change.\n\n<!-- slot: file-boundaries -->\n\n<!-- slot: codebase-facts -->\n";
-    await overwriteStoredBriefText(session.id, 2, olderTemplateText, hashExportContent(olderTemplateText));
+    await overwriteStoredBriefText(
+      session.id,
+      2,
+      olderTemplateText,
+      hashExportContent(olderTemplateText),
+    );
     expect(await editedAtOf(session.id)).toBeNull();
 
     // Editing ticket 1's brief through update-handoff sets `editedAt` for the
     // whole handoff. Ticket 1's text no longer matches its baseline, so it is
     // ineligible; ticket 2's still matches its own, so it stays eligible.
-    const handEdited = "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
-    await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 1, markdown: handEdited }] });
+    const handEdited =
+      "# Brief 01: Hand-edited\n\nSomeone already wrote this by hand.\n";
+    await updateHandoff.run({
+      sessionId: session.id,
+      briefs: [{ ticketNumber: 1, markdown: handEdited }],
+    });
     expect(await editedAtOf(session.id)).not.toBeNull();
 
     await groundNow(session.id, root);
@@ -2206,34 +2753,51 @@ describe("export writes grounded briefs", () => {
     expect(preview.groundedBriefs).toEqual([2]);
     expect(preview.ungroundedBriefs).toEqual([{ ticket: 1, reason: "edited" }]);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.groundedBriefs).toEqual([2]);
     expect(result.ungroundedBriefs).toEqual([{ ticket: 1, reason: "edited" }]);
 
     // Not every brief is grounded, so HANDOFF.md keeps the fill wording.
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    const handoffMarkdown = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoffMarkdown).toContain("Fill the brief's **File boundaries** slot");
+    const handoffMarkdown = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoffMarkdown).toContain(
+      "Fill the brief's **File boundaries** slot",
+    );
     expect(handoffMarkdown).toContain("Fill the **Codebase facts** slot");
     expect(handoffMarkdown).not.toContain("grounded and current");
 
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(handEdited);
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toBe(
+      handEdited,
+    );
     const second = await readBrief(bundleDir, "02-store-on-disk.md");
     expect(second).not.toContain("An older rendering of this brief");
     expect(second).toContain("## Proved by");
   });
 
   it("defines an `edited` brief by its generated baseline, in preview-export's description and the UngroundedBrief reason", async () => {
-    const baselineRule = "no longer matches its generated baseline (or, with no baseline, today's ungrounded render)";
+    const baselineRule =
+      "no longer matches its generated baseline (or, with no baseline, today's ungrounded render)";
     const oldRule = "no longer matches an ungrounded render";
 
     const description = previewExport.tool.description;
     expect(description).toContain(`\`edited\` (${baselineRule})`);
     expect(description).not.toContain(oldRule);
 
-    const source = await fs.readFile(new URL("../server/export-bundle.ts", import.meta.url), "utf8");
+    const source = await fs.readFile(
+      new URL("../server/export-bundle.ts", import.meta.url),
+      "utf8",
+    );
     const reasonComment = source
-      .slice(source.indexOf("Why a brief is not grounded"), source.indexOf("export type UngroundedBriefReason"))
+      .slice(
+        source.indexOf("Why a brief is not grounded"),
+        source.indexOf("export type UngroundedBriefReason"),
+      )
       .replace(/\n\s*\*\s*/g, " ");
     expect(reasonComment).toContain(baselineRule);
     expect(reasonComment).not.toContain(oldRule);
@@ -2258,7 +2822,10 @@ describe("export writes grounded briefs", () => {
      * `generate-handoff` stored them; without, both are null, as a row
      * stored before baselines existed has none.
      */
-    async function storeBeforeDocs(sessionId: string, options: { baselines: boolean }) {
+    async function storeBeforeDocs(
+      sessionId: string,
+      options: { baselines: boolean },
+    ) {
       const [row] = await getDb()
         .select()
         .from(schema.handoffs)
@@ -2268,19 +2835,30 @@ describe("export writes grounded briefs", () => {
       expect(markdown).toContain("- Spec: `{{BUNDLE}}/spec.md`");
       expect(markdown).toContain("git add {{BUNDLE}}\n");
       const briefs = (
-        JSON.parse(row!.briefsJson) as { ticketNumber: number; relativePath: string; markdown: string }[]
+        JSON.parse(row!.briefsJson) as {
+          ticketNumber: number;
+          relativePath: string;
+          markdown: string;
+        }[]
       ).map(({ ticketNumber, relativePath, markdown: text }) => {
         const old = beforeDocs(text);
         expect(old).toContain("{{BUNDLE}}/spec.md");
         return options.baselines
-          ? { ticketNumber, relativePath, markdown: old, generatedSha256: hashExportContent(old) }
+          ? {
+              ticketNumber,
+              relativePath,
+              markdown: old,
+              generatedSha256: hashExportContent(old),
+            }
           : { ticketNumber, relativePath, markdown: old };
       });
       await getDb()
         .update(schema.handoffs)
         .set({
           markdown,
-          markdownGeneratedSha256: options.baselines ? hashExportContent(markdown) : null,
+          markdownGeneratedSha256: options.baselines
+            ? hashExportContent(markdown)
+            : null,
           briefsJson: JSON.stringify(briefs),
         })
         .where(eq(schema.handoffs.id, row!.id));
@@ -2297,13 +2875,23 @@ describe("export writes grounded briefs", () => {
       });
       await groundNow(session.id, root);
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
       expect(result.groundedBriefs).toEqual([2]);
-      expect(result.ungroundedBriefs).toEqual([{ ticket: 1, reason: "edited" }]);
+      expect(result.ungroundedBriefs).toEqual([
+        { ticket: 1, reason: "edited" },
+      ]);
       const bundleDir = path.join(root, WORKING);
-      expect(await readBrief(bundleDir, "02-store-on-disk.md")).toContain("## Proved by");
-      const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+      expect(await readBrief(bundleDir, "02-store-on-disk.md")).toContain(
+        "## Proved by",
+      );
+      const handoff = await fs.readFile(
+        path.join(bundleDir, "HANDOFF.md"),
+        "utf8",
+      );
       expect(handoff).toContain(`- Spec: \`${DURABLE}/spec.md\``);
       expect(handoff).toContain(`\ngit add ${DURABLE} ${WORKING}\n`);
       expect(handoff).not.toContain(`${WORKING}/spec.md`);
@@ -2314,12 +2902,23 @@ describe("export writes grounded briefs", () => {
       await generateHandoff.run({ sessionId: session.id });
       const { briefs } = await storeBeforeDocs(session.id, { baselines: true });
       const edited = `${briefs[0]!.markdown}\nOwner note: keep the store small.\n`;
-      await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 1, markdown: edited }] });
+      await updateHandoff.run({
+        sessionId: session.id,
+        briefs: [{ ticketNumber: 1, markdown: edited }],
+      });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
-      expect(result.ungroundedBriefs).toEqual(expect.arrayContaining([{ ticket: 1, reason: "edited" }]));
-      const written = await readBrief(path.join(root, WORKING), "01-build-the-workspace.md");
+      expect(result.ungroundedBriefs).toEqual(
+        expect.arrayContaining([{ ticket: 1, reason: "edited" }]),
+      );
+      const written = await readBrief(
+        path.join(root, WORKING),
+        "01-build-the-workspace.md",
+      );
       expect(written).toBe(fillBundlePath(edited, WORKING, DURABLE));
       expect(written).toContain(`\`${DURABLE}/spec.md\``);
       expect(written).not.toContain(`${WORKING}/spec.md`);
@@ -2329,13 +2928,18 @@ describe("export writes grounded briefs", () => {
     it("a hand-edited old HANDOFF.md keeps its wording, with its spec path moved and its old git add line filled", async () => {
       const { root, session } = await aReadySession();
       await generateHandoff.run({ sessionId: session.id });
-      const { markdown } = await storeBeforeDocs(session.id, { baselines: true });
+      const { markdown } = await storeBeforeDocs(session.id, {
+        baselines: true,
+      });
       const edited = `${markdown}\nOwner note: commit the bundle first.\n`;
       await updateHandoff.run({ sessionId: session.id, markdown: edited });
 
       await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-      const handoff = await fs.readFile(path.join(root, WORKING, "HANDOFF.md"), "utf8");
+      const handoff = await fs.readFile(
+        path.join(root, WORKING, "HANDOFF.md"),
+        "utf8",
+      );
       expect(handoff).toBe(fillBundlePath(edited, WORKING, DURABLE));
       expect(handoff).toContain(`- Spec: \`${DURABLE}/spec.md\``);
       expect(handoff).toContain(`\ngit add ${WORKING}\n`);
@@ -2346,15 +2950,23 @@ describe("export writes grounded briefs", () => {
     it("with null baselines, HANDOFF.md is the stored text with its spec path moved and its old git add line kept", async () => {
       const { root, session } = await aReadySession();
       await generateHandoff.run({ sessionId: session.id });
-      const { markdown } = await storeBeforeDocs(session.id, { baselines: false });
+      const { markdown } = await storeBeforeDocs(session.id, {
+        baselines: false,
+      });
       await updateHandoff.run({
         sessionId: session.id,
         briefs: [{ ticketNumber: 1, markdown: "# Brief 01: hand-edited\n" }],
       });
 
-      const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
-      const handoff = await fs.readFile(path.join(root, WORKING, "HANDOFF.md"), "utf8");
+      const handoff = await fs.readFile(
+        path.join(root, WORKING, "HANDOFF.md"),
+        "utf8",
+      );
       expect(handoff).toBe(fillBundlePath(markdown, WORKING, DURABLE));
       expect(handoff).toContain(`- Spec: \`${DURABLE}/spec.md\``);
       expect(handoff).toContain(`\ngit add ${WORKING}\n`);
@@ -2375,15 +2987,24 @@ describe("export writes grounded briefs", () => {
     await groundNow(session.id, root);
 
     // A first export writes both briefs grounded, so HANDOFF.md says so too.
-    const first = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const first = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(first.groundedBriefs.sort()).toEqual([1, 2]);
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    expect(await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8")).toContain("grounded and current");
+    expect(
+      await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8"),
+    ).toContain("grounded and current");
 
     // Someone hand-edits the exported brief file directly in the repo,
     // outside Grill Room, after the export — the hash guard will keep it.
-    const editedOnDisk = "# Hand-edited directly in the repo, not through update-handoff\n";
-    await fs.writeFile(path.join(bundleDir, "briefs", "02-store-on-disk.md"), editedOnDisk);
+    const editedOnDisk =
+      "# Hand-edited directly in the repo, not through update-handoff\n";
+    await fs.writeFile(
+      path.join(bundleDir, "briefs", "02-store-on-disk.md"),
+      editedOnDisk,
+    );
 
     const preview = await previewExport.run({ sessionId: session.id });
     expect(preview.groundedBriefs).toEqual([1]);
@@ -2391,21 +3012,37 @@ describe("export writes grounded briefs", () => {
       expect.arrayContaining([{ ticket: 2, reason: "kept" }]),
     );
 
-    const second = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const second = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(second.groundedBriefs).toEqual([1]);
-    expect(second.ungroundedBriefs).toEqual(expect.arrayContaining([{ ticket: 2, reason: "kept" }]));
-    expect(second.kept.some((p) => p.endsWith("02-store-on-disk.md"))).toBe(true);
+    expect(second.ungroundedBriefs).toEqual(
+      expect.arrayContaining([{ ticket: 2, reason: "kept" }]),
+    );
+    expect(second.kept.some((p) => p.endsWith("02-store-on-disk.md"))).toBe(
+      true,
+    );
 
     // Ticket 2's file on disk is untouched by the export; ticket 1's is
     // still (re-)written grounded.
-    expect(await readBrief(bundleDir, "02-store-on-disk.md")).toBe(editedOnDisk);
-    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toContain("## Proved by");
+    expect(await readBrief(bundleDir, "02-store-on-disk.md")).toBe(
+      editedOnDisk,
+    );
+    expect(await readBrief(bundleDir, "01-build-the-workspace.md")).toContain(
+      "## Proved by",
+    );
 
     // Not every brief is actually grounded any more (ticket 2 is kept), so
     // the re-exported HANDOFF.md must fall back to the fill-the-slots
     // wording, not still claim the briefs are grounded and current.
-    const handoffMarkdown = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoffMarkdown).toContain("Fill the brief's **File boundaries** slot");
+    const handoffMarkdown = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoffMarkdown).toContain(
+      "Fill the brief's **File boundaries** slot",
+    );
     expect(handoffMarkdown).toContain("Fill the **Codebase facts** slot");
     expect(handoffMarkdown).not.toContain("grounded and current");
   });
@@ -2428,54 +3065,116 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     return ready;
   }
 
-  async function exportedFiles(bundleDir: string): Promise<Record<string, string>> {
+  async function exportedFiles(
+    bundleDir: string,
+  ): Promise<Record<string, string>> {
     const contents: Record<string, string> = {};
-    for (const file of await listFiles(bundleDir)) contents[file] = await fs.readFile(file, "utf8");
+    for (const file of await listFiles(bundleDir))
+      contents[file] = await fs.readFile(file, "utf8");
     return contents;
   }
 
   it.each([
-    { name: ".scratch/* rule, stored tracked (stale)", gitignore: ".scratch/*\n", commit: true, stored: "tracked", effective: "ignored", greenfield: false },
-    { name: ".scratch/ rule, stored ignored", gitignore: ".scratch/\n", commit: true, stored: "ignored", effective: "ignored", greenfield: false },
-    { name: "no rule, stored ignored (stale)", gitignore: undefined, commit: true, stored: "ignored", effective: "tracked", greenfield: false },
-    { name: "no rule, no commit, stored tracked", gitignore: undefined, commit: false, stored: "tracked", effective: "tracked", greenfield: true },
-    { name: ".scratch/* rule, no commit, stored tracked", gitignore: ".scratch/*\n", commit: false, stored: "tracked", effective: "ignored", greenfield: true },
-  ] as const)("$name: effective $effective, greenfield $greenfield", async (row) => {
-    const { root, session } = await aHandoffSession({
-      gitignore: row.gitignore,
-      commit: row.commit,
-      visibility: row.stored,
-    });
+    {
+      name: ".scratch/* rule, stored tracked (stale)",
+      gitignore: ".scratch/*\n",
+      commit: true,
+      stored: "tracked",
+      effective: "ignored",
+      greenfield: false,
+    },
+    {
+      name: ".scratch/ rule, stored ignored",
+      gitignore: ".scratch/\n",
+      commit: true,
+      stored: "ignored",
+      effective: "ignored",
+      greenfield: false,
+    },
+    {
+      name: "no rule, stored ignored (stale)",
+      gitignore: undefined,
+      commit: true,
+      stored: "ignored",
+      effective: "tracked",
+      greenfield: false,
+    },
+    {
+      name: "no rule, no commit, stored tracked",
+      gitignore: undefined,
+      commit: false,
+      stored: "tracked",
+      effective: "tracked",
+      greenfield: true,
+    },
+    {
+      name: ".scratch/* rule, no commit, stored tracked",
+      gitignore: ".scratch/*\n",
+      commit: false,
+      stored: "tracked",
+      effective: "ignored",
+      greenfield: true,
+    },
+  ] as const)(
+    "$name: effective $effective, greenfield $greenfield",
+    async (row) => {
+      const { root, session } = await aHandoffSession({
+        gitignore: row.gitignore,
+        commit: row.commit,
+        visibility: row.stored,
+      });
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+      const plan = await planExportBundle({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
 
-    expect(plan.project.visibility).toBe(row.stored);
-    expect(plan.effectiveVisibility).toBe(row.effective);
-    expect(plan.greenfield).toBe(row.greenfield);
-    const bundleDir = path.join(root, ".scratch", "grill-room");
-    const expectedBundlePath = row.effective === "ignored" ? bundleDir : ".scratch/grill-room";
-    expect(plan.bundlePath).toBe(expectedBundlePath);
-    const handoff = plan.files.find((file) => file.relativePath === "HANDOFF.md")!;
-    // The spec lives in the durable folder, which no row's rule ignores.
-    expect(handoff.content).toContain("- Spec: `docs/specs/grill-room/spec.md`");
-    expect(handoff.content).toContain(`- Tickets: \`${expectedBundlePath}/issues/\``);
-    expect(handoff.content).not.toContain("git could not say at export");
-    const brief = plan.files.find((file) => file.relativePath === "briefs/01-build-the-workspace.md")!;
-    expect(brief.content).toContain("`docs/specs/grill-room/spec.md`");
-    expect(brief.content).toContain(`\`${expectedBundlePath}/issues/01-build-the-workspace.md\``);
-  });
+      expect(plan.project.visibility).toBe(row.stored);
+      expect(plan.effectiveVisibility).toBe(row.effective);
+      expect(plan.greenfield).toBe(row.greenfield);
+      const bundleDir = path.join(root, ".scratch", "grill-room");
+      const expectedBundlePath =
+        row.effective === "ignored" ? bundleDir : ".scratch/grill-room";
+      expect(plan.bundlePath).toBe(expectedBundlePath);
+      const handoff = plan.files.find(
+        (file) => file.relativePath === "HANDOFF.md",
+      )!;
+      // The spec lives in the durable folder, which no row's rule ignores.
+      expect(handoff.content).toContain(
+        "- Spec: `docs/specs/grill-room/spec.md`",
+      );
+      expect(handoff.content).toContain(
+        `- Tickets: \`${expectedBundlePath}/issues/\``,
+      );
+      expect(handoff.content).not.toContain("git could not say at export");
+      const brief = plan.files.find(
+        (file) => file.relativePath === "briefs/01-build-the-workspace.md",
+      )!;
+      expect(brief.content).toContain("`docs/specs/grill-room/spec.md`");
+      expect(brief.content).toContain(
+        `\`${expectedBundlePath}/issues/01-build-the-workspace.md\``,
+      );
+    },
+  );
 
   it("root no longer a git repository, stored tracked: falls back to the stored flag, greenfield", async () => {
     const { root, session } = await aHandoffSession({ visibility: "tracked" });
     await fs.rm(path.join(root, ".git"), { recursive: true, force: true });
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(plan.project.visibility).toBe("tracked");
     expect(plan.effectiveVisibility).toBe("tracked");
     expect(plan.greenfield).toBe(true);
-    const handoff = plan.files.find((file) => file.relativePath === "HANDOFF.md")!;
-    expect(handoff.content).toContain("- Spec: `docs/specs/grill-room/spec.md`");
+    const handoff = plan.files.find(
+      (file) => file.relativePath === "HANDOFF.md",
+    )!;
+    expect(handoff.content).toContain(
+      "- Spec: `docs/specs/grill-room/spec.md`",
+    );
     expect(handoff.content).toContain(
       "git could not say at export whether it ignores that folder, so these paths follow the project's visibility flag, `tracked`",
     );
@@ -2485,19 +3184,30 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     const { root, session } = await aHandoffSession({ visibility: "ignored" });
     await fs.rm(path.join(root, ".git"), { recursive: true, force: true });
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(plan.project.visibility).toBe("ignored");
     expect(plan.effectiveVisibility).toBe("ignored");
     expect(plan.greenfield).toBe(true);
     const durableBundleDir = path.join(root, "docs", "specs", "grill-room");
-    const handoff = plan.files.find((file) => file.relativePath === "HANDOFF.md")!;
-    expect(handoff.content).toContain(`- Spec: \`${durableBundleDir}/spec.md\``);
+    const handoff = plan.files.find(
+      (file) => file.relativePath === "HANDOFF.md",
+    )!;
+    expect(handoff.content).toContain(
+      `- Spec: \`${durableBundleDir}/spec.md\``,
+    );
     expect(handoff.content).toContain(
       "git could not say at export whether it ignores that folder, so these paths follow the project's visibility flag, `ignored`",
     );
-    const brief = plan.files.find((file) => file.relativePath === "briefs/01-build-the-workspace.md")!;
-    expect(brief.content).toContain(`the spec at \`${durableBundleDir}/spec.md\``);
+    const brief = plan.files.find(
+      (file) => file.relativePath === "briefs/01-build-the-workspace.md",
+    )!;
+    expect(brief.content).toContain(
+      `the spec at \`${durableBundleDir}/spec.md\``,
+    );
   });
 
   it("export folder is a symlink, stored tracked: the path note says git could not check", async () => {
@@ -2505,10 +3215,15 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     await fs.mkdir(path.join(root, "actual-export"));
     await fs.symlink("actual-export", path.join(root, ".scratch"));
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(plan.effectiveVisibility).toBe("tracked");
-    const handoff = plan.files.find((file) => file.relativePath === "HANDOFF.md")!;
+    const handoff = plan.files.find(
+      (file) => file.relativePath === "HANDOFF.md",
+    )!;
     expect(handoff.content).toContain(
       "git could not say at export whether it ignores that folder, so these paths follow the project's visibility flag, `tracked`",
     );
@@ -2520,18 +3235,29 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
       visibility: "ignored",
     });
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(plan.project.visibility).toBe("ignored");
     expect(plan.effectiveVisibility).toBe("tracked");
     expect(plan.greenfield).toBe(false);
-    const handoff = plan.files.find((file) => file.relativePath === "HANDOFF.md")!;
-    expect(handoff.content).toContain("- Spec: `docs/specs/grill-room/spec.md`");
-    expect(handoff.content).toContain(`${root}\`). The bundle lives in \`.scratch\`, which git tracks.`);
+    const handoff = plan.files.find(
+      (file) => file.relativePath === "HANDOFF.md",
+    )!;
+    expect(handoff.content).toContain(
+      "- Spec: `docs/specs/grill-room/spec.md`",
+    );
+    expect(handoff.content).toContain(
+      `${root}\`). The bundle lives in \`.scratch\`, which git tracks.`,
+    );
   });
 
   it("never writes the stored flag, still reports it, and keeps the fingerprint independent of git's answer", async () => {
-    const { root, project, session } = await aHandoffSession({ visibility: "tracked" });
+    const { root, project, session } = await aHandoffSession({
+      visibility: "tracked",
+    });
     const fingerprintOf = async () => {
       const loaded = await loadHandoffSource(session.id);
       if (!("source" in loaded)) throw new Error("expected a handoff source");
@@ -2542,12 +3268,18 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     // git's answer changes after registration: the stored "tracked" goes stale.
     await fs.writeFile(path.join(root, ".gitignore"), ".scratch/*\n");
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(plan.effectiveVisibility).toBe("ignored");
     expect(plan.project.visibility).toBe("tracked");
     expect(await fingerprintOf()).toBe(before);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.written.length).toBeGreaterThan(0);
     expect((await getProject(project.id))!.visibility).toBe("tracked");
     expect(await fingerprintOf()).toBe(before);
@@ -2568,20 +3300,36 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     const files = await exportedFiles(bundleDir);
     for (const [file, content] of Object.entries(files)) {
       expect(content, file).not.toContain("which git tracks");
-      expect(content, file).not.toContain("The bundle is committed in this repository");
+      expect(content, file).not.toContain(
+        "The bundle is committed in this repository",
+      );
     }
     const handoff = files[path.join(bundleDir, "HANDOFF.md")]!;
     expect(handoff).toContain(
       `Paths below are absolute, into the main checkout at \`${root}\`. The bundle lives in \`.scratch\`, which git ignores`,
     );
     // No remote, so the recipe is local-merge: greenfield first, then its settings paragraph, then the ignored text.
-    const section = handoff.slice(handoff.indexOf("## Before delegating the first ticket"));
-    expect(section.startsWith(`## Before delegating the first ticket\n\n${GREENFIELD_PARAGRAPH}\n\n`)).toBe(true);
+    const section = handoff.slice(
+      handoff.indexOf("## Before delegating the first ticket"),
+    );
+    expect(
+      section.startsWith(
+        `## Before delegating the first ticket\n\n${GREENFIELD_PARAGRAPH}\n\n`,
+      ),
+    ).toBe(true);
     // The durable docs/specs folder is tracked, so the spec is committed and the bundle is read by absolute path.
-    const ignoredText = section.indexOf(`The bundle in \`${bundleDir}\` is ignored by git, so no worktree will ever contain it.`);
-    expect(section.indexOf("worktree.baseRef")).toBeGreaterThan(section.indexOf(GREENFIELD_PARAGRAPH));
-    expect(section.indexOf("git add docs/specs/grill-room\n")).toBeGreaterThan(section.indexOf("worktree.baseRef"));
-    expect(ignoredText).toBeGreaterThan(section.indexOf("git add docs/specs/grill-room\n"));
+    const ignoredText = section.indexOf(
+      `The bundle in \`${bundleDir}\` is ignored by git, so no worktree will ever contain it.`,
+    );
+    expect(section.indexOf("worktree.baseRef")).toBeGreaterThan(
+      section.indexOf(GREENFIELD_PARAGRAPH),
+    );
+    expect(section.indexOf("git add docs/specs/grill-room\n")).toBeGreaterThan(
+      section.indexOf("worktree.baseRef"),
+    );
+    expect(ignoredText).toBeGreaterThan(
+      section.indexOf("git add docs/specs/grill-room\n"),
+    );
     expect(handoff).toContain("- Spec: `docs/specs/grill-room/spec.md`");
     for (const brief of ["01-build-the-workspace.md", "02-store-on-disk.md"]) {
       expect(files[path.join(bundleDir, "briefs", brief)]).toContain(
@@ -2607,8 +3355,13 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoff).toBe(fillBundlePath(edited, bundleDir, "docs/specs/grill-room"));
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoff).toBe(
+      fillBundlePath(edited, bundleDir, "docs/specs/grill-room"),
+    );
     expect(handoff).toContain("which git tracks");
     expect(handoff).not.toContain(GREENFIELD_PARAGRAPH);
   });
@@ -2627,13 +3380,24 @@ describe("export-time facts: visibility and greenfield measured from git", () =>
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoff).toContain(GREENFIELD_PARAGRAPH);
     expect(handoff).not.toContain("which git tracks");
-    expect(await fs.readFile(path.join(bundleDir, "briefs", "01-build-the-workspace.md"), "utf8")).toBe(
-      "# Brief 01: hand-edited\n",
-    );
-    expect(await fs.readFile(path.join(bundleDir, "briefs", "02-store-on-disk.md"), "utf8")).toContain(
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "briefs", "01-build-the-workspace.md"),
+        "utf8",
+      ),
+    ).toBe("# Brief 01: hand-edited\n");
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "briefs", "02-store-on-disk.md"),
+        "utf8",
+      ),
+    ).toContain(
       "Your ticket is ignored by git, so it is NOT in your worktree:",
     );
   });
@@ -2646,7 +3410,10 @@ describe("durable folder tracked, working folder ignored", () => {
     const { root, session } = await aReadySession({ gitignore: ".scratch/\n" });
     await generateHandoff.run({ sessionId: session.id });
 
-    const plan = await planExportBundle({ sessionId: session.id, slug: "grill-room" });
+    const plan = await planExportBundle({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(plan.effectiveVisibility).toBe("ignored");
     expect(plan.durableBundlePath).toBe("docs/specs/grill-room");
 
@@ -2654,12 +3421,22 @@ describe("durable folder tracked, working folder ignored", () => {
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
     for (const brief of ["01-build-the-workspace", "02-store-on-disk"]) {
-      expect(await fs.readFile(path.join(bundleDir, "briefs", `${brief}.md`), "utf8")).toContain(
+      expect(
+        await fs.readFile(
+          path.join(bundleDir, "briefs", `${brief}.md`),
+          "utf8",
+        ),
+      ).toContain(
         `\n\nThe spec is committed in this repository, so your worktree has it: read it at \`docs/specs/grill-room/spec.md\`, relative to the repository root in your worktree. Your ticket is ignored by git, so it is NOT in your worktree: read it by absolute path from the main checkout at \`${bundleDir}/issues/${brief}.md\`. Never write to it.\n`,
       );
     }
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoff).toContain("```bash\ngit add docs/specs/grill-room\ngit commit -m");
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoff).toContain(
+      "```bash\ngit add docs/specs/grill-room\ngit commit -m",
+    );
     expect(handoff).toContain(
       `The bundle in \`${bundleDir}\` is ignored by git, so no worktree will ever contain it.`,
     );
@@ -2674,7 +3451,8 @@ describe("export separates tickets in one wave that change the same file", () =>
     "Tickets in one wave have no Blocked-by between them. Whether they change the same files was not checked, because the briefs are not grounded against the current code: run them one at a time, or ground the briefs first. Start a wave only once every ticket of the previous wave is merged and verified.";
   const PARALLEL_LINE =
     "Tickets in one wave do not block each other and may run in parallel, each in its own worktree; start with at most 3 at a time. Start a wave only once every ticket of the previous wave is merged and verified.";
-  const EDGE_LINE = "- Ticket 03 waits for ticket 02: both change `src/shared/store.ts`.";
+  const EDGE_LINE =
+    "- Ticket 03 waits for ticket 02: both change `src/shared/store.ts`.";
 
   /** One grounded ticket that changes `files`, with nothing it builds on. */
   function groundedTicket(number: number, files: string[]) {
@@ -2682,7 +3460,10 @@ describe("export separates tickets in one wave that change the same file", () =>
     return {
       ...base,
       number,
-      filesToChange: files.map((file) => ({ path: file, change: "edit" as const })),
+      filesToChange: files.map((file) => ({
+        path: file,
+        change: "edit" as const,
+      })),
       buildsOn: [],
     };
   }
@@ -2702,7 +3483,10 @@ describe("export separates tickets in one wave that change the same file", () =>
   async function groundNow(sessionId: string, root: string): Promise<void> {
     const loaded = await loadHandoffSource(sessionId);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
     await storeBriefGrounding({
       sessionId,
       result: aHandoffScoutResult({
@@ -2721,7 +3505,10 @@ describe("export separates tickets in one wave that change the same file", () =>
   }
 
   async function exportedHandoff(root: string): Promise<string> {
-    return fs.readFile(path.join(root, ".scratch", "grill-room", "HANDOFF.md"), "utf8");
+    return fs.readFile(
+      path.join(root, ".scratch", "grill-room", "HANDOFF.md"),
+      "utf8",
+    );
   }
 
   function waveHeadingBefore(markdown: string, needle: string): string {
@@ -2734,7 +3521,9 @@ describe("export separates tickets in one wave that change the same file", () =>
   it("with current grounding, puts 02 and 03 in different waves and names the shared file", async () => {
     const { root, session } = await aSessionWithOverlap();
     await groundNow(session.id, root);
-    expect((await previewExport.run({ sessionId: session.id })).groundingState).toBe("current");
+    expect(
+      (await previewExport.run({ sessionId: session.id })).groundingState,
+    ).toBe("current");
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
@@ -2749,9 +3538,14 @@ describe("export separates tickets in one wave that change the same file", () =>
   it("with stale grounding, carries the not-checked line and the Blocked-by waves", async () => {
     const { root, session } = await aSessionWithOverlap();
     await groundNow(session.id, root);
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 3), blockedBy: [1] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 3),
+      blockedBy: [1],
+    });
     await generateHandoff.run({ sessionId: session.id });
-    expect((await previewExport.run({ sessionId: session.id })).groundingState).toBe("stale");
+    expect(
+      (await previewExport.run({ sessionId: session.id })).groundingState,
+    ).toBe("stale");
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
@@ -2760,7 +3554,9 @@ describe("export separates tickets in one wave that change the same file", () =>
     expect(handoff).not.toContain("do not block each other");
     expect(handoff).not.toContain("waits for ticket");
     expect(waveHeadingBefore(handoff, "**02 Ticket 2**")).toBe("### Wave 1");
-    expect(waveHeadingBefore(handoff, "**03 Ticket 3** (blocked by 01)")).toBe("### Wave 2");
+    expect(waveHeadingBefore(handoff, "**03 Ticket 3** (blocked by 01)")).toBe(
+      "### Wave 2",
+    );
   });
 
   it("with no grounding, carries the not-checked line", async () => {
@@ -2781,7 +3577,11 @@ describe("export separates tickets in one wave that change the same file", () =>
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
     const after = await listTickets.run({ sessionId: session.id });
-    expect(after.tickets.map((ticket) => ticket.blockedBy)).toEqual([[], [], []]);
+    expect(after.tickets.map((ticket) => ticket.blockedBy)).toEqual([
+      [],
+      [],
+      [],
+    ]);
     expect(after.tickets).toEqual(before.tickets);
     expect(after.waves).toEqual([[1, 2, 3]]);
     expect(await exportedHandoff(root)).toContain(EDGE_LINE);
@@ -2802,7 +3602,13 @@ describe("export separates tickets in one wave that change the same file", () =>
 
     const bundleDir = path.join(root, ".scratch", "grill-room");
     const handoff = await exportedHandoff(root);
-    expect(handoff).toBe(fillBundlePath(edited, bundlePathFor("tracked", root, bundleDir), "docs/specs/grill-room"));
+    expect(handoff).toBe(
+      fillBundlePath(
+        edited,
+        bundlePathFor("tracked", root, bundleDir),
+        "docs/specs/grill-room",
+      ),
+    );
     expect(handoff).not.toContain("waits for ticket");
   });
 
@@ -2816,7 +3622,9 @@ describe("export separates tickets in one wave that change the same file", () =>
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    expect(await exportedHandoff(root)).toContain(`${PARALLEL_LINE}\n\n${EDGE_LINE}\n\n### Wave 1`);
+    expect(await exportedHandoff(root)).toContain(
+      `${PARALLEL_LINE}\n\n${EDGE_LINE}\n\n### Wave 1`,
+    );
   });
 });
 
@@ -2828,31 +3636,66 @@ describe("export after a regeneration that kept an edited brief", () => {
     await insertTicket(session.id, { number: 3, slug: "export-it" });
     await generateHandoff.run({ sessionId: session.id });
     const mine = "# My brief 2\n";
-    await updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 2, markdown: mine }] });
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 2), blockedBy: [] });
+    await updateHandoff.run({
+      sessionId: session.id,
+      briefs: [{ ticketNumber: 2, markdown: mine }],
+    });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 2),
+      blockedBy: [],
+    });
     const regenerated = await generateHandoff.run({ sessionId: session.id });
-    expect(regenerated).toMatchObject({ stale: false, editedBriefs: [2], outdatedBriefs: [2] });
+    expect(regenerated).toMatchObject({
+      stale: false,
+      editedBriefs: [2],
+      outdatedBriefs: [2],
+    });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
-    expect(result.ungroundedBriefs).toEqual(expect.arrayContaining([{ ticket: 2, reason: "edited" }]));
+    expect(result.ungroundedBriefs).toEqual(
+      expect.arrayContaining([{ ticket: 2, reason: "edited" }]),
+    );
     const bundleDir = path.join(root, ".scratch", "grill-room");
-    expect(await fs.readFile(path.join(bundleDir, "briefs", "02-store-on-disk.md"), "utf8")).toBe(mine);
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "briefs", "02-store-on-disk.md"),
+        "utf8",
+      ),
+    ).toBe(mine);
 
-    const handoffOnDisk = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    const handoffOnDisk = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoffOnDisk).toContain("**02 Ticket 2**");
     expect(handoffOnDisk).not.toContain("**02 Ticket 2** (blocked by 01)");
 
     const loaded = await loadHandoffSource(session.id);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
-    const bundlePath = bundlePathFor(loaded.source.project.visibility, loaded.source.project.rootPath, bundleDir);
+    const bundlePath = bundlePathFor(
+      loaded.source.project.visibility,
+      loaded.source.project.rootPath,
+      bundleDir,
+    );
     for (const [number, file] of [
       [1, "01-build-the-workspace.md"],
       [3, "03-export-it.md"],
     ] as const) {
-      const ticket = loaded.source.tickets.find((candidate) => candidate.number === number)!;
-      expect(await fs.readFile(path.join(bundleDir, "briefs", file), "utf8")).toBe(
-        fillBundlePath(renderBrief(loaded.source, ticket), bundlePath, "docs/specs/grill-room"),
+      const ticket = loaded.source.tickets.find(
+        (candidate) => candidate.number === number,
+      )!;
+      expect(
+        await fs.readFile(path.join(bundleDir, "briefs", file), "utf8"),
+      ).toBe(
+        fillBundlePath(
+          renderBrief(loaded.source, ticket),
+          bundlePath,
+          "docs/specs/grill-room",
+        ),
       );
     }
   });
@@ -2861,7 +3704,8 @@ describe("export after a regeneration that kept an edited brief", () => {
 describe("durable folder ignored", () => {
   useTestDatabase();
 
-  const REFUSAL = /The durable folder docs\/specs\/grill-room is ignored by git/;
+  const REFUSAL =
+    /The durable folder docs\/specs\/grill-room is ignored by git/;
 
   async function aSessionIgnoring(gitignore: string) {
     const ready = await aReadySession({ gitignore });
@@ -2879,18 +3723,29 @@ describe("durable folder ignored", () => {
       statusCode: 409,
       message: expect.stringMatching(REFUSAL),
     });
-    expect(await pathExists(path.join(root, "docs", "specs", "grill-room"))).toBe(false);
-    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(false);
+    expect(
+      await pathExists(path.join(root, "docs", "specs", "grill-room")),
+    ).toBe(false);
+    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(
+      false,
+    );
   });
 
   it("current handoff, durable folder not ignored, working folder ignored: exports and warns about the working files", async () => {
     const { root, session } = await aSessionIgnoring(".scratch/\n");
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(result.written.length).toBeGreaterThan(0);
-    expect(await pathExists(path.join(root, "docs", "specs", "grill-room", "spec.md"))).toBe(true);
+    expect(
+      await pathExists(
+        path.join(root, "docs", "specs", "grill-room", "spec.md"),
+      ),
+    ).toBe(true);
     expect(result.visibility.hasIgnored).toBe(true);
   });
 
@@ -2899,15 +3754,23 @@ describe("durable folder ignored", () => {
     await generateHandoff.run({ sessionId: session.id });
     await fs.mkdir(path.join(root, "real-specs"));
     await fs.mkdir(path.join(root, "docs"));
-    await fs.symlink(path.join(root, "real-specs"), path.join(root, "docs", "specs"));
+    await fs.symlink(
+      path.join(root, "real-specs"),
+      path.join(root, "docs", "specs"),
+    );
 
     const preview = await previewExport.run({ sessionId: session.id });
     expect(preview.durableFolderIgnored).toBe(false);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(result.written.length).toBeGreaterThan(0);
-    expect(result.visibility.files.some((file) => file.visibility === "unchecked")).toBe(true);
+    expect(
+      result.visibility.files.some((file) => file.visibility === "unchecked"),
+    ).toBe(true);
   });
 
   it("handoff missing, durable folder ignored: refused handoff-missing, as today", async () => {
@@ -2916,27 +3779,41 @@ describe("durable folder ignored", () => {
     await expect(
       exportSession.run({ sessionId: session.id, slug: "grill-room" }),
     ).rejects.toMatchObject({ errorCode: "handoff-missing", statusCode: 409 });
-    expect(await pathExists(path.join(root, "docs", "specs", "grill-room"))).toBe(false);
-    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(false);
+    expect(
+      await pathExists(path.join(root, "docs", "specs", "grill-room")),
+    ).toBe(false);
+    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(
+      false,
+    );
   });
 
   it("handoff stale, durable folder ignored: refused handoff-stale, as today", async () => {
     const { root, session } = await aSessionIgnoring("docs/specs/\n");
     await generateHandoff.run({ sessionId: session.id });
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 2), blockedBy: [] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 2),
+      blockedBy: [],
+    });
 
     await expect(
       exportSession.run({ sessionId: session.id, slug: "grill-room" }),
     ).rejects.toMatchObject({ errorCode: "handoff-stale", statusCode: 409 });
-    expect(await pathExists(path.join(root, "docs", "specs", "grill-room"))).toBe(false);
-    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(false);
+    expect(
+      await pathExists(path.join(root, "docs", "specs", "grill-room")),
+    ).toBe(false);
+    expect(await pathExists(path.join(root, ".scratch", "grill-room"))).toBe(
+      false,
+    );
   });
 
   it("current handoff, nothing ignored: exports, as today", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(result.written.length).toBeGreaterThan(0);
   });
@@ -2945,8 +3822,10 @@ describe("durable folder ignored", () => {
 describe("gates", () => {
   useTestDatabase();
 
-  const ACCOUNT = "A live account on the payment platform, with API keys issued.";
-  const GATE_BODY = "The owner opens the account; it is in place once API keys are issued.";
+  const ACCOUNT =
+    "A live account on the payment platform, with API keys issued.";
+  const GATE_BODY =
+    "The owner opens the account; it is in place once API keys are issued.";
 
   /** One grounded ticket that changes `files`, with nothing it builds on. */
   function groundedTicket(number: number, files: string[]) {
@@ -2954,7 +3833,10 @@ describe("gates", () => {
     return {
       ...base,
       number,
-      filesToChange: files.map((file) => ({ path: file, change: "edit" as const })),
+      filesToChange: files.map((file) => ({
+        path: file,
+        change: "edit" as const,
+      })),
       buildsOn: [],
     };
   }
@@ -2967,7 +3849,10 @@ describe("gates", () => {
   async function aSessionWithGate() {
     const { root, project } = await aProject();
     const session = await aSession("Grill Room", project.id);
-    const first = await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
+    const first = await insertTicket(session.id, {
+      number: 1,
+      slug: "build-the-workspace",
+    });
     const gate = await insertTicket(session.id, {
       number: 2,
       slug: "payment-account",
@@ -2987,7 +3872,10 @@ describe("gates", () => {
 
     const loaded = await loadHandoffSource(session.id);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
     await storeBriefGrounding({
       sessionId: session.id,
       result: aHandoffScoutResult({
@@ -3003,7 +3891,11 @@ describe("gates", () => {
       turnId: null,
       ranAt: new Date().toISOString(),
     });
-    return { root, session, bundleDir: path.join(root, ".scratch", "grill-room") };
+    return {
+      root,
+      session,
+      bundleDir: path.join(root, ".scratch", "grill-room"),
+    };
   }
 
   it("writes the gate's issue file, with its wait", async () => {
@@ -3011,10 +3903,20 @@ describe("gates", () => {
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    expect(await fs.readFile(path.join(bundleDir, "issues", "02-payment-account.md"), "utf8")).toBe(
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "issues", "02-payment-account.md"),
+        "utf8",
+      ),
+    ).toBe(
       `# 02 Payment account is live\n\nStatus: ready-for-human\nBlocked by: none\nWait for: ${ACCOUNT}\n\n${GATE_BODY}`,
     );
-    expect(await fs.readFile(path.join(bundleDir, "issues", "04-take-payments.md"), "utf8")).toBe(
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "issues", "04-take-payments.md"),
+        "utf8",
+      ),
+    ).toBe(
       "# 04 Ticket 4\n\nStatus: ready-for-agent\nBlocked by: 01, 02\n\nDo the work of ticket 4.",
     );
   });
@@ -3022,8 +3924,15 @@ describe("gates", () => {
   it("plans and writes no brief for the gate, and never names it among grounded or ungrounded briefs", async () => {
     const { session, bundleDir } = await aSessionWithGate();
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "grill-room" });
-    expect(preview.plannedWrites.map((write) => write.relativePath).filter((p) => p.startsWith("briefs/"))).toEqual([
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
+    expect(
+      preview.plannedWrites
+        .map((write) => write.relativePath)
+        .filter((p) => p.startsWith("briefs/")),
+    ).toEqual([
       "briefs/01-build-the-workspace.md",
       "briefs/03-list-the-store.md",
       "briefs/04-take-payments.md",
@@ -3031,7 +3940,10 @@ describe("gates", () => {
     expect(preview.groundedBriefs.sort()).toEqual([1, 3, 4]);
     expect(preview.ungroundedBriefs).toEqual([]);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(result.groundedBriefs.sort()).toEqual([1, 3, 4]);
     expect(result.ungroundedBriefs).toEqual([]);
@@ -3047,11 +3959,21 @@ describe("gates", () => {
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    const handoff = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
-    expect(handoff).toContain(`- **02 Payment account is live** (gate)\n  - Wait for: ${ACCOUNT}\n`);
-    expect(handoff).toContain("- Ticket 03 waits for ticket 01: both change `src/shared/store.ts`.");
+    const handoff = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
+    expect(handoff).toContain(
+      `- **02 Payment account is live** (gate)\n  - Wait for: ${ACCOUNT}\n`,
+    );
+    expect(handoff).toContain(
+      "- Ticket 03 waits for ticket 01: both change `src/shared/store.ts`.",
+    );
     expect(handoff).not.toMatch(/Ticket 02 waits for|waits for ticket 02/);
-    const wave1 = handoff.slice(handoff.indexOf("### Wave 1"), handoff.indexOf("### Wave 2"));
+    const wave1 = handoff.slice(
+      handoff.indexOf("### Wave 1"),
+      handoff.indexOf("### Wave 2"),
+    );
     expect(wave1).toContain("**02 Payment account is live** (gate)");
   });
 });
@@ -3065,7 +3987,10 @@ describe("exportRetirement", () => {
   async function anExportedSession() {
     const ready = await aReadySession();
     await generateHandoff.run({ sessionId: ready.session.id });
-    await exportSession.run({ sessionId: ready.session.id, slug: "grill-room" });
+    await exportSession.run({
+      sessionId: ready.session.id,
+      slug: "grill-room",
+    });
     return {
       ...ready,
       workingDir: path.join(ready.root, WORKING),
@@ -3073,7 +3998,10 @@ describe("exportRetirement", () => {
     };
   }
 
-  async function rewriteDurableManifest(durableDir: string, patch: Record<string, unknown>) {
+  async function rewriteDurableManifest(
+    durableDir: string,
+    patch: Record<string, unknown>,
+  ) {
     const manifest = await readManifest(durableDir);
     await fs.writeFile(
       path.join(durableDir, EXPORT_MANIFEST_FILE),
@@ -3086,13 +4014,19 @@ describe("exportRetirement", () => {
     const { session, workingDir } = await anExportedSession();
     await fs.rm(workingDir, { recursive: true });
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: true, workingFolder: WORKING });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: true,
+      workingFolder: WORKING,
+    });
   });
 
   it("v3 durable manifest of this session, working folder present: not retired, naming the folder", async () => {
     const { session } = await anExportedSession();
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: WORKING });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: WORKING,
+    });
   });
 
   it("another session's id in the manifest, working folder deleted: not retired", async () => {
@@ -3100,7 +4034,10 @@ describe("exportRetirement", () => {
     await rewriteDurableManifest(durableDir, { sessionId: "someone-else" });
     await fs.rm(workingDir, { recursive: true });
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   it("a v2 (pre-split) manifest: not retired", async () => {
@@ -3120,7 +4057,10 @@ describe("exportRetirement", () => {
     );
     await fs.rm(workingDir, { recursive: true });
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   it("a durable-folder manifest whose root is working: not retired", async () => {
@@ -3128,17 +4068,26 @@ describe("exportRetirement", () => {
     await rewriteDurableManifest(durableDir, { root: "working" });
     await fs.rm(workingDir, { recursive: true });
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   it("a session that never exported: not retired", async () => {
     const { session } = await aReadySession();
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   it("a session id that does not exist: not retired", async () => {
-    expect(await exportRetirement("missing")).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement("missing")).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   it("the durable folder itself deleted: not retired", async () => {
@@ -3146,12 +4095,18 @@ describe("exportRetirement", () => {
     await fs.rm(durableDir, { recursive: true });
     await fs.rm(workingDir, { recursive: true });
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: null,
+    });
   });
 
   for (const [label, otherRootFolder] of [
     ["../x", "../x"],
-    ["an absolute path", path.join(os.tmpdir(), "grill-room-retirement-elsewhere")],
+    [
+      "an absolute path",
+      path.join(os.tmpdir(), "grill-room-retirement-elsewhere"),
+    ],
     ["an empty string", ""],
     [".", "."],
   ] as const) {
@@ -3159,18 +4114,26 @@ describe("exportRetirement", () => {
       const { session, durableDir } = await anExportedSession();
       await rewriteDurableManifest(durableDir, { otherRootFolder });
 
-      expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+      expect(await exportRetirement(session.id)).toEqual({
+        retired: false,
+        workingFolder: null,
+      });
     });
   }
 
   it("otherRootFolder through a symlink to a folder outside the root: not retired", async () => {
     const { session, root, durableDir } = await anExportedSession();
-    const outside = await fs.mkdtemp(path.join(os.tmpdir(), "grill-room-outside-"));
+    const outside = await fs.mkdtemp(
+      path.join(os.tmpdir(), "grill-room-outside-"),
+    );
     try {
       await fs.symlink(outside, path.join(root, "link"));
       await rewriteDurableManifest(durableDir, { otherRootFolder: "link/x" });
 
-      expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: null });
+      expect(await exportRetirement(session.id)).toEqual({
+        retired: false,
+        workingFolder: null,
+      });
     } finally {
       await fs.rm(outside, { recursive: true, force: true });
     }
@@ -3181,7 +4144,10 @@ describe("exportRetirement", () => {
     await fs.rm(path.join(root, ".scratch"), { recursive: true });
     await fs.writeFile(path.join(root, ".scratch"), "not a folder", "utf8");
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: WORKING });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: WORKING,
+    });
   });
 
   it("a file where the working folder should be counts as existing: not retired", async () => {
@@ -3189,7 +4155,10 @@ describe("exportRetirement", () => {
     await fs.rm(workingDir, { recursive: true });
     await fs.writeFile(workingDir, "a file", "utf8");
 
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: WORKING });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: WORKING,
+    });
   });
 });
 
@@ -3203,15 +4172,25 @@ describe("re-export after retirement", () => {
   async function aRetiredSession() {
     const ready = await aReadySession();
     await generateHandoff.run({ sessionId: ready.session.id });
-    await exportSession.run({ sessionId: ready.session.id, slug: "grill-room" });
+    await exportSession.run({
+      sessionId: ready.session.id,
+      slug: "grill-room",
+    });
     const workingDir = path.join(ready.root, WORKING);
     await fs.rm(workingDir, { recursive: true });
-    return { ...ready, workingDir, durableDir: path.join(ready.root, "docs", "specs", "grill-room") };
+    return {
+      ...ready,
+      workingDir,
+      durableDir: path.join(ready.root, "docs", "specs", "grill-room"),
+    };
   }
 
   async function durableSnapshot(durableDir: string) {
     return Promise.all(
-      (await listFiles(durableDir)).map(async (file) => [file, await fs.readFile(file, "utf8")]),
+      (await listFiles(durableDir)).map(async (file) => [
+        file,
+        await fs.readFile(file, "utf8"),
+      ]),
     );
   }
 
@@ -3219,14 +4198,22 @@ describe("re-export after retirement", () => {
     const { session, root, workingDir, durableDir } = await aRetiredSession();
     const durableBefore = await durableSnapshot(durableDir);
 
-    expect((await previewExport.run({ sessionId: session.id })).exportBlockedReason).toBe("export-retired");
-    await expect(exportSession.run({ sessionId: session.id, slug: "grill-room" })).rejects.toMatchObject({
+    expect(
+      (await previewExport.run({ sessionId: session.id })).exportBlockedReason,
+    ).toBe("export-retired");
+    await expect(
+      exportSession.run({ sessionId: session.id, slug: "grill-room" }),
+    ).rejects.toMatchObject({
       errorCode: "export-retired",
       statusCode: 409,
       message: REFUSAL,
     });
     await expect(
-      exportSession.run({ sessionId: session.id, slug: "grill-room", reexportRetired: false }),
+      exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+        reexportRetired: false,
+      }),
     ).rejects.toMatchObject({ errorCode: "export-retired" });
 
     expect(await pathExists(workingDir)).toBe(false);
@@ -3237,7 +4224,10 @@ describe("re-export after retirement", () => {
   it("retired, reexportRetired true, everything else clear: exports the working folder fresh, removes nothing, and is no longer retired", async () => {
     const { session, workingDir } = await aRetiredSession();
 
-    const preview = await previewExport.run({ sessionId: session.id, reexportRetired: true });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      reexportRetired: true,
+    });
     expect(preview.exportBlockedReason).toBeNull();
     const result = await exportSession.run({
       sessionId: session.id,
@@ -3247,9 +4237,14 @@ describe("re-export after retirement", () => {
 
     expect(result.removed).toEqual([]);
     expect(result.written).toContain(path.join(workingDir, "HANDOFF.md"));
-    expect(result.written).toContain(path.join(workingDir, EXPORT_MANIFEST_FILE));
+    expect(result.written).toContain(
+      path.join(workingDir, EXPORT_MANIFEST_FILE),
+    );
     expect((await readManifest(workingDir)).revision).toBe(1);
-    expect(await exportRetirement(session.id)).toEqual({ retired: false, workingFolder: WORKING });
+    expect(await exportRetirement(session.id)).toEqual({
+      retired: false,
+      workingFolder: WORKING,
+    });
   });
 
   it("retired and durable folder ignored: refused durable-folder-ignored, nothing written", async () => {
@@ -3257,10 +4252,12 @@ describe("re-export after retirement", () => {
     await fs.writeFile(path.join(root, ".gitignore"), "docs/specs/\n", "utf8");
     const durableBefore = await durableSnapshot(durableDir);
 
-    expect((await previewExport.run({ sessionId: session.id })).exportBlockedReason).toBe(
-      "durable-folder-ignored",
-    );
-    await expect(exportSession.run({ sessionId: session.id, slug: "grill-room" })).rejects.toMatchObject({
+    expect(
+      (await previewExport.run({ sessionId: session.id })).exportBlockedReason,
+    ).toBe("durable-folder-ignored");
+    await expect(
+      exportSession.run({ sessionId: session.id, slug: "grill-room" }),
+    ).rejects.toMatchObject({
       errorCode: "durable-folder-ignored",
       statusCode: 409,
     });
@@ -3272,9 +4269,14 @@ describe("re-export after retirement", () => {
 
   it("retired, no override, handoff stale: refused handoff-stale, as today", async () => {
     const { session } = await aRetiredSession();
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 2), blockedBy: [] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 2),
+      blockedBy: [],
+    });
 
-    expect((await previewExport.run({ sessionId: session.id })).exportBlockedReason).toBe("handoff-stale");
+    expect(
+      (await previewExport.run({ sessionId: session.id })).exportBlockedReason,
+    ).toBe("handoff-stale");
     await expect(
       exportSession.run({ sessionId: session.id, slug: "grill-room" }),
     ).rejects.toMatchObject({ errorCode: "handoff-stale", statusCode: 409 });
@@ -3283,7 +4285,10 @@ describe("re-export after retirement", () => {
   it("not retired, reexportRetired true: exports as today, the override ignored", async () => {
     const ready = await aReadySession();
     await generateHandoff.run({ sessionId: ready.session.id });
-    await exportSession.run({ sessionId: ready.session.id, slug: "grill-room" });
+    await exportSession.run({
+      sessionId: ready.session.id,
+      slug: "grill-room",
+    });
 
     const result = await exportSession.run({
       sessionId: ready.session.id,
@@ -3292,21 +4297,30 @@ describe("re-export after retirement", () => {
     });
 
     expect(result.written.length).toBeGreaterThan(0);
-    expect((await readManifest(path.join(ready.root, WORKING))).revision).toBe(2);
+    expect((await readManifest(path.join(ready.root, WORKING))).revision).toBe(
+      2,
+    );
   });
 
   it("retired, a different slug: still refused export-retired, writing nothing", async () => {
     const { session, root } = await aRetiredSession();
 
-    expect((await previewExport.run({ sessionId: session.id, slug: "another" })).exportBlockedReason).toBe(
-      "export-retired",
-    );
-    await expect(exportSession.run({ sessionId: session.id, slug: "another" })).rejects.toMatchObject({
+    expect(
+      (await previewExport.run({ sessionId: session.id, slug: "another" }))
+        .exportBlockedReason,
+    ).toBe("export-retired");
+    await expect(
+      exportSession.run({ sessionId: session.id, slug: "another" }),
+    ).rejects.toMatchObject({
       errorCode: "export-retired",
       statusCode: 409,
     });
-    expect(await pathExists(path.join(root, "docs", "specs", "another"))).toBe(false);
-    expect(await pathExists(path.join(root, ".scratch", "another"))).toBe(false);
+    expect(await pathExists(path.join(root, "docs", "specs", "another"))).toBe(
+      false,
+    );
+    expect(await pathExists(path.join(root, ".scratch", "another"))).toBe(
+      false,
+    );
   });
 });
 
@@ -3330,7 +4344,11 @@ describe("ADR suggestions", () => {
       createdAt: now,
       updatedAt: now,
     });
-    await setAdrWorthy.run({ decisionId, adrWorthy: true, consequences: "Commits us to a file." });
+    await setAdrWorthy.run({
+      decisionId,
+      adrWorthy: true,
+      consequences: "Commits us to a file.",
+    });
     await generateHandoff.run({ sessionId: ready.session.id });
     return {
       ...ready,
@@ -3345,12 +4363,19 @@ describe("ADR suggestions", () => {
 
     await exportSession.run({ sessionId: session.id, slug: SLUG });
 
-    const content = await fs.readFile(path.join(working, "adr-suggestions", "storage-engine.md"), "utf8");
+    const content = await fs.readFile(
+      path.join(working, "adr-suggestions", "storage-engine.md"),
+      "utf8",
+    );
     expect(content).toContain("# Title of storage-engine");
     expect(content).toContain("- **Decision key:** `storage-engine`");
-    expect(await manifestPaths(working)).toContain("adr-suggestions/storage-engine.md");
+    expect(await manifestPaths(working)).toContain(
+      "adr-suggestions/storage-engine.md",
+    );
     expect(await pathExists(path.join(durable, "adr-suggestions"))).toBe(false);
-    expect(await manifestPaths(durable)).not.toContain("adr-suggestions/storage-engine.md");
+    expect(await manifestPaths(durable)).not.toContain(
+      "adr-suggestions/storage-engine.md",
+    );
   });
 
   it("lists earlier answers from the decision's history, oldest first, without a restatement's original or the current answer", async () => {
@@ -3375,13 +4400,21 @@ describe("ADR suggestions", () => {
       .values([
         entry("h-d", "2026-09-04T00:00:00.000Z", "SQLite"),
         entry("h-a", "2026-09-03T00:00:00.000Z", "MySQL"),
-        entry("h-c", "2026-09-02T00:00:00.000Z", "Mongo", "Asked the AI to pick."),
+        entry(
+          "h-c",
+          "2026-09-02T00:00:00.000Z",
+          "Mongo",
+          "Asked the AI to pick.",
+        ),
         entry("h-b", "2026-09-01T00:00:00.000Z", "Postgres"),
       ]);
 
     await exportSession.run({ sessionId: session.id, slug: SLUG });
 
-    const content = await fs.readFile(path.join(working, "adr-suggestions", "storage-engine.md"), "utf8");
+    const content = await fs.readFile(
+      path.join(working, "adr-suggestions", "storage-engine.md"),
+      "utf8",
+    );
     expect(content).toContain(
       "## Alternatives\n\n- Previously answered: Postgres\n- Previously answered: MySQL\n\n## Consequences",
     );
@@ -3396,11 +4429,16 @@ describe("ADR suggestions", () => {
 
     await setAdrWorthy.run({ decisionId, adrWorthy: false });
     await generateHandoff.run({ sessionId: session.id });
-    const result = await exportSession.run({ sessionId: session.id, slug: SLUG });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: SLUG,
+    });
 
     expect(await pathExists(file)).toBe(false);
     expect(result.removed).toContain(file);
-    expect(await manifestPaths(working)).not.toContain("adr-suggestions/storage-engine.md");
+    expect(await manifestPaths(working)).not.toContain(
+      "adr-suggestions/storage-engine.md",
+    );
   });
 
   it("keeps a hand-edited suggestion on removal unless overridden", async () => {
@@ -3434,7 +4472,11 @@ describe("ADR suggestions", () => {
     expect(kept.kept).toContain(file);
     expect(await fs.readFile(file, "utf8")).toContain("My own note.");
 
-    await exportSession.run({ sessionId: session.id, slug: SLUG, overridePaths: [path.relative(root, file)] });
+    await exportSession.run({
+      sessionId: session.id,
+      slug: SLUG,
+      overridePaths: [path.relative(root, file)],
+    });
     expect(await fs.readFile(file, "utf8")).not.toContain("My own note.");
   });
 
@@ -3449,7 +4491,12 @@ describe("ADR suggestions", () => {
       "02-store-on-disk.md",
       "03-record-adrs-from-suggestions.md",
     ]);
-    expect(await fs.readFile(path.join(working, "issues", "03-record-adrs-from-suggestions.md"), "utf8")).toBe(
+    expect(
+      await fs.readFile(
+        path.join(working, "issues", "03-record-adrs-from-suggestions.md"),
+        "utf8",
+      ),
+    ).toBe(
       [
         "# 03 Record ADRs from suggestions",
         "",
@@ -3474,7 +4521,9 @@ describe("ADR suggestions", () => {
       "01-build-the-workspace.md",
       "02-store-on-disk.md",
     ]);
-    expect(await manifestPaths(working)).toContain("issues/03-record-adrs-from-suggestions.md");
+    expect(await manifestPaths(working)).toContain(
+      "issues/03-record-adrs-from-suggestions.md",
+    );
   });
 
   it("writes no ADR ticket file when the tickets are not current", async () => {
@@ -3498,13 +4547,21 @@ describe("ADR suggestions", () => {
       createdAt: now,
       updatedAt: now,
     });
-    await setAdrWorthy.run({ decisionId, adrWorthy: true, consequences: "Commits us to a file." });
+    await setAdrWorthy.run({
+      decisionId,
+      adrWorthy: true,
+      consequences: "Commits us to a file.",
+    });
     await generateHandoff.run({ sessionId: session.id });
 
     await exportSession.run({ sessionId: session.id, slug: "stale" });
 
     const working = path.join(root, ".scratch", "stale");
     expect(await pathExists(path.join(working, "issues"))).toBe(false);
-    expect(await pathExists(path.join(working, "briefs", "02-record-adrs-from-suggestions.md"))).toBe(false);
+    expect(
+      await pathExists(
+        path.join(working, "briefs", "02-record-adrs-from-suggestions.md"),
+      ),
+    ).toBe(false);
   });
 });

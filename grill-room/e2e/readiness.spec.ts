@@ -91,5 +91,7 @@ test("a fresh judgment is stored with its depth, so the panel shows no pre-depth
     "data-verdict",
     "ready",
   );
-  await expect(panel.getByTestId("readiness-judged-before-depth")).toHaveCount(0);
+  await expect(panel.getByTestId("readiness-judged-before-depth")).toHaveCount(
+    0,
+  );
 });

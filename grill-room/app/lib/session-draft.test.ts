@@ -57,11 +57,7 @@ describe("parseSessionDraft", () => {
     ],
     ["title only", '{"title":"T"}', { ...DEFAULTS, title: "T" }],
     ["empty object", "{}", DEFAULTS],
-    [
-      "wrong-typed title",
-      '{"title":3,"idea":"I"}',
-      { ...DEFAULTS, idea: "I" },
-    ],
+    ["wrong-typed title", '{"title":3,"idea":"I"}', { ...DEFAULTS, idea: "I" }],
     [
       "wrong-typed project",
       '{"projectId":7,"idea":"I"}',
@@ -186,7 +182,12 @@ describe("writeSessionDraft", () => {
 
   it("removes the key instead of writing a draft without text", () => {
     const storage = fakeStorage();
-    writeSessionDraft(storage, { ...FULL, title: "", idea: " ", docsFolder: "" });
+    writeSessionDraft(storage, {
+      ...FULL,
+      title: "",
+      idea: " ",
+      docsFolder: "",
+    });
     expect(storage.removeItem).toHaveBeenCalledWith(SESSION_DRAFT_KEY);
     expect(storage.setItem).not.toHaveBeenCalled();
   });

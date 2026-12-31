@@ -77,9 +77,7 @@ function ReplacedDecision({
           </span>
         </p>
         {supersession.reason ? (
-          <p className="text-xs text-muted-foreground">
-            {supersession.reason}
-          </p>
+          <p className="text-xs text-muted-foreground">{supersession.reason}</p>
         ) : null}
         <div className="flex justify-end gap-2">
           <Button

@@ -158,7 +158,10 @@ export async function resolveGitRoot(
   try {
     stats = statSync(resolved);
   } catch {
-    return refuse("folder-not-found", `The project root does not exist: ${resolved}`);
+    return refuse(
+      "folder-not-found",
+      `The project root does not exist: ${resolved}`,
+    );
   }
   if (!stats.isDirectory()) {
     return refuse(
@@ -232,7 +235,10 @@ export function normalizeExportFolder(
     );
   }
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    return refuse(outsideRoot, `The ${label} must be inside the project root: ${folder}`);
+    return refuse(
+      outsideRoot,
+      `The ${label} must be inside the project root: ${folder}`,
+    );
   }
   return { folder: relative.split(path.sep).join("/") };
 }
@@ -267,7 +273,12 @@ export async function seedVisibility(
   root: string,
   workingExportFolder: string,
 ): Promise<ProjectVisibility> {
-  const result = await runGit(root, ["check-ignore", "-q", "--", `${workingExportFolder}/`]);
+  const result = await runGit(root, [
+    "check-ignore",
+    "-q",
+    "--",
+    `${workingExportFolder}/`,
+  ]);
   return result.exitCode === 0 ? "ignored" : "tracked";
 }
 
@@ -283,7 +294,12 @@ export async function measuredVisibility(
   folder: string,
 ): Promise<ProjectVisibility | null> {
   try {
-    const result = await runGit(root, ["check-ignore", "-q", "--", `${folder}/`]);
+    const result = await runGit(root, [
+      "check-ignore",
+      "-q",
+      "--",
+      `${folder}/`,
+    ]);
     if (result.exitCode === 0) return "ignored";
     if (result.exitCode === 1) return "tracked";
     return null;
@@ -301,15 +317,26 @@ export async function measuredVisibility(
  */
 export async function recheckVisibility(row: ProjectRow): Promise<ProjectRow> {
   if (!row.visibilityRecheck) return row;
-  const visibility = await measuredVisibility(row.rootPath, row.workingExportFolder);
+  const visibility = await measuredVisibility(
+    row.rootPath,
+    row.workingExportFolder,
+  );
   if (visibility === null) return row;
   const [updated] = await getDb()
     .update(schema.projects)
     .set({ visibility, visibilityRecheck: false })
-    .where(and(eq(schema.projects.id, row.id), eq(schema.projects.visibilityRecheck, true)))
+    .where(
+      and(
+        eq(schema.projects.id, row.id),
+        eq(schema.projects.visibilityRecheck, true),
+      ),
+    )
     .returning();
   if (updated) return updated;
-  const [stored] = await getDb().select().from(schema.projects).where(eq(schema.projects.id, row.id));
+  const [stored] = await getDb()
+    .select()
+    .from(schema.projects)
+    .where(eq(schema.projects.id, row.id));
   return stored ?? row;
 }
 
@@ -325,7 +352,9 @@ export async function recheckVisibility(row: ProjectRow): Promise<ProjectRow> {
  * this — an explicit value always wins, and editing a project never
  * re-guesses.
  */
-export async function guessDeliveryRecipe(root: string): Promise<DeliveryRecipe> {
+export async function guessDeliveryRecipe(
+  root: string,
+): Promise<DeliveryRecipe> {
   const result = await runGit(root, ["remote", "-v"]);
   if (result.exitCode !== 0) return "pull-request";
   return result.stdout.trim().length > 0 ? "pull-request" : "local-merge";
@@ -347,7 +376,9 @@ export function recipeRemoteWarning(
   recipe: string,
   hasRemote: boolean | null,
 ): "pull-request-without-remote" | null {
-  return recipe === "pull-request" && hasRemote === false ? "pull-request-without-remote" : null;
+  return recipe === "pull-request" && hasRemote === false
+    ? "pull-request-without-remote"
+    : null;
 }
 
 /** Recipe or script names that usually mean "verify everything", most specific first. */
@@ -365,7 +396,9 @@ function readIfPresent(file: string): string | null {
 function definedTargets(source: string): Set<string> {
   const names = new Set<string>();
   for (const line of source.split("\n")) {
-    const match = /^@?([A-Za-z0-9_][A-Za-z0-9_.-]*)(?:\s[^:\n]*)?:(?!=)/.exec(line);
+    const match = /^@?([A-Za-z0-9_][A-Za-z0-9_.-]*)(?:\s[^:\n]*)?:(?!=)/.exec(
+      line,
+    );
     if (match) names.add(match[1]);
   }
   return names;
@@ -405,7 +438,8 @@ function fromPackageJson(root: string): string | null {
   }
   if (typeof scripts !== "object" || scripts === null) return null;
   const target = VERIFY_TARGETS.find(
-    (candidate) => typeof (scripts as Record<string, unknown>)[candidate] === "string",
+    (candidate) =>
+      typeof (scripts as Record<string, unknown>)[candidate] === "string",
   );
   if (!target) return null;
   const manager = packageManager(root);
@@ -474,7 +508,10 @@ export async function inspectProjectFolder(
   let normalizedExport: string | null = null;
   let visibility: ProjectVisibility | null = null;
   if (!blank(workingExportFolder)) {
-    const normalized = normalizeExportFolder(root, workingExportFolder as string);
+    const normalized = normalizeExportFolder(
+      root,
+      workingExportFolder as string,
+    );
     if ("refusal" in normalized) return normalized;
     normalizedExport = normalized.folder;
     visibility = await seedVisibility(root, normalizedExport);
@@ -488,8 +525,10 @@ export async function inspectProjectFolder(
     verifyCommand: suggestVerifyCommand(root),
     visibility,
     workingExportFolder: normalizedExport,
-    trackerExportFolder: tracker.kind === "valid" ? tracker.tracker.ticketsDir : null,
-    trackerSlugPattern: tracker.kind === "valid" ? tracker.tracker.ticketFormat : null,
+    trackerExportFolder:
+      tracker.kind === "valid" ? tracker.tracker.ticketsDir : null,
+    trackerSlugPattern:
+      tracker.kind === "valid" ? tracker.tracker.ticketFormat : null,
   };
 }
 
@@ -601,7 +640,10 @@ async function validate(
     return refuse("root-required", "A project needs a root folder.");
   }
   if (blank(input.verifyCommand)) {
-    return refuse("verify-command-required", "A project needs a verify command.");
+    return refuse(
+      "verify-command-required",
+      "A project needs a verify command.",
+    );
   }
 
   const resolved = await resolveGitRoot(input.root as string);
@@ -626,8 +668,10 @@ async function validate(
       : tracker.kind === "invalid"
         ? tracker.diagnostic
         : null;
-  const trackerExportFolder = tracker?.kind === "valid" ? tracker.tracker.ticketsDir : null;
-  const trackerSlugPattern = tracker?.kind === "valid" ? tracker.tracker.ticketFormat : null;
+  const trackerExportFolder =
+    tracker?.kind === "valid" ? tracker.tracker.ticketsDir : null;
+  const trackerSlugPattern =
+    tracker?.kind === "valid" ? tracker.tracker.ticketFormat : null;
 
   // Explicit input always wins; a valid tracker only fills a field the
   // caller left blank.
@@ -635,10 +679,16 @@ async function validate(
     ? trackerExportFolder
     : input.workingExportFolder;
   if (blank(workingExportFolderInput)) {
-    return refuse("export-folder-required", "A project needs an export folder.");
+    return refuse(
+      "export-folder-required",
+      "A project needs an export folder.",
+    );
   }
 
-  const normalized = normalizeExportFolder(root, workingExportFolderInput as string);
+  const normalized = normalizeExportFolder(
+    root,
+    workingExportFolderInput as string,
+  );
   if ("refusal" in normalized) return normalized;
   const workingExportFolder = normalized.folder;
 
@@ -646,7 +696,10 @@ async function validate(
   let durableExportFolderInput = input.durableExportFolder;
   if (blank(durableExportFolderInput)) {
     if (existing) {
-      return refuse("durable-folder-required", "A project needs a durable folder.");
+      return refuse(
+        "durable-folder-required",
+        "A project needs a durable folder.",
+      );
     }
     durableExportFolderInput = DEFAULT_DURABLE_EXPORT_FOLDER;
   }
@@ -662,7 +715,9 @@ async function validate(
     return refuseOverlap(workingExportFolder, durableExportFolder);
   }
 
-  const slugPatternInput = blank(input.slugPattern) ? trackerSlugPattern : input.slugPattern;
+  const slugPatternInput = blank(input.slugPattern)
+    ? trackerSlugPattern
+    : input.slugPattern;
   const slugPattern = blank(slugPatternInput)
     ? DEFAULT_PROJECT_SLUG_PATTERN
     : (slugPatternInput as string).trim();
@@ -670,7 +725,9 @@ async function validate(
   if (slugRefusal) return slugRefusal;
 
   const trackerKind = checkTrackerKind(
-    blank(input.trackerKind) ? "markdown" : (input.trackerKind as string).trim(),
+    blank(input.trackerKind)
+      ? "markdown"
+      : (input.trackerKind as string).trim(),
   );
   if (typeof trackerKind !== "string") return trackerKind;
 
@@ -690,12 +747,15 @@ async function validate(
   if (blank(input.deliveryRecipe)) {
     deliveryRecipe = await guessDeliveryRecipe(root);
   } else {
-    const checked = checkDeliveryRecipe((input.deliveryRecipe as string).trim());
+    const checked = checkDeliveryRecipe(
+      (input.deliveryRecipe as string).trim(),
+    );
     if (typeof checked !== "string") return checked;
     deliveryRecipe = checked;
   }
 
-  const maxTicketsInFlight = input.maxTicketsInFlight ?? DEFAULT_MAX_TICKETS_IN_FLIGHT;
+  const maxTicketsInFlight =
+    input.maxTicketsInFlight ?? DEFAULT_MAX_TICKETS_IN_FLIGHT;
   if (
     !Number.isInteger(maxTicketsInFlight) ||
     maxTicketsInFlight < MIN_TICKETS_IN_FLIGHT ||
@@ -717,7 +777,9 @@ async function validate(
 
   return {
     values: {
-      name: blank(input.name) ? path.basename(root) : (input.name as string).trim(),
+      name: blank(input.name)
+        ? path.basename(root)
+        : (input.name as string).trim(),
       rootPath: root,
       verifyCommand: (input.verifyCommand as string).trim(),
       workingExportFolder,
@@ -755,7 +817,12 @@ export async function registerProject(
   const now = new Date().toISOString();
   const [row] = await getDb()
     .insert(schema.projects)
-    .values({ id: randomUUID(), ...outcome.values, createdAt: now, updatedAt: now })
+    .values({
+      id: randomUUID(),
+      ...outcome.values,
+      createdAt: now,
+      updatedAt: now,
+    })
     .returning();
   return { project: toProject(row) };
 }
@@ -779,13 +846,18 @@ export async function updateProject(
     root: patch.root ?? existing.rootPath,
     name: patch.name ?? existing.name,
     verifyCommand: patch.verifyCommand ?? existing.verifyCommand,
-    workingExportFolder: patch.workingExportFolder ?? existing.workingExportFolder,
-    durableExportFolder: patch.durableExportFolder ?? existing.durableExportFolder,
+    workingExportFolder:
+      patch.workingExportFolder ?? existing.workingExportFolder,
+    durableExportFolder:
+      patch.durableExportFolder ?? existing.durableExportFolder,
     slugPattern: patch.slugPattern ?? existing.slugPattern,
     trackerKind: patch.trackerKind ?? existing.trackerKind,
     buildRecordLogging: patch.buildRecordLogging ?? existing.buildRecordLogging,
     visibility: patch.visibility ?? existing.visibility,
-    deliveryRecipe: sanitizedDeliveryRecipePatch(patch.deliveryRecipe, existing.deliveryRecipe),
+    deliveryRecipe: sanitizedDeliveryRecipePatch(
+      patch.deliveryRecipe,
+      existing.deliveryRecipe,
+    ),
     adversarialReview: patch.adversarialReview ?? existing.adversarialReview,
     preflightStep: patch.preflightStep ?? existing.preflightStep,
     maxTicketsInFlight: patch.maxTicketsInFlight ?? existing.maxTicketsInFlight,
@@ -852,12 +924,18 @@ export async function refreshProjectTracker(
 
   const tracker = readProjectTracker(existing.rootPath);
   const patch: Partial<ProjectValues> = {
-    trackerCommandsJson: tracker.kind === "valid" ? JSON.stringify(tracker.tracker.commands) : null,
+    trackerCommandsJson:
+      tracker.kind === "valid"
+        ? JSON.stringify(tracker.tracker.commands)
+        : null,
     trackerDiagnostic: tracker.kind === "invalid" ? tracker.diagnostic : null,
   };
 
   if (tracker.kind === "valid") {
-    const normalized = normalizeExportFolder(existing.rootPath, tracker.tracker.ticketsDir);
+    const normalized = normalizeExportFolder(
+      existing.rootPath,
+      tracker.tracker.ticketsDir,
+    );
     if (!("refusal" in normalized)) {
       // A tickets_dir that would overlap the durable root is not applied: the
       // working folder stays as it was and the overlap is the diagnostic.

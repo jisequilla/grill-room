@@ -7,7 +7,14 @@ import {
   type AttentionLevel,
 } from "./attention-level.js";
 
-type Row = [number, boolean, boolean | null, boolean | null, boolean | null, AttentionLevel | null];
+type Row = [
+  number,
+  boolean,
+  boolean | null,
+  boolean | null,
+  boolean | null,
+  AttentionLevel | null,
+];
 
 describe("deriveAttentionLevel", () => {
   it.each<Row>([
@@ -28,7 +35,9 @@ describe("deriveAttentionLevel", () => {
   ])(
     "row %i: adrWorthy=%s ownerCostly=%s closeCall=%s pureTaste=%s",
     (_row, adrWorthy, ownerCostly, closeCall, pureTaste, expected) => {
-      expect(deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste })).toBe(expected);
+      expect(
+        deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste }),
+      ).toBe(expected);
     },
   );
 
@@ -54,21 +63,38 @@ describe("deriveAttentionLevel", () => {
 
   it("covers every combination of the four judgments", () => {
     expect(allSixteen).toHaveLength(16);
-    for (const [adrWorthy, ownerCostly, closeCall, pureTaste, expected] of allSixteen) {
-      expect(deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste })).toBe(expected);
+    for (const [
+      adrWorthy,
+      ownerCostly,
+      closeCall,
+      pureTaste,
+      expected,
+    ] of allSixteen) {
+      expect(
+        deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste }),
+      ).toBe(expected);
     }
   });
 
   it("never gives Quick look to a high-stakes decision", () => {
-    const highStakes = allSixteen.filter(([adrWorthy, ownerCostly]) => adrWorthy || ownerCostly);
+    const highStakes = allSixteen.filter(
+      ([adrWorthy, ownerCostly]) => adrWorthy || ownerCostly,
+    );
     expect(highStakes).toHaveLength(12);
     for (const [adrWorthy, ownerCostly, closeCall, pureTaste] of highStakes) {
-      expect(deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste })).not.toBe("quick-look");
+      expect(
+        deriveAttentionLevel({ adrWorthy, ownerCostly, closeCall, pureTaste }),
+      ).not.toBe("quick-look");
     }
   });
 
   it("names each level", () => {
-    expect(ATTENTION_LEVELS).toEqual(["quick-look", "confirm", "think-it-through", "your-taste"]);
+    expect(ATTENTION_LEVELS).toEqual([
+      "quick-look",
+      "confirm",
+      "think-it-through",
+      "your-taste",
+    ]);
     expect(ATTENTION_LEVEL_NAMES).toEqual({
       "quick-look": "Quick look",
       confirm: "Confirm",

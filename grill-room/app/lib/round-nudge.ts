@@ -47,5 +47,7 @@ export function shouldShowRoundNudge({
   // have been submitted since the dismissal. Combined with the trailing
   // check above, a mixed round in between resets the streak the same way it
   // would have before any dismissal happened.
-  return submittedRounds.length - dismissedAtRoundCount >= ROUND_NUDGE_THRESHOLD;
+  return (
+    submittedRounds.length - dismissedAtRoundCount >= ROUND_NUDGE_THRESHOLD
+  );
 }

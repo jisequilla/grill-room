@@ -4,8 +4,8 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createFakeInterviewer, fakeScenarios } from "./fake.js";
 import { explorationReplies, explorationSummary } from "./fake-exploration.js";
+import { createFakeInterviewer, fakeScenarios } from "./fake.js";
 import { loadRecording, registerRecording } from "./recording.js";
 import {
   aFindSupersededRequest,
@@ -72,7 +72,10 @@ describe("loading a recording", () => {
     const { dir, file } = await tempRecordingFile();
     try {
       await writeRecording(file, [
-        { kind: "explore-decision", result: explorationReplies.offeredDecision() },
+        {
+          kind: "explore-decision",
+          result: explorationReplies.offeredDecision(),
+        },
         { kind: "explore-summary", result: explorationSummary() },
       ]);
 
@@ -80,7 +83,10 @@ describe("loading a recording", () => {
 
       expect(scenario).toEqual({
         turns: [
-          { kind: "explore-decision", result: explorationReplies.offeredDecision() },
+          {
+            kind: "explore-decision",
+            result: explorationReplies.offeredDecision(),
+          },
           { kind: "explore-summary", result: explorationSummary() },
         ],
       });
@@ -90,7 +96,8 @@ describe("loading a recording", () => {
         (await interviewer.exploreDecision(anExploreDecisionRequest())).result,
       ).toEqual(explorationReplies.offeredDecision());
       expect(
-        (await interviewer.summarizeExploration(anExploreSummaryRequest())).result,
+        (await interviewer.summarizeExploration(anExploreSummaryRequest()))
+          .result,
       ).toEqual(explorationSummary());
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -104,7 +111,10 @@ describe("loading a recording", () => {
         file,
         [
           "",
-          JSON.stringify({ kind: "propose-round", result: aProposeRoundResult() }),
+          JSON.stringify({
+            kind: "propose-round",
+            result: aProposeRoundResult(),
+          }),
           "   ",
           "",
         ].join("\n"),
@@ -129,7 +139,9 @@ describe("loading a recording", () => {
         "not json at all",
       ]);
 
-      await expect(loadRecording(file)).rejects.toThrow(/line 2.*not valid JSON/is);
+      await expect(loadRecording(file)).rejects.toThrow(
+        /line 2.*not valid JSON/is,
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -170,7 +182,10 @@ describe("loading a recording", () => {
   it("refuses a line that is not a { kind, result } object, naming the line", async () => {
     const { dir, file } = await tempRecordingFile();
     try {
-      await writeRecording(file, [{ kind: "propose-round", result: aProposeRoundResult() }, "null"]);
+      await writeRecording(file, [
+        { kind: "propose-round", result: aProposeRoundResult() },
+        "null",
+      ]);
       // "null" parses as valid JSON but is not an object with kind/result.
 
       await expect(loadRecording(file)).rejects.toThrow(/line 2/);

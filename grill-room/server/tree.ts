@@ -12,16 +12,17 @@
  *
  * Tested through the actions that use it, never directly.
  */
+
+import {
+  deriveAttentionLevel,
+  type AttentionLevel,
+} from "../shared/attention-level.js";
+import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
 import type {
   decisionHistory,
   decisions,
   DecisionAnswerKind,
 } from "./db/schema.js";
-import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
-import {
-  deriveAttentionLevel,
-  type AttentionLevel,
-} from "../shared/attention-level.js";
 
 /**
  * The six states of a decision. Computed, never stored. `withdrawn` and
@@ -132,7 +133,9 @@ export function deriveTreeStates(
 ): Map<string, DerivedDecisionState> {
   const byId = new Map(decisions.map((decision) => [decision.id, decision]));
   const withdrawn = new Set(
-    decisions.filter((decision) => decision.withdrawnAt != null).map((d) => d.id),
+    decisions
+      .filter((decision) => decision.withdrawnAt != null)
+      .map((d) => d.id),
   );
   const unplaced = new Set(
     decisions
@@ -615,7 +618,9 @@ export function describeDecisions(
     const supersededBy = row.supersededById
       ? byId.get(row.supersededById)
       : undefined;
-    const replacedBy = row.replacedById ? byId.get(row.replacedById) : undefined;
+    const replacedBy = row.replacedById
+      ? byId.get(row.replacedById)
+      : undefined;
     const settledBy = row.settledById ? byId.get(row.settledById) : undefined;
     const attentionLevel = deriveAttentionLevel({
       adrWorthy: row.adrWorthy,
@@ -624,67 +629,67 @@ export function describeDecisions(
       pureTaste: row.pureTaste,
     });
     return {
-    id: row.id,
-    key: row.key,
-    questionTitle: row.questionTitle,
-    questionBody: row.questionBody,
-    choices,
-    recommendedChoice: row.recommendedChoice,
-    recommendedChoiceLabel: recommendedChoiceLabel(
+      id: row.id,
+      key: row.key,
+      questionTitle: row.questionTitle,
+      questionBody: row.questionBody,
       choices,
-      row.recommendedChoice,
-    ),
-    recommendedAnswer: row.recommendedAnswer,
-    dependsOn: parseStringArray(row.dependsOnJson),
-    introducedBy: row.introducedBy,
-    repo: repoOrigin(row),
-    state: states.get(row.id) ?? "blocked",
-    answer: row.answerKind
-      ? { text: row.currentAnswer, kind: row.answerKind }
-      : null,
-    supersession: row.supersededById
-      ? {
-          kind: isSettlingAnswerKind(row.answerKind)
-            ? ("replaces-settled" as const)
-            : ("answers-loose-end" as const),
-          byId: row.supersededById,
-          byKey: supersededBy?.key ?? null,
-          byTitle: supersededBy?.questionTitle ?? null,
-          answer: row.supersessionAnswer ?? "",
-          reason: row.supersessionReason ?? "",
-        }
-      : null,
-    deferralReason: row.deferralReason,
-    restatementText: row.restatementText,
-    restatementNotes: row.restatementNotes,
-    restatementReason: row.restatementReason,
-    replacedBy: row.replacedById
-      ? {
-          id: row.replacedById,
-          key: replacedBy?.key ?? null,
-          title: replacedBy?.questionTitle ?? null,
-          reason: row.replacedReason ?? "",
-        }
-      : null,
-    settledBy: row.settledById
-      ? {
-          id: row.settledById,
-          key: settledBy?.key ?? null,
-          title: settledBy?.questionTitle ?? null,
-        }
-      : null,
-    adrWorthy: row.adrWorthy,
-    consequences: row.consequences,
-    giveUp: row.giveUp,
-    costNotStated: row.costNotStated === true,
-    attentionLevel,
-    levelReason: attentionLevel === null ? null : row.levelReason,
-    dispositionTarget: row.dispositionTarget,
-    settledAt: row.settledAt,
-    reopenedAt: row.reopenedAt,
-    withdrawnAt: row.withdrawnAt,
-    awaitingPlacementSince: row.awaitingPlacementSince,
-    createdAt: row.createdAt,
+      recommendedChoice: row.recommendedChoice,
+      recommendedChoiceLabel: recommendedChoiceLabel(
+        choices,
+        row.recommendedChoice,
+      ),
+      recommendedAnswer: row.recommendedAnswer,
+      dependsOn: parseStringArray(row.dependsOnJson),
+      introducedBy: row.introducedBy,
+      repo: repoOrigin(row),
+      state: states.get(row.id) ?? "blocked",
+      answer: row.answerKind
+        ? { text: row.currentAnswer, kind: row.answerKind }
+        : null,
+      supersession: row.supersededById
+        ? {
+            kind: isSettlingAnswerKind(row.answerKind)
+              ? ("replaces-settled" as const)
+              : ("answers-loose-end" as const),
+            byId: row.supersededById,
+            byKey: supersededBy?.key ?? null,
+            byTitle: supersededBy?.questionTitle ?? null,
+            answer: row.supersessionAnswer ?? "",
+            reason: row.supersessionReason ?? "",
+          }
+        : null,
+      deferralReason: row.deferralReason,
+      restatementText: row.restatementText,
+      restatementNotes: row.restatementNotes,
+      restatementReason: row.restatementReason,
+      replacedBy: row.replacedById
+        ? {
+            id: row.replacedById,
+            key: replacedBy?.key ?? null,
+            title: replacedBy?.questionTitle ?? null,
+            reason: row.replacedReason ?? "",
+          }
+        : null,
+      settledBy: row.settledById
+        ? {
+            id: row.settledById,
+            key: settledBy?.key ?? null,
+            title: settledBy?.questionTitle ?? null,
+          }
+        : null,
+      adrWorthy: row.adrWorthy,
+      consequences: row.consequences,
+      giveUp: row.giveUp,
+      costNotStated: row.costNotStated === true,
+      attentionLevel,
+      levelReason: attentionLevel === null ? null : row.levelReason,
+      dispositionTarget: row.dispositionTarget,
+      settledAt: row.settledAt,
+      reopenedAt: row.reopenedAt,
+      withdrawnAt: row.withdrawnAt,
+      awaitingPlacementSince: row.awaitingPlacementSince,
+      createdAt: row.createdAt,
     };
   });
 }
@@ -983,7 +988,8 @@ export function validateProposal(
     if (decision.title == null) continue;
     const normalisedTitle = decision.title.trim().toLowerCase();
 
-    const existingKey = liveExistingTitlesByNormalisedTitle.get(normalisedTitle);
+    const existingKey =
+      liveExistingTitlesByNormalisedTitle.get(normalisedTitle);
     if (existingKey != null) {
       reasons.push(
         `Decision "${decision.key}" asks the same question as "${existingKey}", which is already in the tree. Leave it alone; a blocked question is asked again on its own once what it waits on is answered.`,
@@ -1090,7 +1096,9 @@ export function validateProposal(
 
   const combined: TreeDecision[] = [
     ...existing.map((decision) => {
-      const placement = decision.key ? placementByKey.get(decision.key) : undefined;
+      const placement = decision.key
+        ? placementByKey.get(decision.key)
+        : undefined;
       // A placement is what this validation is checking: simulate it applied,
       // so a placed decision can be judged frontier-ready like any other.
       return placement
@@ -1148,7 +1156,9 @@ export function validateProposal(
     reasons.push(
       `Decision "${decision.key}" is marked to be asked but is not on the frontier: it depends on ${open
         .map((key) => `"${key}"`)
-        .join(", ")}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
+        .join(
+          ", ",
+        )}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
     );
   }
 
@@ -1161,7 +1171,9 @@ export function validateProposal(
     reasons.push(
       `Decision "${placement.key}" is marked to be asked but is not on the frontier: it depends on ${open
         .map((key) => `"${key}"`)
-        .join(", ")}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
+        .join(
+          ", ",
+        )}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
     );
   }
 

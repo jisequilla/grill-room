@@ -3,6 +3,12 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  DEPTHS,
+  TECHNICAL_LEVELS,
+  type Depth,
+  type TechnicalLevel,
+} from "@shared/session-constants";
 import { useState } from "react";
 
 import {
@@ -18,13 +24,6 @@ import {
   DEPTH_LABEL_KEY,
   TECHNICAL_LEVEL_LABEL_KEY,
 } from "@/lib/session-labels";
-
-import {
-  DEPTHS,
-  TECHNICAL_LEVELS,
-  type Depth,
-  type TechnicalLevel,
-} from "@shared/session-constants";
 
 const TRIGGER_CLASS =
   "h-7 w-auto gap-1 border-none bg-transparent px-2 text-sm text-muted-foreground shadow-none hover:bg-accent focus:ring-1 focus:ring-ring focus:ring-offset-0";

@@ -34,7 +34,11 @@ import type {
   SharpenRewriteRequest,
   SynthesizeSpecRequest,
 } from "./types.js";
-import { isExploreRequest, isProjectScoutRequest, SCOUT_MODEL } from "./types.js";
+import {
+  isExploreRequest,
+  isProjectScoutRequest,
+  SCOUT_MODEL,
+} from "./types.js";
 
 /** The command line invocation, as the runner receives it. */
 export interface CliInvocation {
@@ -83,7 +87,10 @@ export interface ClaudeCliOptions {
  * fails outright unless they are removed, which happens whenever the app is
  * started from inside a Claude Code session.
  */
-const NESTED_SESSION_MARKERS = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"] as const;
+const NESTED_SESSION_MARKERS = [
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+] as const;
 
 const RATE_LIMIT_PATTERN =
   /rate limit|usage limit|too many requests|\b429\b|quota exceeded/i;
@@ -371,7 +378,9 @@ function parsedOrNull(stdout: string): unknown {
 
 /** A whole number JavaScript represents exactly, or null. */
 function integerOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? value
+    : null;
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -600,7 +609,10 @@ export function createClaudeCliInterviewer(
   }
 
   return {
-    proposeRound: (request: ProposeRoundRequest, observer?: ModelCallObserver) =>
+    proposeRound: (
+      request: ProposeRoundRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"propose-round">>
       >,
@@ -636,11 +648,17 @@ export function createClaudeCliInterviewer(
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"assess-readiness">>
       >,
-    scoutProject: (request: ScoutProjectRequest, observer?: ModelCallObserver) =>
+    scoutProject: (
+      request: ScoutProjectRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"scout-project">>
       >,
-    scoutHandoff: (request: HandoffScoutRequest, observer?: ModelCallObserver) =>
+    scoutHandoff: (
+      request: HandoffScoutRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"handoff-scout">>
       >,
@@ -651,7 +669,10 @@ export function createClaudeCliInterviewer(
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"check-consistency">>
       >,
-    sharpenCards: (request: SharpenCardsRequest, observer?: ModelCallObserver) =>
+    sharpenCards: (
+      request: SharpenCardsRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"sharpen-cards">>
       >,

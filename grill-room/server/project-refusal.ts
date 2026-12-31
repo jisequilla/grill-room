@@ -19,13 +19,17 @@ export function failWithProjectRefusal(refusal: ProjectRefusal): never {
   });
 }
 
-const FACTS_STATUS_BY_CODE: Partial<Record<ProjectFactsRefusal["errorCode"], number>> = {};
+const FACTS_STATUS_BY_CODE: Partial<
+  Record<ProjectFactsRefusal["errorCode"], number>
+> = {};
 
 /**
  * Surface a refusal from `collectProjectFacts` as an action failure, in the
  * same style as {@link failWithProjectRefusal}.
  */
-export function failWithProjectFactsRefusal(refusal: ProjectFactsRefusal): never {
+export function failWithProjectFactsRefusal(
+  refusal: ProjectFactsRefusal,
+): never {
   fail(refusal.message, {
     errorCode: refusal.errorCode,
     statusCode: FACTS_STATUS_BY_CODE[refusal.errorCode] ?? 400,

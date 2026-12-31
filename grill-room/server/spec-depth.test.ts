@@ -19,7 +19,9 @@ const S = (depth: Depth) => DEPTH_SPEC_SENTENCES[depth];
 
 function consistency(depth?: Depth): string {
   return buildPrompt(
-    aCheckConsistencyRequest({ context: depth ? aContext({ depth }) : aContext() }),
+    aCheckConsistencyRequest({
+      context: depth ? aContext({ depth }) : aContext(),
+    }),
   );
 }
 
@@ -27,7 +29,9 @@ describe("the consistency check's bar follows the depth", () => {
   it("T1: a proof of concept carries its own bar, not the first-working-version bar", () => {
     const prompt = consistency("proof-of-concept");
     expect(prompt).toContain(CONSISTENCY_DEPTH_BARS["proof-of-concept"]!);
-    expect(prompt).not.toContain(CONSISTENCY_DEPTH_BARS["first-working-version"]!);
+    expect(prompt).not.toContain(
+      CONSISTENCY_DEPTH_BARS["first-working-version"]!,
+    );
   });
 
   it("T2: a first working version carries its own bar, not the proof-of-concept bar", () => {
@@ -93,31 +97,38 @@ describe("the consistency check's bar follows the depth", () => {
     );
     const retry = prompt.indexOf("## Your previous answer was rejected");
     expect(retry).toBeGreaterThan(-1);
-    expect(prompt.indexOf("is the right answer when nothing is left open.")).toBeLessThan(
-      prompt.indexOf(bar),
-    );
+    expect(
+      prompt.indexOf("is the right answer when nothing is left open."),
+    ).toBeLessThan(prompt.indexOf(bar));
     expect(prompt.indexOf(bar)).toBeGreaterThan(-1);
     expect(prompt.indexOf(bar)).toBeLessThan(retry);
   });
 });
 
 describe("the synthesis prompt names the depth in the Summary", () => {
-  it.each(DEPTHS)("T5: at %s the Summary rule's next line is that depth's rule, and no other", (depth) => {
-    const prompt = buildPrompt(aSynthesizeSpecRequest({ context: aContext({ depth }) }));
-    const lines = prompt.split("\n");
-    const summaryRule = lines.findIndex((line) =>
-      line.startsWith("- The `## Summary` section holds"),
-    );
-    expect(summaryRule).toBeGreaterThan(-1);
-    expect(lines[summaryRule + 1]).toBe(DEPTH_SUMMARY_RULES[depth]);
-    for (const other of DEPTHS) {
-      if (other !== depth) expect(prompt).not.toContain(DEPTH_SUMMARY_RULES[other]);
-    }
-  });
+  it.each(DEPTHS)(
+    "T5: at %s the Summary rule's next line is that depth's rule, and no other",
+    (depth) => {
+      const prompt = buildPrompt(
+        aSynthesizeSpecRequest({ context: aContext({ depth }) }),
+      );
+      const lines = prompt.split("\n");
+      const summaryRule = lines.findIndex((line) =>
+        line.startsWith("- The `## Summary` section holds"),
+      );
+      expect(summaryRule).toBeGreaterThan(-1);
+      expect(lines[summaryRule + 1]).toBe(DEPTH_SUMMARY_RULES[depth]);
+      for (const other of DEPTHS) {
+        if (other !== depth)
+          expect(prompt).not.toContain(DEPTH_SUMMARY_RULES[other]);
+      }
+    },
+  );
 
   it("T5: with no depth it carries no Summary depth rule", () => {
     const prompt = buildPrompt(aSynthesizeSpecRequest());
-    for (const depth of DEPTHS) expect(prompt).not.toContain(DEPTH_SUMMARY_RULES[depth]);
+    for (const depth of DEPTHS)
+      expect(prompt).not.toContain(DEPTH_SUMMARY_RULES[depth]);
   });
 
   it("T5 seam: the depth rule is the only line a depth adds", () => {
@@ -125,7 +136,9 @@ describe("the synthesis prompt names the depth in the Summary", () => {
       aSynthesizeSpecRequest({ context: aContext({ depth: "full-spec" }) }),
     );
     const without = buildPrompt(aSynthesizeSpecRequest());
-    expect(withDepth.replace("\n" + DEPTH_SUMMARY_RULES["full-spec"], "")).toBe(without);
+    expect(withDepth.replace("\n" + DEPTH_SUMMARY_RULES["full-spec"], "")).toBe(
+      without,
+    );
     const lines = without.split("\n");
     const summaryRule = lines.findIndex((line) =>
       line.startsWith("- The `## Summary` section holds"),
@@ -173,41 +186,63 @@ describe("the depth constants are the ticket's literals", () => {
 });
 
 describe("technical level reaches neither downstream prompt", () => {
-  it.each(DEPTHS)("T6: at %s neither prompt carries a level section", (depth) => {
-    const context = aContext({ depth, technicalLevel: "not-technical" });
-    const prompts = [
-      buildPrompt(aSynthesizeSpecRequest({ context })),
-      buildPrompt(aCheckConsistencyRequest({ context })),
-    ];
-    for (const prompt of prompts) {
-      for (const section of Object.values(LEVEL_SECTIONS)) {
-        expect(prompt).not.toContain(section);
+  it.each(DEPTHS)(
+    "T6: at %s neither prompt carries a level section",
+    (depth) => {
+      const context = aContext({ depth, technicalLevel: "not-technical" });
+      const prompts = [
+        buildPrompt(aSynthesizeSpecRequest({ context })),
+        buildPrompt(aCheckConsistencyRequest({ context })),
+      ];
+      for (const prompt of prompts) {
+        for (const section of Object.values(LEVEL_SECTIONS)) {
+          expect(prompt).not.toContain(section);
+        }
       }
-    }
-  });
+    },
+  );
 });
 
 describe("withDepthSentence", () => {
   it("W1: ends a last Further Notes section with the sentence", () => {
     expect(
-      withDepthSentence("## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n", "full-spec"),
-    ).toBe("## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n\n" + S("full-spec") + "\n");
+      withDepthSentence(
+        "## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n",
+        "full-spec",
+      ),
+    ).toBe(
+      "## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n\n" +
+        S("full-spec") +
+        "\n",
+    );
   });
 
   it("W2: ends Further Notes, not the markdown, when a section follows", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n- A.\n\n## Appendix\n\nx\n", "proof-of-concept"),
-    ).toBe("## Further Notes\n\n- A.\n\n" + S("proof-of-concept") + "\n\n## Appendix\n\nx\n");
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n## Appendix\n\nx\n",
+        "proof-of-concept",
+      ),
+    ).toBe(
+      "## Further Notes\n\n- A.\n\n" +
+        S("proof-of-concept") +
+        "\n\n## Appendix\n\nx\n",
+    );
   });
 
   it("W3: separates the sentence from a last line with no trailing newline", () => {
-    expect(withDepthSentence("## Further Notes\n\n- None.", "first-working-version")).toBe(
+    expect(
+      withDepthSentence("## Further Notes\n\n- None.", "first-working-version"),
+    ).toBe(
       "## Further Notes\n\n- None.\n\n" + S("first-working-version") + "\n",
     );
   });
 
   it("W4: leaves the W1 output unchanged at the same depth", () => {
-    const markdown = "## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n\n" + S("full-spec") + "\n";
+    const markdown =
+      "## Summary\n\n- A.\n\n## Further Notes\n\n- None.\n\n" +
+      S("full-spec") +
+      "\n";
     expect(withDepthSentence(markdown, "full-spec")).toBe(markdown);
   });
 
@@ -217,12 +252,20 @@ describe("withDepthSentence", () => {
   });
   it("W4c: replaces an earlier depth's sentence", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n- A.\n\n" + S("proof-of-concept") + "\n", "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n" + S("proof-of-concept") + "\n",
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n");
   });
 
   it("W5: drops extra blank lines before the sentence", () => {
-    expect(withDepthSentence("## Further Notes\n\n- A.\n\n\n## Appendix\n", "full-spec")).toBe(
+    expect(
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n\n## Appendix\n",
+        "full-spec",
+      ),
+    ).toBe(
       "## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n\n## Appendix\n",
     );
   });
@@ -234,56 +277,83 @@ describe("withDepthSentence", () => {
   });
 
   it("W7: keeps a ### subsection inside the section", () => {
-    expect(withDepthSentence("## Further Notes\n\n- A.\n\n### Later\n\n- B.\n", "full-spec")).toBe(
-      "## Further Notes\n\n- A.\n\n### Later\n\n- B.\n\n" + S("full-spec") + "\n",
+    expect(
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n### Later\n\n- B.\n",
+        "full-spec",
+      ),
+    ).toBe(
+      "## Further Notes\n\n- A.\n\n### Later\n\n- B.\n\n" +
+        S("full-spec") +
+        "\n",
     );
   });
 
   it("W8: ends the section at a # heading", () => {
-    expect(withDepthSentence("## Further Notes\n\n- A.\n\n# Appendix\n", "full-spec")).toBe(
+    expect(
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n# Appendix\n",
+        "full-spec",
+      ),
+    ).toBe(
       "## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n\n# Appendix\n",
     );
   });
 
   it("W9: moves this depth's sentence from mid-section to the end", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n" + S("full-spec") + "\n\n- B.\n", "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n\n" + S("full-spec") + "\n\n- B.\n",
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n\n- B.\n\n" + S("full-spec") + "\n");
   });
 
   it("W10: removes another depth's sentence from mid-section, with its blank line", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n" + S("proof-of-concept") + "\n\n- B.\n", "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n\n" + S("proof-of-concept") + "\n\n- B.\n",
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n\n- B.\n\n" + S("full-spec") + "\n");
   });
 
   it("W11: matches the heading the way the spec check does", () => {
-    expect(withDepthSentence("##  Further Notes  \n\n- A.\n", "full-spec")).toBe(
-      "##  Further Notes  \n\n- A.\n\n" + S("full-spec") + "\n",
-    );
+    expect(
+      withDepthSentence("##  Further Notes  \n\n- A.\n", "full-spec"),
+    ).toBe("##  Further Notes  \n\n- A.\n\n" + S("full-spec") + "\n");
   });
 
   it("W12: a spec with a title heading before Further Notes still gets the sentence", () => {
-    expect(withDepthSentence("# Title\n\n## Further Notes\n\n- A.\n", "full-spec")).toBe(
-      "# Title\n\n## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n",
-    );
+    expect(
+      withDepthSentence("# Title\n\n## Further Notes\n\n- A.\n", "full-spec"),
+    ).toBe("# Title\n\n## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n");
   });
 
   it("W13: a depth sentence that is the last line, with no trailing newline, is replaced", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n- A.\n\n" + S("proof-of-concept"), "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n\n- A.\n\n" + S("proof-of-concept"),
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n");
   });
 
   it("W14: a removed sentence's previous line is kept when it is not blank", () => {
     expect(
-      withDepthSentence("## Further Notes\n" + S("proof-of-concept") + "\n\n- B.\n", "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n" + S("proof-of-concept") + "\n\n- B.\n",
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n- B.\n\n" + S("full-spec") + "\n");
   });
 
   it("W15: the line after a removed sentence is kept when it is not blank", () => {
     expect(
-      withDepthSentence("## Further Notes\n\n" + S("proof-of-concept") + "\n- B.\n", "full-spec"),
+      withDepthSentence(
+        "## Further Notes\n\n" + S("proof-of-concept") + "\n- B.\n",
+        "full-spec",
+      ),
     ).toBe("## Further Notes\n\n- B.\n\n" + S("full-spec") + "\n");
   });
 
@@ -297,17 +367,17 @@ describe("withDepthSentence", () => {
   });
 
   it("W17: a whitespace-only line trailing the section is trimmed", () => {
-    expect(withDepthSentence("## Further Notes\n\n- A.\n  \n", "full-spec")).toBe(
-      "## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n",
-    );
+    expect(
+      withDepthSentence("## Further Notes\n\n- A.\n  \n", "full-spec"),
+    ).toBe("## Further Notes\n\n- A.\n\n" + S("full-spec") + "\n");
   });
 
   it("W18: an empty section followed directly by the next heading keeps that heading", () => {
-    expect(withDepthSentence("## Further Notes\n## Appendix\n", "full-spec")).toBe(
-      "## Further Notes\n\n" + S("full-spec") + "\n\n## Appendix\n",
-    );
-    expect(withDepthSentence("## Further Notes\n## Next\n\nx\n", "full-spec")).toBe(
-      "## Further Notes\n\n" + S("full-spec") + "\n\n## Next\n\nx\n",
-    );
+    expect(
+      withDepthSentence("## Further Notes\n## Appendix\n", "full-spec"),
+    ).toBe("## Further Notes\n\n" + S("full-spec") + "\n\n## Appendix\n");
+    expect(
+      withDepthSentence("## Further Notes\n## Next\n\nx\n", "full-spec"),
+    ).toBe("## Further Notes\n\n" + S("full-spec") + "\n\n## Next\n\nx\n");
   });
 });

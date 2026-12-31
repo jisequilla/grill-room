@@ -41,13 +41,16 @@ export default defineAction({
     const source = "source" in loaded ? loaded.source : null;
     const context = {
       legacy: row.markdownGeneratedSha256 === null,
-      current: source !== null && handoffFingerprint(source) === row.fingerprint,
+      current:
+        source !== null && handoffFingerprint(source) === row.fingerprint,
       source,
     };
 
     const stored = parseBriefs(row.briefsJson);
     for (const edit of briefs ?? []) {
-      const brief = stored.find((candidate) => candidate.ticketNumber === edit.ticketNumber);
+      const brief = stored.find(
+        (candidate) => candidate.ticketNumber === edit.ticketNumber,
+      );
       if (!brief) {
         fail(`No brief for ticket ${edit.ticketNumber}.`, {
           errorCode: "brief-not-found",

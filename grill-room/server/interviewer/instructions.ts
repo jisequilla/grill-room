@@ -130,9 +130,9 @@ directory, and it replaces point 2 above — you can find facts, but only there.
  * The full system instructions: the skill verbatim, then the addendum, then
  * the docs-folder addendum when the session has a folder.
  */
-export function interviewerInstructions(
-  { docsFolder }: { docsFolder?: string | null } = {},
-): string {
+export function interviewerInstructions({
+  docsFolder,
+}: { docsFolder?: string | null } = {}): string {
   const addenda = docsFolder
     ? `${APP_ADDENDUM}\n\n---\n\n${DOCS_FOLDER_ADDENDUM}`
     : APP_ADDENDUM;

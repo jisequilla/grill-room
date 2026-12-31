@@ -8,7 +8,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
+import {
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
 import {
   ANSWER_KIND_LABEL_KEY,
   type DecisionAnswerKind,
@@ -30,10 +33,8 @@ const VERDICT_LABEL_KEY: Record<ReviewVerdict, string> = {
 };
 
 const VERDICT_CLASS: Record<ReviewVerdict, string> = {
-  reconfirm:
-    "border-settled/25 bg-settled/10 text-settled",
-  "re-ask":
-    "border-owed/30 bg-owed/15 text-owed",
+  reconfirm: "border-settled/25 bg-settled/10 text-settled",
+  "re-ask": "border-owed/30 bg-owed/15 text-owed",
 };
 
 /** The reconfirm/re-ask tag, shared with the detail sheet and round history so a verdict always reads the same way. */
@@ -67,7 +68,10 @@ function readDismissed(sessionId: string): Dismissed | null {
     const raw = window.localStorage.getItem(dismissedStorageKey(sessionId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Dismissed>;
-    if (typeof parsed.id === "string" && typeof parsed.reviewedAt === "string") {
+    if (
+      typeof parsed.id === "string" &&
+      typeof parsed.reviewedAt === "string"
+    ) {
       return { id: parsed.id, reviewedAt: parsed.reviewedAt };
     }
     return null;
@@ -115,7 +119,11 @@ function DecisionLink({
   }
 
   return (
-    <button type="button" onClick={() => onOpenDecision(decisionId)} className={className}>
+    <button
+      type="button"
+      onClick={() => onOpenDecision(decisionId)}
+      className={className}
+    >
       {title}
     </button>
   );
@@ -154,7 +162,8 @@ function ReviewEventCard({
   const t = useT();
   const [reconfirmedOpen, setReconfirmedOpen] = useState(false);
 
-  const reopenedTitle = byId.get(event.reopenedId)?.questionTitle ?? event.reopenedId;
+  const reopenedTitle =
+    byId.get(event.reopenedId)?.questionTitle ?? event.reopenedId;
   const reAsked = event.reviewed.filter((entry) => entry.verdict === "re-ask");
   const reconfirmed = event.reviewed.filter(
     (entry) => entry.verdict === "reconfirm",
@@ -215,7 +224,9 @@ function ReviewEventCard({
                 reconfirmedOpen && "rotate-90",
               )}
             />
-            {t("workspace.reviewReconfirmedCount", { count: reconfirmed.length })}
+            {t("workspace.reviewReconfirmedCount", {
+              count: reconfirmed.length,
+            })}
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2 space-y-2 pl-5">
             {reconfirmed.map((entry) => (

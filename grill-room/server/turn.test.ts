@@ -8,8 +8,9 @@ import { portAnswerKind, runTurn, TurnRejected } from "./turn.js";
 
 describe("portAnswerKind", () => {
   it("spells a dispositioned row as its target", () => {
-    const dispositioned = (dispositionTarget: "out-of-scope" | "open-question" | "builders-call") =>
-      portAnswerKind({ answerKind: "dispositioned", dispositionTarget });
+    const dispositioned = (
+      dispositionTarget: "out-of-scope" | "open-question" | "builders-call",
+    ) => portAnswerKind({ answerKind: "dispositioned", dispositionTarget });
 
     expect(dispositioned("out-of-scope")).toBe("out-of-scope");
     expect(dispositioned("open-question")).toBe("open-question");
@@ -22,7 +23,10 @@ describe("runTurn's onFailure", () => {
 
   /** A turn that is refused, and what it leaves behind. */
   async function aFailedTurn(onFailure?: "failed" | "idle") {
-    const session = await createSession.run({ title: "Grill Room", idea: "An idea." });
+    const session = await createSession.run({
+      title: "Grill Room",
+      idea: "An idea.",
+    });
     await expectFailure(
       runTurn({
         sessionId: session.id,
@@ -37,7 +41,9 @@ describe("runTurn's onFailure", () => {
       400,
       "The answer was too odd.",
     );
-    const { turnStatus, turnErrorCode, turnErrorMessage } = await sessionRow(session.id);
+    const { turnStatus, turnErrorCode, turnErrorMessage } = await sessionRow(
+      session.id,
+    );
     const record = await findLatestTurn({
       sessionId: session.id,
       turnKind: "propose-round",
@@ -50,7 +56,11 @@ describe("runTurn's onFailure", () => {
 
   it("T2: idle leaves the session idle with no error, and the record with the code", async () => {
     expect(await aFailedTurn("idle")).toEqual({
-      session: { turnStatus: "idle", turnErrorCode: null, turnErrorMessage: null },
+      session: {
+        turnStatus: "idle",
+        turnErrorCode: null,
+        turnErrorMessage: null,
+      },
       outcome: "too-odd",
     });
   });

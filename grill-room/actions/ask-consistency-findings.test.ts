@@ -55,27 +55,36 @@ const transactions = vi.hoisted(() => ({
 }));
 
 vi.mock("../server/db/index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../server/db/index.js")>();
+  const original =
+    await importOriginal<typeof import("../server/db/index.js")>();
   // `getDb()` may hand back a lazy chain-recording proxy (itself a function)
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const getDb = () => {
     const db = original.getDb();
     return new Proxy(db, {
       get(target, prop) {
         if (prop !== "transaction") return bind(target, prop);
-        return (callback: (tx: unknown) => Promise<unknown>, ...rest: unknown[]) =>
+        return (
+          callback: (tx: unknown) => Promise<unknown>,
+          ...rest: unknown[]
+        ) =>
           (target.transaction as (...args: unknown[]) => Promise<unknown>)(
             (tx: object) => {
               const recording = new Proxy(tx, {
                 get(inner, innerProp) {
                   if (innerProp !== "update") return bind(inner, innerProp);
                   return (table: unknown) => {
-                    if (table === original.schema.consistencyFindings) transactions.cardUpdates += 1;
-                    return (inner as { update: (t: unknown) => unknown }).update(table);
+                    if (table === original.schema.consistencyFindings)
+                      transactions.cardUpdates += 1;
+                    return (
+                      inner as { update: (t: unknown) => unknown }
+                    ).update(table);
                   };
                 },
               });
@@ -94,7 +103,9 @@ vi.mock("./add-decision.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./add-decision.js")>();
   return {
     ...original,
-    addDecisionCore: async (...args: Parameters<typeof original.addDecisionCore>) => {
+    addDecisionCore: async (
+      ...args: Parameters<typeof original.addDecisionCore>
+    ) => {
       core.titles.push(args[0].title);
       core.handles.push(args[1]);
       const view = await original.addDecisionCore(...args);
@@ -168,27 +179,31 @@ function flatTickets(count: number): Ticket[] {
 }
 
 /** A confirmed session with a settled `storage` decision and a current spec. */
-async function aSessionWithSpec(markdown = consistencySpecMarkdown()): Promise<string> {
+async function aSessionWithSpec(
+  markdown = consistencySpecMarkdown(),
+): Promise<string> {
   const session = await createSession.run({
     title: "Run store",
     idea: "A run store that keeps benchmark data for the monitor.",
   });
   const now = new Date().toISOString();
-  await getDb().insert(schema.decisions).values({
-    id: `d-storage-${session.id}`,
-    sessionId: session.id,
-    key: "storage",
-    questionTitle: "Where does the data live?",
-    questionBody: "",
-    offeredChoicesJson: "[]",
-    dependsOnJson: "[]",
-    introducedBy: "interviewer",
-    answerKind: "accepted-recommendation",
-    currentAnswer: "On disk",
-    settledAt: now,
-    createdAt: now,
-    updatedAt: now,
-  });
+  await getDb()
+    .insert(schema.decisions)
+    .values({
+      id: `d-storage-${session.id}`,
+      sessionId: session.id,
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      questionBody: "",
+      offeredChoicesJson: "[]",
+      dependsOnJson: "[]",
+      introducedBy: "interviewer",
+      answerKind: "accepted-recommendation",
+      currentAnswer: "On disk",
+      settledAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
   await getDb()
     .update(schema.sessions)
     .set({ state: "confirmed" })
@@ -204,7 +219,10 @@ async function aCheckedSession(
 ): Promise<string> {
   const sessionId = await aSessionWithSpec(options.markdown);
   scriptInterviewer([
-    { kind: "break-into-tickets", result: { tickets: options.tickets ?? consistencyTickets() } },
+    {
+      kind: "break-into-tickets",
+      result: { tickets: options.tickets ?? consistencyTickets() },
+    },
     options.check ?? checkTurn(SEVEN),
   ]);
   await breakIntoTickets.run({ sessionId });
@@ -238,7 +256,10 @@ async function decisionRow(id: string) {
 }
 
 /** Re-synthesize the spec with `markdown`, confirming the session again first when an ask left it interviewing. */
-async function resynthesize(sessionId: string, markdown: string): Promise<void> {
+async function resynthesize(
+  sessionId: string,
+  markdown: string,
+): Promise<void> {
   await getDb()
     .update(schema.sessions)
     .set({ state: "confirmed" })
@@ -263,7 +284,10 @@ describe("ask-consistency-findings", () => {
     const before = await specRow(sessionId);
     expect(before.current).toBe(true);
     const interviewer = scriptInterviewer([]);
-    const [fifth, second] = [await cardId(sessionId, 5), await cardId(sessionId, 2)];
+    const [fifth, second] = [
+      await cardId(sessionId, 5),
+      await cardId(sessionId, 2),
+    ];
     transactions.handles = [];
     transactions.cardUpdates = 0;
 
@@ -276,7 +300,10 @@ describe("ask-consistency-findings", () => {
     expect(interviewer.requests).toHaveLength(0);
     // Both decisions and both card updates went through the ask's one transaction.
     expect(transactions.handles).toHaveLength(1);
-    expect(core.handles).toEqual([transactions.handles[0], transactions.handles[0]]);
+    expect(core.handles).toEqual([
+      transactions.handles[0],
+      transactions.handles[0],
+    ]);
     expect(transactions.cardUpdates).toBe(2);
 
     expect(list.findings.map((card) => [card.number, card.status])).toEqual([
@@ -310,7 +337,10 @@ describe("ask-consistency-findings", () => {
 
     const tree = await getTree.run({ sessionId });
     expect(
-      tree.decisions.filter((decision) => decision.state === "unplaced").map((d) => d.questionTitle).sort(),
+      tree.decisions
+        .filter((decision) => decision.state === "unplaced")
+        .map((d) => d.questionTitle)
+        .sort(),
     ).toEqual([SEVEN[1]!.question, SEVEN[4]!.question].sort());
 
     expect(await getSession.run({ id: sessionId })).toMatchObject({
@@ -319,15 +349,27 @@ describe("ask-consistency-findings", () => {
     });
     const after = await specRow(sessionId);
     expect(after.current).toBe(false);
-    expect(list).toMatchObject({ checked: true, current: false, askable: true });
-    expect(list.findings.filter((card) => card.status === "open").map((card) => card.number)).toEqual([
-      1, 3, 4, 6, 7,
-    ]);
+    expect(list).toMatchObject({
+      checked: true,
+      current: false,
+      askable: true,
+    });
+    expect(
+      list.findings
+        .filter((card) => card.status === "open")
+        .map((card) => card.number),
+    ).toEqual([1, 3, 4, 6, 7]);
   });
 
   describe("refusals", () => {
     type Setup = () => Promise<{ findingIds: string[]; sessionIds: string[] }>;
-    const rows: [string, Setup, string | null, number | null, string | RegExp][] = [
+    const rows: [
+      string,
+      Setup,
+      string | null,
+      number | null,
+      string | RegExp,
+    ][] = [
       [
         "an empty list",
         async () => ({ findingIds: [], sessionIds: [await aCheckedSession()] }),
@@ -350,7 +392,10 @@ describe("ask-consistency-findings", () => {
         async () => {
           const sessionId = await aCheckedSession();
           const id = await cardId(sessionId, 2);
-          return { findingIds: [id, await cardId(sessionId, 3), id], sessionIds: [sessionId] };
+          return {
+            findingIds: [id, await cardId(sessionId, 3), id],
+            sessionIds: [sessionId],
+          };
         },
         "duplicate-finding",
         400,
@@ -389,9 +434,15 @@ describe("ask-consistency-findings", () => {
           const sessionId = await aCheckedSession();
           await getDb()
             .update(schema.sessions)
-            .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
+            .set({
+              turnStatus: "working",
+              turnStartedAt: new Date().toISOString(),
+            })
             .where(eq(schema.sessions.id, sessionId));
-          return { findingIds: [await cardId(sessionId, 2)], sessionIds: [sessionId] };
+          return {
+            findingIds: [await cardId(sessionId, 2)],
+            sessionIds: [sessionId],
+          };
         },
         "turn-in-progress",
         409,
@@ -401,10 +452,18 @@ describe("ask-consistency-findings", () => {
         "a dismissed card, naming the first in number order",
         async () => {
           const sessionId = await aCheckedSession();
-          await dismissConsistencyFinding.run({ findingId: await cardId(sessionId, 5) });
-          await dismissConsistencyFinding.run({ findingId: await cardId(sessionId, 3) });
+          await dismissConsistencyFinding.run({
+            findingId: await cardId(sessionId, 5),
+          });
+          await dismissConsistencyFinding.run({
+            findingId: await cardId(sessionId, 3),
+          });
           return {
-            findingIds: [await cardId(sessionId, 5), await cardId(sessionId, 3), await cardId(sessionId, 1)],
+            findingIds: [
+              await cardId(sessionId, 5),
+              await cardId(sessionId, 3),
+              await cardId(sessionId, 1),
+            ],
             sessionIds: [sessionId],
           };
         },
@@ -416,9 +475,14 @@ describe("ask-consistency-findings", () => {
         "an asked card",
         async () => {
           const sessionId = await aCheckedSession();
-          await askConsistencyFindings.run({ findingIds: [await cardId(sessionId, 3)] });
+          await askConsistencyFindings.run({
+            findingIds: [await cardId(sessionId, 3)],
+          });
           return {
-            findingIds: [await cardId(sessionId, 6), await cardId(sessionId, 3)],
+            findingIds: [
+              await cardId(sessionId, 6),
+              await cardId(sessionId, 3),
+            ],
             sessionIds: [sessionId],
           };
         },
@@ -430,8 +494,14 @@ describe("ask-consistency-findings", () => {
         "a card that is not askable",
         async () => {
           const sessionId = await aCheckedSession();
-          await resynthesize(sessionId, `${consistencySpecMarkdown()}\nOne more line.\n`);
-          return { findingIds: [await cardId(sessionId, 2)], sessionIds: [sessionId] };
+          await resynthesize(
+            sessionId,
+            `${consistencySpecMarkdown()}\nOne more line.\n`,
+          );
+          return {
+            findingIds: [await cardId(sessionId, 2)],
+            sessionIds: [sessionId],
+          };
         },
         "card-outdated",
         409,
@@ -441,10 +511,18 @@ describe("ask-consistency-findings", () => {
         "a dismissed card from an outdated check, as not open rather than outdated",
         async () => {
           const sessionId = await aCheckedSession();
-          await dismissConsistencyFinding.run({ findingId: await cardId(sessionId, 4) });
-          await resynthesize(sessionId, `${consistencySpecMarkdown()}\nOne more line.\n`);
+          await dismissConsistencyFinding.run({
+            findingId: await cardId(sessionId, 4),
+          });
+          await resynthesize(
+            sessionId,
+            `${consistencySpecMarkdown()}\nOne more line.\n`,
+          );
           return {
-            findingIds: [await cardId(sessionId, 2), await cardId(sessionId, 4)],
+            findingIds: [
+              await cardId(sessionId, 2),
+              await cardId(sessionId, 4),
+            ],
             sessionIds: [sessionId],
           };
         },
@@ -454,39 +532,45 @@ describe("ask-consistency-findings", () => {
       ],
     ];
 
-    it.each(rows)("refuses %s and writes nothing", async (_, setup, errorCode, statusCode, message) => {
-      const { findingIds, sessionIds } = await setup();
-      const before = await Promise.all(
-        sessionIds.map(async (sessionId) => ({
-          cards: await listConsistencyFindings.run({ sessionId }),
-          tree: await getTree.run({ sessionId }),
-          session: await getSession.run({ id: sessionId }),
-          spec: await specRow(sessionId),
-        })),
-      );
-      core.titles = [];
-      const interviewer = scriptInterviewer([]);
+    it.each(rows)(
+      "refuses %s and writes nothing",
+      async (_, setup, errorCode, statusCode, message) => {
+        const { findingIds, sessionIds } = await setup();
+        const before = await Promise.all(
+          sessionIds.map(async (sessionId) => ({
+            cards: await listConsistencyFindings.run({ sessionId }),
+            tree: await getTree.run({ sessionId }),
+            session: await getSession.run({ id: sessionId }),
+            spec: await specRow(sessionId),
+          })),
+        );
+        core.titles = [];
+        const interviewer = scriptInterviewer([]);
 
-      const refusal = askConsistencyFindings.run({ findingIds });
+        const refusal = askConsistencyFindings.run({ findingIds });
 
-      if (errorCode === null) {
-        await expect(refusal).rejects.toThrow(message);
-      } else {
-        await expect(refusal).rejects.toMatchObject({ errorCode, statusCode });
-        await expect(refusal).rejects.toThrow(message);
-      }
-      expect(interviewer.requests).toHaveLength(0);
-      expect(core.titles).toEqual([]);
-      const after = await Promise.all(
-        sessionIds.map(async (sessionId) => ({
-          cards: await listConsistencyFindings.run({ sessionId }),
-          tree: await getTree.run({ sessionId }),
-          session: await getSession.run({ id: sessionId }),
-          spec: await specRow(sessionId),
-        })),
-      );
-      expect(after).toEqual(before);
-    });
+        if (errorCode === null) {
+          await expect(refusal).rejects.toThrow(message);
+        } else {
+          await expect(refusal).rejects.toMatchObject({
+            errorCode,
+            statusCode,
+          });
+          await expect(refusal).rejects.toThrow(message);
+        }
+        expect(interviewer.requests).toHaveLength(0);
+        expect(core.titles).toEqual([]);
+        const after = await Promise.all(
+          sessionIds.map(async (sessionId) => ({
+            cards: await listConsistencyFindings.run({ sessionId }),
+            tree: await getTree.run({ sessionId }),
+            session: await getSession.run({ id: sessionId }),
+            spec: await specRow(sessionId),
+          })),
+        );
+        expect(after).toEqual(before);
+      },
+    );
   });
 
   describe("askable", () => {
@@ -495,7 +579,9 @@ describe("ask-consistency-findings", () => {
         "after card 2 is asked, card 5 still is, although the spec is not current and updated_at moved",
         async (sessionId) => {
           const before = await specRow(sessionId);
-          await askConsistencyFindings.run({ findingIds: [await cardId(sessionId, 2)] });
+          await askConsistencyFindings.run({
+            findingIds: [await cardId(sessionId, 2)],
+          });
           const after = await specRow(sessionId);
           expect(after.current).toBe(false);
           expect(after.updatedAt > before.updatedAt).toBe(true);
@@ -504,7 +590,11 @@ describe("ask-consistency-findings", () => {
       ],
       [
         "after synthesize-spec with different markdown, card 5 is outdated",
-        (sessionId) => resynthesize(sessionId, `${consistencySpecMarkdown()}\nOne more line.\n`),
+        (sessionId) =>
+          resynthesize(
+            sessionId,
+            `${consistencySpecMarkdown()}\nOne more line.\n`,
+          ),
         false,
       ],
       [
@@ -523,8 +613,12 @@ describe("ask-consistency-findings", () => {
         const list = await askConsistencyFindings.run({ findingIds: [card5] });
         expect(list.findings[4]).toMatchObject({ number: 5, status: "asked" });
       } else {
-        expect((await listConsistencyFindings.run({ sessionId })).askable).toBe(false);
-        await expect(askConsistencyFindings.run({ findingIds: [card5] })).rejects.toMatchObject({
+        expect((await listConsistencyFindings.run({ sessionId })).askable).toBe(
+          false,
+        );
+        await expect(
+          askConsistencyFindings.run({ findingIds: [card5] }),
+        ).rejects.toMatchObject({
           errorCode: "card-outdated",
           statusCode: 409,
         });
@@ -552,7 +646,9 @@ describe("ask-consistency-findings", () => {
     const list = await listConsistencyFindings.run({ sessionId });
     expect(list).toEqual(before.cards);
     expect(list.findings[0]).toMatchObject({ status: "open", decision: null });
-    expect(await getSession.run({ id: sessionId })).toMatchObject({ state: "confirmed" });
+    expect(await getSession.run({ id: sessionId })).toMatchObject({
+      state: "confirmed",
+    });
     expect((await specRow(sessionId)).current).toBe(true);
   });
 
@@ -563,7 +659,10 @@ describe("ask-consistency-findings", () => {
     async function place(decisionId: string, dependsOn: string[] = []) {
       await getDb()
         .update(schema.decisions)
-        .set({ awaitingPlacementSince: null, dependsOnJson: JSON.stringify(dependsOn) })
+        .set({
+          awaitingPlacementSince: null,
+          dependsOnJson: JSON.stringify(dependsOn),
+        })
         .where(eq(schema.decisions.id, decisionId));
     }
 
@@ -576,9 +675,23 @@ describe("ask-consistency-findings", () => {
       await answerDecision.run({ decisionId, answer: ANSWER });
     }
 
-    it.each<[string, (decisionId: string, sessionId: string) => Promise<void>, Record<string, unknown> | null]>([
-      ["added, awaiting placement", async () => {}, { state: "unplaced", answer: null }],
-      ["placed and asked", (id) => place(id), { state: "frontier", answer: null }],
+    it.each<
+      [
+        string,
+        (decisionId: string, sessionId: string) => Promise<void>,
+        Record<string, unknown> | null,
+      ]
+    >([
+      [
+        "added, awaiting placement",
+        async () => {},
+        { state: "unplaced", answer: null },
+      ],
+      [
+        "placed and asked",
+        (id) => place(id),
+        { state: "frontier", answer: null },
+      ],
       [
         "placed under an open decision",
         async (id, sessionId) => {
@@ -627,13 +740,17 @@ describe("ask-consistency-findings", () => {
       [
         "gone",
         async (id) => {
-          await getDb().delete(schema.decisions).where(eq(schema.decisions.id, id));
+          await getDb()
+            .delete(schema.decisions)
+            .where(eq(schema.decisions.id, id));
         },
         null,
       ],
     ])("%s", async (_, change, expected) => {
       const sessionId = await aCheckedSession();
-      const list = await askConsistencyFindings.run({ findingIds: [await cardId(sessionId, 1)] });
+      const list = await askConsistencyFindings.run({
+        findingIds: [await cardId(sessionId, 1)],
+      });
       const decision = list.findings[0]!.decision!;
 
       await change(decision.id, sessionId);
@@ -641,7 +758,9 @@ describe("ask-consistency-findings", () => {
       const after = await listConsistencyFindings.run({ sessionId });
       expect(after.findings[0]!.status).toBe("asked");
       expect(after.findings[0]!.decision).toEqual(
-        expected === null ? null : { id: decision.id, key: decision.key, ...expected },
+        expected === null
+          ? null
+          : { id: decision.id, key: decision.key, ...expected },
       );
       // A card never asked has no decision.
       expect(after.findings[1]!.decision).toBeNull();
@@ -651,7 +770,9 @@ describe("ask-consistency-findings", () => {
   describe("list-consistency-findings reports the check's note", () => {
     const RATE_LIMITED = rateLimitedTurn("check-consistency");
 
-    it.each<[string, () => Promise<string>, { code: string; message: string } | null]>([
+    it.each<
+      [string, () => Promise<string>, { code: string; message: string } | null]
+    >([
       [
         "a breakdown whose check is rate limited",
         () => aCheckedSession({ check: RATE_LIMITED }),
@@ -690,10 +811,14 @@ describe("ask-consistency-findings", () => {
         async () => {
           const sessionId = await aCheckedSession({ check: RATE_LIMITED });
           scriptInterviewer([RATE_LIMITED]);
-          await expect(checkConsistency.run({ sessionId })).rejects.toMatchObject({
+          await expect(
+            checkConsistency.run({ sessionId }),
+          ).rejects.toMatchObject({
             errorCode: "rate-limited",
           });
-          expect((await getSession.run({ id: sessionId })).turnStatus).toBe("failed");
+          expect((await getSession.run({ id: sessionId })).turnStatus).toBe(
+            "failed",
+          );
           return sessionId;
         },
         null,
@@ -753,7 +878,9 @@ describe("ask-consistency-findings", () => {
       ],
     ])("%s", async (_, setup, note) => {
       const sessionId = await setup();
-      expect((await listConsistencyFindings.run({ sessionId })).note).toEqual(note);
+      expect((await listConsistencyFindings.run({ sessionId })).note).toEqual(
+        note,
+      );
     });
   });
 });

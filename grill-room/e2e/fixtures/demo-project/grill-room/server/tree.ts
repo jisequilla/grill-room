@@ -127,7 +127,9 @@ export function deriveTreeStates(
 ): Map<string, DerivedDecisionState> {
   const byId = new Map(decisions.map((decision) => [decision.id, decision]));
   const withdrawn = new Set(
-    decisions.filter((decision) => decision.withdrawnAt != null).map((d) => d.id),
+    decisions
+      .filter((decision) => decision.withdrawnAt != null)
+      .map((d) => d.id),
   );
   const unplaced = new Set(
     decisions
@@ -460,39 +462,39 @@ export function describeDecisions(
       ? byId.get(row.supersededById)
       : undefined;
     return {
-    id: row.id,
-    key: row.key,
-    questionTitle: row.questionTitle,
-    questionBody: row.questionBody,
-    choices,
-    recommendedChoice: row.recommendedChoice,
-    recommendedChoiceLabel: recommendedChoiceLabel(
+      id: row.id,
+      key: row.key,
+      questionTitle: row.questionTitle,
+      questionBody: row.questionBody,
       choices,
-      row.recommendedChoice,
-    ),
-    recommendedAnswer: row.recommendedAnswer,
-    dependsOn: parseStringArray(row.dependsOnJson),
-    introducedBy: row.introducedBy,
-    repo: repoOrigin(row),
-    state: states.get(row.id) ?? "blocked",
-    answer: row.answerKind
-      ? { text: row.currentAnswer, kind: row.answerKind }
-      : null,
-    supersession: row.supersededById
-      ? {
-          byId: row.supersededById,
-          byKey: supersededBy?.key ?? null,
-          byTitle: supersededBy?.questionTitle ?? null,
-          answer: row.supersessionAnswer ?? "",
-          reason: row.supersessionReason ?? "",
-        }
-      : null,
-    dispositionTarget: row.dispositionTarget,
-    settledAt: row.settledAt,
-    reopenedAt: row.reopenedAt,
-    withdrawnAt: row.withdrawnAt,
-    awaitingPlacementSince: row.awaitingPlacementSince,
-    createdAt: row.createdAt,
+      recommendedChoice: row.recommendedChoice,
+      recommendedChoiceLabel: recommendedChoiceLabel(
+        choices,
+        row.recommendedChoice,
+      ),
+      recommendedAnswer: row.recommendedAnswer,
+      dependsOn: parseStringArray(row.dependsOnJson),
+      introducedBy: row.introducedBy,
+      repo: repoOrigin(row),
+      state: states.get(row.id) ?? "blocked",
+      answer: row.answerKind
+        ? { text: row.currentAnswer, kind: row.answerKind }
+        : null,
+      supersession: row.supersededById
+        ? {
+            byId: row.supersededById,
+            byKey: supersededBy?.key ?? null,
+            byTitle: supersededBy?.questionTitle ?? null,
+            answer: row.supersessionAnswer ?? "",
+            reason: row.supersessionReason ?? "",
+          }
+        : null,
+      dispositionTarget: row.dispositionTarget,
+      settledAt: row.settledAt,
+      reopenedAt: row.reopenedAt,
+      withdrawnAt: row.withdrawnAt,
+      awaitingPlacementSince: row.awaitingPlacementSince,
+      createdAt: row.createdAt,
     };
   });
 }
@@ -713,7 +715,8 @@ export function validateProposal(
     if (decision.title == null) continue;
     const normalisedTitle = decision.title.trim().toLowerCase();
 
-    const existingKey = liveExistingTitlesByNormalisedTitle.get(normalisedTitle);
+    const existingKey =
+      liveExistingTitlesByNormalisedTitle.get(normalisedTitle);
     if (existingKey != null) {
       reasons.push(
         `Decision "${decision.key}" asks the same question as "${existingKey}", which is already in the tree. Leave it alone; a blocked question is asked again on its own once what it waits on is answered.`,
@@ -818,7 +821,9 @@ export function validateProposal(
 
   const combined: TreeDecision[] = [
     ...existing.map((decision) => {
-      const placement = decision.key ? placementByKey.get(decision.key) : undefined;
+      const placement = decision.key
+        ? placementByKey.get(decision.key)
+        : undefined;
       // A placement is what this validation is checking: simulate it applied,
       // so a placed decision can be judged frontier-ready like any other.
       return placement
@@ -876,7 +881,9 @@ export function validateProposal(
     reasons.push(
       `Decision "${decision.key}" is marked to be asked but is not on the frontier: it depends on ${open
         .map((key) => `"${key}"`)
-        .join(", ")}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
+        .join(
+          ", ",
+        )}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
     );
   }
 
@@ -889,7 +896,9 @@ export function validateProposal(
     reasons.push(
       `Decision "${placement.key}" is marked to be asked but is not on the frontier: it depends on ${open
         .map((key) => `"${key}"`)
-        .join(", ")}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
+        .join(
+          ", ",
+        )}, which ${open.length === 1 ? "is" : "are"} not settled. Ask it in a later round, or set ask to false.`,
     );
   }
 

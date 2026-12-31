@@ -16,9 +16,26 @@ This guide is for development-mode agents editing this app's source code. For ap
 - **Build:** `pnpm build` (React Router build — client + SSR + Nitro server)
 - **Start:** `node .output/server/index.mjs` (production)
 - **Unit/action tests:** `pnpm test` (vitest, the action boundary — see "Testing Decisions" in `.grill-room/grill-room/spec.md`)
+- **Format:** `pnpm fmt` (oxfmt over every supported file in `grill-room/`, repeated until nothing changes; `pnpm fmt <dir>` for one folder)
+- **Format check:** `pnpm fmt:check` (changes nothing, and names each file that is not formatted; `pnpm fmt:check <dir>` for one folder)
 - **Lint:** `pnpm lint` (oxlint, type-aware, one rule)
 - **Browser smoke test:** `pnpm test:e2e` (Playwright — see below)
 - **Both:** `pnpm test:all`
+- **Everything before a merge:** `just check`, from the repo root (format check, typecheck, lint, unit/action tests, browser tests)
+
+## Git blame
+
+One commit reformatted the whole app. `git blame` skips it after this step, once per clone, from the repo root:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+After that, `git blame` fails with `could not open object name list` on a checkout from before the reformat was merged, because the file is not there. This undoes the step:
+
+```bash
+git config --unset blame.ignoreRevsFile
+```
 
 ## Testing
 
@@ -78,7 +95,7 @@ What the CLI enforces:
 - **The directory.** There is no flag that scopes a single tool to a path.
   Confinement comes from `--restricted`, which limits the file tools to the
   working directories — the child's `cwd` (the folder) plus `--add-dir`, which
-  names the same folder. Without `--restricted`, `--add-dir` only *widens*.
+  names the same folder. Without `--restricted`, `--add-dir` only _widens_.
 - **Permission escalation.** `--permission-prompts none` denies anything that
   would prompt rather than waiting on a terminal nobody is watching. No
   `--permission-mode` is passed, so nothing is pre-granted.

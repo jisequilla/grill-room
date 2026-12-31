@@ -59,9 +59,11 @@ async function insertDecision(
 }
 
 /** A settled decision, and a loose end carrying a supersession that points at it. */
-async function aPendingSupersession(overrides: {
-  looseEndKind?: "unknown" | "deferred" | "prototype-flagged" | "pushed-back";
-} = {}) {
+async function aPendingSupersession(
+  overrides: {
+    looseEndKind?: "unknown" | "deferred" | "prototype-flagged" | "pushed-back";
+  } = {},
+) {
   const session = await aSession();
   await insertDecision(session.id, {
     id: "d-shape",
@@ -123,7 +125,11 @@ const LINKS = {
   settledById: "d-source",
 };
 
-const NO_LINKS = { replacedById: null, replacedReason: null, settledById: null };
+const NO_LINKS = {
+  replacedById: null,
+  replacedReason: null,
+  settledById: null,
+};
 
 async function setLinks(decisionId: string) {
   await getDb()
@@ -215,10 +221,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -230,7 +233,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -294,7 +299,6 @@ describe("accept-supersession", () => {
     expect(row?.settledAt).not.toBeNull();
     expect(await listLooseEnds.run({ sessionId: session.id })).toEqual([]);
   });
-
 });
 
 describe("accept-supersession: the answer change rule", () => {
@@ -462,7 +466,10 @@ describe("accept-supersession: the answer change rule", () => {
 
       await expect(
         acceptSupersession.run({ decisionId: "d-x" }),
-      ).rejects.toMatchObject({ errorCode: "no-supersession", statusCode: 409 });
+      ).rejects.toMatchObject({
+        errorCode: "no-supersession",
+        statusCode: 409,
+      });
       expect(await readDecision("d-x")).toEqual(before);
     },
   );
@@ -770,7 +777,10 @@ describe("the lasting links, when the answer changes", () => {
               decisionKey: "storage",
               verdict,
               reason: "A page stores differently.",
-              title: verdict === "re-ask" ? "Where does a page keep its data?" : null,
+              title:
+                verdict === "re-ask"
+                  ? "Where does a page keep its data?"
+                  : null,
               body: null,
               choices: [],
               recommendedChoice: null,
@@ -1082,8 +1092,12 @@ describe("the lasting links, when the answer changes", () => {
 
     await reopenShapeAndReview(session.id, "reconfirm");
 
-    expect(await readDecision("d-old")).toMatchObject({ replacedById: "d-storage" });
-    expect(await readDecision("d-open")).toMatchObject({ supersededById: "d-storage" });
+    expect(await readDecision("d-old")).toMatchObject({
+      replacedById: "d-storage",
+    });
+    expect(await readDecision("d-open")).toMatchObject({
+      supersededById: "d-storage",
+    });
   });
 
   it("reopening a decision clears Superseded by on what it replaced, and keeps Settled by on what it settled", async () => {

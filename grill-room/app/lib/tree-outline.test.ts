@@ -53,11 +53,9 @@ function shape(decisions: TreeDecision[]) {
 
 describe("buildTreeOutline", () => {
   it("nests a decision under the decision it depends on", () => {
-    expect(shape([decision("a"), decision("b", ["a"]), decision("c", ["b"])])).toEqual([
-      "a",
-      "  b",
-      "    c",
-    ]);
+    expect(
+      shape([decision("a"), decision("b", ["a"]), decision("c", ["b"])]),
+    ).toEqual(["a", "  b", "    c"]);
   });
 
   it("keeps decisions with no dependencies as roots, in the order given", () => {

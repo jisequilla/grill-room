@@ -72,8 +72,24 @@ describe("get-build-summary", () => {
     expect(summary.recorded).toBe(0);
     expect(summary.firstAttemptPassRate).toBeNull();
     expect(summary.records).toEqual([
-      { ticket: { number: 1, slug: "ticket-1", title: "Ticket 1", status: "ready" }, buildRecord: null },
-      { ticket: { number: 2, slug: "ticket-2", title: "Ticket 2", status: "ready" }, buildRecord: null },
+      {
+        ticket: {
+          number: 1,
+          slug: "ticket-1",
+          title: "Ticket 1",
+          status: "ready",
+        },
+        buildRecord: null,
+      },
+      {
+        ticket: {
+          number: 2,
+          slug: "ticket-2",
+          title: "Ticket 2",
+          status: "ready",
+        },
+        buildRecord: null,
+      },
     ]);
   });
 
@@ -81,13 +97,19 @@ describe("get-build-summary", () => {
     const { sessionId, ticketIds } = await aSessionWithTickets(3);
     await getDb()
       .update(schema.tickets)
-      .set({ kind: "gate", waitsFor: "A live account on the payment platform, with API keys issued." })
+      .set({
+        kind: "gate",
+        waitsFor:
+          "A live account on the payment platform, with API keys issued.",
+      })
       .where(eq(schema.tickets.id, ticketIds[1]!));
 
     const summary = await getBuildSummary.run({ sessionId });
 
     expect(summary.tickets).toBe(2);
-    expect(summary.records.map((record) => record.ticket.number)).toEqual([1, 3]);
+    expect(summary.records.map((record) => record.ticket.number)).toEqual([
+      1, 3,
+    ]);
   });
 
   it("computes counts, pass rate, per-model grouping and ordering, and the records list", async () => {
@@ -122,9 +144,14 @@ describe("get-build-summary", () => {
       { model: "opus", recorded: 1, firstAttemptPassed: 1, escalated: 0 },
       { model: "sonnet", recorded: 2, firstAttemptPassed: 1, escalated: 1 },
     ]);
-    expect(summary.records.map((entry) => entry.ticket.number)).toEqual([1, 2, 3, 4]);
+    expect(summary.records.map((entry) => entry.ticket.number)).toEqual([
+      1, 2, 3, 4,
+    ]);
     expect(summary.records[3]).toMatchObject({ buildRecord: null });
-    expect(summary.records[0]?.buildRecord).toMatchObject({ model: "sonnet", firstAttemptPassed: true });
+    expect(summary.records[0]?.buildRecord).toMatchObject({
+      model: "sonnet",
+      firstAttemptPassed: true,
+    });
   });
 
   it("removes a ticket's build record when the ticket is deleted (cascade)", async () => {
@@ -137,7 +164,9 @@ describe("get-build-summary", () => {
 
     expect(await getDb().select().from(schema.buildRecords)).toHaveLength(1);
 
-    await getDb().delete(schema.tickets).where(eq(schema.tickets.id, ticketIds[0]!));
+    await getDb()
+      .delete(schema.tickets)
+      .where(eq(schema.tickets.id, ticketIds[0]!));
 
     expect(await getDb().select().from(schema.buildRecords)).toHaveLength(0);
     expect((await getBuildSummary.run({ sessionId })).tickets).toBe(0);

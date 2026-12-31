@@ -171,61 +171,61 @@ file. Contrast ratios were computed against the stated surface (WCAG 2.x).
 
 ### Colour: light (`:root`)
 
-| Variable | Name | Hex | HSL triplet | Role | Contrast |
-| --- | --- | --- | --- | --- | --- |
-| `--background` | Paper | #F7F5F2 | `36 24% 95.9%` | canvas | |
-| `--foreground` | Char | #1C1917 | `24 10% 10%` | text | 16.1 on Paper |
-| `--card` | Sheet | #FDFCFA | `40 43% 98.6%` | cards, popovers | |
-| `--card-foreground` | Char | #1C1917 | `24 10% 10%` | | 17.1 on Sheet |
-| `--popover` | Sheet | #FDFCFA | `40 43% 98.6%` | | |
-| `--popover-foreground` | Char | #1C1917 | `24 10% 10%` | | |
-| `--primary` | Ember | #C23B12 | `14 83% 41.6%` | primary action, frontier ring, focus | 4.9 on Paper |
-| `--primary-foreground` | Ember Ash | #FFF8F4 | `22 100% 97.8%` | text on Ember | 5.1 |
-| `--secondary` | Linen | #EFECE8 | `34 18% 92.4%` | secondary buttons | |
-| `--secondary-foreground` | Char | #1C1917 | `24 10% 10%` | | |
-| `--muted` | Linen | #EFECE8 | `34 18% 92.4%` | quiet fills, bands | |
-| `--muted-foreground` | Smoke | #6B635C | `28 8% 39%` | secondary text | 5.4 on Paper, 5.0 on Linen |
-| `--accent` | Linen Deep | #E4DFD8 | `35 18% 87.1%` | hover and selected rows | |
-| `--accent-foreground` | Char | #1C1917 | `24 10% 10%` | | 13.2 |
-| `--destructive` | Crimson | #B42318 | `4 76% 40%` | delete, irreversible | 6.4 on Sheet |
-| `--destructive-foreground` | Ember Ash | #FFF8F4 | `22 100% 97.8%` | | |
-| `--border` | Rule | #E2DDD7 | `33 16% 86.5%` | hairlines (decorative) | |
-| `--input` | Rule Strong | #948B82 | `30 8% 54.5%` | form field borders | 3.3 on Sheet |
-| `--ring` | Ember | #C23B12 | `14 83% 41.6%` | focus ring | 5.2 on Sheet |
-| `--sidebar-background` | Linen | #EFECE8 | `34 18% 92.4%` | rail | |
-| `--sidebar-foreground` | Smoke Deep | #5E5750 | `30 8% 34.1%` | rail text | 6.0 |
-| `--sidebar-primary` | Ember | #C23B12 | `14 83% 41.6%` | active-row indicator, New session plus glyph | |
-| `--sidebar-primary-foreground` | Ember Ash | #FFF8F4 | `22 100% 97.8%` | | |
-| `--sidebar-accent` | Linen Deep | #E4DFD8 | `35 18% 87.1%` | active row | |
-| `--sidebar-accent-foreground` | Char | #1C1917 | `24 10% 10%` | | |
-| `--sidebar-border` | Rule | #E2DDD7 | `33 16% 86.5%` | | |
-| `--sidebar-ring` | Ember | #C23B12 | `14 83% 41.6%` | | |
+| Variable                       | Name        | Hex     | HSL triplet     | Role                                         | Contrast                   |
+| ------------------------------ | ----------- | ------- | --------------- | -------------------------------------------- | -------------------------- |
+| `--background`                 | Paper       | #F7F5F2 | `36 24% 95.9%`  | canvas                                       |                            |
+| `--foreground`                 | Char        | #1C1917 | `24 10% 10%`    | text                                         | 16.1 on Paper              |
+| `--card`                       | Sheet       | #FDFCFA | `40 43% 98.6%`  | cards, popovers                              |                            |
+| `--card-foreground`            | Char        | #1C1917 | `24 10% 10%`    |                                              | 17.1 on Sheet              |
+| `--popover`                    | Sheet       | #FDFCFA | `40 43% 98.6%`  |                                              |                            |
+| `--popover-foreground`         | Char        | #1C1917 | `24 10% 10%`    |                                              |                            |
+| `--primary`                    | Ember       | #C23B12 | `14 83% 41.6%`  | primary action, frontier ring, focus         | 4.9 on Paper               |
+| `--primary-foreground`         | Ember Ash   | #FFF8F4 | `22 100% 97.8%` | text on Ember                                | 5.1                        |
+| `--secondary`                  | Linen       | #EFECE8 | `34 18% 92.4%`  | secondary buttons                            |                            |
+| `--secondary-foreground`       | Char        | #1C1917 | `24 10% 10%`    |                                              |                            |
+| `--muted`                      | Linen       | #EFECE8 | `34 18% 92.4%`  | quiet fills, bands                           |                            |
+| `--muted-foreground`           | Smoke       | #6B635C | `28 8% 39%`     | secondary text                               | 5.4 on Paper, 5.0 on Linen |
+| `--accent`                     | Linen Deep  | #E4DFD8 | `35 18% 87.1%`  | hover and selected rows                      |                            |
+| `--accent-foreground`          | Char        | #1C1917 | `24 10% 10%`    |                                              | 13.2                       |
+| `--destructive`                | Crimson     | #B42318 | `4 76% 40%`     | delete, irreversible                         | 6.4 on Sheet               |
+| `--destructive-foreground`     | Ember Ash   | #FFF8F4 | `22 100% 97.8%` |                                              |                            |
+| `--border`                     | Rule        | #E2DDD7 | `33 16% 86.5%`  | hairlines (decorative)                       |                            |
+| `--input`                      | Rule Strong | #948B82 | `30 8% 54.5%`   | form field borders                           | 3.3 on Sheet               |
+| `--ring`                       | Ember       | #C23B12 | `14 83% 41.6%`  | focus ring                                   | 5.2 on Sheet               |
+| `--sidebar-background`         | Linen       | #EFECE8 | `34 18% 92.4%`  | rail                                         |                            |
+| `--sidebar-foreground`         | Smoke Deep  | #5E5750 | `30 8% 34.1%`   | rail text                                    | 6.0                        |
+| `--sidebar-primary`            | Ember       | #C23B12 | `14 83% 41.6%`  | active-row indicator, New session plus glyph |                            |
+| `--sidebar-primary-foreground` | Ember Ash   | #FFF8F4 | `22 100% 97.8%` |                                              |                            |
+| `--sidebar-accent`             | Linen Deep  | #E4DFD8 | `35 18% 87.1%`  | active row                                   |                            |
+| `--sidebar-accent-foreground`  | Char        | #1C1917 | `24 10% 10%`    |                                              |                            |
+| `--sidebar-border`             | Rule        | #E2DDD7 | `33 16% 86.5%`  |                                              |                            |
+| `--sidebar-ring`               | Ember       | #C23B12 | `14 83% 41.6%`  |                                              |                            |
 
 ### Colour: dark (`.dark`)
 
-| Variable | Name | Hex | HSL triplet | Contrast |
-| --- | --- | --- | --- | --- |
-| `--background` | Charcoal | #151311 | `30 11% 7.5%` | |
-| `--foreground` | Bone | #ECE7E1 | `33 22% 90.4%` | 15.1 on Charcoal |
-| `--card` / `--popover` | Coal | #1D1A17 | `30 12% 10.2%` | |
-| `--card-foreground` | Bone | #ECE7E1 | `33 22% 90.4%` | 14.1 on Coal |
-| `--primary` / `--ring` | Ember Lit | #F26B38 | `16 88% 58.4%` | 6.1 on Charcoal, 5.7 on Coal |
-| `--primary-foreground` | Soot | #1A0D07 | `19 58% 6.5%` | 6.3 on Ember Lit |
-| `--secondary` / `--muted` | Cinder | #26221E | `30 12% 13.3%` | |
-| `--muted-foreground` | Smoke Lit | #A39A91 | `30 9% 60.4%` | 6.7 on Charcoal, 5.7 on Cinder |
-| `--accent` | Cinder Deep | #2E2924 | `30 12% 16%` | |
-| `--accent-foreground` | Bone | #ECE7E1 | `33 22% 90.4%` | |
-| `--destructive` | Crimson Lit | #F26D6D | `0 84% 68.8%` | 5.9 on Coal |
-| `--destructive-foreground` | Soot | #1A0D07 | `19 58% 6.5%` | |
-| `--border` | Rule Dark | #35302A | `33 12% 18.6%` | |
-| `--input` | Rule Dark Strong | #6E655C | `30 9% 39.6%` | 3.0 on Coal |
-| `--sidebar-background` | Pit | #100E0C | `30 14% 5.5%` | |
-| `--sidebar-foreground` | Smoke Lit | #A39A91 | `30 9% 60.4%` | 7.0 on Pit |
-| `--sidebar-primary` | Ember Lit | #F26B38 | `16 88% 58.4%` | |
-| `--sidebar-primary-foreground` | Soot | #1A0D07 | `19 58% 6.5%` | |
-| `--sidebar-accent` | Cinder | #231F1B | `30 13% 12.2%` | |
-| `--sidebar-accent-foreground` | Bone | #ECE7E1 | `33 22% 90.4%` | 13.3 |
-| `--sidebar-border` / `--sidebar-ring` | Rule Dark / Ember Lit | | `33 12% 18.6%` / `16 88% 58.4%` | |
+| Variable                              | Name                  | Hex     | HSL triplet                     | Contrast                       |
+| ------------------------------------- | --------------------- | ------- | ------------------------------- | ------------------------------ |
+| `--background`                        | Charcoal              | #151311 | `30 11% 7.5%`                   |                                |
+| `--foreground`                        | Bone                  | #ECE7E1 | `33 22% 90.4%`                  | 15.1 on Charcoal               |
+| `--card` / `--popover`                | Coal                  | #1D1A17 | `30 12% 10.2%`                  |                                |
+| `--card-foreground`                   | Bone                  | #ECE7E1 | `33 22% 90.4%`                  | 14.1 on Coal                   |
+| `--primary` / `--ring`                | Ember Lit             | #F26B38 | `16 88% 58.4%`                  | 6.1 on Charcoal, 5.7 on Coal   |
+| `--primary-foreground`                | Soot                  | #1A0D07 | `19 58% 6.5%`                   | 6.3 on Ember Lit               |
+| `--secondary` / `--muted`             | Cinder                | #26221E | `30 12% 13.3%`                  |                                |
+| `--muted-foreground`                  | Smoke Lit             | #A39A91 | `30 9% 60.4%`                   | 6.7 on Charcoal, 5.7 on Cinder |
+| `--accent`                            | Cinder Deep           | #2E2924 | `30 12% 16%`                    |                                |
+| `--accent-foreground`                 | Bone                  | #ECE7E1 | `33 22% 90.4%`                  |                                |
+| `--destructive`                       | Crimson Lit           | #F26D6D | `0 84% 68.8%`                   | 5.9 on Coal                    |
+| `--destructive-foreground`            | Soot                  | #1A0D07 | `19 58% 6.5%`                   |                                |
+| `--border`                            | Rule Dark             | #35302A | `33 12% 18.6%`                  |                                |
+| `--input`                             | Rule Dark Strong      | #6E655C | `30 9% 39.6%`                   | 3.0 on Coal                    |
+| `--sidebar-background`                | Pit                   | #100E0C | `30 14% 5.5%`                   |                                |
+| `--sidebar-foreground`                | Smoke Lit             | #A39A91 | `30 9% 60.4%`                   | 7.0 on Pit                     |
+| `--sidebar-primary`                   | Ember Lit             | #F26B38 | `16 88% 58.4%`                  |                                |
+| `--sidebar-primary-foreground`        | Soot                  | #1A0D07 | `19 58% 6.5%`                   |                                |
+| `--sidebar-accent`                    | Cinder                | #231F1B | `30 13% 12.2%`                  |                                |
+| `--sidebar-accent-foreground`         | Bone                  | #ECE7E1 | `33 22% 90.4%`                  | 13.3                           |
+| `--sidebar-border` / `--sidebar-ring` | Rule Dark / Ember Lit |         | `33 12% 18.6%` / `16 88% 58.4%` |                                |
 
 ### Colour: decision semantics (new variables)
 
@@ -237,13 +237,13 @@ replace every hard-coded `emerald-*`, `orange-*`, `amber-*`, `sky-*` and
 `violet-*` class in `decision-state-badge.tsx`, `round-card.tsx`,
 `export-visibility-report.tsx` and their siblings.
 
-| Variable | Name | Light | Dark | Role | Contrast (card / own tint) |
-| --- | --- | --- | --- | --- | --- |
-| `--settled` | Tempered | #276F4A `149 48% 29.4%` | #5FBF8A `147 43% 56.1%` | settled, accepted, tracked | light 5.9 / 4.5 · dark 7.7 / 5.9 |
-| `--owed` | Ochre | #805500 `40 100% 25%` | #E0A93B `40 73% 55.5%` | loose end, stale, untracked, deferred | light 6.4 / 4.5 · dark 8.2 / 5.6 |
-| `--repo` | Steel | #39617F `206 38% 36.1%` | #86ADCE `207 42% 66.7%` | repo provenance, citations, commits | light 6.4 / 4.9 · dark 7.4 / 5.6 |
-| `--frontier` | Ember text | #B2350F `14 84% 37.9%` | #F58A5E `17 88% 66.5%` | frontier labels and ring as text | light 6.0 / 4.5 · dark 7.1 / 5.5 |
-| `--unplaced` | Ash | #655D56 `28 8% 36.6%` | #A49B92 `30 9% 60.8%` | unplaced, withdrawn, blocked | light 6.3 / 4.5 · dark 6.3 / 4.5 |
+| Variable     | Name       | Light                   | Dark                    | Role                                  | Contrast (card / own tint)       |
+| ------------ | ---------- | ----------------------- | ----------------------- | ------------------------------------- | -------------------------------- |
+| `--settled`  | Tempered   | #276F4A `149 48% 29.4%` | #5FBF8A `147 43% 56.1%` | settled, accepted, tracked            | light 5.9 / 4.5 · dark 7.7 / 5.9 |
+| `--owed`     | Ochre      | #805500 `40 100% 25%`   | #E0A93B `40 73% 55.5%`  | loose end, stale, untracked, deferred | light 6.4 / 4.5 · dark 8.2 / 5.6 |
+| `--repo`     | Steel      | #39617F `206 38% 36.1%` | #86ADCE `207 42% 66.7%` | repo provenance, citations, commits   | light 6.4 / 4.9 · dark 7.4 / 5.6 |
+| `--frontier` | Ember text | #B2350F `14 84% 37.9%`  | #F58A5E `17 88% 66.5%`  | frontier labels and ring as text      | light 6.0 / 4.5 · dark 7.1 / 5.5 |
+| `--unplaced` | Ash        | #655D56 `28 8% 36.6%`   | #A49B92 `30 9% 60.8%`   | unplaced, withdrawn, blocked          | light 6.3 / 4.5 · dark 6.3 / 4.5 |
 
 "Own tint" is the state colour as text on the same colour at the alpha a
 component uses (`bg-settled/10`), over the card, the page background and the
@@ -259,37 +259,37 @@ stale.
 ### Type
 
 - Families: `--font-sans: "IBM Plex Sans Variable", "IBM Plex Sans",
-  ui-sans-serif, system-ui, sans-serif` and `--font-mono: "JetBrains Mono
-  Variable", ui-monospace, monospace`, self-hosted through
+ui-sans-serif, system-ui, sans-serif` and `--font-mono: "JetBrains Mono
+Variable", ui-monospace, monospace`, self-hosted through
   `@fontsource-variable/ibm-plex-sans` and
   `@fontsource-variable/jetbrains-mono`, replacing Inter.
 - Scale: a 1.25 ratio on a 16px base, with 14px for dense UI. There are no
   sizes between the steps.
 
-| Token | Size / line height | Weight | Family | Use |
-| --- | --- | --- | --- | --- |
-| `label` | 12 / 16 | 500, uppercase, +0.04em | mono | section labels, state stamps, counts |
-| `meta` | 12 / 18 | 400 | mono | ids, paths, commits, citations, timestamps |
-| `ui` | 14 / 20 | 400–500 | sans | controls, rows, rationales, tree items |
-| `body` | 16 / 26 | 400 | sans | question body, recommendation, summaries, spec |
-| `question` | 20 / 28 | 600, −0.01em | sans | round card question title |
-| `title` | 25 / 32 | 600, −0.015em | sans | page and session titles, the done lede |
-| `display` | 31 / 38 | 600, −0.02em | sans | empty states only |
+| Token      | Size / line height | Weight                  | Family | Use                                            |
+| ---------- | ------------------ | ----------------------- | ------ | ---------------------------------------------- |
+| `label`    | 12 / 16            | 500, uppercase, +0.04em | mono   | section labels, state stamps, counts           |
+| `meta`     | 12 / 18            | 400                     | mono   | ids, paths, commits, citations, timestamps     |
+| `ui`       | 14 / 20            | 400–500                 | sans   | controls, rows, rationales, tree items         |
+| `body`     | 16 / 26            | 400                     | sans   | question body, recommendation, summaries, spec |
+| `question` | 20 / 28            | 600, −0.01em            | sans   | round card question title                      |
+| `title`    | 25 / 32            | 600, −0.015em           | sans   | page and session titles, the done lede         |
+| `display`  | 31 / 38            | 600, −0.02em            | sans   | empty states only                              |
 
 - Body copy measure is at most 68ch. Headings use `text-wrap: balance`, and
   numbers use `tabular-nums`.
 
 ### Spacing (4pt base)
 
-| Token | px | Tailwind | Use |
-| --- | --- | --- | --- |
-| `space-1` | 4 | `1` | icon to label |
-| `space-2` | 8 | `2` | inside stamps, between chips |
-| `space-3` | 12 | `3` | between choice rows, list row padding-y |
-| `space-4` | 16 | `4` | card padding-x (narrow), between related blocks |
-| `space-6` | 24 | `6` | card padding (wide), between card sections |
-| `space-8` | 32 | `8` | between cards, between column sections |
-| `space-12` | 48 | `12` | between page regions |
+| Token      | px  | Tailwind | Use                                             |
+| ---------- | --- | -------- | ----------------------------------------------- |
+| `space-1`  | 4   | `1`      | icon to label                                   |
+| `space-2`  | 8   | `2`      | inside stamps, between chips                    |
+| `space-3`  | 12  | `3`      | between choice rows, list row padding-y         |
+| `space-4`  | 16  | `4`      | card padding-x (narrow), between related blocks |
+| `space-6`  | 24  | `6`      | card padding (wide), between card sections      |
+| `space-8`  | 32  | `8`      | between cards, between column sections          |
+| `space-12` | 48  | `12`     | between page regions                            |
 
 Rhythm: inside a card 12 → 24, between cards 32, between regions 48. Uniform
 16 everywhere (`monotonous-spacing`) is the failure to avoid.
@@ -306,7 +306,7 @@ Rhythm: inside a card 12 → 24, between cards 32, between regions 48. Uniform
 
 - 120ms for colour and opacity; 180ms for disclosure (height via
   `grid-template-rows`, not `height`). Easing is `cubic-bezier(0.16, 1, 0.3,
-  1)`.
+1)`.
 - There is no entrance animation on cards.
 - The working turn shows a 2px Ember progress hairline at the top of the bench
   and the elapsed time in mono. There is no spinner larger than 16px.
@@ -316,7 +316,7 @@ Rhythm: inside a card 12 → 24, between cards 32, between regions 48. Uniform
 ### Focus and states
 
 - Every interactive element gets `focus-visible:ring-2 ring-ring
-  ring-offset-2 ring-offset-background` (Ember). The ring is never removed, and
+ring-offset-2 ring-offset-background` (Ember). The ring is never removed, and
   hover never replaces it.
 - Disabled uses `opacity-50` plus `cursor-not-allowed`, and always keeps a
   visible reason nearby (the confirm button already does this; hold every
@@ -377,16 +377,16 @@ Each item names the shadcn primitive it builds on. No new component library.
 
 ### Answer states (answer band inside the card)
 
-| State | Icon | Colour | Label (existing key) | Settles? |
-| --- | --- | --- | --- | --- |
-| Accepted recommendation | check | Tempered | `workspace.kindAcceptedRecommendation` | yes |
-| Own answer | pencil | Tempered | `workspace.kindOwnAnswer` | yes |
-| I don't know | hollow ring | Ochre | `workspace.kindUnknown` | no, loose end |
-| Pushed back | corner-up-left | Ochre | `workspace.kindPushedBack` | no, loose end |
-| Deferred | clock | Ochre | `workspace.kindDeferred` | no, loose end |
-| Needs a prototype | flask | Ochre | `workspace.kindPrototypeFlagged` | no, loose end |
-| Set aside | archive | Smoke | `workspace.kindDispositioned` | yes, out of scope or open question |
-| From the repo | git-commit | Steel | `workspace.kindRepoEstablished` | yes, carries a citation |
+| State                   | Icon           | Colour   | Label (existing key)                   | Settles?                           |
+| ----------------------- | -------------- | -------- | -------------------------------------- | ---------------------------------- |
+| Accepted recommendation | check          | Tempered | `workspace.kindAcceptedRecommendation` | yes                                |
+| Own answer              | pencil         | Tempered | `workspace.kindOwnAnswer`              | yes                                |
+| I don't know            | hollow ring    | Ochre    | `workspace.kindUnknown`                | no, loose end                      |
+| Pushed back             | corner-up-left | Ochre    | `workspace.kindPushedBack`             | no, loose end                      |
+| Deferred                | clock          | Ochre    | `workspace.kindDeferred`               | no, loose end                      |
+| Needs a prototype       | flask          | Ochre    | `workspace.kindPrototypeFlagged`       | no, loose end                      |
+| Set aside               | archive        | Smoke    | `workspace.kindDispositioned`          | yes, out of scope or open question |
+| From the repo           | git-commit     | Steel    | `workspace.kindRepoEstablished`        | yes, carries a citation            |
 
 - The band has a 10% tint of its colour, a 30% border, the label as a mono
   stamp, the answer at `body` size, and **Change** as a ghost button.
@@ -416,7 +416,7 @@ Each item names the shadcn primitive it builds on. No new component library.
   link. The reason (`workspace.reason*`) is in Smoke, and actions sit
   right-aligned: **Answer now** (outline) and **Set aside** (ghost).
 - Rows are grouped under two labels: `YOURS TO RESOLVE` and `THE
-  INTERVIEWER'S` (stale, unplaced, never answered), the second with **Continue
+INTERVIEWER'S` (stale, unplaced, never answered), the second with **Continue
   the interview**.
 
 ### Supersession proposal (inset band inside a loose-end row or a replaced-decision row)
@@ -453,7 +453,7 @@ understanding confirmed" and the primary action to **Open the output**.
 ### Spec view (output)
 
 - A status line comes first: `SPEC · current · written 4 min ago from 14
-  decisions` in mono, plus **Regenerate** (outline).
+decisions` in mono, plus **Regenerate** (outline).
 - Rendered markdown at `body` size, 68ch, `h2` at `question` size.
 - Each decision reference in the spec links back to the tree.
 
@@ -471,11 +471,11 @@ understanding confirmed" and the primary action to **Open the output**.
   what will happen to it (`WRITE`, `KEEP · edited`, or `REMOVE`).
 - A visibility stamp comes after the write, from its git standing:
 
-  | Standing | Colour |
-  | --- | --- |
-  | tracked | Tempered |
-  | ignored | Smoke |
-  | untracked | Ochre |
+  | Standing  | Colour               |
+  | --------- | -------------------- |
+  | tracked   | Tempered             |
+  | ignored   | Smoke                |
+  | untracked | Ochre                |
   | unchecked | Smoke, dashed border |
 
 - A gate banner explains a blocked export (`handoff-missing`,

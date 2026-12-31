@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb, schema } from "../server/db/index.js";
 import { getInterviewer } from "../server/interviewer/index.js";
 import type { AssessReadinessResult } from "../server/interviewer/index.js";
+import { getProject } from "../server/projects.js";
 import {
   clampReadinessCitations,
   currentReadiness,
@@ -13,8 +14,10 @@ import {
   sessionHasRounds,
   storeReadiness,
 } from "../server/readiness.js";
-import { getProject } from "../server/projects.js";
-import { currentScoutReport, scoutReportForReadiness } from "../server/scout-report.js";
+import {
+  currentScoutReport,
+  scoutReportForReadiness,
+} from "../server/scout-report.js";
 import {
   askUntilAccepted,
   MAX_TURN_RETRIES,

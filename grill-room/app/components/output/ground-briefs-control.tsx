@@ -4,20 +4,22 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  MAX_HANDOFF_SCOUT_BUILDS_ON,
+  MAX_HANDOFF_SCOUT_TICKETS,
+} from "@shared/session-constants";
+import { blockersThroughGates } from "@shared/ticket-gates";
 import { IconGitBranch } from "@tabler/icons-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
-import { actionErrorCode } from "@/lib/decisions";
-
 import {
-  MAX_HANDOFF_SCOUT_BUILDS_ON,
-  MAX_HANDOFF_SCOUT_TICKETS,
-} from "@shared/session-constants";
-import { blockersThroughGates } from "@shared/ticket-gates";
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
+import { actionErrorCode } from "@/lib/decisions";
 
 /** A turn takes a minute or more; the default 60 s client timeout cancels one about to succeed. */
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
@@ -116,7 +118,9 @@ export function GroundBriefsControl({
   const { data: ticketsData } = useActionQuery("list-tickets", { sessionId });
   const tickets = ticketsData?.tickets ?? [];
 
-  const { data: groundingData } = useActionQuery("get-brief-grounding", { sessionId });
+  const { data: groundingData } = useActionQuery("get-brief-grounding", {
+    sessionId,
+  });
   const grounding = groundingData?.grounding ?? null;
 
   // Collapsed once grounding has stopped: the turn linked from the grounding
@@ -168,7 +172,10 @@ export function GroundBriefsControl({
     tooManyBlockers,
   });
 
-  const DISABLED_REASON_KEY: Record<Exclude<GroundBriefsDisabledCode, null>, string> = {
+  const DISABLED_REASON_KEY: Record<
+    Exclude<GroundBriefsDisabledCode, null>,
+    string
+  > = {
     "turn-working": "output.groundBriefsTurnWorking",
     "no-project": "output.groundBriefsNeedsProject",
     "no-handoff": "output.groundBriefsNeedsHandoff",
@@ -180,9 +187,13 @@ export function GroundBriefsControl({
     disabledCode === null
       ? null
       : disabledCode === "too-many-tickets"
-        ? t(DISABLED_REASON_KEY[disabledCode], { max: MAX_HANDOFF_SCOUT_TICKETS })
+        ? t(DISABLED_REASON_KEY[disabledCode], {
+            max: MAX_HANDOFF_SCOUT_TICKETS,
+          })
         : disabledCode === "too-many-blockers"
-          ? t(DISABLED_REASON_KEY[disabledCode], { max: MAX_HANDOFF_SCOUT_BUILDS_ON })
+          ? t(DISABLED_REASON_KEY[disabledCode], {
+              max: MAX_HANDOFF_SCOUT_BUILDS_ON,
+            })
           : t(DISABLED_REASON_KEY[disabledCode]);
 
   const busy = working || groundBriefs.isPending;
@@ -210,7 +221,9 @@ export function GroundBriefsControl({
   return (
     <section className="space-y-2" data-testid="output-ground-briefs-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">{t("output.groundBriefsHeading")}</h3>
+        <h3 className="text-sm font-medium">
+          {t("output.groundBriefsHeading")}
+        </h3>
         <Badge
           variant={groundingState === "stale" ? "secondary" : "outline"}
           data-testid="grounding-state"
@@ -220,7 +233,9 @@ export function GroundBriefsControl({
         </Badge>
       </div>
 
-      <p className="text-xs text-muted-foreground">{t("output.groundBriefsHint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("output.groundBriefsHint")}
+      </p>
 
       <TurnAttemptLog turn={attemptLogTurn} />
 
@@ -237,17 +252,27 @@ export function GroundBriefsControl({
         ) : (
           <IconGitBranch className="size-4" />
         )}
-        {t(groundBriefs.isPending ? "output.groundingBriefs" : "output.groundBriefs")}
+        {t(
+          groundBriefs.isPending
+            ? "output.groundingBriefs"
+            : "output.groundBriefs",
+        )}
       </Button>
 
       {disabledReason ? (
-        <p className="text-xs text-muted-foreground" data-testid="ground-briefs-disabled-reason">
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="ground-briefs-disabled-reason"
+        >
           {disabledReason}
         </p>
       ) : null}
 
       {refusal ? (
-        <p className="text-xs text-destructive" data-testid="ground-briefs-error">
+        <p
+          className="text-xs text-destructive"
+          data-testid="ground-briefs-error"
+        >
           {refusal}
         </p>
       ) : null}

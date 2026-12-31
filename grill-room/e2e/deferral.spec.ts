@@ -63,7 +63,9 @@ async function readHoldDecision(
   );
   expect(response.ok()).toBeTruthy();
   const tree: { decisions: TreeDecisionRow[] } = await response.json();
-  const hold = tree.decisions.find((decision) => decision.questionTitle === HOLD);
+  const hold = tree.decisions.find(
+    (decision) => decision.questionTitle === HOLD,
+  );
   if (!hold) {
     throw new Error(
       `"${HOLD}" not found among: ${tree.decisions.map((d) => d.questionTitle).join(", ")}`,

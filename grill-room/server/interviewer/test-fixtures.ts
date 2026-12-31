@@ -1,4 +1,5 @@
 import type { HandoffFactPack } from "../handoff-fact-pack.js";
+import { consistencySpecMarkdown, consistencyTickets } from "./fake.js";
 import type {
   AssessReadinessEvidenceItem,
   AssessReadinessResult,
@@ -9,7 +10,6 @@ import type {
   SharpenCardsResult,
   SharpenRewriteResult,
 } from "./schemas.js";
-import { consistencySpecMarkdown, consistencyTickets } from "./fake.js";
 import type {
   AssessReadinessRequest,
   CheckConsistencyRequest,
@@ -137,13 +137,15 @@ export function aCheckConsistencyRequest(
     kind: "check-consistency",
     context: aContext(),
     specMarkdown: consistencySpecMarkdown(),
-    tickets: consistencyTickets().map(({ number, title, body, kind, waitsFor }) => ({
-      number,
-      title,
-      body,
-      kind,
-      waitsFor,
-    })),
+    tickets: consistencyTickets().map(
+      ({ number, title, body, kind, waitsFor }) => ({
+        number,
+        title,
+        body,
+        kind,
+        waitsFor,
+      }),
+    ),
     rejectionReason: null,
     previousResult: null,
     ...overrides,
@@ -159,7 +161,10 @@ export function anExploredDecision(
     title: "Where does the data live?",
     body: "The app stores one owner's sessions.",
     choices: [
-      { label: "SQLite file", rationale: "No server to run; one writer at a time." },
+      {
+        label: "SQLite file",
+        rationale: "No server to run; one writer at a time.",
+      },
       { label: "Postgres", rationale: "Many writers; a server to run." },
     ],
     recommendedChoice: 0,
@@ -203,7 +208,10 @@ export function anExploreSummaryRequest(
     context: aContext({ decisions: [anExploredDecision()] }),
     decision: anExploredDecision(),
     messages: [
-      { author: "interviewer", text: "SQLite is simpler; Postgres takes many writers." },
+      {
+        author: "interviewer",
+        text: "SQLite is simpler; Postgres takes many writers.",
+      },
       { author: "owner", text: "Why not Postgres?" },
     ],
     rejectionReason: null,
@@ -222,8 +230,14 @@ export function aProposeRoundResult(
         title: "What shape should this take?",
         body: "The first thing to settle.",
         choices: [
-          { label: "A single page", rationale: "Cheapest, and it hides the tree." },
-          { label: "A workspace", rationale: "More layout, and the tree stays visible." },
+          {
+            label: "A single page",
+            rationale: "Cheapest, and it hides the tree.",
+          },
+          {
+            label: "A workspace",
+            rationale: "More layout, and the tree stays visible.",
+          },
         ],
         recommendedChoice: 1,
         recommendedAnswer: "A workspace",
@@ -306,7 +320,8 @@ export function aScoutReportForReadiness(
       {
         key: "no-message-broker",
         title: "No message broker",
-        statement: "Ingest runs on a Postgres-backed queue, not a message broker.",
+        statement:
+          "Ingest runs on a Postgres-backed queue, not a message broker.",
         source: "recorded",
         citation: "docs/adr/0003-queue.md:5-9",
         reason: "An alert on ingest lag reads the queue this decision chose.",
@@ -326,11 +341,22 @@ export function someProjectServerFacts(
     headCommit: "c2167ed4b1f0a9e8d7c6b5a4f3e2d1c0b9a8f7e6",
     headBranch: "main",
     remotes: [
-      { name: "origin", url: "git@github.com:someone/observability.git", type: "fetch" },
-      { name: "origin", url: "git@github.com:someone/observability.git", type: "push" },
+      {
+        name: "origin",
+        url: "git@github.com:someone/observability.git",
+        type: "fetch",
+      },
+      {
+        name: "origin",
+        url: "git@github.com:someone/observability.git",
+        type: "push",
+      },
     ],
     dirty: false,
-    recentCommitSubjects: ["Add the ingest queue", "Record the broker decision"],
+    recentCommitSubjects: [
+      "Add the ingest queue",
+      "Record the broker decision",
+    ],
     hasAgentInstructions: true,
     decisionsFolder: "docs/adr",
     hasRulesFolder: false,
@@ -373,7 +399,8 @@ export function aScoutProjectResult(
       {
         key: "no-message-broker",
         title: "No message broker",
-        statement: "Ingest runs on a Postgres-backed queue, not a message broker.",
+        statement:
+          "Ingest runs on a Postgres-backed queue, not a message broker.",
         source: "recorded",
         citation: "docs/adr/0003-queue.md:5-9",
         reason: "An alert on ingest lag reads the queue this decision chose.",
@@ -399,12 +426,13 @@ export function anAssessReadinessResult(
   };
 }
 
-export const NO_DELEGATION_PROPOSALS: HandoffScoutResult["delegationProposals"] = {
-  maxTicketsInFlight: null,
-  pruneCommand: null,
-  reviewRule: null,
-  preflight: null,
-};
+export const NO_DELEGATION_PROPOSALS: HandoffScoutResult["delegationProposals"] =
+  {
+    maxTicketsInFlight: null,
+    pruneCommand: null,
+    reviewRule: null,
+    preflight: null,
+  };
 
 export function someHandoffFactPack(
   overrides: Partial<HandoffFactPack> = {},
@@ -556,7 +584,10 @@ export function aNotReadyVerdict(
     expectedOutcome: null,
     unknowns: ["What would actually get built", "Who the comparison is for"],
     verdict: "not-ready",
-    missing: ["A single buildable thing, not a method", "Who the result is for"],
+    missing: [
+      "A single buildable thing, not a method",
+      "Who the result is for",
+    ],
     ...overrides,
   });
 }

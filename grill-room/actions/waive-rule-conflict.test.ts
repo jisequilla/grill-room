@@ -51,7 +51,10 @@ function headOf(root: string): string {
 
 async function insertTicket(
   sessionId: string,
-  overrides: Partial<typeof schema.tickets.$inferInsert> & { number: number; slug: string },
+  overrides: Partial<typeof schema.tickets.$inferInsert> & {
+    number: number;
+    slug: string;
+  },
 ) {
   const now = new Date().toISOString();
   const id = overrides.id ?? randomUUID();
@@ -78,9 +81,15 @@ async function insertSpec(sessionId: string) {
     .values({
       id: randomUUID(),
       sessionId,
-      markdown: ["## Problem Statement", "", "A settled idea.", "", "## Solution", "", "A workspace."].join(
-        "\n",
-      ),
+      markdown: [
+        "## Problem Statement",
+        "",
+        "A settled idea.",
+        "",
+        "## Solution",
+        "",
+        "A workspace.",
+      ].join("\n"),
       current: true,
       ticketsGeneratedAt: now,
       createdAt: now,
@@ -106,7 +115,10 @@ async function aSessionWithHandoff() {
     idea: "A local app that grills me about an idea until it is decided.",
     projectId: project.id,
   });
-  const blockerId = await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
+  const blockerId = await insertTicket(session.id, {
+    number: 1,
+    slug: "build-the-workspace",
+  });
   await insertTicket(session.id, {
     number: 2,
     slug: "store-on-disk",
@@ -136,11 +148,14 @@ async function groundNow(
   });
 }
 
-
 type Claim = { citation: string; statement: string; requiredFiles: string[] };
 
 /** The default scout result with `claims` as the rules of ticket `ticket`; `extraFiles` widen its boundaries. */
-function withClaimsOnTicket(ticket: number, claims: Claim[], extraFiles: string[] = []): HandoffScoutResult {
+function withClaimsOnTicket(
+  ticket: number,
+  claims: Claim[],
+  extraFiles: string[] = [],
+): HandoffScoutResult {
   const base = aHandoffScoutResult();
   return {
     ...base,
@@ -150,7 +165,10 @@ function withClaimsOnTicket(ticket: number, claims: Claim[], extraFiles: string[
             ...entry,
             filesToChange: [
               ...entry.filesToChange,
-              ...extraFiles.map((file) => ({ path: file, change: "edit" as const })),
+              ...extraFiles.map((file) => ({
+                path: file,
+                change: "edit" as const,
+              })),
             ],
             rules: claims,
           }
@@ -166,14 +184,20 @@ const claim = (citation: string, requiredFiles: string[]): Claim => ({
 });
 
 async function waiverRows(sessionId: string) {
-  return getDb().select().from(schema.ruleWaivers).where(eq(schema.ruleWaivers.sessionId, sessionId));
+  return getDb()
+    .select()
+    .from(schema.ruleWaivers)
+    .where(eq(schema.ruleWaivers.sessionId, sessionId));
 }
 
 describe("waive-rule-conflict", () => {
   useTestDatabase();
 
   const REASON = "The docs are updated at release.";
-  const input = (sessionId: string, overrides: Partial<Parameters<typeof waiveRuleConflict.run>[0]> = {}) => ({
+  const input = (
+    sessionId: string,
+    overrides: Partial<Parameters<typeof waiveRuleConflict.run>[0]> = {},
+  ) => ({
     sessionId,
     ticket: 2,
     citation: "AGENTS.md:10",
@@ -184,9 +208,15 @@ describe("waive-rule-conflict", () => {
 
   it("stores the waiver and returns the recomputed lists", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+    );
 
-    const result = await waiveRuleConflict.run(input(session.id, { reason: "  a\n\n  b " }));
+    const result = await waiveRuleConflict.run(
+      input(session.id, { reason: "  a\n\n  b " }),
+    );
 
     expect(result.ruleConflicts).toEqual([]);
     expect(result.acceptedRuleConflicts).toEqual([
@@ -214,13 +244,19 @@ describe("waive-rule-conflict", () => {
 
   it("refuses a reason that is blank after trimming, over 500 characters, or a missing-file list that is empty", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+    );
     for (const refused of [
       { reason: "\n " },
       { reason: "x".repeat(501) },
       { missingFiles: [] },
     ]) {
-      await expect(waiveRuleConflict.run(input(session.id, refused))).rejects.toThrow(/Invalid action parameters/);
+      await expect(
+        waiveRuleConflict.run(input(session.id, refused)),
+      ).rejects.toThrow(/Invalid action parameters/);
     }
     expect(await waiverRows(session.id)).toHaveLength(0);
 
@@ -230,16 +266,28 @@ describe("waive-rule-conflict", () => {
 
   describe("refusals write nothing", () => {
     it("1: no such session", async () => {
-      await expect(waiveRuleConflict.run(input("missing"))).rejects.toMatchObject({ statusCode: 404 });
+      await expect(
+        waiveRuleConflict.run(input("missing")),
+      ).rejects.toMatchObject({ statusCode: 404 });
       expect(await getDb().select().from(schema.ruleWaivers)).toHaveLength(0);
     });
 
     it("2: the session has no handoff", async () => {
       const root = repos.create();
-      const project = await registerProject.run({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" });
-      const session = await createSession.run({ title: "No handoff", idea: "An idea.", projectId: project.id });
+      const project = await registerProject.run({
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+      });
+      const session = await createSession.run({
+        title: "No handoff",
+        idea: "An idea.",
+        projectId: project.id,
+      });
       await insertSpec(session.id);
-      await expect(waiveRuleConflict.run(input(session.id))).rejects.toMatchObject({
+      await expect(
+        waiveRuleConflict.run(input(session.id)),
+      ).rejects.toMatchObject({
         errorCode: "handoff-missing",
         statusCode: 409,
       });
@@ -248,9 +296,17 @@ describe("waive-rule-conflict", () => {
 
     it("3: the handoff source cannot load", async () => {
       const { root, session } = await aSessionWithHandoff();
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
-      await getDb().delete(schema.tickets).where(eq(schema.tickets.sessionId, session.id));
-      await expect(waiveRuleConflict.run(input(session.id))).rejects.toMatchObject({
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+      );
+      await getDb()
+        .delete(schema.tickets)
+        .where(eq(schema.tickets.sessionId, session.id));
+      await expect(
+        waiveRuleConflict.run(input(session.id)),
+      ).rejects.toMatchObject({
         errorCode: "no-tickets",
         statusCode: 409,
       });
@@ -259,18 +315,26 @@ describe("waive-rule-conflict", () => {
 
     it("4: no open conflict has that ticket, citation and missing files", async () => {
       const { root, session } = await aSessionWithHandoff();
-      await expect(waiveRuleConflict.run(input(session.id))).rejects.toMatchObject({
+      await expect(
+        waiveRuleConflict.run(input(session.id)),
+      ).rejects.toMatchObject({
         errorCode: "no-such-conflict",
         statusCode: 409,
       });
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+      );
       for (const wrong of [
         { ticket: 1 },
         { citation: "AGENTS.md:11" },
         { missingFiles: ["docs/b.md"] },
         { missingFiles: ["docs/a.md", "docs/b.md"] },
       ]) {
-        await expect(waiveRuleConflict.run(input(session.id, wrong))).rejects.toMatchObject({
+        await expect(
+          waiveRuleConflict.run(input(session.id, wrong)),
+        ).rejects.toMatchObject({
           errorCode: "no-such-conflict",
           statusCode: 409,
         });
@@ -280,9 +344,15 @@ describe("waive-rule-conflict", () => {
 
     it("4: a conflict that is already accepted", async () => {
       const { root, session } = await aSessionWithHandoff();
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+      );
       await waiveRuleConflict.run(input(session.id));
-      await expect(waiveRuleConflict.run(input(session.id))).rejects.toMatchObject({
+      await expect(
+        waiveRuleConflict.run(input(session.id)),
+      ).rejects.toMatchObject({
         errorCode: "no-such-conflict",
         statusCode: 409,
       });
@@ -292,10 +362,20 @@ describe("waive-rule-conflict", () => {
 
   it("matches the missing files in any order and spelling, and stores the conflict's own", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/b.md", "./docs/a.md"])]));
-    await waiveRuleConflict.run(input(session.id, { missingFiles: ["docs/a.md", "docs/b.md"] }));
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [
+        claim("AGENTS.md:10", ["docs/b.md", "./docs/a.md"]),
+      ]),
+    );
+    await waiveRuleConflict.run(
+      input(session.id, { missingFiles: ["docs/a.md", "docs/b.md"] }),
+    );
     const [row] = await waiverRows(session.id);
-    expect(row!.missingFilesJson).toBe(JSON.stringify(["docs/b.md", "./docs/a.md"]));
+    expect(row!.missingFilesJson).toBe(
+      JSON.stringify(["docs/b.md", "./docs/a.md"]),
+    );
   });
 
   it("tells two conflicts on one ticket and citation apart by their missing files", async () => {
@@ -303,11 +383,20 @@ describe("waive-rule-conflict", () => {
     await groundNow(
       session.id,
       root,
-      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"]), claim("AGENTS.md:10", ["docs/b.md"])]),
+      withClaimsOnTicket(2, [
+        claim("AGENTS.md:10", ["docs/a.md"]),
+        claim("AGENTS.md:10", ["docs/b.md"]),
+      ]),
     );
-    const result = await waiveRuleConflict.run(input(session.id, { missingFiles: ["docs/b.md"] }));
-    expect(result.acceptedRuleConflicts.map((each) => each.missingFiles)).toEqual([["docs/b.md"]]);
-    expect(result.ruleConflicts.map((each) => each.missingFiles)).toEqual([["docs/a.md"]]);
+    const result = await waiveRuleConflict.run(
+      input(session.id, { missingFiles: ["docs/b.md"] }),
+    );
+    expect(
+      result.acceptedRuleConflicts.map((each) => each.missingFiles),
+    ).toEqual([["docs/b.md"]]);
+    expect(result.ruleConflicts.map((each) => each.missingFiles)).toEqual([
+      ["docs/a.md"],
+    ]);
   });
 
   it("one waiver accepts both claims on the same rule file", async () => {
@@ -315,15 +404,25 @@ describe("waive-rule-conflict", () => {
     await groundNow(
       session.id,
       root,
-      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"]), claim("AGENTS.md:40", ["docs/a.md"])]),
+      withClaimsOnTicket(2, [
+        claim("AGENTS.md:10", ["docs/a.md"]),
+        claim("AGENTS.md:40", ["docs/a.md"]),
+      ]),
     );
     const result = await waiveRuleConflict.run(input(session.id));
     expect(result.ruleConflicts).toEqual([]);
-    expect(result.acceptedRuleConflicts.map((each) => [each.citation, each.waiverId])).toEqual([
+    expect(
+      result.acceptedRuleConflicts.map((each) => [
+        each.citation,
+        each.waiverId,
+      ]),
+    ).toEqual([
       ["AGENTS.md:10", result.waiverId],
       ["AGENTS.md:40", result.waiverId],
     ]);
-    await expect(waiveRuleConflict.run(input(session.id, { citation: "AGENTS.md:40" }))).rejects.toMatchObject({
+    await expect(
+      waiveRuleConflict.run(input(session.id, { citation: "AGENTS.md:40" })),
+    ).rejects.toMatchObject({
       errorCode: "no-such-conflict",
     });
     expect(await waiverRows(session.id)).toHaveLength(1);
@@ -332,51 +431,91 @@ describe("waive-rule-conflict", () => {
   describe("a waiver across re-groundings", () => {
     async function aWaivedConflict() {
       const { root, session } = await aSessionWithHandoff();
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+      );
       const { waiverId } = await waiveRuleConflict.run(input(session.id));
       return { root, session, waiverId };
     }
 
     it("survives a re-grounding that finds the same conflict, on other lines", async () => {
       const { root, session, waiverId } = await aWaivedConflict();
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:55-60", ["docs/a.md"])]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:55-60", ["docs/a.md"])]),
+      );
       const preview = await previewExport.run({ sessionId: session.id });
       expect(preview.ruleConflicts).toEqual([]);
-      expect(preview.acceptedRuleConflicts.map((each) => [each.citation, each.waiverId])).toEqual([
-        ["AGENTS.md:55-60", waiverId],
-      ]);
+      expect(
+        preview.acceptedRuleConflicts.map((each) => [
+          each.citation,
+          each.waiverId,
+        ]),
+      ).toEqual([["AGENTS.md:55-60", waiverId]]);
     });
 
     it.each([
-      ["the missing files change", 2, "AGENTS.md:10", ["docs/a.md", "docs/b.md"]],
+      [
+        "the missing files change",
+        2,
+        "AGENTS.md:10",
+        ["docs/a.md", "docs/b.md"],
+      ],
       ["the rule file changes", 2, "CLAUDE.md:10", ["docs/a.md"]],
       ["the claim moves to another ticket", 1, "AGENTS.md:10", ["docs/a.md"]],
     ])("lapses when %s", async (_label, ticket, citation, required) => {
       const { root, session } = await aWaivedConflict();
-      await groundNow(session.id, root, withClaimsOnTicket(ticket, [claim(citation, required)]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(ticket, [claim(citation, required)]),
+      );
       const preview = await previewExport.run({ sessionId: session.id });
-      expect(preview.ruleConflicts.map((each) => [each.ticket, each.citation])).toEqual([[ticket, citation]]);
+      expect(
+        preview.ruleConflicts.map((each) => [each.ticket, each.citation]),
+      ).toEqual([[ticket, citation]]);
       expect(preview.acceptedRuleConflicts).toEqual([]);
       expect(await waiverRows(session.id)).toHaveLength(1);
     });
 
     it("lapses quietly when a grounding widens the boundaries, and applies again when it narrows", async () => {
       const { root, session, waiverId } = await aWaivedConflict();
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])], ["docs/a.md"]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(
+          2,
+          [claim("AGENTS.md:10", ["docs/a.md"])],
+          ["docs/a.md"],
+        ),
+      );
       const widened = await previewExport.run({ sessionId: session.id });
       expect(widened.ruleConflicts).toEqual([]);
       expect(widened.acceptedRuleConflicts).toEqual([]);
       expect(await waiverRows(session.id)).toHaveLength(1);
 
-      await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+      await groundNow(
+        session.id,
+        root,
+        withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+      );
       const narrowed = await previewExport.run({ sessionId: session.id });
-      expect(narrowed.acceptedRuleConflicts.map((each) => each.waiverId)).toEqual([waiverId]);
+      expect(
+        narrowed.acceptedRuleConflicts.map((each) => each.waiverId),
+      ).toEqual([waiverId]);
     });
   });
 
   it("accepting and removing a waiver keep the handoff and the grounding current", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+    );
     const state = async () => {
       const preview = await previewExport.run({ sessionId: session.id });
       return {

@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createSession from "../actions/create-session.js";
 import getSession from "../actions/get-session.js";
 import listSessions from "../actions/list-sessions.js";
-import { LOCAL_OWNER_ID, type TechnicalLevel } from "../shared/session-constants.js";
+import {
+  LOCAL_OWNER_ID,
+  type TechnicalLevel,
+} from "../shared/session-constants.js";
 import { applyMigrations, getDb, schema, useTestDatabase } from "../test/db.js";
 import {
   claimInheritance,
@@ -97,15 +100,17 @@ async function profileExists(userId: string): Promise<boolean> {
 async function insertSession(ownerId: string): Promise<string> {
   const id = randomUUID();
   const now = new Date().toISOString();
-  await getDb().insert(schema.sessions).values({
-    id,
-    title: `Session ${id.slice(0, 4)}`,
-    idea: "An idea",
-    ownerId,
-    state: "interviewing",
-    createdAt: now,
-    updatedAt: now,
-  });
+  await getDb()
+    .insert(schema.sessions)
+    .values({
+      id,
+      title: `Session ${id.slice(0, 4)}`,
+      idea: "An idea",
+      ownerId,
+      state: "interviewing",
+      createdAt: now,
+      updatedAt: now,
+    });
   return id;
 }
 
@@ -145,7 +150,10 @@ describe("resolveOwnerId with login off", () => {
   it("R1c: runs no hand-off, even with an inheritor named", async () => {
     vi.stubEnv("AUTH_DISABLED", "true");
     await setMarker(ANA.id);
-    const ids = [await insertSession(LOCAL_OWNER_ID), await insertSession(LOCAL_OWNER_ID)];
+    const ids = [
+      await insertSession(LOCAL_OWNER_ID),
+      await insertSession(LOCAL_OWNER_ID),
+    ];
     await insertProfile(LOCAL_OWNER_ID, "builder");
 
     expect(await resolveOwnerId()).toBe(LOCAL_OWNER_ID);
@@ -170,13 +178,17 @@ describe("resolveOwnerId with login off", () => {
   it("R11b: treats an unset AUTH_DISABLED as login on", async () => {
     vi.stubEnv("AUTH_DISABLED", undefined);
     vi.stubEnv("AGENT_USER_EMAIL", "");
-    await expect(resolveOwnerId()).rejects.toBeInstanceOf(OwnerNotResolvedError);
+    await expect(resolveOwnerId()).rejects.toBeInstanceOf(
+      OwnerNotResolvedError,
+    );
   });
 
   it("R11: treats AUTH_DISABLED false as login on", async () => {
     vi.stubEnv("AUTH_DISABLED", "false");
     vi.stubEnv("AGENT_USER_EMAIL", "");
-    await expect(resolveOwnerId()).rejects.toBeInstanceOf(OwnerNotResolvedError);
+    await expect(resolveOwnerId()).rejects.toBeInstanceOf(
+      OwnerNotResolvedError,
+    );
   });
 });
 
@@ -232,7 +244,10 @@ describe("resolveOwnerId with login on", () => {
   it("R5: a later user's resolve hands later local sessions and level to the inheritor", async () => {
     await setMarker(ANA.id);
     await insertProfile(ANA.id, null);
-    const ids = [await insertSession(LOCAL_OWNER_ID), await insertSession(LOCAL_OWNER_ID)];
+    const ids = [
+      await insertSession(LOCAL_OWNER_ID),
+      await insertSession(LOCAL_OWNER_ID),
+    ];
     await insertProfile(LOCAL_OWNER_ID, "technical-not-building");
 
     expect(await as(BEN.email, resolveOwnerId)).toBe(BEN.id);
@@ -291,16 +306,18 @@ describe("resolveOwnerId with login on", () => {
   });
 
   it("R9: rejects with no request context, and for an email with no user", async () => {
-    await expect(resolveOwnerId()).rejects.toBeInstanceOf(OwnerNotResolvedError);
+    await expect(resolveOwnerId()).rejects.toBeInstanceOf(
+      OwnerNotResolvedError,
+    );
     await expect(resolveOwnerId()).rejects.toThrow(
       "No signed-in owner could be resolved.",
     );
     await expect(resolveOwnerId()).rejects.toMatchObject({
       name: "OwnerNotResolvedError",
     });
-    await expect(as("nobody@example.test", resolveOwnerId)).rejects.toBeInstanceOf(
-      OwnerNotResolvedError,
-    );
+    await expect(
+      as("nobody@example.test", resolveOwnerId),
+    ).rejects.toBeInstanceOf(OwnerNotResolvedError);
     await expect(as("nobody@example.test", resolveOwnerId)).rejects.toThrow(
       "No user found for nobody@example.test.",
     );
@@ -308,12 +325,18 @@ describe("resolveOwnerId with login on", () => {
       runWithRequestContext({ userEmail: undefined }, resolveOwnerId),
     ).rejects.toBeInstanceOf(OwnerNotResolvedError);
 
-    await expect(listSessions.run({})).rejects.toBeInstanceOf(OwnerNotResolvedError);
+    await expect(listSessions.run({})).rejects.toBeInstanceOf(
+      OwnerNotResolvedError,
+    );
     await expect(getSession.run({ id: "any" })).rejects.toBeInstanceOf(
       OwnerNotResolvedError,
     );
     await expect(
-      createSession.run({ title: "T", idea: "I", answeringMode: "whole-round" }),
+      createSession.run({
+        title: "T",
+        idea: "I",
+        answeringMode: "whole-round",
+      }),
     ).rejects.toBeInstanceOf(OwnerNotResolvedError);
     expect(await getDb().select().from(schema.sessions)).toEqual([]);
   });
@@ -338,8 +361,14 @@ describe("session actions with login on", () => {
   });
 
   it("R7: create-session stamps the current owner", async () => {
-    const created = await as(ANA.email, async () =>
-      await createSession.run({ title: "T", idea: "I", answeringMode: "whole-round" }),
+    const created = await as(
+      ANA.email,
+      async () =>
+        await createSession.run({
+          title: "T",
+          idea: "I",
+          answeringMode: "whole-round",
+        }),
     );
 
     expect(created!.ownerId).toBe(ANA.id);

@@ -725,23 +725,26 @@ describe("the card's exploration", () => {
     ["unanswered", {}, { foldable: true }],
     ["answered", { draft: OWN_ANSWER }, { foldable: true, expanded: true }],
     ["folded", { draft: OWN_ANSWER }, { foldable: true, expanded: false }],
-  ])("C2: an %s card shows the marker with both buttons", (_name, card, props) => {
-    const html = render(card, {
-      ...props,
-      exploration: { show: "marker", finishDisabled: false },
-    });
-    expect(attribute(html, "round-card", "data-folded")).toBe(
-      String(props.foldable && "expanded" in props && !props.expanded),
-    );
-    expect(text(html, "exploration-open")).toBe(
-      "Exploration openContinueDone exploring",
-    );
-    expect(text(html, "explore-continue")).toBe("Continue");
-    expect(text(html, "explore-finish")).toBe("Done exploring");
-    expect(isDisabled(html, "explore-continue")).toBe(false);
-    expect(isDisabled(html, "explore-finish")).toBe(false);
-    expect(html).not.toContain('data-testid="explore"');
-  });
+  ])(
+    "C2: an %s card shows the marker with both buttons",
+    (_name, card, props) => {
+      const html = render(card, {
+        ...props,
+        exploration: { show: "marker", finishDisabled: false },
+      });
+      expect(attribute(html, "round-card", "data-folded")).toBe(
+        String(props.foldable && "expanded" in props && !props.expanded),
+      );
+      expect(text(html, "exploration-open")).toBe(
+        "Exploration openContinueDone exploring",
+      );
+      expect(text(html, "explore-continue")).toBe("Continue");
+      expect(text(html, "explore-finish")).toBe("Done exploring");
+      expect(isDisabled(html, "explore-continue")).toBe(false);
+      expect(isDisabled(html, "explore-finish")).toBe(false);
+      expect(html).not.toContain('data-testid="explore"');
+    },
+  );
 
   it("C2: while a turn works, Done exploring is disabled and Continue is not", () => {
     const html = render(
@@ -755,22 +758,30 @@ describe("the card's exploration", () => {
   it.each([
     [false, "Explore"],
     [true, "Explore again"],
-  ])("C4: disabled with a reason tied to the button (again: %s)", (again, label) => {
-    const html = render(
-      {},
-      {
-        exploration: { ...EXPLORE, again, disabled: true, finishFirst: TITLE },
-      },
-    );
-    expect(text(html, "explore")).toBe(label);
-    expect(isDisabled(html, "explore")).toBe(true);
-    expect(text(html, "explore-reason").replace(/&quot;/g, '"')).toBe(
-      `Finish exploring "${TITLE}" first.`,
-    );
-    const reasonId = attribute(html, "explore-reason", "id");
-    expect(reasonId).toContain(BASE.id);
-    expect(attribute(html, "explore", "aria-describedby")).toBe(reasonId);
-  });
+  ])(
+    "C4: disabled with a reason tied to the button (again: %s)",
+    (again, label) => {
+      const html = render(
+        {},
+        {
+          exploration: {
+            ...EXPLORE,
+            again,
+            disabled: true,
+            finishFirst: TITLE,
+          },
+        },
+      );
+      expect(text(html, "explore")).toBe(label);
+      expect(isDisabled(html, "explore")).toBe(true);
+      expect(text(html, "explore-reason").replace(/&quot;/g, '"')).toBe(
+        `Finish exploring "${TITLE}" first.`,
+      );
+      const reasonId = attribute(html, "explore-reason", "id");
+      expect(reasonId).toContain(BASE.id);
+      expect(attribute(html, "explore", "aria-describedby")).toBe(reasonId);
+    },
+  );
 
   it("C4: two cards of one page have a reason each", () => {
     const [first, second] = ["d-name", "d-tone"].map((id) =>
@@ -803,25 +814,28 @@ describe("the card's exploration", () => {
   it.each([
     [false, "Explore"],
     [true, "Explore again"],
-  ])("C6: enabled, right after Write my own and in its style (again: %s)", (again, label) => {
-    const html = render(
-      { choices: TWO_CHOICES },
-      { exploration: { ...EXPLORE, again } },
-    );
-    expect(text(html, "explore")).toBe(label);
-    expect(isDisabled(html, "explore")).toBe(false);
-    expect(html).not.toContain('data-testid="explore-reason"');
+  ])(
+    "C6: enabled, right after Write my own and in its style (again: %s)",
+    (again, label) => {
+      const html = render(
+        { choices: TWO_CHOICES },
+        { exploration: { ...EXPLORE, again } },
+      );
+      expect(text(html, "explore")).toBe(label);
+      expect(isDisabled(html, "explore")).toBe(false);
+      expect(html).not.toContain('data-testid="explore-reason"');
 
-    const start = openingIndex(html, "explore");
-    const writeOwn = html.lastIndexOf("<button", start - 1);
-    const before = html.slice(writeOwn, start);
-    expect(before.replace(/<[^>]+>/g, "")).toBe("Write my own");
-    expect(before.endsWith("</button>")).toBe(true);
-    expect(variants.explore).toBe("outline");
-    expect(classesOf(openingTag(html, "explore"))).toEqual(
-      classesOf(before.slice(0, before.indexOf(">") + 1)),
-    );
-  });
+      const start = openingIndex(html, "explore");
+      const writeOwn = html.lastIndexOf("<button", start - 1);
+      const before = html.slice(writeOwn, start);
+      expect(before.replace(/<[^>]+>/g, "")).toBe("Write my own");
+      expect(before.endsWith("</button>")).toBe(true);
+      expect(variants.explore).toBe("outline");
+      expect(classesOf(openingTag(html, "explore"))).toEqual(
+        classesOf(before.slice(0, before.indexOf(">") + 1)),
+      );
+    },
+  );
 
   it("a round being submitted disables the button too", () => {
     expect(isDisabled(render({}, { disabled: true }), "explore")).toBe(true);

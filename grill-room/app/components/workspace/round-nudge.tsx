@@ -4,14 +4,13 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import type { SessionAnsweringMode } from "@shared/session-constants";
 import { IconLayoutGrid } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ROUND_NUDGE_THRESHOLD, shouldShowRoundNudge } from "@/lib/round-nudge";
-
-import type { SessionAnsweringMode } from "@shared/session-constants";
 
 function storageKey(sessionId: string): string {
   return `grill-room:round-nudge:dismissed:${sessionId}`;
@@ -28,7 +27,10 @@ function readDismissedAtRoundCount(sessionId: string): number | null {
   }
 }
 
-function writeDismissedAtRoundCount(sessionId: string, roundCount: number): void {
+function writeDismissedAtRoundCount(
+  sessionId: string,
+  roundCount: number,
+): void {
   try {
     window.localStorage.setItem(storageKey(sessionId), String(roundCount));
   } catch {

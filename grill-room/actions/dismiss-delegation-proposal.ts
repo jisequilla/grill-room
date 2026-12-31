@@ -18,7 +18,9 @@ export default defineAction({
     "Dismiss one delegation value the session's grounding proposes for its project: the exact proposal is recorded as dismissed for that slot, replacing an earlier dismissal, and stops being pending; a different proposal for the slot later is pending again. The project's confirmed values and tickets in flight are untouched. The slot must be among the pending proposals, the ones `preview-export` lists as `delegationProposals`; otherwise it is refused with no-pending-proposal (409) and nothing is written. Like any project setting edit, this changes the handoff fingerprint. Returns the project and the recomputed pending proposals.",
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
-    slot: z.enum(DELEGATION_SLOTS).describe("The delegation slot whose proposal to dismiss"),
+    slot: z
+      .enum(DELEGATION_SLOTS)
+      .describe("The delegation slot whose proposal to dismiss"),
   }),
   run: async ({ sessionId, slot }) => {
     const [session] = await getDb()
@@ -28,17 +30,24 @@ export default defineAction({
       .limit(1);
     if (!session) fail(`Session not found: ${sessionId}`, { statusCode: 404 });
 
-    const project = session.projectId ? await getProject(session.projectId) : undefined;
+    const project = session.projectId
+      ? await getProject(session.projectId)
+      : undefined;
     if (!project) {
-      fail("This session has no project to dismiss a delegation proposal for. Choose a project first.", {
-        errorCode: "no-project",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no project to dismiss a delegation proposal for. Choose a project first.",
+        {
+          errorCode: "no-project",
+          statusCode: 409,
+        },
+      );
     }
 
     const grounding = await currentBriefGrounding(sessionId);
     const proposed = grounding?.result.delegationProposals;
-    const entry = pendingForProject(project, proposed).find((pending) => pending.slot === slot);
+    const entry = pendingForProject(project, proposed).find(
+      (pending) => pending.slot === slot,
+    );
     if (!entry) {
       fail(`The ${slot} slot has no pending proposal to dismiss.`, {
         errorCode: "no-pending-proposal",

@@ -5,6 +5,15 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  DEFAULT_DURABLE_EXPORT_FOLDER,
+  DEFAULT_PROJECT_SLUG_PATTERN,
+  PROJECT_TRACKER_KINDS,
+  PROJECT_VISIBILITIES,
+  type DeliveryRecipe,
+  type ProjectTrackerKind,
+  type ProjectVisibility,
+} from "@shared/session-constants";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -36,16 +45,6 @@ import {
   type Project,
   type ProjectField,
 } from "@/lib/projects";
-
-import {
-  DEFAULT_DURABLE_EXPORT_FOLDER,
-  DEFAULT_PROJECT_SLUG_PATTERN,
-  PROJECT_TRACKER_KINDS,
-  PROJECT_VISIBILITIES,
-  type DeliveryRecipe,
-  type ProjectTrackerKind,
-  type ProjectVisibility,
-} from "@shared/session-constants";
 
 import {
   ProjectDeliverySettings,
@@ -84,7 +83,10 @@ export function FolderVisibilityLine({
   if (measured !== "ignored" || savedFolder === undefined) return null;
   if (field.trim() !== savedFolder) return null;
   return kind === "durable" ? (
-    <p data-testid="project-durable-ignored-warning" className="text-xs text-owed">
+    <p
+      data-testid="project-durable-ignored-warning"
+      className="text-xs text-owed"
+    >
       {t("projects.durableFolderIgnoredWarning")}
     </p>
   ) : (
@@ -94,7 +96,11 @@ export function FolderVisibilityLine({
   );
 }
 
-export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDialogProps) {
+export function ProjectFormDialog({
+  open,
+  onOpenChange,
+  project,
+}: ProjectFormDialogProps) {
   const t = useT();
   const [root, setRoot] = useState("");
   const [resolvedRoot, setResolvedRoot] = useState<string | null>(null);
@@ -105,7 +111,8 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
   const [workingExportFolder, setWorkingExportFolder] = useState("");
   const [durableExportFolder, setDurableExportFolder] = useState("");
   const [slugPattern, setSlugPattern] = useState(DEFAULT_PROJECT_SLUG_PATTERN);
-  const [trackerKind, setTrackerKind] = useState<ProjectTrackerKind>("markdown");
+  const [trackerKind, setTrackerKind] =
+    useState<ProjectTrackerKind>("markdown");
   const [buildRecordLogging, setBuildRecordLogging] = useState(false);
   const [visibility, setVisibility] = useState<ProjectVisibility>("tracked");
   const projectDetail = useActionQuery(
@@ -113,14 +120,18 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
     { id: project?.id ?? "" },
     { enabled: open && project !== null },
   );
-  const [deliveryRecipe, setDeliveryRecipe] = useState<DeliveryRecipe>("pull-request");
+  const [deliveryRecipe, setDeliveryRecipe] =
+    useState<DeliveryRecipe>("pull-request");
   const [adversarialReview, setAdversarialReview] = useState(true);
   const [preflightStep, setPreflightStep] = useState(true);
   const [maxTicketsInFlight, setMaxTicketsInFlight] = useState("");
   const [visibilitySeeded, setVisibilitySeeded] = useState(false);
-  const [workingExportFolderSuggested, setWorkingExportFolderSuggested] = useState(false);
+  const [workingExportFolderSuggested, setWorkingExportFolderSuggested] =
+    useState(false);
   const [slugPatternSuggested, setSlugPatternSuggested] = useState(false);
-  const [trackerDiagnostic, setTrackerDiagnostic] = useState<string | null>(null);
+  const [trackerDiagnostic, setTrackerDiagnostic] = useState<string | null>(
+    null,
+  );
   const [detecting, setDetecting] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -171,14 +182,20 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
         "suggest-project-defaults",
         {
           folder: folder.trim(),
-          ...(exportTo.trim().length > 0 ? { workingExportFolder: exportTo.trim() } : {}),
+          ...(exportTo.trim().length > 0
+            ? { workingExportFolder: exportTo.trim() }
+            : {}),
         },
         { method: "GET" },
       );
       if (run !== detection.current) return;
       setResolvedRoot(found.root);
       setNamePlaceholder(found.name);
-      setErrors((current) => ({ ...current, root: undefined, workingExportFolder: undefined }));
+      setErrors((current) => ({
+        ...current,
+        root: undefined,
+        workingExportFolder: undefined,
+      }));
       if (!verifyTouched.current && found.verifyCommand) {
         setVerifyCommand(found.verifyCommand);
         setVerifySuggested(true);
@@ -248,7 +265,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
       toast.success(t("projects.trackerRefreshed"));
     },
     onError: (error) => {
-      toast.error(actionErrorMessage(error) ?? t("projects.trackerRefreshFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("projects.trackerRefreshFailed"),
+      );
     },
   });
 
@@ -281,7 +300,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
           preflightStep,
           // A blank field is left out, so the stored value is kept.
           maxTicketsInFlight:
-            maxTicketsInFlight.trim().length > 0 ? Number(maxTicketsInFlight) : undefined,
+            maxTicketsInFlight.trim().length > 0
+              ? Number(maxTicketsInFlight)
+              : undefined,
         }),
       });
     } else {
@@ -293,7 +314,12 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
     const error = errors[field];
     if (!error && !fallback) return null;
     return (
-      <p id={id} className={error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+      <p
+        id={id}
+        className={
+          error ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+        }
+      >
         {error ?? fallback}
       </p>
     );
@@ -303,12 +329,19 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t(project ? "projects.editTitle" : "projects.addTitle")}</DialogTitle>
+          <DialogTitle>
+            {t(project ? "projects.editTitle" : "projects.addTitle")}
+          </DialogTitle>
           <DialogDescription>{t("projects.description")}</DialogDescription>
         </DialogHeader>
         {/* The registry validates every field; the browser's own number-range
             check would stop a save before its refusal can show beside the field. */}
-        <form noValidate onSubmit={handleSubmit} className="space-y-4" data-testid="project-form">
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="space-y-4"
+          data-testid="project-form"
+        >
           <div className="space-y-2">
             <Label htmlFor="project-root">{t("projects.rootLabel")}</Label>
             <Input
@@ -348,7 +381,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-verify">{t("projects.verifyCommandLabel")}</Label>
+              <Label htmlFor="project-verify">
+                {t("projects.verifyCommandLabel")}
+              </Label>
               <Input
                 id="project-verify"
                 value={verifyCommand}
@@ -356,7 +391,10 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
                   verifyTouched.current = true;
                   setVerifySuggested(false);
                   setVerifyCommand(event.target.value);
-                  setErrors((current) => ({ ...current, verifyCommand: undefined }));
+                  setErrors((current) => ({
+                    ...current,
+                    verifyCommand: undefined,
+                  }));
                 }}
                 placeholder={t("projects.verifyCommandPlaceholder")}
                 aria-invalid={errors.verifyCommand !== undefined}
@@ -374,7 +412,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="project-durable">{t("projects.durableExportFolderLabel")}</Label>
+              <Label htmlFor="project-durable">
+                {t("projects.durableExportFolderLabel")}
+              </Label>
               <Input
                 id="project-durable"
                 value={durableExportFolder}
@@ -401,7 +441,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-export">{t("projects.workingExportFolderLabel")}</Label>
+              <Label htmlFor="project-export">
+                {t("projects.workingExportFolderLabel")}
+              </Label>
               <Input
                 id="project-export"
                 value={workingExportFolder}
@@ -436,7 +478,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="project-slug">{t("projects.slugPatternLabel")}</Label>
+              <Label htmlFor="project-slug">
+                {t("projects.slugPatternLabel")}
+              </Label>
               <Input
                 id="project-slug"
                 value={slugPattern}
@@ -444,7 +488,10 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
                   slugPatternTouched.current = true;
                   setSlugPatternSuggested(false);
                   setSlugPattern(event.target.value);
-                  setErrors((current) => ({ ...current, slugPattern: undefined }));
+                  setErrors((current) => ({
+                    ...current,
+                    slugPattern: undefined,
+                  }));
                 }}
                 placeholder={DEFAULT_PROJECT_SLUG_PATTERN}
                 aria-invalid={errors.slugPattern !== undefined}
@@ -454,15 +501,21 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
               />
               {hint(
                 "slugPattern",
-                slugPatternSuggested ? t("projects.slugPatternSuggested") : t("projects.slugPatternHint"),
+                slugPatternSuggested
+                  ? t("projects.slugPatternSuggested")
+                  : t("projects.slugPatternHint"),
                 "project-slug-hint",
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-tracker">{t("projects.trackerKindLabel")}</Label>
+              <Label htmlFor="project-tracker">
+                {t("projects.trackerKindLabel")}
+              </Label>
               <Select
                 value={trackerKind}
-                onValueChange={(value) => setTrackerKind(value as ProjectTrackerKind)}
+                onValueChange={(value) =>
+                  setTrackerKind(value as ProjectTrackerKind)
+                }
               >
                 <SelectTrigger id="project-tracker">
                   <SelectValue />
@@ -480,7 +533,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="project-visibility">{t("projects.visibilityLabel")}</Label>
+              <Label htmlFor="project-visibility">
+                {t("projects.visibilityLabel")}
+              </Label>
               <Select
                 value={visibility}
                 onValueChange={(value) => {
@@ -489,7 +544,10 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
                   setVisibility(value as ProjectVisibility);
                 }}
               >
-                <SelectTrigger id="project-visibility" aria-describedby="project-visibility-hint">
+                <SelectTrigger
+                  id="project-visibility"
+                  aria-describedby="project-visibility-hint"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -501,7 +559,10 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
                 </SelectContent>
               </Select>
               {visibilitySeeded ? (
-                <p id="project-visibility-hint" className="text-xs text-muted-foreground">
+                <p
+                  id="project-visibility-hint"
+                  className="text-xs text-muted-foreground"
+                >
                   {t("projects.visibilitySeeded")}
                 </p>
               ) : null}
@@ -514,7 +575,9 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
                 <Label>{t("projects.trackerRefreshLabel")}</Label>
                 <p
                   className={
-                    trackerDiagnostic ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+                    trackerDiagnostic
+                      ? "text-xs text-destructive"
+                      : "text-xs text-muted-foreground"
                   }
                 >
                   {trackerDiagnostic ?? t("projects.trackerRefreshHint")}
@@ -544,7 +607,10 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
               maxTicketsInFlight={maxTicketsInFlight}
               onMaxTicketsInFlightChange={(value) => {
                 setMaxTicketsInFlight(value);
-                setErrors((current) => ({ ...current, maxTicketsInFlight: undefined }));
+                setErrors((current) => ({
+                  ...current,
+                  maxTicketsInFlight: undefined,
+                }));
               }}
               maxTicketsInFlightError={errors.maxTicketsInFlight}
               hasRemote={projectDetail.data?.hasRemote}
@@ -553,8 +619,12 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
 
           <div className="flex items-start justify-between gap-4 rounded-lg border px-3.5 py-3">
             <div className="space-y-0.5">
-              <Label htmlFor="project-build-records">{t("projects.buildRecordLoggingLabel")}</Label>
-              <p className="text-xs text-muted-foreground">{t("projects.buildRecordLoggingHint")}</p>
+              <Label htmlFor="project-build-records">
+                {t("projects.buildRecordLoggingLabel")}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {t("projects.buildRecordLoggingHint")}
+              </p>
             </div>
             <Switch
               id="project-build-records"
@@ -564,10 +634,18 @@ export function ProjectFormDialog({ open, onOpenChange, project }: ProjectFormDi
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onOpenChange(false)}
+            >
               {t("projects.cancel")}
             </Button>
-            <Button type="submit" disabled={!canSubmit || saving} data-testid="project-save">
+            <Button
+              type="submit"
+              disabled={!canSubmit || saving}
+              data-testid="project-save"
+            >
               {saving && <Spinner className="size-4" />}
               {t(saving ? "projects.saving" : "projects.save")}
             </Button>

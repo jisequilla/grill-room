@@ -22,19 +22,23 @@ function outcome(status: BatchOutcomeStatus, index: number): BatchOutcome {
     status,
     state: "settled",
     error:
-      status === "failed" ? { code: "turn-failed", message: "It failed." } : null,
+      status === "failed"
+        ? { code: "turn-failed", message: "It failed." }
+        : null,
   } as BatchOutcome;
 }
 
 /** Each segment's status and colour class, in order. */
-function segments(progress: StoredBatchProgress): { status: string; colour: string }[] {
+function segments(
+  progress: StoredBatchProgress,
+): { status: string; colour: string }[] {
   const html = renderToStaticMarkup(<BatchProgressTrack progress={progress} />);
-  return [...html.matchAll(/<span[^>]*data-status="([^"]+)"[^>]*class="([^"]+)"/g)].map(
-    ([, status, classes]) => ({
-      status,
-      colour: classes.split(" ").find((name) => name.startsWith("bg-")) ?? "",
-    }),
-  );
+  return [
+    ...html.matchAll(/<span[^>]*data-status="([^"]+)"[^>]*class="([^"]+)"/g),
+  ].map(([, status, classes]) => ({
+    status,
+    colour: classes.split(" ").find((name) => name.startsWith("bg-")) ?? "",
+  }));
 }
 
 describe("BatchProgressTrack", () => {

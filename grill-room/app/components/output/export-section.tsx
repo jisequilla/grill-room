@@ -121,10 +121,15 @@ export function canExport({
 type RuleConflict = PreviewResult["ruleConflicts"][number];
 type AcceptedRuleConflict = PreviewResult["acceptedRuleConflicts"][number];
 
-type Translate = (key: string, params?: Record<string, string | number>) => string;
+type Translate = (
+  key: string,
+  params?: Record<string, string | number>,
+) => string;
 
 /** A confirmed value or a proposed one: the number or command when the slot has one, nothing for a rule that is only a citation. */
-function delegationValueText(entry: { value: number } | { command: string } | { citation: string }): string | null {
+function delegationValueText(
+  entry: { value: number } | { command: string } | { citation: string },
+): string | null {
   if ("value" in entry) return String(entry.value);
   if ("command" in entry) return entry.command;
   return null;
@@ -156,14 +161,24 @@ export function RuleConflictList({
   /** Reason text per line, keyed by `ruleConflictKey(conflict)`. */
   reasons?: Readonly<Record<string, string>>;
   onReasonChange?: (key: string, reason: string) => void;
-  onAccept?: (ticket: number, citation: string, missingFiles: readonly string[], reason: string) => void;
+  onAccept?: (
+    ticket: number,
+    citation: string,
+    missingFiles: readonly string[],
+    reason: string,
+  ) => void;
   /** True while either waiver mutation runs. */
   busy?: boolean;
 }) {
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-medium">{t("output.exportRuleConflictsHeading")}</h3>
-      <ul className="space-y-1 text-xs text-owed" data-testid="export-rule-conflicts">
+      <h3 className="text-xs font-medium">
+        {t("output.exportRuleConflictsHeading")}
+      </h3>
+      <ul
+        className="space-y-1 text-xs text-owed"
+        data-testid="export-rule-conflicts"
+      >
         {conflicts.map((conflict, index) => {
           const key = ruleConflictKey(conflict);
           const reason = reasons?.[key] ?? "";
@@ -191,7 +206,9 @@ export function RuleConflictList({
                     placeholder={t("output.exportRuleConflictReasonLabel")}
                     className="h-7 max-w-md text-xs"
                     data-testid={`export-rule-conflict-reason-${conflict.ticket}-${index}`}
-                    onChange={(event) => onReasonChange?.(key, event.target.value)}
+                    onChange={(event) =>
+                      onReasonChange?.(key, event.target.value)
+                    }
                   />
                   <Button
                     type="button"
@@ -200,7 +217,12 @@ export function RuleConflictList({
                     disabled={busy === true || reason.trim().length === 0}
                     data-testid={`export-rule-conflict-accept-${conflict.ticket}-${index}`}
                     onClick={() =>
-                      onAccept(conflict.ticket, conflict.citation, conflict.missingFiles, reason.trim())
+                      onAccept(
+                        conflict.ticket,
+                        conflict.citation,
+                        conflict.missingFiles,
+                        reason.trim(),
+                      )
                     }
                   >
                     {t("output.exportRuleConflictAccept")}
@@ -211,7 +233,9 @@ export function RuleConflictList({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("output.exportRuleConflictsAdvice")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("output.exportRuleConflictsAdvice")}
+      </p>
     </div>
   );
 }
@@ -230,8 +254,13 @@ export function AcceptedRuleConflictList({
 }) {
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-medium">{t("output.exportAcceptedRuleConflictsHeading")}</h3>
-      <ul className="space-y-1 text-xs" data-testid="export-accepted-rule-conflicts">
+      <h3 className="text-xs font-medium">
+        {t("output.exportAcceptedRuleConflictsHeading")}
+      </h3>
+      <ul
+        className="space-y-1 text-xs"
+        data-testid="export-accepted-rule-conflicts"
+      >
         {accepted.map((conflict, index) => (
           <li
             key={conflict.waiverId + index}
@@ -284,11 +313,18 @@ export function DelegationProposalList({
 }) {
   return (
     <div className="space-y-1">
-      <h3 className="text-xs font-medium">{t("output.exportDelegationHeading")}</h3>
-      <ul className="space-y-2 text-xs" data-testid="export-delegation-proposals">
+      <h3 className="text-xs font-medium">
+        {t("output.exportDelegationHeading")}
+      </h3>
+      <ul
+        className="space-y-2 text-xs"
+        data-testid="export-delegation-proposals"
+      >
         {proposals.map((entry) => {
           const value = delegationValueText(entry.proposal);
-          const confirmedValue = entry.confirmed ? delegationValueText(entry.confirmed) : null;
+          const confirmedValue = entry.confirmed
+            ? delegationValueText(entry.confirmed)
+            : null;
           const busy = busySlot === entry.slot;
           return (
             <li
@@ -296,7 +332,9 @@ export function DelegationProposalList({
               className="flex flex-wrap items-center gap-x-3 gap-y-1"
               data-testid={`export-delegation-proposal-${entry.slot}`}
             >
-              <span className="font-medium">{t(DELEGATION_SLOT_LABEL_KEY[entry.slot])}</span>
+              <span className="font-medium">
+                {t(DELEGATION_SLOT_LABEL_KEY[entry.slot])}
+              </span>
               {value !== null ? (
                 entry.slot === "maxTicketsInFlight" ? (
                   <span>{value}</span>
@@ -304,7 +342,9 @@ export function DelegationProposalList({
                   <code>{value}</code>
                 )
               ) : null}
-              <code className="text-muted-foreground">{entry.proposal.citation}</code>
+              <code className="text-muted-foreground">
+                {entry.proposal.citation}
+              </code>
               {entry.confirmed ? (
                 <span className="text-muted-foreground">
                   {t("output.exportDelegationConfirmedNow")}{" "}
@@ -341,7 +381,9 @@ export function DelegationProposalList({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("output.exportDelegationTradeoff")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("output.exportDelegationTradeoff")}
+      </p>
     </div>
   );
 }
@@ -403,7 +445,10 @@ export function ExportSection({
    * `preview.data?.bundlePath` alone would keep reporting the previous
    * plan's path through that placeholder window.
    */
-  onBundlePathChange?: (bundlePath: string | null, docsPath: string | null) => void;
+  onBundlePathChange?: (
+    bundlePath: string | null,
+    docsPath: string | null,
+  ) => void;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -422,7 +467,9 @@ export function ExportSection({
     useState<VisibilityResult | null>(null);
   const [recheckingVisibility, setRecheckingVisibility] = useState(false);
   /** The reason typed on each open rule conflict, keyed by `ruleConflictKey`. */
-  const [conflictReasons, setConflictReasons] = useState<Record<string, string>>({});
+  const [conflictReasons, setConflictReasons] = useState<
+    Record<string, string>
+  >({});
 
   const debouncedSlug = useDebounced(slugDraft, SLUG_DEBOUNCE_MS);
   const slugBlank = slugDraft !== null && slugDraft.trim().length === 0;
@@ -480,8 +527,14 @@ export function ExportSection({
       void queryClient.invalidateQueries({ queryKey: ["action"] });
     },
   };
-  const confirmDelegation = useActionMutation("confirm-delegation-value", refreshAfterDecision);
-  const dismissDelegation = useActionMutation("dismiss-delegation-proposal", refreshAfterDecision);
+  const confirmDelegation = useActionMutation(
+    "confirm-delegation-value",
+    refreshAfterDecision,
+  );
+  const dismissDelegation = useActionMutation(
+    "dismiss-delegation-proposal",
+    refreshAfterDecision,
+  );
   const refetchPreview = () => {
     void queryClient.invalidateQueries({ queryKey: ["action"] });
   };
@@ -502,8 +555,12 @@ export function ExportSection({
   });
   const waiverBusy = waiveConflict.isPending || removeWaiver.isPending;
   const busyDelegationSlot =
-    (confirmDelegation.isPending ? confirmDelegation.variables?.slot : undefined) ??
-    (dismissDelegation.isPending ? dismissDelegation.variables?.slot : undefined) ??
+    (confirmDelegation.isPending
+      ? confirmDelegation.variables?.slot
+      : undefined) ??
+    (dismissDelegation.isPending
+      ? dismissDelegation.variables?.slot
+      : undefined) ??
     null;
 
   /** Re-checks the same files export-session just wrote, without exporting again. */
@@ -528,10 +585,14 @@ export function ExportSection({
   useEffect(() => {
     if (!onBundlePathChange) return;
     const current =
-      projectId !== null && !slugBlank && !preview.isError && !preview.isPlaceholderData;
+      projectId !== null &&
+      !slugBlank &&
+      !preview.isError &&
+      !preview.isPlaceholderData;
     const bundlePath = current ? (preview.data?.bundlePath ?? null) : null;
     const docsPath = current ? (preview.data?.durableBundlePath ?? null) : null;
-    if (bundlePath === null || docsPath === null) onBundlePathChange(null, null);
+    if (bundlePath === null || docsPath === null)
+      onBundlePathChange(null, null);
     else onBundlePathChange(bundlePath, docsPath);
   }, [
     onBundlePathChange,
@@ -625,8 +686,8 @@ export function ExportSection({
               data-testid="export-project-folders"
             >
               {" "}
-              {plan.projectRoot}/{plan.durableExportFolder},{" "}
-              {plan.projectRoot}/{plan.workingExportFolder}
+              {plan.projectRoot}/{plan.durableExportFolder}, {plan.projectRoot}/
+              {plan.workingExportFolder}
             </span>
           </p>
         ) : null}
@@ -720,7 +781,8 @@ export function ExportSection({
                 data-testid="export-grounding-state"
                 data-state={plan.groundingState}
               >
-                {t("output.exportGroundingHeading")}: {t(EXPORT_GROUNDING_STATE_KEY[plan.groundingState])}
+                {t("output.exportGroundingHeading")}:{" "}
+                {t(EXPORT_GROUNDING_STATE_KEY[plan.groundingState])}
                 {plan.groundingStaleReason
                   ? ` — ${t(EXPORT_GROUNDING_STALE_REASON_KEY[plan.groundingStaleReason])}`
                   : ""}
@@ -731,7 +793,10 @@ export function ExportSection({
                   data-testid="export-ungrounded-briefs"
                 >
                   {shownUngroundedBriefs.map((entry) => (
-                    <li key={entry.ticket} data-testid={`export-ungrounded-brief-${entry.ticket}`}>
+                    <li
+                      key={entry.ticket}
+                      data-testid={`export-ungrounded-brief-${entry.ticket}`}
+                    >
                       {t("output.exportUngroundedBrief", {
                         ticket: entry.ticket,
                         reason: t(UNGROUNDED_BRIEF_REASON_KEY[entry.reason]),
@@ -742,12 +807,23 @@ export function ExportSection({
               ) : null}
             </div>
             {plan.adrSuggestionsWithoutTickets.length > 0 ? (
-              <div className="space-y-1" data-testid="export-adr-without-tickets">
-                <p className="text-xs text-owed">{t("output.exportAdrWithoutTickets")}</p>
+              <div
+                className="space-y-1"
+                data-testid="export-adr-without-tickets"
+              >
+                <p className="text-xs text-owed">
+                  {t("output.exportAdrWithoutTickets")}
+                </p>
                 <ul className="list-disc space-y-1 pl-4 text-xs text-owed">
                   {plan.adrSuggestionsWithoutTickets.map((entry) => (
-                    <li key={entry.key} data-testid={`export-adr-without-tickets-${entry.key}`}>
-                      {t("output.exportAdrWithoutTicketsItem", { title: entry.title, key: entry.key })}
+                    <li
+                      key={entry.key}
+                      data-testid={`export-adr-without-tickets-${entry.key}`}
+                    >
+                      {t("output.exportAdrWithoutTicketsItem", {
+                        title: entry.title,
+                        key: entry.key,
+                      })}
                     </li>
                   ))}
                 </ul>
@@ -758,9 +834,20 @@ export function ExportSection({
                 conflicts={plan.ruleConflicts}
                 t={t}
                 reasons={conflictReasons}
-                onReasonChange={(key, reason) => setConflictReasons((current) => ({ ...current, [key]: reason }))}
+                onReasonChange={(key, reason) =>
+                  setConflictReasons((current) => ({
+                    ...current,
+                    [key]: reason,
+                  }))
+                }
                 onAccept={(ticket, citation, missingFiles, reason) =>
-                  waiveConflict.mutate({ sessionId, ticket, citation, missingFiles: [...missingFiles], reason })
+                  waiveConflict.mutate({
+                    sessionId,
+                    ticket,
+                    citation,
+                    missingFiles: [...missingFiles],
+                    reason,
+                  })
                 }
                 busy={waiverBusy}
               />
@@ -769,7 +856,9 @@ export function ExportSection({
               <AcceptedRuleConflictList
                 accepted={plan.acceptedRuleConflicts}
                 t={t}
-                onRemove={(waiverId) => removeWaiver.mutate({ sessionId, waiverId })}
+                onRemove={(waiverId) =>
+                  removeWaiver.mutate({ sessionId, waiverId })
+                }
                 busy={waiverBusy}
               />
             ) : null}
@@ -777,8 +866,12 @@ export function ExportSection({
               <DelegationProposalList
                 proposals={plan.delegationProposals}
                 busySlot={busyDelegationSlot}
-                onConfirm={(slot) => confirmDelegation.mutate({ sessionId, slot })}
-                onDismiss={(slot) => dismissDelegation.mutate({ sessionId, slot })}
+                onConfirm={(slot) =>
+                  confirmDelegation.mutate({ sessionId, slot })
+                }
+                onDismiss={(slot) =>
+                  dismissDelegation.mutate({ sessionId, slot })
+                }
                 t={t}
               />
             ) : null}
@@ -795,7 +888,9 @@ export function ExportSection({
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Checkbox
                 checked={reexportRetired}
-                onCheckedChange={(checked) => setReexportRetired(checked === true)}
+                onCheckedChange={(checked) =>
+                  setReexportRetired(checked === true)
+                }
                 data-testid="export-retired-override"
               />
               {t("output.exportRetiredOverride")}
@@ -804,10 +899,7 @@ export function ExportSection({
         ) : null}
 
         {gateKey ? (
-          <p
-            className="text-xs text-owed"
-            data-testid="export-gate-message"
-          >
+          <p className="text-xs text-owed" data-testid="export-gate-message">
             {t(gateKey)}
           </p>
         ) : null}

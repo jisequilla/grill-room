@@ -36,7 +36,10 @@ export default defineAction({
     return {
       sessionId,
       key,
-      dispositions: dispositions ?? { ...report.dispositions, [key]: "dropped" },
+      dispositions: dispositions ?? {
+        ...report.dispositions,
+        [key]: "dropped",
+      },
     };
   },
 });

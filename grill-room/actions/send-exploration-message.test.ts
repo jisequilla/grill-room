@@ -44,7 +44,12 @@ async function anOpenExploration(...turns: ScriptedTurn[]) {
 }
 
 const at = expect.any(String);
-const compared = { seq: 0, author: "interviewer", text: "Compared.", createdAt: SEEDED_AT };
+const compared = {
+  seq: 0,
+  author: "interviewer",
+  text: "Compared.",
+  createdAt: SEEDED_AT,
+};
 
 describe("send-exploration-message", () => {
   useTestDatabase();
@@ -133,7 +138,11 @@ describe("send-exploration-message", () => {
 
   it("M3: refuses with no open exploration: a finished one while a turn works, and none at all", async () => {
     const cards = await twoCards();
-    await seedExploration({ ...cards, decisionId: cards.storage, state: "done" });
+    await seedExploration({
+      ...cards,
+      decisionId: cards.storage,
+      state: "done",
+    });
     await setSession(cards.sessionId, WORKING);
 
     for (const decisionId of [cards.storage, cards.tone]) {

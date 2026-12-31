@@ -2,7 +2,6 @@ import { defineAction, fail } from "@agent-native/core/action";
 import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
-import { blockersThroughGates } from "../shared/ticket-gates.js";
 import {
   clampHandoffGroundingCitations,
   currentBriefGrounding,
@@ -11,6 +10,7 @@ import {
   storeBriefGrounding,
 } from "../server/brief-grounding.js";
 import { getDb, schema } from "../server/db/index.js";
+import { collectHandoffFactPack } from "../server/handoff-fact-pack.js";
 import {
   getHandoffRow,
   groundingFingerprint,
@@ -24,8 +24,10 @@ import {
   SCOUT_MODEL,
   type HandoffScoutResult,
 } from "../server/interviewer/index.js";
-import { collectHandoffFactPack } from "../server/handoff-fact-pack.js";
-import { collectProjectFacts, lastExportFolders } from "../server/project-facts.js";
+import {
+  collectProjectFacts,
+  lastExportFolders,
+} from "../server/project-facts.js";
 import { failWithProjectFactsRefusal } from "../server/project-refusal.js";
 import { getProject } from "../server/projects.js";
 import {
@@ -35,6 +37,7 @@ import {
   runTurn,
   TurnRejected,
 } from "../server/turn.js";
+import { blockersThroughGates } from "../shared/ticket-gates.js";
 
 /** An attempt's result with the app's reasons to refuse it, worked out beside it. */
 interface CheckedGrounding {
@@ -70,13 +73,19 @@ export default defineAction({
       ? await getProject(session.projectId)
       : undefined;
     if (!project) {
-      fail("This session has no project to ground its briefs in. Choose a project first.", {
-        errorCode: "no-project",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no project to ground its briefs in. Choose a project first.",
+        {
+          errorCode: "no-project",
+          statusCode: 409,
+        },
+      );
     }
 
-    const collected = await collectProjectFacts(project.rootPath, lastExportFolders(session));
+    const collected = await collectProjectFacts(
+      project.rootPath,
+      lastExportFolders(session),
+    );
     if ("refusal" in collected) failWithProjectFactsRefusal(collected.refusal);
     const { facts } = collected;
     const factPack = await collectHandoffFactPack(project.rootPath, {
@@ -86,10 +95,13 @@ export default defineAction({
 
     const handoff = await getHandoffRow(sessionId);
     if (!handoff) {
-      fail("This session has no handoff to ground. Generate the handoff first.", {
-        errorCode: "handoff-missing",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no handoff to ground. Generate the handoff first.",
+        {
+          errorCode: "handoff-missing",
+          statusCode: 409,
+        },
+      );
     }
 
     const loaded = await loadHandoffSource(sessionId);
@@ -107,7 +119,10 @@ export default defineAction({
     const blockersOf = blockersThroughGates(loaded.source.tickets);
     const tickets = loaded.source.tickets
       .filter((ticket) => blockersOf.has(ticket.number))
-      .map((ticket) => ({ ...ticket, blockedBy: blockersOf.get(ticket.number)! }));
+      .map((ticket) => ({
+        ...ticket,
+        blockedBy: blockersOf.get(ticket.number)!,
+      }));
 
     if (tickets.length > MAX_HANDOFF_SCOUT_TICKETS) {
       fail(
@@ -175,7 +190,8 @@ export default defineAction({
                 specMarkdown: spec?.markdown ?? "",
                 tickets: requestTickets,
                 rejectionReason,
-                previousResult: rejectionReason === null ? null : previousResult,
+                previousResult:
+                  rejectionReason === null ? null : previousResult,
               },
               observer,
             );

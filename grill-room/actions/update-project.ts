@@ -19,11 +19,16 @@ export default defineAction({
       .min(1)
       .optional()
       .describe("Absolute path to any folder inside the repository"),
-    verifyCommand: z.string().optional().describe("The repository's verify command"),
+    verifyCommand: z
+      .string()
+      .optional()
+      .describe("The repository's verify command"),
     workingExportFolder: z
       .string()
       .optional()
-      .describe("Where the working files land (tickets, handoff, briefs), relative to the repository root"),
+      .describe(
+        "Where the working files land (tickets, handoff, briefs), relative to the repository root",
+      ),
     durableExportFolder: z
       .string()
       .optional()
@@ -31,7 +36,10 @@ export default defineAction({
         "Where the durable files land (spec, decisions, intent), relative to the repository root; must not overlap the working export folder",
       ),
     name: z.string().optional().describe("Display name"),
-    slugPattern: z.string().optional().describe("Folder name pattern with placeholders"),
+    slugPattern: z
+      .string()
+      .optional()
+      .describe("Folder name pattern with placeholders"),
     trackerKind: z
       .enum(PROJECT_TRACKER_KINDS)
       .optional()
@@ -43,11 +51,15 @@ export default defineAction({
     visibility: z
       .enum(PROJECT_VISIBILITIES)
       .optional()
-      .describe('Whether the working export folder is "tracked" or "ignored" by git'),
+      .describe(
+        'Whether the working export folder is "tracked" or "ignored" by git',
+      ),
     deliveryRecipe: z
       .enum(DELIVERY_RECIPES)
       .optional()
-      .describe('How a ticket built for this project reaches main: "pull-request" or "local-merge"'),
+      .describe(
+        'How a ticket built for this project reaches main: "pull-request" or "local-merge"',
+      ),
     adversarialReview: z
       .boolean()
       .optional()
@@ -57,11 +69,15 @@ export default defineAction({
     preflightStep: z
       .boolean()
       .optional()
-      .describe("Whether the handoff carries a pre-flight step before each ticket launches"),
+      .describe(
+        "Whether the handoff carries a pre-flight step before each ticket launches",
+      ),
     maxTicketsInFlight: z
       .number()
       .optional()
-      .describe("How many tickets the handoff lets run at once, a whole number from 1 to 10"),
+      .describe(
+        "How many tickets the handoff lets run at once, a whole number from 1 to 10",
+      ),
   }),
   run: async ({ id, ...patch }) => {
     const outcome = await updateProject(id, patch);

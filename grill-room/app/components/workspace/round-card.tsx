@@ -3,24 +3,23 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 import { IconAlertCircle, IconCheck, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
-
-import { DecisionStateBadge } from "@/components/workspace/decision-state-badge";
-import { Markdown } from "@/components/workspace/markdown";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { readsAsDeferral } from "@/lib/deferral-words";
-import type { CardExploration } from "@/lib/exploration";
+import { DecisionStateBadge } from "@/components/workspace/decision-state-badge";
+import { Markdown } from "@/components/workspace/markdown";
 import {
   ANSWER_KIND_LABEL_KEY,
   type RoundAnswerKind,
   type RoundCard as RoundCardData,
 } from "@/lib/decisions";
+import { readsAsDeferral } from "@/lib/deferral-words";
+import type { CardExploration } from "@/lib/exploration";
 import { resolveRecommendedChoice } from "@/lib/recommended-choice";
 import { cn } from "@/lib/utils";
 
@@ -316,9 +315,7 @@ export function RoundCard({
                 data-testid="answer-band"
                 className={cn(
                   "text-xs font-medium tracking-wide uppercase",
-                  leavesOpen
-                    ? "text-owed"
-                    : "text-settled",
+                  leavesOpen ? "text-owed" : "text-settled",
                 )}
               >
                 {t(ANSWER_KIND_LABEL_KEY[draft.answerKind])}

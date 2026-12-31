@@ -60,7 +60,12 @@ describe("set-build-record", () => {
       escalated: false,
       promptMissing: "",
       notes: "",
-      ticket: { number: 1, slug: "ticket-1", title: "Ticket 1", status: "ready" },
+      ticket: {
+        number: 1,
+        slug: "ticket-1",
+        title: "Ticket 1",
+        status: "ready",
+      },
     });
     expect(record.createdAt).toBeTruthy();
     expect(record.updatedAt).toBeTruthy();
@@ -103,7 +108,11 @@ describe("set-build-record", () => {
     const { sessionId } = await aSessionWithTickets(1);
 
     await expect(
-      setBuildRecord.run({ sessionId, model: "sonnet", firstAttemptPassed: true }),
+      setBuildRecord.run({
+        sessionId,
+        model: "sonnet",
+        firstAttemptPassed: true,
+      }),
     ).rejects.toThrow(/ticketId, or the pair sessionId and ticketNumber/);
   });
 
@@ -134,7 +143,11 @@ describe("set-build-record", () => {
     const { sessionId, ticketIds } = await aSessionWithTickets(2);
     await getDb()
       .update(schema.tickets)
-      .set({ kind: "gate", waitsFor: "A live account on the payment platform, with API keys issued." })
+      .set({
+        kind: "gate",
+        waitsFor:
+          "A live account on the payment platform, with API keys issued.",
+      })
       .where(eq(schema.tickets.id, ticketIds[1]!));
 
     const attempt = setBuildRecord.run({
@@ -144,7 +157,10 @@ describe("set-build-record", () => {
       firstAttemptPassed: true,
     });
 
-    await expect(attempt).rejects.toMatchObject({ errorCode: "gate_ticket", statusCode: 409 });
+    await expect(attempt).rejects.toMatchObject({
+      errorCode: "gate_ticket",
+      statusCode: 409,
+    });
     await expect(attempt).rejects.toThrow(
       "Ticket 2 is a gate: nothing is built for it, so it has no build record.",
     );
@@ -184,7 +200,11 @@ describe("set-build-record", () => {
       firstAttemptPassed: true,
     });
 
-    expect(record).toMatchObject({ escalated: false, promptMissing: "", notes: "" });
+    expect(record).toMatchObject({
+      escalated: false,
+      promptMissing: "",
+      notes: "",
+    });
   });
 
   it("edit replaces every field but keeps createdAt", async () => {

@@ -12,7 +12,9 @@ export default defineAction({
     slug: z
       .string()
       .min(1)
-      .describe("Slug for the bundle folder, as confirmed in the preview; sanitized before use"),
+      .describe(
+        "Slug for the bundle folder, as confirmed in the preview; sanitized before use",
+      ),
   }),
   http: { method: "GET" },
   run: async ({ sessionId, slug }) => {

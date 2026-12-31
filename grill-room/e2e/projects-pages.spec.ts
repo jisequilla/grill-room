@@ -69,7 +69,9 @@ test.describe("projects pages", () => {
     // Sessions tab: only this project's sessions.
     await page.getByTestId("project-tab-sessions").click();
     await expect(page.locator("main").getByText(assignedTitle)).toBeVisible();
-    await expect(page.locator("main").getByText(unassignedTitle)).toHaveCount(0);
+    await expect(page.locator("main").getByText(unassignedTitle)).toHaveCount(
+      0,
+    );
 
     // Settings tab: the fields, and Edit opens the form on this project.
     await page.getByTestId("project-tab-settings").click();
@@ -105,10 +107,7 @@ test.describe("projects pages", () => {
     await page.goto(`/sessions/${assignedId}`);
     const breadcrumb = page.getByTestId("session-breadcrumb-project");
     await expect(breadcrumb).toHaveText(projectName);
-    await expect(breadcrumb).toHaveAttribute(
-      "href",
-      `/projects/${project.id}`,
-    );
+    await expect(breadcrumb).toHaveAttribute("href", `/projects/${project.id}`);
     await expect(page.getByTestId("session-title")).toHaveText(assignedTitle);
 
     // An unknown project id says so.

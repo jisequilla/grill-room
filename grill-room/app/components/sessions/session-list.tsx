@@ -1,5 +1,6 @@
 import { useActionQuery } from "@agent-native/core/client/hooks";
 import { useFormatters, useT } from "@agent-native/core/client/i18n";
+import type { SessionState } from "@shared/session-constants";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -11,8 +12,6 @@ import {
 import { SessionStateBadge } from "@/components/sessions/session-state-badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatRelativeTimestamp } from "@/lib/relative-time";
-
-import type { SessionState } from "@shared/session-constants";
 
 interface SessionListItem {
   id: string;

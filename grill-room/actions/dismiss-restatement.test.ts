@@ -160,10 +160,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -175,7 +172,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -253,7 +252,10 @@ describe("dismiss-restatement", () => {
 
     await dismissRestatement.run({ decisionId: "d-provider" });
 
-    expect(await readDecision("d-provider")).toMatchObject({ restatementText: null, proposalKind: null });
+    expect(await readDecision("d-provider")).toMatchObject({
+      restatementText: null,
+      proposalKind: null,
+    });
   });
 });
 
@@ -347,7 +349,10 @@ describe("dismiss-restatement: the Proposal module", () => {
   );
 
   it("gr-wim.3 row 10: refuses a stale restatement text with no stored kind, with no-restatement", async () => {
-    await anAnswerChangeFixture({ proposalKind: null, restatementText: "A clean" });
+    await anAnswerChangeFixture({
+      proposalKind: null,
+      restatementText: "A clean",
+    });
 
     await expect(
       dismissRestatement.run({ decisionId: "d-x" }),

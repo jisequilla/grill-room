@@ -43,7 +43,9 @@ function git(repo: string, args: string[]): void {
 let repoRoot: string;
 
 test.beforeEach(() => {
-  repoRoot = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-durable-ignored-")));
+  repoRoot = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-durable-ignored-")),
+  );
   git(repoRoot, ["init", "-q"]);
   writeFileSync(path.join(repoRoot, "README.md"), "# fixture\n");
   writeFileSync(path.join(repoRoot, ".gitignore"), "docs/specs/\n");
@@ -61,10 +63,14 @@ test("refuses the export and warns in project settings when the durable folder i
 }) => {
   await page.goto("/");
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
 
   await page.getByLabel("Title").fill("Durable ignored e2e");
-  await page.getByLabel("Idea").fill("A session whose durable folder git ignores.");
+  await page
+    .getByLabel("Idea")
+    .fill("A session whose durable folder git ignores.");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
@@ -88,11 +94,18 @@ test("refuses the export and warns in project settings when the durable folder i
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -110,7 +123,9 @@ test("refuses the export and warns in project settings when the durable folder i
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
 
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
 
   await page.getByTestId("break-into-tickets").click();
   await expect(page.getByTestId("ticket-row-1")).toBeVisible();
@@ -119,9 +134,11 @@ test("refuses the export and warns in project settings when the durable folder i
   const exportSection = page.getByTestId("output-export-section");
 
   await handoffSection.getByTestId("generate-handoff").click();
-  await expect(handoffSection.getByTestId("handoff-document-view")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(handoffSection.getByTestId("handoff-document-view")).toBeVisible(
+    {
+      timeout: 15_000,
+    },
+  );
 
   const gateMessage = exportSection.getByTestId("export-gate-message");
   await expect(gateMessage).toBeVisible({ timeout: 30_000 });
@@ -129,11 +146,15 @@ test("refuses the export and warns in project settings when the durable folder i
   await expect(exportSection.getByTestId("export-action")).toBeDisabled();
 
   await page.goto("/projects");
-  const row = page.getByTestId("project-row").filter({ hasText: "Durable ignored fixture" });
+  const row = page
+    .getByTestId("project-row")
+    .filter({ hasText: "Durable ignored fixture" });
   await row.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByTestId("project-durable-ignored-warning")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByTestId("project-durable-ignored-warning")).toBeVisible(
+    {
+      timeout: 15_000,
+    },
+  );
   await expect(page.getByTestId("project-working-ignored-note")).toHaveCount(0);
 });

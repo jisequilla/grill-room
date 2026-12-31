@@ -30,7 +30,9 @@ describe("retryTransient", () => {
     };
     const retries: number[] = [];
 
-    const result = await retryTransient(attempt, Date.now() + 10_000, (n) => retries.push(n));
+    const result = await retryTransient(attempt, Date.now() + 10_000, (n) =>
+      retries.push(n),
+    );
 
     expect(result).toBe("ok");
     expect(calls).toBe(3);
@@ -45,7 +47,9 @@ describe("retryTransient", () => {
       throw boom;
     };
 
-    await expect(retryTransient(attempt, Date.now() + 10_000, () => {})).rejects.toBe(boom);
+    await expect(
+      retryTransient(attempt, Date.now() + 10_000, () => {}),
+    ).rejects.toBe(boom);
     expect(calls).toBe(1);
   });
 
@@ -63,7 +67,9 @@ describe("retryTransient", () => {
     }
 
     expect(caught).toBeInstanceOf(WarmUpStepFailure);
-    expect((caught as WarmUpStepFailure).reason).toBe("the server kept dropping the connection");
+    expect((caught as WarmUpStepFailure).reason).toBe(
+      "the server kept dropping the connection",
+    );
     expect((caught as Error).message).toContain("ECONNRESET");
   });
 });
@@ -81,7 +87,9 @@ describe("wording", () => {
     }
 
     expect(caught).toBeInstanceOf(WarmUpStepFailure);
-    expect((caught as WarmUpStepFailure).reason).toBe("the dev server was still starting (503)");
+    expect((caught as WarmUpStepFailure).reason).toBe(
+      "the dev server was still starting (503)",
+    );
     expect(goto).toHaveBeenCalledTimes(1);
   });
 
@@ -117,7 +125,12 @@ describe("wording", () => {
     });
     const log = vi.fn();
 
-    await warm(SESSION_PATH, navigateStep(goto, SESSION_PATH), log, isNoResponseYet);
+    await warm(
+      SESSION_PATH,
+      navigateStep(goto, SESSION_PATH),
+      log,
+      isNoResponseYet,
+    );
 
     expect(goto).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledTimes(1);
@@ -130,7 +143,12 @@ describe("wording", () => {
       const goto = vi.fn(async () => null);
       const log = vi.fn();
 
-      const promise = warm(SESSION_PATH, navigateStep(goto, SESSION_PATH), log, isNoResponseYet);
+      const promise = warm(
+        SESSION_PATH,
+        navigateStep(goto, SESSION_PATH),
+        log,
+        isNoResponseYet,
+      );
       const settled = promise.then(
         () => ({ ok: true as const }),
         (error: unknown) => ({ ok: false as const, error }),
@@ -143,10 +161,16 @@ describe("wording", () => {
       if (!result.ok) {
         const message = (result.error as Error).message;
         expect(message).toContain("gave no response");
-        expect(message).not.toContain("the server kept dropping the connection");
-        const elapsedMatch = message.match(/after (\d+) ms \(limit 180000 ms\)/);
+        expect(message).not.toContain(
+          "the server kept dropping the connection",
+        );
+        const elapsedMatch = message.match(
+          /after (\d+) ms \(limit 180000 ms\)/,
+        );
         expect(elapsedMatch).not.toBeNull();
-        expect(Number(elapsedMatch?.[1])).toBeGreaterThanOrEqual(WARM_UP_LIMIT_MS - 1_000);
+        expect(Number(elapsedMatch?.[1])).toBeGreaterThanOrEqual(
+          WARM_UP_LIMIT_MS - 1_000,
+        );
       }
     } finally {
       vi.useRealTimers();
@@ -163,11 +187,18 @@ describe("wording", () => {
     });
     const log = vi.fn();
 
-    await warm(SESSION_PATH, navigateStep(goto, SESSION_PATH), log, isNoResponseYet);
+    await warm(
+      SESSION_PATH,
+      navigateStep(goto, SESSION_PATH),
+      log,
+      isNoResponseYet,
+    );
 
     expect(goto).toHaveBeenCalledTimes(3);
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0]?.[0] as string).toContain("(2 connection retries)");
+    expect(log.mock.calls[0]?.[0] as string).toContain(
+      "(2 connection retries)",
+    );
   });
 
   it("returns a 500 response as warm, without retrying (pinning today's behaviour)", async () => {
@@ -181,7 +212,13 @@ describe("wording", () => {
   });
 });
 
-type Site = "root" | "create-session" | "session-page" | "preview-export" | "delete-session" | "none";
+type Site =
+  | "root"
+  | "create-session"
+  | "session-page"
+  | "preview-export"
+  | "delete-session"
+  | "none";
 
 function buildDeps(failingSite: Site) {
   const log = vi.fn();
@@ -203,7 +240,8 @@ function buildDeps(failingSite: Site) {
 
   const post = vi.fn(async (path: string) => {
     if (path === CREATE_SESSION_PATH) {
-      if (shouldFail("create-session", path)) throw new Error("read ECONNRESET");
+      if (shouldFail("create-session", path))
+        throw new Error("read ECONNRESET");
       return {
         ok: () => true,
         status: () => 200,
@@ -212,8 +250,14 @@ function buildDeps(failingSite: Site) {
       };
     }
     if (path === DELETE_SESSION_PATH) {
-      if (shouldFail("delete-session", path)) throw new Error("read ECONNRESET");
-      return { ok: () => true, status: () => 200, text: async () => "", json: async () => ({}) };
+      if (shouldFail("delete-session", path))
+        throw new Error("read ECONNRESET");
+      return {
+        ok: () => true,
+        status: () => 200,
+        text: async () => "",
+        json: async () => ({}),
+      };
     }
     throw new Error(`unexpected post path ${path}`);
   });
@@ -258,7 +302,12 @@ describe("runWarmUp", () => {
         };
       }
       if (path === DELETE_SESSION_PATH) {
-        return { ok: () => true, status: () => 200, text: async () => "", json: async () => ({}) };
+        return {
+          ok: () => true,
+          status: () => 200,
+          text: async () => "",
+          json: async () => ({}),
+        };
       }
       throw new Error(`unexpected post path ${path}`);
     });
@@ -266,7 +315,9 @@ describe("runWarmUp", () => {
     const log = vi.fn();
     const logError = vi.fn();
 
-    await expect(runWarmUp({ goto, post, get, log, logError })).resolves.toBeUndefined();
+    await expect(
+      runWarmUp({ goto, post, get, log, logError }),
+    ).resolves.toBeUndefined();
 
     expect(goto.mock.calls.filter((c) => c[0] === "/")).toHaveLength(2);
   });
@@ -289,7 +340,12 @@ describe("runWarmUp", () => {
         };
       }
       if (path === DELETE_SESSION_PATH) {
-        return { ok: () => true, status: () => 200, text: async () => "", json: async () => ({}) };
+        return {
+          ok: () => true,
+          status: () => 200,
+          text: async () => "",
+          json: async () => ({}),
+        };
       }
       throw new Error(`unexpected post path ${path}`);
     });
@@ -297,9 +353,13 @@ describe("runWarmUp", () => {
     const log = vi.fn();
     const logError = vi.fn();
 
-    await expect(runWarmUp({ goto, post, get, log, logError })).resolves.toBeUndefined();
+    await expect(
+      runWarmUp({ goto, post, get, log, logError }),
+    ).resolves.toBeUndefined();
 
-    expect(goto.mock.calls.filter((c) => c[0] === SESSION_PATH)).toHaveLength(2);
+    expect(goto.mock.calls.filter((c) => c[0] === SESSION_PATH)).toHaveLength(
+      2,
+    );
   });
 
   it("retries a dropped connection warming '/' and reports it, without changing the line count", async () => {
@@ -308,7 +368,9 @@ describe("runWarmUp", () => {
     await runWarmUp({ goto, post, get, log, logError });
 
     expect(log).toHaveBeenCalledTimes(3);
-    const line = log.mock.calls.map((c) => c[0] as string).find((m) => m.startsWith("e2e warm-up: / "));
+    const line = log.mock.calls
+      .map((c) => c[0] as string)
+      .find((m) => m.startsWith("e2e warm-up: / "));
     expect(line).toContain("(1 connection retry)");
     expect(goto).toHaveBeenCalledWith("/", expect.anything());
   });
@@ -318,7 +380,9 @@ describe("runWarmUp", () => {
 
     await runWarmUp({ goto, post, get, log, logError });
 
-    const createCalls = post.mock.calls.filter((c) => c[0] === CREATE_SESSION_PATH);
+    const createCalls = post.mock.calls.filter(
+      (c) => c[0] === CREATE_SESSION_PATH,
+    );
     expect(createCalls).toHaveLength(2);
     expect(log).toHaveBeenCalledTimes(3);
     for (const [message] of log.mock.calls) {
@@ -353,9 +417,13 @@ describe("runWarmUp", () => {
   it("retries the cleanup delete-session without ever printing a line for it", async () => {
     const { goto, post, get, log, logError } = buildDeps("delete-session");
 
-    await expect(runWarmUp({ goto, post, get, log, logError })).resolves.toBeUndefined();
+    await expect(
+      runWarmUp({ goto, post, get, log, logError }),
+    ).resolves.toBeUndefined();
 
-    const deleteCalls = post.mock.calls.filter((c) => c[0] === DELETE_SESSION_PATH);
+    const deleteCalls = post.mock.calls.filter(
+      (c) => c[0] === DELETE_SESSION_PATH,
+    );
     expect(deleteCalls).toHaveLength(2);
     expect(log).toHaveBeenCalledTimes(3);
     for (const [message] of log.mock.calls) {
@@ -377,8 +445,12 @@ describe("uses plural wording for two or more connection retries", () => {
 
     await warm("/", answer, log);
 
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("(2 connection retries)"));
-    expect(log).not.toHaveBeenCalledWith(expect.stringContaining("(2 connection retry)"));
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("(2 connection retries)"),
+    );
+    expect(log).not.toHaveBeenCalledWith(
+      expect.stringContaining("(2 connection retry)"),
+    );
   });
 });
 
@@ -404,7 +476,9 @@ describe("a dropped connection inside the 503 poll loop", () => {
 
       expect(goto).toHaveBeenCalledTimes(3);
       expect(log).toHaveBeenCalledTimes(1);
-      expect(log.mock.calls[0]?.[0] as string).toContain("(1 connection retry)");
+      expect(log.mock.calls[0]?.[0] as string).toContain(
+        "(1 connection retry)",
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -450,17 +524,24 @@ describe("deadline exhaustion during a persistently dropped connection", () => {
   it("warm() + a preview-export-shaped step report 'kept dropping the connection', not a clamped-timeout error", async () => {
     vi.useFakeTimers();
     try {
-      const get = vi.fn(async (_path: string, opts: { timeout: number }): Promise<{ status(): number }> => {
-        if (opts.timeout <= 1) throw new Error("Timeout 1ms exceeded");
-        throw new Error("connect ECONNREFUSED 127.0.0.1:1234");
-      });
+      const get = vi.fn(
+        async (
+          _path: string,
+          opts: { timeout: number },
+        ): Promise<{ status(): number }> => {
+          if (opts.timeout <= 1) throw new Error("Timeout 1ms exceeded");
+          throw new Error("connect ECONNREFUSED 127.0.0.1:1234");
+        },
+      );
       const log = vi.fn();
       const path = "/_agent-native/actions/preview-export?sessionId=demo";
 
       const promise = warm(
         path,
         async (deadline) => {
-          const response = await get(path, { timeout: Math.max(deadline - Date.now(), 1) });
+          const response = await get(path, {
+            timeout: Math.max(deadline - Date.now(), 1),
+          });
           return response.status();
         },
         log,
@@ -610,7 +691,9 @@ describe("deadline exhaustion during a persistently dropped connection", () => {
       expect(logError).toHaveBeenCalledTimes(1);
       const cleanupMessage = logError.mock.calls[0]?.[0] as string;
       expect(cleanupMessage).toContain(DELETE_SESSION_PATH);
-      expect(cleanupMessage).toContain("the server kept dropping the connection");
+      expect(cleanupMessage).toContain(
+        "the server kept dropping the connection",
+      );
       for (const [loggedMessage] of log.mock.calls) {
         expect(loggedMessage as string).not.toContain(DELETE_SESSION_PATH);
       }
@@ -631,7 +714,12 @@ describe("an action's HTTP error status keeps its own message", () => {
   }
 
   function answered500() {
-    return { ok: () => false, status: () => 500, text: async () => "boom", json: async () => ({}) };
+    return {
+      ok: () => false,
+      status: () => 500,
+      text: async () => "boom",
+      json: async () => ({}),
+    };
   }
 
   it("create-session answering 500 fails with the unwrapped create message, not relabelled as 'gave no response'", async () => {
@@ -650,7 +738,9 @@ describe("an action's HTTP error status keeps its own message", () => {
     }
 
     expect(caught).not.toBeInstanceOf(WarmUpError);
-    expect((caught as Error).message).toBe("e2e warm-up could not create its session: 500 boom");
+    expect((caught as Error).message).toBe(
+      "e2e warm-up could not create its session: 500 boom",
+    );
     expect(post).toHaveBeenCalledTimes(1);
   });
 
@@ -675,7 +765,9 @@ describe("an action's HTTP error status keeps its own message", () => {
     expect((caught as Error).message).toBe(
       "e2e warm-up could not delete its session session-1: 500 boom",
     );
-    expect(post.mock.calls.filter((c) => c[0] === DELETE_SESSION_PATH)).toHaveLength(1);
+    expect(
+      post.mock.calls.filter((c) => c[0] === DELETE_SESSION_PATH),
+    ).toHaveLength(1);
     expect(logError).not.toHaveBeenCalled();
   });
 
@@ -694,9 +786,9 @@ describe("an action's HTTP error status keeps its own message", () => {
     const get = vi.fn(async () => ({ status: () => 409 }));
     const logError = vi.fn();
 
-    await expect(runWarmUp({ goto, post, get, log: vi.fn(), logError })).rejects.toThrow(
-      /gave no response/,
-    );
+    await expect(
+      runWarmUp({ goto, post, get, log: vi.fn(), logError }),
+    ).rejects.toThrow(/gave no response/);
 
     expect(logError).toHaveBeenCalledTimes(1);
     expect(logError).toHaveBeenCalledWith(

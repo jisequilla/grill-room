@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -35,14 +41,21 @@ function refusalCode(outcome: object): string | undefined {
 
 function registered(outcome: object) {
   if ("refusal" in outcome) {
-    throw new Error(`Expected a project, got a refusal: ${JSON.stringify(outcome)}`);
+    throw new Error(
+      `Expected a project, got a refusal: ${JSON.stringify(outcome)}`,
+    );
   }
   return (outcome as { project: import("./projects.js").Project }).project;
 }
 
 /** Add a bare remote to a temp repo — for delivery-recipe guessing tests only, never a write `runGit` allows. */
-function addRemote(root: string, url = "https://example.invalid/repo.git"): void {
-  execFileSync("git", ["-C", root, "remote", "add", "origin", url], { stdio: "ignore" });
+function addRemote(
+  root: string,
+  url = "https://example.invalid/repo.git",
+): void {
+  execFileSync("git", ["-C", root, "remote", "add", "origin", url], {
+    stdio: "ignore",
+  });
 }
 
 describe("registerProject", () => {
@@ -76,20 +89,27 @@ describe("registerProject", () => {
 
   it("refuses a relative or missing root before asking git", async () => {
     expect(
-      refusalCode(await registerProject({ root: "relative/repo", ...required })),
+      refusalCode(
+        await registerProject({ root: "relative/repo", ...required }),
+      ),
     ).toBe("folder-not-absolute");
 
     const missing = path.join(repos.plainFolder(), "does-not-exist");
-    expect(refusalCode(await registerProject({ root: missing, ...required }))).toBe(
-      "folder-not-found",
-    );
+    expect(
+      refusalCode(await registerProject({ root: missing, ...required })),
+    ).toBe("folder-not-found");
   });
 
   it("resolves a subfolder to the repository's top level", async () => {
-    const root = repos.create({ files: { "packages/app/index.ts": "export {};\n" } });
+    const root = repos.create({
+      files: { "packages/app/index.ts": "export {};\n" },
+    });
 
     const project = registered(
-      await registerProject({ root: path.join(root, "packages", "app"), ...required }),
+      await registerProject({
+        root: path.join(root, "packages", "app"),
+        ...required,
+      }),
     );
 
     expect(project.rootPath).toBe(root);
@@ -148,7 +168,11 @@ describe("registerProject", () => {
     const root = repos.create();
 
     const project = registered(
-      await registerProject({ root, ...required, workingExportFolder: path.join(root, "out", "specs") }),
+      await registerProject({
+        root,
+        ...required,
+        workingExportFolder: path.join(root, "out", "specs"),
+      }),
     );
 
     expect(project.workingExportFolder).toBe("out/specs");
@@ -158,11 +182,19 @@ describe("registerProject", () => {
     const root = repos.create();
 
     expect(
-      refusalCode(await registerProject({ root, ...required, workingExportFolder: "../elsewhere" })),
+      refusalCode(
+        await registerProject({
+          root,
+          ...required,
+          workingExportFolder: "../elsewhere",
+        }),
+      ),
     ).toBe("export-folder-outside-root");
-    expect(refusalCode(await registerProject({ root, ...required, workingExportFolder: "." }))).toBe(
-      "export-folder-is-root",
-    );
+    expect(
+      refusalCode(
+        await registerProject({ root, ...required, workingExportFolder: "." }),
+      ),
+    ).toBe("export-folder-is-root");
   });
 
   describe("durable export folder", () => {
@@ -174,7 +206,11 @@ describe("registerProject", () => {
 
       const other = repos.create();
       const blanked = registered(
-        await registerProject({ root: other, ...required, durableExportFolder: "  " }),
+        await registerProject({
+          root: other,
+          ...required,
+          durableExportFolder: "  ",
+        }),
       );
       expect(blanked.durableExportFolder).toBe("docs/specs");
     });
@@ -201,11 +237,21 @@ describe("registerProject", () => {
 
       expect(
         refusalCode(
-          await registerProject({ root, ...required, durableExportFolder: "../elsewhere" }),
+          await registerProject({
+            root,
+            ...required,
+            durableExportFolder: "../elsewhere",
+          }),
         ),
       ).toBe("durable-folder-outside-root");
       expect(
-        refusalCode(await registerProject({ root, ...required, durableExportFolder: "." })),
+        refusalCode(
+          await registerProject({
+            root,
+            ...required,
+            durableExportFolder: ".",
+          }),
+        ),
       ).toBe("durable-folder-is-root");
       expect(await listProjects()).toEqual([]);
     });
@@ -228,8 +274,11 @@ describe("registerProject", () => {
         });
 
         expect(refusalCode(outcome)).toBe("export-roots-overlap");
-        const message = (outcome as { refusal: { message: string } }).refusal.message;
-        expect(message).toContain(path.posix.normalize(workingExportFolder).replace(/\/$/, ""));
+        const message = (outcome as { refusal: { message: string } }).refusal
+          .message;
+        expect(message).toContain(
+          path.posix.normalize(workingExportFolder).replace(/\/$/, ""),
+        );
         expect(message).toContain(durableExportFolder);
         expect(await listProjects()).toEqual([]);
       },
@@ -246,10 +295,18 @@ describe("registerProject", () => {
         const root = repos.create();
 
         const project = registered(
-          await registerProject({ root, ...required, workingExportFolder, durableExportFolder }),
+          await registerProject({
+            root,
+            ...required,
+            workingExportFolder,
+            durableExportFolder,
+          }),
         );
 
-        expect(project).toMatchObject({ workingExportFolder, durableExportFolder });
+        expect(project).toMatchObject({
+          workingExportFolder,
+          durableExportFolder,
+        });
       },
     );
   });
@@ -258,21 +315,37 @@ describe("registerProject", () => {
     const root = repos.create();
 
     expect(
-      refusalCode(await registerProject({ root, ...required, slugPattern: "{date}/{slug}" })),
+      refusalCode(
+        await registerProject({
+          root,
+          ...required,
+          slugPattern: "{date}/{slug}",
+        }),
+      ),
     ).toBe("invalid-slug-pattern");
   });
 
   it("refuses an unknown tracker kind, visibility, or delivery recipe", async () => {
     const root = repos.create();
 
-    expect(refusalCode(await registerProject({ root, ...required, trackerKind: "jira" }))).toBe(
-      "invalid-tracker-kind",
-    );
-    expect(refusalCode(await registerProject({ root, ...required, visibility: "public" }))).toBe(
-      "invalid-visibility",
-    );
     expect(
-      refusalCode(await registerProject({ root, ...required, deliveryRecipe: "carrier-pigeon" })),
+      refusalCode(
+        await registerProject({ root, ...required, trackerKind: "jira" }),
+      ),
+    ).toBe("invalid-tracker-kind");
+    expect(
+      refusalCode(
+        await registerProject({ root, ...required, visibility: "public" }),
+      ),
+    ).toBe("invalid-visibility");
+    expect(
+      refusalCode(
+        await registerProject({
+          root,
+          ...required,
+          deliveryRecipe: "carrier-pigeon",
+        }),
+      ),
     ).toBe("invalid-delivery-recipe");
   });
 
@@ -280,7 +353,10 @@ describe("registerProject", () => {
     const root = repos.create({ files: { "sub/file.txt": "x\n" } });
     registered(await registerProject({ root, ...required }));
 
-    const outcome = await registerProject({ root: path.join(root, "sub"), ...required });
+    const outcome = await registerProject({
+      root: path.join(root, "sub"),
+      ...required,
+    });
 
     expect(refusalCode(outcome)).toBe("project-exists");
     expect(await listProjects()).toHaveLength(1);
@@ -299,7 +375,11 @@ describe("registerProject", () => {
       const root = repos.create({ gitignore: ".scratch/\n" });
 
       const project = registered(
-        await registerProject({ root, ...required, workingExportFolder: ".scratch/specs" }),
+        await registerProject({
+          root,
+          ...required,
+          workingExportFolder: ".scratch/specs",
+        }),
       );
 
       expect(project.visibility).toBe("ignored");
@@ -309,7 +389,11 @@ describe("registerProject", () => {
       const root = repos.create({ gitignore: "node_modules/\n" });
 
       const project = registered(
-        await registerProject({ root, ...required, workingExportFolder: "out/tickets" }),
+        await registerProject({
+          root,
+          ...required,
+          workingExportFolder: "out/tickets",
+        }),
       );
 
       expect(project.visibility).toBe("tracked");
@@ -350,9 +434,12 @@ describe("registerProject", () => {
       ["something-else", false, null],
       ["something-else", true, null],
       ["something-else", null, null],
-    ] as const)("recipeRemoteWarning(%s, %s) is %s", (recipe, hasRemote, expected) => {
-      expect(recipeRemoteWarning(recipe, hasRemote)).toBe(expected);
-    });
+    ] as const)(
+      "recipeRemoteWarning(%s, %s) is %s",
+      (recipe, hasRemote, expected) => {
+        expect(recipeRemoteWarning(recipe, hasRemote)).toBe(expected);
+      },
+    );
   });
 
   describe("delivery recipe guessing", () => {
@@ -379,13 +466,21 @@ describe("registerProject", () => {
       const withRemote = repos.create();
       addRemote(withRemote);
       const explicitLocal = registered(
-        await registerProject({ root: withRemote, ...required, deliveryRecipe: "local-merge" }),
+        await registerProject({
+          root: withRemote,
+          ...required,
+          deliveryRecipe: "local-merge",
+        }),
       );
       expect(explicitLocal.deliveryRecipe).toBe("local-merge");
 
       const withoutRemote = repos.create();
       const explicitPr = registered(
-        await registerProject({ root: withoutRemote, ...required, deliveryRecipe: "pull-request" }),
+        await registerProject({
+          root: withoutRemote,
+          ...required,
+          deliveryRecipe: "pull-request",
+        }),
       );
       expect(explicitPr.deliveryRecipe).toBe("pull-request");
     });
@@ -402,16 +497,26 @@ describe("registerProject", () => {
   });
 
   it("defaults tickets in flight to 3 and keeps a given value", async () => {
-    const omitted = registered(await registerProject({ root: repos.create(), ...required }));
+    const omitted = registered(
+      await registerProject({ root: repos.create(), ...required }),
+    );
     expect(omitted.maxTicketsInFlight).toBe(3);
 
     const nulled = registered(
-      await registerProject({ root: repos.create(), ...required, maxTicketsInFlight: null }),
+      await registerProject({
+        root: repos.create(),
+        ...required,
+        maxTicketsInFlight: null,
+      }),
     );
     expect(nulled.maxTicketsInFlight).toBe(3);
 
     const given = registered(
-      await registerProject({ root: repos.create(), ...required, maxTicketsInFlight: 5 }),
+      await registerProject({
+        root: repos.create(),
+        ...required,
+        maxTicketsInFlight: 5,
+      }),
     );
     expect(given.maxTicketsInFlight).toBe(5);
     expect((await getProject(given.id))?.maxTicketsInFlight).toBe(5);
@@ -452,7 +557,10 @@ describe("registerProject", () => {
       })
       .returning();
 
-    expect(row).toMatchObject({ deliveryRecipe: "pull-request", adversarialReview: true });
+    expect(row).toMatchObject({
+      deliveryRecipe: "pull-request",
+      adversarialReview: true,
+    });
   });
 
   it("never changes the target repository's git state", async () => {
@@ -471,13 +579,18 @@ describe("registerProject", () => {
       files: {
         justfile:
           'set working-directory := "grill-room"\n\ndefault:\n    @just --list\n\ntest:\n    pnpm test\n\ncheck: typecheck test e2e\n',
-        "grill-room/package.json": JSON.stringify({ scripts: { test: "vitest --run" } }),
+        "grill-room/package.json": JSON.stringify({
+          scripts: { test: "vitest --run" },
+        }),
         ".scratch/feature/spec.md": "# Spec\n",
       },
       gitignore: "node_modules/\n.claude/worktrees/\n",
     });
 
-    const inspection = await inspectProjectFolder(path.join(root, "grill-room"), ".scratch");
+    const inspection = await inspectProjectFolder(
+      path.join(root, "grill-room"),
+      ".scratch",
+    );
     expect(inspection).toMatchObject({
       root,
       verifyCommand: "just check",
@@ -498,13 +611,16 @@ describe("registerProject", () => {
 
 describe("suggestVerifyCommand", () => {
   it("suggests the justfile's verify recipe, preferring verify, then check, then test", () => {
-    expect(suggestVerifyCommand(repos.plainFolder({ justfile: "test:\n    cargo test\n" }))).toBe(
-      "just test",
-    );
+    expect(
+      suggestVerifyCommand(
+        repos.plainFolder({ justfile: "test:\n    cargo test\n" }),
+      ),
+    ).toBe("just test");
     expect(
       suggestVerifyCommand(
         repos.plainFolder({
-          justfile: 'port := env("PORT", "8080")\n\ntest arg="":\n    x\n\ncheck: test\n    y\n',
+          justfile:
+            'port := env("PORT", "8080")\n\ntest arg="":\n    x\n\ncheck: test\n    y\n',
         }),
       ),
     ).toBe("just check");
@@ -514,7 +630,9 @@ describe("suggestVerifyCommand", () => {
     expect(
       suggestVerifyCommand(
         repos.plainFolder({
-          "package.json": JSON.stringify({ scripts: { test: "vitest", build: "vite build" } }),
+          "package.json": JSON.stringify({
+            scripts: { test: "vitest", build: "vite build" },
+          }),
           "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
         }),
       ),
@@ -522,7 +640,9 @@ describe("suggestVerifyCommand", () => {
     expect(
       suggestVerifyCommand(
         repos.plainFolder({
-          "package.json": JSON.stringify({ scripts: { check: "tsc && vitest" } }),
+          "package.json": JSON.stringify({
+            scripts: { check: "tsc && vitest" },
+          }),
         }),
       ),
     ).toBe("npm run check");
@@ -551,14 +671,20 @@ describe("suggestVerifyCommand", () => {
 
   it("suggests a Makefile target when nothing else offers one", () => {
     expect(
-      suggestVerifyCommand(repos.plainFolder({ Makefile: "CC := gcc\n\ntest: build\n\t./run\n" })),
+      suggestVerifyCommand(
+        repos.plainFolder({ Makefile: "CC := gcc\n\ntest: build\n\t./run\n" }),
+      ),
     ).toBe("make test");
   });
 
   it("suggests nothing when no build file offers a verify target", () => {
-    expect(suggestVerifyCommand(repos.plainFolder({ "README.md": "hi\n" }))).toBeNull();
     expect(
-      suggestVerifyCommand(repos.plainFolder({ justfile: "deploy:\n    ./deploy\n" })),
+      suggestVerifyCommand(repos.plainFolder({ "README.md": "hi\n" })),
+    ).toBeNull();
+    expect(
+      suggestVerifyCommand(
+        repos.plainFolder({ justfile: "deploy:\n    ./deploy\n" }),
+      ),
     ).toBeNull();
   });
 });
@@ -569,7 +695,11 @@ describe("updateProject", () => {
   async function aProject() {
     const root = repos.create({ gitignore: ".scratch/\n" });
     return registered(
-      await registerProject({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" }),
+      await registerProject({
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+      }),
     );
   }
 
@@ -577,7 +707,10 @@ describe("updateProject", () => {
     const project = await aProject();
 
     const updated = registered(
-      await updateProject(project.id, { verifyCommand: "just check", trackerKind: "beads" }),
+      await updateProject(project.id, {
+        verifyCommand: "just check",
+        trackerKind: "beads",
+      }),
     );
 
     expect(updated).toMatchObject({
@@ -593,9 +726,14 @@ describe("updateProject", () => {
   it("does not re-seed visibility when the export folder changes", async () => {
     const project = await aProject();
 
-    const updated = registered(await updateProject(project.id, { workingExportFolder: "out" }));
+    const updated = registered(
+      await updateProject(project.id, { workingExportFolder: "out" }),
+    );
 
-    expect(updated).toMatchObject({ workingExportFolder: "out", visibility: "ignored" });
+    expect(updated).toMatchObject({
+      workingExportFolder: "out",
+      visibility: "ignored",
+    });
   });
 
   it("changes the delivery recipe and the review switch, without re-guessing the recipe", async () => {
@@ -604,14 +742,25 @@ describe("updateProject", () => {
     expect(project.adversarialReview).toBe(true);
 
     const updated = registered(
-      await updateProject(project.id, { deliveryRecipe: "pull-request", adversarialReview: false }),
+      await updateProject(project.id, {
+        deliveryRecipe: "pull-request",
+        adversarialReview: false,
+      }),
     );
 
-    expect(updated).toMatchObject({ deliveryRecipe: "pull-request", adversarialReview: false });
+    expect(updated).toMatchObject({
+      deliveryRecipe: "pull-request",
+      adversarialReview: false,
+    });
 
     // Nothing else given: both settings carry over untouched.
-    const untouched = registered(await updateProject(project.id, { name: "Renamed" }));
-    expect(untouched).toMatchObject({ deliveryRecipe: "pull-request", adversarialReview: false });
+    const untouched = registered(
+      await updateProject(project.id, { name: "Renamed" }),
+    );
+    expect(untouched).toMatchObject({
+      deliveryRecipe: "pull-request",
+      adversarialReview: false,
+    });
   });
 
   it("registers preflightStep as true by default, and keeps or changes it on update", async () => {
@@ -628,7 +777,9 @@ describe("updateProject", () => {
     );
     expect(off.preflightStep).toBe(false);
 
-    const switchedOff = registered(await updateProject(project.id, { preflightStep: false }));
+    const switchedOff = registered(
+      await updateProject(project.id, { preflightStep: false }),
+    );
     expect(switchedOff.preflightStep).toBe(false);
 
     const kept = registered(await updateProject(project.id, { name: "x" }));
@@ -648,28 +799,48 @@ describe("updateProject", () => {
       .where(eq(schema.projects.id, project.id));
 
     const renamed = registered(await updateProject(project.id, { name: "x" }));
-    expect(renamed).toMatchObject({ delegationValuesJson: values, delegationProposalsJson: proposals });
+    expect(renamed).toMatchObject({
+      delegationValuesJson: values,
+      delegationProposalsJson: proposals,
+    });
 
-    const switched = registered(await updateProject(project.id, { preflightStep: false }));
-    expect(switched).toMatchObject({ delegationValuesJson: values, delegationProposalsJson: proposals });
+    const switched = registered(
+      await updateProject(project.id, { preflightStep: false }),
+    );
+    expect(switched).toMatchObject({
+      delegationValuesJson: values,
+      delegationProposalsJson: proposals,
+    });
   });
 
   it("changes tickets in flight and keeps it when omitted", async () => {
     const project = await aProject();
     expect(project.maxTicketsInFlight).toBe(3);
 
-    const two = registered(await updateProject(project.id, { maxTicketsInFlight: 2 }));
+    const two = registered(
+      await updateProject(project.id, { maxTicketsInFlight: 2 }),
+    );
     const { updatedAt: _before, maxTicketsInFlight: _was, ...rest } = project;
     const { updatedAt: _after, maxTicketsInFlight, ...restAfter } = two;
     expect(maxTicketsInFlight).toBe(2);
     expect(restAfter).toEqual(rest);
 
-    expect(registered(await updateProject(project.id, { name: "Renamed" })).maxTicketsInFlight).toBe(2);
     expect(
-      registered(await updateProject(project.id, { maxTicketsInFlight: null })).maxTicketsInFlight,
+      registered(await updateProject(project.id, { name: "Renamed" }))
+        .maxTicketsInFlight,
     ).toBe(2);
-    expect(registered(await updateProject(project.id, { maxTicketsInFlight: 1 })).maxTicketsInFlight).toBe(1);
-    expect(registered(await updateProject(project.id, { maxTicketsInFlight: 10 })).maxTicketsInFlight).toBe(10);
+    expect(
+      registered(await updateProject(project.id, { maxTicketsInFlight: null }))
+        .maxTicketsInFlight,
+    ).toBe(2);
+    expect(
+      registered(await updateProject(project.id, { maxTicketsInFlight: 1 }))
+        .maxTicketsInFlight,
+    ).toBe(1);
+    expect(
+      registered(await updateProject(project.id, { maxTicketsInFlight: 10 }))
+        .maxTicketsInFlight,
+    ).toBe(10);
     expect((await getProject(project.id))?.maxTicketsInFlight).toBe(10);
   });
 
@@ -678,7 +849,9 @@ describe("updateProject", () => {
     async (value) => {
       const project = await aProject();
 
-      expect(await updateProject(project.id, { maxTicketsInFlight: value })).toEqual({
+      expect(
+        await updateProject(project.id, { maxTicketsInFlight: value }),
+      ).toEqual({
         refusal: {
           errorCode: "invalid-max-tickets-in-flight",
           message: `Tickets in flight must be a whole number from 1 to 10: ${String(value)}`,
@@ -696,7 +869,9 @@ describe("updateProject", () => {
     // pull-request; it must not flip an edit that only reaches `blank()`.
     addRemote(project.rootPath);
 
-    const blankPatch = registered(await updateProject(project.id, { deliveryRecipe: "" }));
+    const blankPatch = registered(
+      await updateProject(project.id, { deliveryRecipe: "" }),
+    );
     expect(blankPatch.deliveryRecipe).toBe("local-merge");
   });
 
@@ -705,20 +880,24 @@ describe("updateProject", () => {
     expect(project.deliveryRecipe).toBe("local-merge");
 
     expect(
-      refusalCode(await updateProject(project.id, { deliveryRecipe: "carrier-pigeon" })),
+      refusalCode(
+        await updateProject(project.id, { deliveryRecipe: "carrier-pigeon" }),
+      ),
     ).toBe("invalid-delivery-recipe");
 
     // Refused, not silently kept-or-changed.
-    const untouched = registered(await updateProject(project.id, { name: "Renamed" }));
+    const untouched = registered(
+      await updateProject(project.id, { name: "Renamed" }),
+    );
     expect(untouched.deliveryRecipe).toBe("local-merge");
   });
 
   it("refuses to blank a required field", async () => {
     const project = await aProject();
 
-    expect(refusalCode(await updateProject(project.id, { verifyCommand: "" }))).toBe(
-      "verify-command-required",
-    );
+    expect(
+      refusalCode(await updateProject(project.id, { verifyCommand: "" })),
+    ).toBe("verify-command-required");
   });
 
   it("changes the durable folder, keeping it through edits that do not name it", async () => {
@@ -726,31 +905,43 @@ describe("updateProject", () => {
     expect(project.durableExportFolder).toBe("docs/specs");
 
     const updated = registered(
-      await updateProject(project.id, { durableExportFolder: "docs/architecture" }),
+      await updateProject(project.id, {
+        durableExportFolder: "docs/architecture",
+      }),
     );
     expect(updated.durableExportFolder).toBe("docs/architecture");
 
-    const untouched = registered(await updateProject(project.id, { name: "Renamed" }));
+    const untouched = registered(
+      await updateProject(project.id, { name: "Renamed" }),
+    );
     expect(untouched.durableExportFolder).toBe("docs/architecture");
   });
 
   it("refuses to blank the durable folder", async () => {
     const project = await aProject();
 
-    expect(refusalCode(await updateProject(project.id, { durableExportFolder: " " }))).toBe(
-      "durable-folder-required",
-    );
+    expect(
+      refusalCode(
+        await updateProject(project.id, { durableExportFolder: " " }),
+      ),
+    ).toBe("durable-folder-required");
   });
 
   it("refuses a durable folder outside the root, or the root itself", async () => {
     const project = await aProject();
 
     expect(
-      refusalCode(await updateProject(project.id, { durableExportFolder: "../elsewhere" })),
+      refusalCode(
+        await updateProject(project.id, {
+          durableExportFolder: "../elsewhere",
+        }),
+      ),
     ).toBe("durable-folder-outside-root");
-    expect(refusalCode(await updateProject(project.id, { durableExportFolder: "." }))).toBe(
-      "durable-folder-is-root",
-    );
+    expect(
+      refusalCode(
+        await updateProject(project.id, { durableExportFolder: "." }),
+      ),
+    ).toBe("durable-folder-is-root");
   });
 
   it("refuses an edit that makes the roots overlap, in either direction", async () => {
@@ -758,12 +949,18 @@ describe("updateProject", () => {
 
     // Durable moved inside the working folder.
     expect(
-      refusalCode(await updateProject(project.id, { durableExportFolder: ".scratch/specs" })),
+      refusalCode(
+        await updateProject(project.id, {
+          durableExportFolder: ".scratch/specs",
+        }),
+      ),
     ).toBe("export-roots-overlap");
     // Working moved to contain the durable folder.
-    expect(refusalCode(await updateProject(project.id, { workingExportFolder: "docs" }))).toBe(
-      "export-roots-overlap",
-    );
+    expect(
+      refusalCode(
+        await updateProject(project.id, { workingExportFolder: "docs" }),
+      ),
+    ).toBe("export-roots-overlap");
     // Both at once, equal.
     expect(
       refusalCode(
@@ -774,7 +971,9 @@ describe("updateProject", () => {
       ),
     ).toBe("export-roots-overlap");
 
-    const untouched = registered(await updateProject(project.id, { name: "Renamed" }));
+    const untouched = registered(
+      await updateProject(project.id, { name: "Renamed" }),
+    );
     expect(untouched).toMatchObject({
       workingExportFolder: ".scratch",
       durableExportFolder: "docs/specs",
@@ -785,22 +984,32 @@ describe("updateProject", () => {
     const project = await aProject();
 
     const updated = registered(
-      await updateProject(project.id, { workingExportFolder: "docs", durableExportFolder: "docs-specs" }),
+      await updateProject(project.id, {
+        workingExportFolder: "docs",
+        durableExportFolder: "docs-specs",
+      }),
     );
 
-    expect(updated).toMatchObject({ workingExportFolder: "docs", durableExportFolder: "docs-specs" });
+    expect(updated).toMatchObject({
+      workingExportFolder: "docs",
+      durableExportFolder: "docs-specs",
+    });
   });
 
   it("refuses moving the root out of git", async () => {
     const project = await aProject();
 
-    expect(refusalCode(await updateProject(project.id, { root: repos.plainFolder() }))).toBe(
-      "not-a-git-repo",
-    );
+    expect(
+      refusalCode(
+        await updateProject(project.id, { root: repos.plainFolder() }),
+      ),
+    ).toBe("not-a-git-repo");
   });
 
   it("refuses an unknown project", async () => {
-    expect(refusalCode(await updateProject("missing", { name: "x" }))).toBe("project-not-found");
+    expect(refusalCode(await updateProject("missing", { name: "x" }))).toBe(
+      "project-not-found",
+    );
   });
 });
 
@@ -808,10 +1017,17 @@ describe("visibility re-check after a migration moved the working folder", () =>
   useTestDatabase();
 
   /** What v66 does to a `docs/...` project: working moves to `.grill-room`, visibility is left as measured before, and the row is flagged. */
-  async function aMovedProject(options: { gitignore?: string; staleVisibility: "tracked" | "ignored" }) {
+  async function aMovedProject(options: {
+    gitignore?: string;
+    staleVisibility: "tracked" | "ignored";
+  }) {
     const root = repos.create({ gitignore: options.gitignore });
     const project = registered(
-      await registerProject({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" }),
+      await registerProject({
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+      }),
     );
     await getDb()
       .update(schema.projects)
@@ -837,23 +1053,35 @@ describe("visibility re-check after a migration moved the working folder", () =>
   }
 
   it("re-seeds ignored for a moved row whose repository ignores the new working folder, and clears the flag", async () => {
-    const project = await aMovedProject({ gitignore: ".grill-room/\n", staleVisibility: "tracked" });
+    const project = await aMovedProject({
+      gitignore: ".grill-room/\n",
+      staleVisibility: "tracked",
+    });
 
     const read = await getProject(project.id);
 
     expect(read?.visibility).toBe("ignored");
     expect(read).not.toHaveProperty("visibilityRecheck");
-    expect(await storedRow(project.id)).toEqual({ visibility: "ignored", visibilityRecheck: false });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
   });
 
   it("re-seeds tracked for a moved row whose repository does not ignore it, through listProjects too", async () => {
-    const project = await aMovedProject({ gitignore: "node_modules/\n", staleVisibility: "ignored" });
+    const project = await aMovedProject({
+      gitignore: "node_modules/\n",
+      staleVisibility: "ignored",
+    });
 
     const [listed] = await listProjects();
 
     expect(listed).toMatchObject({ id: project.id, visibility: "tracked" });
     expect(listed).not.toHaveProperty("visibilityRecheck");
-    expect(await storedRow(project.id)).toEqual({ visibility: "tracked", visibilityRecheck: false });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "tracked",
+      visibilityRecheck: false,
+    });
   });
 
   it("leaves an unflagged row as stored, even when its visibility disagrees with git", async () => {
@@ -868,19 +1096,31 @@ describe("visibility re-check after a migration moved the working folder", () =>
     );
 
     expect((await getProject(project.id))?.visibility).toBe("tracked");
-    expect(await storedRow(project.id)).toEqual({ visibility: "tracked", visibilityRecheck: false });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "tracked",
+      visibilityRecheck: false,
+    });
   });
 
   it("leaves a moved row unchanged, flag included, when its root is gone or not a repository", async () => {
-    const project = await aMovedProject({ gitignore: ".grill-room/\n", staleVisibility: "tracked" });
+    const project = await aMovedProject({
+      gitignore: ".grill-room/\n",
+      staleVisibility: "tracked",
+    });
     const missing = path.join(repos.plainFolder(), "gone");
     await getDb()
       .update(schema.projects)
       .set({ rootPath: missing })
       .where(eq(schema.projects.id, project.id));
 
-    expect(await getProject(project.id)).toMatchObject({ rootPath: missing, visibility: "tracked" });
-    expect(await storedRow(project.id)).toEqual({ visibility: "tracked", visibilityRecheck: true });
+    expect(await getProject(project.id)).toMatchObject({
+      rootPath: missing,
+      visibility: "tracked",
+    });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
 
     const notARepo = repos.plainFolder();
     await getDb()
@@ -888,8 +1128,13 @@ describe("visibility re-check after a migration moved the working folder", () =>
       .set({ rootPath: notARepo })
       .where(eq(schema.projects.id, project.id));
 
-    expect(await listProjects()).toMatchObject([{ rootPath: notARepo, visibility: "tracked" }]);
-    expect(await storedRow(project.id)).toEqual({ visibility: "tracked", visibilityRecheck: true });
+    expect(await listProjects()).toMatchObject([
+      { rootPath: notARepo, visibility: "tracked" },
+    ]);
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
   });
 
   it("an explicit visibility on update clears the flag; an edit without one keeps it", async () => {
@@ -898,20 +1143,31 @@ describe("visibility re-check after a migration moved the working folder", () =>
     // `updateProject` starts with.
     const project = await aMovedProject({ staleVisibility: "tracked" });
     mkdirSync(path.join(project.rootPath, "real"));
-    symlinkSync(path.join(project.rootPath, "real"), path.join(project.rootPath, "link"));
+    symlinkSync(
+      path.join(project.rootPath, "real"),
+      path.join(project.rootPath, "link"),
+    );
     await getDb()
       .update(schema.projects)
       .set({ workingExportFolder: "link/tickets" })
       .where(eq(schema.projects.id, project.id));
 
     registered(await updateProject(project.id, { name: "Renamed" }));
-    expect(await storedRow(project.id)).toEqual({ visibility: "tracked", visibilityRecheck: true });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
 
-    const updated = registered(await updateProject(project.id, { visibility: "ignored" }));
+    const updated = registered(
+      await updateProject(project.id, { visibility: "ignored" }),
+    );
 
     expect(updated.visibility).toBe("ignored");
     expect(updated).not.toHaveProperty("visibilityRecheck");
-    expect(await storedRow(project.id)).toEqual({ visibility: "ignored", visibilityRecheck: false });
+    expect(await storedRow(project.id)).toEqual({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
   });
 });
 
@@ -919,7 +1175,9 @@ describe("runGit", () => {
   it("refuses any subcommand that could write", async () => {
     const root = repos.create();
 
-    await expect(runGit(root, ["commit", "-m", "nope"])).rejects.toThrow(/read-only/);
+    await expect(runGit(root, ["commit", "-m", "nope"])).rejects.toThrow(
+      /read-only/,
+    );
     await expect(runGit(root, ["add", "."])).rejects.toThrow(/read-only/);
   });
 });
@@ -930,66 +1188,118 @@ describe("recheckVisibility", () => {
   async function aProject(gitignore?: string) {
     const root = repos.create({ gitignore });
     const project = registered(
-      await registerProject({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" }),
+      await registerProject({
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+      }),
     );
     return project;
   }
 
-  async function setStored(id: string, values: { visibility: "tracked" | "ignored"; visibilityRecheck: boolean }) {
-    await getDb().update(schema.projects).set(values).where(eq(schema.projects.id, id));
+  async function setStored(
+    id: string,
+    values: { visibility: "tracked" | "ignored"; visibilityRecheck: boolean },
+  ) {
+    await getDb()
+      .update(schema.projects)
+      .set(values)
+      .where(eq(schema.projects.id, id));
   }
 
   async function storedRow(id: string) {
-    const [row] = await getDb().select().from(schema.projects).where(eq(schema.projects.id, id));
+    const [row] = await getDb()
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, id));
     return row;
   }
 
   it("writes the measured value and clears the flag while the flag is still set", async () => {
     const project = await aProject(".scratch/\n");
-    await setStored(project.id, { visibility: "tracked", visibilityRecheck: true });
+    await setStored(project.id, {
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
     const row = await storedRow(project.id);
 
     const result = await recheckVisibility(row);
 
-    expect(result).toMatchObject({ visibility: "ignored", visibilityRecheck: false });
+    expect(result).toMatchObject({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
     const after = await storedRow(project.id);
-    expect(after).toMatchObject({ visibility: "ignored", visibilityRecheck: false });
+    expect(after).toMatchObject({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
   });
 
   it("does not overwrite an explicit edit that cleared the flag after the row was read", async () => {
     const project = await aProject("node_modules/\n");
-    await setStored(project.id, { visibility: "tracked", visibilityRecheck: true });
+    await setStored(project.id, {
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
     const stale = await storedRow(project.id);
-    await setStored(project.id, { visibility: "ignored", visibilityRecheck: false });
+    await setStored(project.id, {
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
 
     const result = await recheckVisibility(stale);
 
-    expect(result).toMatchObject({ visibility: "ignored", visibilityRecheck: false });
-    expect(await storedRow(project.id)).toMatchObject({ visibility: "ignored", visibilityRecheck: false });
+    expect(result).toMatchObject({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
+    expect(await storedRow(project.id)).toMatchObject({
+      visibility: "ignored",
+      visibilityRecheck: false,
+    });
   });
 
   it("returns a row whose flag is clear as passed, without measuring or writing", async () => {
     const project = await aProject(".scratch/\n");
-    await setStored(project.id, { visibility: "tracked", visibilityRecheck: true });
-    const callerRow = { ...(await storedRow(project.id)), visibilityRecheck: false };
+    await setStored(project.id, {
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
+    const callerRow = {
+      ...(await storedRow(project.id)),
+      visibilityRecheck: false,
+    };
 
     const result = await recheckVisibility(callerRow);
 
     expect(result).toBe(callerRow);
-    expect(await storedRow(project.id)).toMatchObject({ visibility: "tracked", visibilityRecheck: true });
+    expect(await storedRow(project.id)).toMatchObject({
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
   });
 
   it("returns the row as passed and writes nothing when git cannot answer", async () => {
     const project = await aProject(".scratch/\n");
-    await setStored(project.id, { visibility: "tracked", visibilityRecheck: true });
+    await setStored(project.id, {
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
     const notARepo = repos.plainFolder();
-    await getDb().update(schema.projects).set({ rootPath: notARepo }).where(eq(schema.projects.id, project.id));
+    await getDb()
+      .update(schema.projects)
+      .set({ rootPath: notARepo })
+      .where(eq(schema.projects.id, project.id));
     const row = await storedRow(project.id);
 
     const result = await recheckVisibility(row);
 
     expect(result).toBe(row);
-    expect(await storedRow(project.id)).toMatchObject({ visibility: "tracked", visibilityRecheck: true });
+    expect(await storedRow(project.id)).toMatchObject({
+      visibility: "tracked",
+      visibilityRecheck: true,
+    });
   });
 });
 
@@ -999,7 +1309,11 @@ describe("refreshProjectTracker", () => {
   it("the result carries no visibilityRecheck", async () => {
     const root = repos.create();
     const project = registered(
-      await registerProject({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" }),
+      await registerProject({
+        root,
+        verifyCommand: "pnpm test",
+        workingExportFolder: ".scratch",
+      }),
     );
 
     const outcome = await refreshProjectTracker(project.id);

@@ -36,7 +36,10 @@ vi.mock("../server/proposal.js", async (importOriginal) => {
     ...actual,
     propose: async (...args: Parameters<typeof actual.propose>) => {
       proposeHook.calls += 1;
-      if (proposeHook.throwOnCall > 0 && proposeHook.calls === proposeHook.throwOnCall) {
+      if (
+        proposeHook.throwOnCall > 0 &&
+        proposeHook.calls === proposeHook.throwOnCall
+      ) {
         throw new Error("planted: propose failed");
       }
       return actual.propose(...args);
@@ -191,7 +194,10 @@ function deferrals(...entries: { key: string; reason?: string }[]) {
       supersessions: [],
       replacements: [],
       restatements: [],
-      deferrals: entries.map((entry) => ({ reason: DEFERRAL_REASON, ...entry })),
+      deferrals: entries.map((entry) => ({
+        reason: DEFERRAL_REASON,
+        ...entry,
+      })),
     },
   };
 }
@@ -389,7 +395,9 @@ describe("find-superseded", () => {
       });
       // Each one's possible replacers, in tree order: b counts although it
       // was itself replaced.
-      expect((interviewer.requests[1] as FindSupersededRequest).laterKeys).toEqual({
+      expect(
+        (interviewer.requests[1] as FindSupersededRequest).laterKeys,
+      ).toEqual({
         "late-first": ["c"],
         a: ["late-first", "b", "c"],
       });
@@ -410,7 +418,9 @@ describe("find-superseded", () => {
         kind: "find-superseded",
         replaceableKeys: ["shape"],
       });
-      expect((interviewer.requests[1] as FindSupersededRequest).laterKeys).toEqual({
+      expect(
+        (interviewer.requests[1] as FindSupersededRequest).laterKeys,
+      ).toEqual({
         shape: ["storage"],
       });
     });
@@ -441,7 +451,9 @@ describe("find-superseded", () => {
         kind: "find-superseded",
         replaceableKeys: ["shape"],
       });
-      expect((interviewer.requests[1] as FindSupersededRequest).laterKeys).toEqual({
+      expect(
+        (interviewer.requests[1] as FindSupersededRequest).laterKeys,
+      ).toEqual({
         shape: ["storage"],
       });
     });
@@ -463,7 +475,9 @@ describe("find-superseded", () => {
         kind: "find-superseded",
         replaceableKeys: ["tone"],
       });
-      expect((interviewer.requests[0] as FindSupersededRequest).laterKeys).toEqual({
+      expect(
+        (interviewer.requests[0] as FindSupersededRequest).laterKeys,
+      ).toEqual({
         tone: ["shape"],
       });
     });
@@ -514,7 +528,8 @@ describe("find-superseded", () => {
         answerKind: "accepted-recommendation",
         settledAt: T1,
         supersededById: "d-storage-location",
-        supersessionReason: "The later decision moves the data off the local disk.",
+        supersessionReason:
+          "The later decision moves the data off the local disk.",
         supersessionAnswer: null,
         replacedById: null,
       });
@@ -549,7 +564,7 @@ describe("find-superseded", () => {
       expect(interviewer.requests).toHaveLength(3);
       expect(interviewer.requests[2]).toMatchObject({
         rejectionReason: expect.stringContaining(
-          'is not one of the loose ends in this request',
+          "is not one of the loose ends in this request",
         ),
       });
       const [looseEnd] = await listLooseEnds.run({ sessionId: session.id });
@@ -673,7 +688,10 @@ describe("find-superseded", () => {
 
     it("rejects a decision the request never listed for replacement", async () => {
       expect(
-        await rejectionFor({ replacedKey: "storage-location", byKey: "storage" }),
+        await rejectionFor({
+          replacedKey: "storage-location",
+          byKey: "storage",
+        }),
       ).toContain(
         '"storage-location" is not one of the decisions to check for replacement. Rule only on the ones listed.',
       );
@@ -921,7 +939,8 @@ describe("find-superseded", () => {
 
       expect(await readDecision("d-storage")).toMatchObject({
         supersededById: "d-storage-location",
-        supersessionReason: "The later decision moves the data off the local disk.",
+        supersessionReason:
+          "The later decision moves the data off the local disk.",
       });
     });
 
@@ -971,7 +990,9 @@ describe("find-superseded", () => {
       const session = await aSession();
       const created = (second: number) =>
         `2026-08-01T00:00:${String(second).padStart(2, "0")}.000Z`;
-      await aSettledDecision(session.id, "late-own", T2, { createdAt: created(0) });
+      await aSettledDecision(session.id, "late-own", T2, {
+        createdAt: created(0),
+      });
       await aSettledDecision(session.id, "own", T1, { createdAt: created(1) });
       await aSettledDecision(session.id, "recommended", T1, {
         answerKind: "accepted-recommendation",
@@ -1026,9 +1047,9 @@ describe("find-superseded", () => {
         createdAt: created(11),
       });
 
-      expect(eligibleFor("deferral", await sessionRows(session.id)).map(portKey)).toEqual(
-        ["late-own", "own"],
-      );
+      expect(
+        eligibleFor("deferral", await sessionRows(session.id)).map(portKey),
+      ).toEqual(["late-own", "own"]);
     });
 
     it("sends the deferrable own answers with the done proposal's check, in tree order", async () => {
@@ -1074,9 +1095,9 @@ describe("find-superseded", () => {
         replaceableKeys: [],
         deferrableKeys: ["disputes"],
       });
-      expect((interviewer.requests[0] as FindSupersededRequest).laterKeys).toEqual(
-        {},
-      );
+      expect(
+        (interviewer.requests[0] as FindSupersededRequest).laterKeys,
+      ).toEqual({});
       // The replacement it was offered anyway is refused, and never stored.
       expect(interviewer.requests[1]).toMatchObject({
         rejectionReason: expect.stringContaining(
@@ -1149,7 +1170,9 @@ describe("find-superseded", () => {
         .select()
         .from(schema.decisions)
         .where(eq(schema.decisions.sessionId, session.id));
-      expect(describeDecisions(rows).find((d) => d.key === "hold")).toMatchObject({
+      expect(
+        describeDecisions(rows).find((d) => d.key === "hold"),
+      ).toMatchObject({
         state: "settled",
         deferralReason: DEFERRAL_REASON,
       });
@@ -1192,7 +1215,9 @@ describe("find-superseded", () => {
             answerKind: "accepted-recommendation",
           }),
         ),
-      ).toContain('"tone" is not one of the own answers to check for a deferral.');
+      ).toContain(
+        '"tone" is not one of the own answers to check for a deferral.',
+      );
     });
 
     it("rejects a decision flagged twice, and asks again", async () => {
@@ -1214,7 +1239,11 @@ describe("find-superseded", () => {
         result: {
           supersessions: [],
           replacements: [
-            { replacedKey: "hold", byKey: "disputes", reason: "Disputes changed it." },
+            {
+              replacedKey: "hold",
+              byKey: "disputes",
+              reason: "Disputes changed it.",
+            },
           ],
           restatements: [],
           deferrals: [{ key: "hold", reason: DEFERRAL_REASON }],
@@ -1355,7 +1384,11 @@ describe("find-superseded", () => {
 
       const last = await lastRetryOf(session.id, {
         replacements: [
-          { replacedKey: "hold", byKey: "disputes", reason: "Disputes decide it." },
+          {
+            replacedKey: "hold",
+            byKey: "disputes",
+            reason: "Disputes decide it.",
+          },
         ],
         deferrals: [{ key: "hold", reason: DEFERRAL_REASON }],
       });
@@ -1377,7 +1410,9 @@ describe("find-superseded", () => {
       await aTreeWhereHoldIsBoth(session.id);
 
       const last = await lastRetryOf(session.id, {
-        replacements: [{ replacedKey: "hold", byKey: "hold", reason: "Itself." }],
+        replacements: [
+          { replacedKey: "hold", byKey: "hold", reason: "Itself." },
+        ],
         deferrals: [{ key: "hold", reason: DEFERRAL_REASON }],
       });
 
@@ -1465,8 +1500,10 @@ describe("find-superseded", () => {
       // A result with only the other two lists, as recorded before deferrals
       // existed, still parses.
       expect(
-        findSupersededResultSchema.parse({ supersessions: [], replacements: [] })
-          .deferrals,
+        findSupersededResultSchema.parse({
+          supersessions: [],
+          replacements: [],
+        }).deferrals,
       ).toEqual([]);
     });
   });
@@ -1501,7 +1538,9 @@ describe("find-superseded", () => {
         restatementReason: "Took out a note to the AI.",
         createdAt: created(2),
       });
-      await aSettledDecision(sessionId, "late-own", T2, { createdAt: created(3) });
+      await aSettledDecision(sessionId, "late-own", T2, {
+        createdAt: created(3),
+      });
     }
 
     it("skips a pending restatement in the deferrable and the replaceable lists", async () => {
@@ -1509,7 +1548,10 @@ describe("find-superseded", () => {
       await aTreeWithAPendingRestatement(session.id);
       const rows = await sessionRows(session.id);
 
-      expect(eligibleFor("deferral", rows).map(portKey)).toEqual(["own", "late-own"]);
+      expect(eligibleFor("deferral", rows).map(portKey)).toEqual([
+        "own",
+        "late-own",
+      ]);
       // Settled before late-own, so replaceable but for the restatement.
       expect(eligibleFor("replacement", rows).map(portKey)).toEqual([
         "own",
@@ -1538,7 +1580,8 @@ describe("find-superseded", () => {
   describe("own answers that hold more than the decision: what comes back", () => {
     const PROVIDER_ANSWER = "Stirpe. Claude, double-check the fee table.";
     const NOTES = "Claude, double-check the fee table.";
-    const REASON = "Fixed the spelling of Stripe and took out a note to the AI.";
+    const REASON =
+      "Fixed the spelling of Stripe and took out a note to the AI.";
 
     /** Two own answers settled in one round: provider holds a typo and a note, service is clean. */
     async function aTreeWithANoisyOwnAnswer(sessionId: string) {
@@ -1692,12 +1735,15 @@ describe("find-superseded", () => {
     }
 
     it("a key the request never listed: rejected and asked again, then dropped with the valid entry kept", async () => {
-      const { rejectionReason, lastLine } = await whenSent(aTreeWithANoisyOwnAnswer, {
-        restatements: [
-          valid,
-          { ...valid, key: "invented", statement: "Something else." },
-        ],
-      });
+      const { rejectionReason, lastLine } = await whenSent(
+        aTreeWithANoisyOwnAnswer,
+        {
+          restatements: [
+            valid,
+            { ...valid, key: "invented", statement: "Something else." },
+          ],
+        },
+      );
 
       expect(rejectionReason).toContain(
         '"invented" is not one of the own answers to check for a restatement. Rule only on the ones listed.',
@@ -1724,17 +1770,16 @@ describe("find-superseded", () => {
           });
         },
         {
-          restatements: [
-            valid,
-            { ...valid, key: "tone", statement: "Warm" },
-          ],
+          restatements: [valid, { ...valid, key: "tone", statement: "Warm" }],
         },
       );
 
       expect(rejectionReason).toContain(
         '"tone" is not one of the own answers to check for a restatement.',
       );
-      expect(await readDecision("d-tone")).toMatchObject({ restatementText: null });
+      expect(await readDecision("d-tone")).toMatchObject({
+        restatementText: null,
+      });
       expect(await readDecision("d-provider")).toMatchObject({
         restatementText: "Stripe.",
       });
@@ -1745,12 +1790,15 @@ describe("find-superseded", () => {
     });
 
     it("a decision restated twice: rejected, then the first kept and the second dropped", async () => {
-      const { rejectionReason, lastLine } = await whenSent(aTreeWithANoisyOwnAnswer, {
-        restatements: [
-          valid,
-          { ...valid, statement: "Stripe, with Adyen as backup." },
-        ],
-      });
+      const { rejectionReason, lastLine } = await whenSent(
+        aTreeWithANoisyOwnAnswer,
+        {
+          restatements: [
+            valid,
+            { ...valid, statement: "Stripe, with Adyen as backup." },
+          ],
+        },
+      );
 
       expect(rejectionReason).toContain(
         'Decision "provider" was restated twice. Give at most one restatement per decision.',
@@ -1765,13 +1813,16 @@ describe("find-superseded", () => {
     });
 
     it("a decision also flagged as a deferral: rejected, then the restatement dropped and the deferral kept", async () => {
-      const { rejectionReason, lastLine } = await whenSent(aTreeWithANoisyOwnAnswer, {
-        deferrals: [{ key: "service", reason: DEFERRAL_REASON }],
-        restatements: [
-          valid,
-          { ...valid, key: "service", statement: "Dog walking first." },
-        ],
-      });
+      const { rejectionReason, lastLine } = await whenSent(
+        aTreeWithANoisyOwnAnswer,
+        {
+          deferrals: [{ key: "service", reason: DEFERRAL_REASON }],
+          restatements: [
+            valid,
+            { ...valid, key: "service", statement: "Dog walking first." },
+          ],
+        },
+      );
 
       expect(rejectionReason).toContain(
         '"service" is both flagged as a deferral and restated. Give it one or the other.',
@@ -1801,7 +1852,11 @@ describe("find-superseded", () => {
         },
         {
           replacements: [
-            { replacedKey: "provider", byKey: "payouts", reason: "Payouts moved to Adyen." },
+            {
+              replacedKey: "provider",
+              byKey: "payouts",
+              reason: "Payouts moved to Adyen.",
+            },
           ],
           restatements: [
             valid,
@@ -1833,17 +1888,20 @@ describe("find-superseded", () => {
     });
 
     it("a statement that is the answer unchanged, whatever its notes: rejected, then dropped", async () => {
-      const { rejectionReason, lastLine } = await whenSent(aTreeWithANoisyOwnAnswer, {
-        restatements: [
-          valid,
-          {
-            key: "service",
-            statement: "  Dog walking.  ",
-            operatorNotes: "Claude, check this.",
-            reason: "Took out a note.",
-          },
-        ],
-      });
+      const { rejectionReason, lastLine } = await whenSent(
+        aTreeWithANoisyOwnAnswer,
+        {
+          restatements: [
+            valid,
+            {
+              key: "service",
+              statement: "  Dog walking.  ",
+              operatorNotes: "Claude, check this.",
+              reason: "Took out a note.",
+            },
+          ],
+        },
+      );
 
       expect(rejectionReason).toContain(
         'The statement for "service" is its answer unchanged, so it removes nothing. Restate an answer only when the statement differs from it.',
@@ -1869,7 +1927,9 @@ describe("find-superseded", () => {
       await aSettledDecision(session.id, "payouts", T2);
 
       const last = await closingLineOf(session.id, {
-        replacements: [{ replacedKey: "provider", byKey: "provider", reason: "Itself." }],
+        replacements: [
+          { replacedKey: "provider", byKey: "provider", reason: "Itself." },
+        ],
         deferrals: [{ key: "invented", reason: DEFERRAL_REASON }],
         restatements: [{ ...valid, key: "ghost" }],
       });
@@ -2116,7 +2176,11 @@ describe("find-superseded", () => {
       expect(await findSuperseded.run({ sessionId: session.id })).toEqual([]);
 
       expect(interviewer.requests).toMatchObject([
-        { kind: "find-superseded", looseEndKeys: [], replaceableKeys: ["storage"] },
+        {
+          kind: "find-superseded",
+          looseEndKeys: [],
+          replaceableKeys: ["storage"],
+        },
       ]);
       expect(await readDecision("d-storage")).toMatchObject({
         supersededById: "d-storage-location",
@@ -2125,9 +2189,13 @@ describe("find-superseded", () => {
 
     it("K1: stores each proposal with its kind", async () => {
       const session = await aSession();
-      await aSettledDecision(session.id, "shape", T1, { answerKind: "accepted-recommendation" });
+      await aSettledDecision(session.id, "shape", T1, {
+        answerKind: "accepted-recommendation",
+      });
       await aSettledDecision(session.id, "later", T2);
-      await aSettledDecision(session.id, "notes", T2, { currentAnswer: "Stirpe. Claude, check fees." });
+      await aSettledDecision(session.id, "notes", T2, {
+        currentAnswer: "Stirpe. Claude, check fees.",
+      });
       await insertDecision(session.id, {
         id: "d-storage",
         key: "storage",
@@ -2140,12 +2208,28 @@ describe("find-superseded", () => {
           kind: "find-superseded",
           result: {
             supersessions: [
-              { looseEndKey: "storage", answeredByKey: "later", answer: "On disk", reason: "Later decides it." },
+              {
+                looseEndKey: "storage",
+                answeredByKey: "later",
+                answer: "On disk",
+                reason: "Later decides it.",
+              },
             ],
-            replacements: [{ replacedKey: "shape", byKey: "later", reason: "Later narrows it." }],
+            replacements: [
+              {
+                replacedKey: "shape",
+                byKey: "later",
+                reason: "Later narrows it.",
+              },
+            ],
             deferrals: [{ key: "later", reason: DEFERRAL_REASON }],
             restatements: [
-              { key: "notes", statement: "Stirpe.", operatorNotes: "Claude, check fees.", reason: "A note to the AI." },
+              {
+                key: "notes",
+                statement: "Stirpe.",
+                operatorNotes: "Claude, check fees.",
+                reason: "A note to the AI.",
+              },
             ],
           },
         },
@@ -2153,7 +2237,9 @@ describe("find-superseded", () => {
 
       await findSuperseded.run({ sessionId: session.id });
 
-      expect((await readDecision("d-storage"))?.proposalKind).toBe("answered-by");
+      expect((await readDecision("d-storage"))?.proposalKind).toBe(
+        "answered-by",
+      );
       expect((await readDecision("d-shape"))?.proposalKind).toBe("replacement");
       expect((await readDecision("d-later"))?.proposalKind).toBe("deferral");
       expect((await readDecision("d-notes"))?.proposalKind).toBe("restatement");
@@ -2268,7 +2354,12 @@ describe("find-superseded", () => {
     ): Partial<typeof schema.decisions.$inferInsert> {
       return {
         dismissedProposalsJson: JSON.stringify([
-          { kind, ...(targetId ? { targetId } : {}), reason: "earlier", dismissedAt: T0 },
+          {
+            kind,
+            ...(targetId ? { targetId } : {}),
+            reason: "earlier",
+            dismissedAt: T0,
+          },
         ]),
       };
     }
@@ -2401,7 +2492,12 @@ describe("find-superseded", () => {
       scriptInterviewer([
         found({
           supersessions: [
-            { looseEndKey: "l", answeredByKey: "v", answer: "scan", reason: "scan" },
+            {
+              looseEndKey: "l",
+              answeredByKey: "v",
+              answer: "scan",
+              reason: "scan",
+            },
           ],
           deferrals: [DEFER_S2],
         }),
@@ -2478,7 +2574,12 @@ describe("find-superseded", () => {
       const interviewer = scriptInterviewer([
         found({
           restatements: [
-            { key: "s", statement: "Clean s.", operatorNotes: "", reason: "scan" },
+            {
+              key: "s",
+              statement: "Clean s.",
+              operatorNotes: "",
+              reason: "scan",
+            },
           ],
           deferrals: [DEFER_S2],
         }),
@@ -2508,7 +2609,12 @@ describe("find-superseded", () => {
       const interviewer = scriptInterviewer([
         found({
           supersessions: [
-            { looseEndKey: "l", answeredByKey: "v", answer: "scan", reason: "scan" },
+            {
+              looseEndKey: "l",
+              answeredByKey: "v",
+              answer: "scan",
+              reason: "scan",
+            },
           ],
           deferrals: [DEFER_S2],
         }),
@@ -2647,7 +2753,12 @@ describe("find-superseded", () => {
       scriptInterviewer([
         found({
           restatements: [
-            { key: "s", statement: "Clean s.", operatorNotes: "", reason: "scan" },
+            {
+              key: "s",
+              statement: "Clean s.",
+              operatorNotes: "",
+              reason: "scan",
+            },
           ],
         }),
       ]);
@@ -2667,7 +2778,10 @@ describe("find-superseded", () => {
         lists: Partial<
           Pick<
             FindSupersededRequest,
-            "looseEndKeys" | "replaceableKeys" | "deferrableKeys" | "restatableKeys"
+            | "looseEndKeys"
+            | "replaceableKeys"
+            | "deferrableKeys"
+            | "restatableKeys"
           >
         >,
       ) {

@@ -1,5 +1,10 @@
-import { actionErrorMessage, useActionMutation, useActionQuery } from "@agent-native/core/client/hooks";
+import {
+  actionErrorMessage,
+  useActionMutation,
+  useActionQuery,
+} from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import { SESSION_MODELS, type SessionModel } from "@shared/session-constants";
 import { toast } from "sonner";
 
 import {
@@ -10,8 +15,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MODEL_LABEL_KEY } from "@/lib/session-labels";
-
-import { SESSION_MODELS, type SessionModel } from "@shared/session-constants";
 
 /** The global default model new sessions pre-fill their model picker with. */
 export function DefaultModelPicker() {

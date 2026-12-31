@@ -1,9 +1,7 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { Depth } from "../shared/session-constants.js";
 import { getDb, schema } from "../server/db/index.js";
-import { parseStoredReadiness } from "../server/readiness.js";
 import {
   rateLimitedTurn,
   resetInterviewer,
@@ -16,6 +14,8 @@ import {
   ideaEvidence,
   repoEvidence,
 } from "../server/interviewer/test-fixtures.js";
+import { parseStoredReadiness } from "../server/readiness.js";
+import type { Depth } from "../shared/session-constants.js";
 import { useTestDatabase } from "../test/db.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import assessReadiness from "./assess-readiness.js";
@@ -25,7 +25,9 @@ import registerProject from "./register-project.js";
 const repos = useTempGitRepos();
 
 function lines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 function readinessRequests(
@@ -60,7 +62,10 @@ describe("assess-readiness", () => {
 
     const requests = readinessRequests(interviewer.requests);
     expect(requests).toHaveLength(2);
-    expect(requests[0]).toMatchObject({ rejectionReason: null, previousResult: null });
+    expect(requests[0]).toMatchObject({
+      rejectionReason: null,
+      previousResult: null,
+    });
     expect(requests[1]!.rejectionReason).toMatch(/at least one evidence item/);
     expect(requests[1]!.previousResult).toEqual(refused);
 
@@ -87,7 +92,10 @@ describe("assess-readiness", () => {
     });
     const refused = anAssessReadinessResult({
       evidence: [
-        repoEvidence("The queue is Postgres-backed", "docs/adr/0003-queue.md:5-10"),
+        repoEvidence(
+          "The queue is Postgres-backed",
+          "docs/adr/0003-queue.md:5-10",
+        ),
         repoEvidence("Alerting lives elsewhere", "src/missing.ts:1"),
       ],
     });
@@ -128,7 +136,10 @@ describe("assess-readiness", () => {
     const raw = anAssessReadinessResult({
       evidence: [
         ideaEvidence("Alert the on-call engineer"),
-        repoEvidence("The queue is Postgres-backed", "docs/adr/0003-queue.md:5-10"),
+        repoEvidence(
+          "The queue is Postgres-backed",
+          "docs/adr/0003-queue.md:5-10",
+        ),
       ],
     });
     // With a project and no report the action runs the scout first.
@@ -140,7 +151,9 @@ describe("assess-readiness", () => {
     const judged = await assessReadiness.run({ sessionId: session.id });
 
     expect(readinessRequests(interviewer.requests)).toHaveLength(1);
-    expect(judged.readiness!.result.evidence[1]!.citation).toBe("docs/adr/0003-queue.md:5-9");
+    expect(judged.readiness!.result.evidence[1]!.citation).toBe(
+      "docs/adr/0003-queue.md:5-9",
+    );
     expect(raw.evidence[1]!.citation).toBe("docs/adr/0003-queue.md:5-10");
   });
 
@@ -149,7 +162,9 @@ describe("assess-readiness", () => {
       { kind: "assess-readiness", result: anAssessReadinessResult() },
     ]);
 
-    await expect(assessReadiness.run({ sessionId: "no-such-session" })).rejects.toMatchObject({
+    await expect(
+      assessReadiness.run({ sessionId: "no-such-session" }),
+    ).rejects.toMatchObject({
       statusCode: 404,
       message: "Session not found: no-such-session",
     });
@@ -299,7 +314,9 @@ describe("assess-readiness", () => {
       await assessReadiness.run({ sessionId: id });
 
       expect(
-        interviewer.requests.filter((request) => request.kind === "scout-project"),
+        interviewer.requests.filter(
+          (request) => request.kind === "scout-project",
+        ),
       ).toHaveLength(1);
       const requests = readinessRequests(interviewer.requests);
       expect(requests).toHaveLength(2);
@@ -311,7 +328,9 @@ describe("assess-readiness", () => {
       const id = await queued();
       scriptInterviewer([rateLimitedTurn("assess-readiness")]);
 
-      await expect(assessReadiness.run({ sessionId: id })).rejects.toThrow(/rate limited/);
+      await expect(assessReadiness.run({ sessionId: id })).rejects.toThrow(
+        /rate limited/,
+      );
 
       const after = await row(id);
       expect(after.pendingDepth).toBe("full-spec");
@@ -323,7 +342,9 @@ describe("assess-readiness", () => {
       const id = await queued();
       scriptInterviewer([judgment(), rateLimitedTurn("assess-readiness")]);
 
-      await expect(assessReadiness.run({ sessionId: id })).rejects.toThrow(/rate limited/);
+      await expect(assessReadiness.run({ sessionId: id })).rejects.toThrow(
+        /rate limited/,
+      );
 
       const after = await row(id);
       expect(after.depth).toBe("full-spec");

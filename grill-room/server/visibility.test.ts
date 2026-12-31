@@ -22,7 +22,10 @@ const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 function setGitConfig(root: string, key: string, value: string): void {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of INHERITED_REPO_VARIABLES) delete env[name];
-  execFileSync("git", ["-C", root, "config", key, value], { env, stdio: "ignore" });
+  execFileSync("git", ["-C", root, "config", key, value], {
+    env,
+    stdio: "ignore",
+  });
 }
 
 describe("classifyVisibility", () => {
@@ -35,8 +38,14 @@ describe("classifyVisibility", () => {
     });
     // Written after the commit, so these never entered the index.
     await fs.mkdir(path.join(root, "ignored-dir"), { recursive: true });
-    await fs.writeFile(path.join(root, "ignored-dir", "spec.md"), "ignored spec");
-    await fs.writeFile(path.join(root, "issues", "99-untracked.md"), "untracked ticket");
+    await fs.writeFile(
+      path.join(root, "ignored-dir", "spec.md"),
+      "ignored spec",
+    );
+    await fs.writeFile(
+      path.join(root, "issues", "99-untracked.md"),
+      "untracked ticket",
+    );
 
     const files = await classifyVisibility(root, [
       path.join(root, "issues", "01-tracked.md"),
@@ -45,9 +54,21 @@ describe("classifyVisibility", () => {
     ]);
 
     expect(files).toEqual([
-      { path: path.join(root, "issues", "01-tracked.md"), relativePath: "issues/01-tracked.md", visibility: "tracked" },
-      { path: path.join(root, "ignored-dir", "spec.md"), relativePath: "ignored-dir/spec.md", visibility: "ignored" },
-      { path: path.join(root, "issues", "99-untracked.md"), relativePath: "issues/99-untracked.md", visibility: "untracked" },
+      {
+        path: path.join(root, "issues", "01-tracked.md"),
+        relativePath: "issues/01-tracked.md",
+        visibility: "tracked",
+      },
+      {
+        path: path.join(root, "ignored-dir", "spec.md"),
+        relativePath: "ignored-dir/spec.md",
+        visibility: "ignored",
+      },
+      {
+        path: path.join(root, "issues", "99-untracked.md"),
+        relativePath: "issues/99-untracked.md",
+        visibility: "untracked",
+      },
     ]);
   });
 
@@ -94,7 +115,9 @@ describe("classifyVisibility", () => {
 
   it("refuses any git subcommand that could write, even from this module's own repo handle", async () => {
     const root = repos.create();
-    await expect(runGit(root, ["commit", "-m", "nope"])).rejects.toThrow(/read-only/);
+    await expect(runGit(root, ["commit", "-m", "nope"])).rejects.toThrow(
+      /read-only/,
+    );
     await expect(runGit(root, ["add", "."])).rejects.toThrow(/read-only/);
   });
 
@@ -114,7 +137,13 @@ describe("classifyVisibility", () => {
 
       const files = await classifyVisibility(root, [path.join(root, nfdPath)]);
 
-      expect(files).toEqual([{ path: path.join(root, nfdPath), relativePath: nfdPath, visibility: "ignored" }]);
+      expect(files).toEqual([
+        {
+          path: path.join(root, nfdPath),
+          relativePath: nfdPath,
+          visibility: "ignored",
+        },
+      ]);
     });
 
     it("classifies a name containing a quote, under an ignored folder, as ignored", async () => {
@@ -122,10 +151,16 @@ describe("classifyVisibility", () => {
       setGitConfig(root, "core.quotePath", String(quotePath));
       const quotedPath = 'dist/a"b.js';
 
-      const files = await classifyVisibility(root, [path.join(root, quotedPath)]);
+      const files = await classifyVisibility(root, [
+        path.join(root, quotedPath),
+      ]);
 
       expect(files).toEqual([
-        { path: path.join(root, quotedPath), relativePath: quotedPath, visibility: "ignored" },
+        {
+          path: path.join(root, quotedPath),
+          relativePath: quotedPath,
+          visibility: "ignored",
+        },
       ]);
     });
 
@@ -137,17 +172,29 @@ describe("classifyVisibility", () => {
 
       const files = await classifyVisibility(root, [path.join(root, ":/x")]);
 
-      expect(files).toEqual([{ path: path.join(root, ":/x"), relativePath: ":/x", visibility: "untracked" }]);
+      expect(files).toEqual([
+        {
+          path: path.join(root, ":/x"),
+          relativePath: ":/x",
+          visibility: "untracked",
+        },
+      ]);
     });
 
     it("treats a negation re-include (`keep/*` + `!keep/keep.js`) as not ignored", async () => {
       const root = repos.create({ gitignore: "keep/*\n!keep/keep.js\n" });
       setGitConfig(root, "core.quotePath", String(quotePath));
 
-      const files = await classifyVisibility(root, [path.join(root, "keep/keep.js")]);
+      const files = await classifyVisibility(root, [
+        path.join(root, "keep/keep.js"),
+      ]);
 
       expect(files).toEqual([
-        { path: path.join(root, "keep/keep.js"), relativePath: "keep/keep.js", visibility: "untracked" },
+        {
+          path: path.join(root, "keep/keep.js"),
+          relativePath: "keep/keep.js",
+          visibility: "untracked",
+        },
       ]);
     });
   });
@@ -157,9 +204,14 @@ describe("classifyVisibility", () => {
       const root = repos.create({ gitignore: "dist/\n" });
       await fs.mkdir(path.join(root, "real-dir"), { recursive: true });
       await fs.writeFile(path.join(root, "real-dir", "foo.txt"), "hello");
-      await fs.symlink(path.join(root, "real-dir"), path.join(root, "linked-dir"));
+      await fs.symlink(
+        path.join(root, "real-dir"),
+        path.join(root, "linked-dir"),
+      );
 
-      const files = await classifyVisibility(root, [path.join(root, "linked-dir", "foo.txt")]);
+      const files = await classifyVisibility(root, [
+        path.join(root, "linked-dir", "foo.txt"),
+      ]);
 
       expect(files).toEqual([
         {
@@ -180,7 +232,10 @@ describe("classifyVisibility", () => {
       });
       await fs.mkdir(path.join(root, "real-dir"), { recursive: true });
       await fs.writeFile(path.join(root, "real-dir", "foo.txt"), "hello");
-      await fs.symlink(path.join(root, "real-dir"), path.join(root, "linked-dir"));
+      await fs.symlink(
+        path.join(root, "real-dir"),
+        path.join(root, "linked-dir"),
+      );
 
       const files = await classifyVisibility(root, [
         path.join(root, "issues", "01-tracked.md"),
@@ -210,7 +265,10 @@ describe("buildVisibilityWarnings", () => {
   const bundleRelativePaths = [durable, working];
   const workingBundleRelativePath = working;
 
-  function file(relativePath: string, visibility: "tracked" | "ignored" | "untracked" | "unchecked") {
+  function file(
+    relativePath: string,
+    visibility: "tracked" | "ignored" | "untracked" | "unchecked",
+  ) {
     return { path: `/repo/${relativePath}`, relativePath, visibility };
   }
 
@@ -219,7 +277,10 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${durable}/spec.md`, "tracked"), file(`${working}/issues/01-a.md`, "tracked")],
+      files: [
+        file(`${durable}/spec.md`, "tracked"),
+        file(`${working}/issues/01-a.md`, "tracked"),
+      ],
       visibility: "tracked",
     });
 
@@ -240,7 +301,10 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${durable}/spec.md`, "tracked"), file(`${working}/issues/01-a.md`, "untracked")],
+      files: [
+        file(`${durable}/spec.md`, "tracked"),
+        file(`${working}/issues/01-a.md`, "untracked"),
+      ],
       visibility: "tracked",
     });
 
@@ -259,15 +323,22 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${working}/issues/01-a.md`, "ignored"), file(`${working}/issues/02-b.md`, "ignored")],
+      files: [
+        file(`${working}/issues/01-a.md`, "ignored"),
+        file(`${working}/issues/02-b.md`, "ignored"),
+      ],
       visibility: "ignored",
     });
 
     expect(result.hasIgnored).toBe(true);
     expect(result.warning).toMatch(/will not see/);
     expect(result.ignoredRemedy).toMatch(/cannot be committed/i);
-    expect(result.ignoredRemedy).toContain(`git -C ${root} check-ignore -v ${working}/issues/01-a.md`);
-    expect(result.ignoredRemedy).toContain(`git -C ${root} check-ignore -v ${working}/issues/02-b.md`);
+    expect(result.ignoredRemedy).toContain(
+      `git -C ${root} check-ignore -v ${working}/issues/01-a.md`,
+    );
+    expect(result.ignoredRemedy).toContain(
+      `git -C ${root} check-ignore -v ${working}/issues/02-b.md`,
+    );
     expect(result.untrackedRemedy).toBeNull();
   });
 
@@ -276,7 +347,10 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${working}/issues/01-a.md`, "untracked"), file(`${working}/issues/02-b.md`, "ignored")],
+      files: [
+        file(`${working}/issues/01-a.md`, "untracked"),
+        file(`${working}/issues/02-b.md`, "ignored"),
+      ],
       visibility: "tracked",
     });
 
@@ -289,7 +363,10 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${working}/issues/01-a.md`, "unchecked"), file(`${working}/issues/02-b.md`, "unchecked")],
+      files: [
+        file(`${working}/issues/01-a.md`, "unchecked"),
+        file(`${working}/issues/02-b.md`, "unchecked"),
+      ],
       visibility: "tracked",
     });
 
@@ -298,8 +375,12 @@ describe("buildVisibilityWarnings", () => {
     expect(result.hasIgnored).toBe(false);
     expect(result.uncheckedWarning).not.toBeNull();
     expect(result.uncheckedWarning).toMatch(/could not tell/);
-    expect(result.uncheckedWarning).toContain(`git -C ${root} check-ignore -v ${working}/issues/01-a.md`);
-    expect(result.uncheckedWarning).toContain(`git -C ${root} check-ignore -v ${working}/issues/02-b.md`);
+    expect(result.uncheckedWarning).toContain(
+      `git -C ${root} check-ignore -v ${working}/issues/01-a.md`,
+    );
+    expect(result.uncheckedWarning).toContain(
+      `git -C ${root} check-ignore -v ${working}/issues/02-b.md`,
+    );
   });
 
   it("leaves untrackedRemedy null when the only non-tracked files are unchecked", () => {
@@ -307,7 +388,10 @@ describe("buildVisibilityWarnings", () => {
       root,
       bundleRelativePaths,
       workingBundleRelativePath,
-      files: [file(`${durable}/spec.md`, "tracked"), file(`${working}/issues/01-a.md`, "unchecked")],
+      files: [
+        file(`${durable}/spec.md`, "tracked"),
+        file(`${working}/issues/01-a.md`, "unchecked"),
+      ],
       visibility: "tracked",
     });
 
@@ -333,7 +417,9 @@ describe("buildVisibilityWarnings", () => {
         root,
         bundleRelativePaths,
         workingBundleRelativePath,
-        files: visibilities.map((visibility, index) => file(`${working}/f${index}.md`, visibility)),
+        files: visibilities.map((visibility, index) =>
+          file(`${working}/f${index}.md`, visibility),
+        ),
         visibility: flag,
       });
 
@@ -368,13 +454,17 @@ describe("buildVisibilityWarnings", () => {
   });
 
   describe("two roots: the remedy stages folders with an untracked file, the mismatch reads the working root", () => {
-    const untrackedRemedyLines = (folders: string) => [
-      `git -C ${root} add ${folders}`,
-      `git -C ${root} commit -m "Add exported session bundle"`,
-      `git -C ${root} push`,
-    ].join("\n");
+    const untrackedRemedyLines = (folders: string) =>
+      [
+        `git -C ${root} add ${folders}`,
+        `git -C ${root} commit -m "Add exported session bundle"`,
+        `git -C ${root} push`,
+      ].join("\n");
 
-    function bothRoots(durableVisibility: FileVisibility, workingVisibility: FileVisibility) {
+    function bothRoots(
+      durableVisibility: FileVisibility,
+      workingVisibility: FileVisibility,
+    ) {
       return buildVisibilityWarnings({
         root,
         bundleRelativePaths,
@@ -391,7 +481,9 @@ describe("buildVisibilityWarnings", () => {
 
     it("durable untracked, working untracked: stages both, durable first; no mismatch", () => {
       const result = bothRoots("untracked", "untracked");
-      expect(result.untrackedRemedy).toBe(untrackedRemedyLines(`${durable} ${working}`));
+      expect(result.untrackedRemedy).toBe(
+        untrackedRemedyLines(`${durable} ${working}`),
+      );
       expect(result.mismatchWarning).toBeNull();
     });
 
@@ -434,7 +526,11 @@ describe("buildVisibilityReport", () => {
     });
 
     expect(report.files).toEqual([
-      { path: specFile, relativePath: ".scratch/05-feature/spec.md", visibility: "ignored" },
+      {
+        path: specFile,
+        relativePath: ".scratch/05-feature/spec.md",
+        visibility: "ignored",
+      },
     ]);
     expect(report.hasIgnored).toBe(true);
     expect(report.warning).not.toBeNull();

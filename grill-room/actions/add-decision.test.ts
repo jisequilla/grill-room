@@ -176,14 +176,16 @@ describe("add-decision", () => {
     async function aConfirmedSessionWithSpec() {
       const session = await aSession();
       const now = new Date().toISOString();
-      await getDb().insert(schema.specs).values({
-        id: `spec-${session.id}`,
-        sessionId: session.id,
-        markdown: "# Grill Room\n",
-        current: true,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await getDb()
+        .insert(schema.specs)
+        .values({
+          id: `spec-${session.id}`,
+          sessionId: session.id,
+          markdown: "# Grill Room\n",
+          current: true,
+          createdAt: now,
+          updatedAt: now,
+        });
       await getDb()
         .update(schema.sessions)
         .set({ state: "confirmed", doneSummary: "Nothing left, we thought." })
@@ -202,9 +204,15 @@ describe("add-decision", () => {
     it("adds with the default handle exactly as before", async () => {
       const viaAction = await aConfirmedSessionWithSpec();
       const viaCore = await aConfirmedSessionWithSpec();
-      const input = { title: "Should we support offline mode?", body: "A body." };
+      const input = {
+        title: "Should we support offline mode?",
+        body: "A body.",
+      };
 
-      const fromAction = await addDecision.run({ sessionId: viaAction, ...input });
+      const fromAction = await addDecision.run({
+        sessionId: viaAction,
+        ...input,
+      });
       const fromCore = await addDecisionCore({ sessionId: viaCore, ...input });
 
       const comparable = (view: NonNullable<typeof fromAction>) => ({
@@ -266,28 +274,46 @@ describe("add-decision", () => {
             return tx.delete(table);
           }) as typeof tx.delete,
         };
-        await addDecisionCore({ sessionId: committed, title: "Kept?", body: "" }, recording);
+        await addDecisionCore(
+          { sessionId: committed, title: "Kept?", body: "" },
+          recording,
+        );
       });
-      expect(through).toEqual(["select", "update sessions", "update specs", "insert decisions"]);
+      expect(through).toEqual([
+        "select",
+        "update sessions",
+        "update specs",
+        "insert decisions",
+      ]);
       await expect(
         getDb().transaction(async (tx) => {
-          await addDecisionCore({ sessionId: rolledBack, title: "Dropped?", body: "" }, tx);
+          await addDecisionCore(
+            { sessionId: rolledBack, title: "Dropped?", body: "" },
+            tx,
+          );
           const [inside] = await tx
             .select()
             .from(schema.sessions)
             .where(eq(schema.sessions.id, rolledBack));
-          expect(inside).toMatchObject({ state: "interviewing", doneSummary: null });
+          expect(inside).toMatchObject({
+            state: "interviewing",
+            doneSummary: null,
+          });
           throw new Error("Something after it failed.");
         }),
       ).rejects.toThrow("Something after it failed.");
 
-      expect((await getTree.run({ sessionId: committed })).decisions).toMatchObject([
-        { questionTitle: "Kept?", state: "unplaced" },
-      ]);
-      expect(await getSession.run({ id: committed })).toMatchObject({ state: "interviewing" });
+      expect(
+        (await getTree.run({ sessionId: committed })).decisions,
+      ).toMatchObject([{ questionTitle: "Kept?", state: "unplaced" }]);
+      expect(await getSession.run({ id: committed })).toMatchObject({
+        state: "interviewing",
+      });
       expect(await specOf(committed)).toMatchObject({ current: false });
 
-      expect((await getTree.run({ sessionId: rolledBack })).decisions).toEqual([]);
+      expect((await getTree.run({ sessionId: rolledBack })).decisions).toEqual(
+        [],
+      );
       expect(await getSession.run({ id: rolledBack })).toMatchObject({
         state: "confirmed",
         doneSummary: "Nothing left, we thought.",

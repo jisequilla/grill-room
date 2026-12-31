@@ -26,7 +26,9 @@ function DeferralProposal({
 
   const accept = useActionMutation("accept-deferral", {
     onError: (error: unknown) => {
-      toast.error(actionErrorMessage(error) ?? t("workspace.acceptDeferralFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("workspace.acceptDeferralFailed"),
+      );
     },
   });
 
@@ -69,7 +71,9 @@ function DeferralProposal({
           <IconClockPause className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           <span>{t("workspace.deferralWaitsOn")}</span>
         </p>
-        <p className="text-xs text-muted-foreground">{decision.deferralReason}</p>
+        <p className="text-xs text-muted-foreground">
+          {decision.deferralReason}
+        </p>
         <div className="flex justify-end gap-2">
           <Button
             type="button"

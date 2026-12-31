@@ -12,8 +12,8 @@ import {
   CLEARED_RESTATEMENT,
   CLEARED_SUPERSESSION,
 } from "../server/tree.js";
-import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { MAX_TURN_RETRIES } from "../server/turn.js";
+import { getDb, schema, useTestDatabase } from "../test/db.js";
 import acceptDeferral from "./accept-deferral.js";
 import acceptSupersession from "./accept-supersession.js";
 import confirmSession from "./confirm-session.js";
@@ -163,10 +163,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -178,7 +175,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -346,7 +345,11 @@ describe("accept-deferral", () => {
       result: {
         supersessions: [],
         replacements: [
-          { replacedKey: "hold", byKey: "disputes", reason: "Disputes decide it." },
+          {
+            replacedKey: "hold",
+            byKey: "disputes",
+            reason: "Disputes decide it.",
+          },
         ],
         restatements: [],
         deferrals: [],
@@ -366,7 +369,11 @@ describe("accept-deferral", () => {
     await acceptDeferral.run({ decisionId: "d-hold" });
 
     const [looseEnd] = await listLooseEnds.run({ sessionId: session.id });
-    expect(looseEnd).toMatchObject({ key: "hold", reason: "deferred", supersession: null });
+    expect(looseEnd).toMatchObject({
+      key: "hold",
+      reason: "deferred",
+      supersession: null,
+    });
     await expect(
       acceptSupersession.run({ decisionId: "d-hold" }),
     ).rejects.toThrow(/has no supersession to accept/);
@@ -499,11 +506,22 @@ describe("accept-deferral: the claims other decisions make about its answer", ()
       old: await readDecision("d-old"),
     };
 
-    const { updatedAt: _w1, sessionId: _s1, ...windowAccept } = afterAccept.window!;
-    const { updatedAt: _w2, sessionId: _s2, ...windowReopen } = afterReopen.window!;
+    const {
+      updatedAt: _w1,
+      sessionId: _s1,
+      ...windowAccept
+    } = afterAccept.window!;
+    const {
+      updatedAt: _w2,
+      sessionId: _s2,
+      ...windowReopen
+    } = afterReopen.window!;
     const { updatedAt: _o1, sessionId: _s3, ...oldAccept } = afterAccept.old!;
     const { updatedAt: _o2, sessionId: _s4, ...oldReopen } = afterReopen.old!;
-    expect(windowAccept).toEqual({ ...windowReopen, createdAt: windowAccept.createdAt });
+    expect(windowAccept).toEqual({
+      ...windowReopen,
+      createdAt: windowAccept.createdAt,
+    });
     expect(oldAccept).toEqual({ ...oldReopen, createdAt: oldAccept.createdAt });
     expect(windowAccept).toMatchObject(WITHDRAWN);
     expect(oldAccept).toMatchObject(CURRENT_AGAIN);
@@ -647,7 +665,10 @@ describe("accept-deferral: the answer change rule", () => {
   );
 
   it("gr-wim.3 row 10: refuses a stale deferral reason with no stored kind, with no-deferral", async () => {
-    await anAnswerChangeFixture({ proposalKind: null, deferralReason: "later" });
+    await anAnswerChangeFixture({
+      proposalKind: null,
+      deferralReason: "later",
+    });
 
     await expect(
       acceptDeferral.run({ decisionId: "d-x" }),
@@ -655,7 +676,10 @@ describe("accept-deferral: the answer change rule", () => {
   });
 
   it("gr-wim.3 row 12: accepts a pending deferral whose reason is null", async () => {
-    await anAnswerChangeFixture({ proposalKind: "deferral", deferralReason: null });
+    await anAnswerChangeFixture({
+      proposalKind: "deferral",
+      deferralReason: null,
+    });
 
     await acceptDeferral.run({ decisionId: "d-x" });
 

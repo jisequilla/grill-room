@@ -1,6 +1,7 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { explorationSummary } from "../server/interviewer/fake-exploration.js";
 import {
   rateLimitedTurn,
   resetInterviewer,
@@ -8,7 +9,6 @@ import {
   type FakeInterviewer,
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
-import { explorationSummary } from "../server/interviewer/fake-exploration.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { decisionSnapshots } from "../server/turn.js";
 import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
@@ -67,12 +67,15 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("../server/db/index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../server/db/index.js")>();
+  const original =
+    await importOriginal<typeof import("../server/db/index.js")>();
   // `getDb()` may hand back a lazy chain-recording proxy (itself a function)
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -93,26 +96,47 @@ vi.mock("../server/db/index.js", async (importOriginal) => {
         : `${handle} ${prop} ${name(table)}`,
     );
   };
-  const failing = <Handle extends object>(handle: Handle, kind: "db" | "tx"): Handle =>
+  const failing = <Handle extends object>(
+    handle: Handle,
+    kind: "db" | "tx",
+  ): Handle =>
     new Proxy(handle, {
       get(target, prop) {
-        if (prop === "insert" || prop === "select" || prop === "update" || prop === "delete") {
+        if (
+          prop === "insert" ||
+          prop === "select" ||
+          prop === "update" ||
+          prop === "delete"
+        ) {
           return (...args: unknown[]) => {
             record(kind, prop, args[0]);
-            if (prop === "update" && kind === "tx" && args[0] === original.schema.decisions) {
+            if (
+              prop === "update" &&
+              kind === "tx" &&
+              args[0] === original.schema.decisions
+            ) {
               harness.decisionsUpdates += 1;
               if (harness.decisionsUpdates === harness.failDecisionsUpdateAt) {
                 throw new Error("decisions update failed");
               }
             }
-            return (target as Record<typeof prop, (...a: unknown[]) => unknown>)[prop](...args);
+            return (
+              target as Record<typeof prop, (...a: unknown[]) => unknown>
+            )[prop](...args);
           };
         }
         if (prop === "transaction") {
-          return (callback: (tx: object) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: object) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             record(kind, "transaction");
             harness.decisionsUpdates = 0;
-            return (Reflect.get(target, prop) as (...args: unknown[]) => Promise<unknown>).call(
+            return (
+              Reflect.get(target, prop) as (
+                ...args: unknown[]
+              ) => Promise<unknown>
+            ).call(
               target,
               async (tx: object) => {
                 const result = await callback(failing(tx, "tx"));
@@ -322,8 +346,8 @@ describe("save-draft-answer", () => {
     });
 
     expect(
-      (await getCurrentRound.run({ sessionId: session.id })).round
-        ?.decisions[0]?.draft,
+      (await getCurrentRound.run({ sessionId: session.id })).round?.decisions[0]
+        ?.draft,
     ).toEqual({
       answer: "A workspace",
       answerKind: "accepted-recommendation",
@@ -453,9 +477,9 @@ describe("submit-round", () => {
     expect(next.round?.decisions[0]?.draft).toBeNull();
 
     const tree = await getTree.run({ sessionId: session.id });
-    expect(tree.decisions.map((decision) => [decision.key, decision.state])).toEqual(
-      [["shape", "frontier"]],
-    );
+    expect(
+      tree.decisions.map((decision) => [decision.key, decision.state]),
+    ).toEqual([["shape", "frontier"]]);
   });
 
   it("refuses a round that has already been submitted", async () => {
@@ -651,32 +675,45 @@ describe("submit-round through Answer change", () => {
     for (const [index, placement] of placements.entries()) {
       await getDb()
         .insert(schema.roundDecisions)
-        .values({ id: `${roundId}-${index}`, roundId, sortOrder: index, ...placement });
+        .values({
+          id: `${roundId}-${index}`,
+          roundId,
+          sortOrder: index,
+          ...placement,
+        });
     }
     return roundId;
   }
 
   async function seedCurrentSpec(sessionId: string) {
     const now = new Date().toISOString();
-    await getDb().insert(schema.specs).values({
-      id: `spec-${sessionId}`,
-      sessionId,
-      markdown: "# Grill Room\n",
-      current: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await getDb()
+      .insert(schema.specs)
+      .values({
+        id: `spec-${sessionId}`,
+        sessionId,
+        markdown: "# Grill Room\n",
+        current: true,
+        createdAt: now,
+        updatedAt: now,
+      });
   }
 
   async function setSession(
     sessionId: string,
     values: Partial<typeof schema.sessions.$inferInsert>,
   ) {
-    await getDb().update(schema.sessions).set(values).where(eq(schema.sessions.id, sessionId));
+    await getDb()
+      .update(schema.sessions)
+      .set(values)
+      .where(eq(schema.sessions.id, sessionId));
   }
 
   async function readDecision(id: string) {
-    const [row] = await getDb().select().from(schema.decisions).where(eq(schema.decisions.id, id));
+    const [row] = await getDb()
+      .select()
+      .from(schema.decisions)
+      .where(eq(schema.decisions.id, id));
     return row!;
   }
 
@@ -688,7 +725,10 @@ describe("submit-round through Answer change", () => {
   }
 
   async function readRound(roundId: string) {
-    const [row] = await getDb().select().from(schema.rounds).where(eq(schema.rounds.id, roundId));
+    const [row] = await getDb()
+      .select()
+      .from(schema.rounds)
+      .where(eq(schema.rounds.id, roundId));
     return row!;
   }
 
@@ -703,11 +743,19 @@ describe("submit-round through Answer change", () => {
   /** A complete round on a working session, which only the lock can refuse. */
   async function aWorkingSessionWithACompleteRound() {
     const session = await aSession();
-    await seedDecision(session.id, { id: "d", answerKind: "own-answer", currentAnswer: "A", settledAt: "2026-09-01T00:00:00.000Z" });
+    await seedDecision(session.id, {
+      id: "d",
+      answerKind: "own-answer",
+      currentAnswer: "A",
+      settledAt: "2026-09-01T00:00:00.000Z",
+    });
     const roundId = await seedOpenRound(session.id, [
       { decisionId: "d", draftAnswer: "B", draftAnswerKind: "own-answer" },
     ]);
-    await setSession(session.id, { turnStatus: "working", turnStartedAt: new Date().toISOString() });
+    await setSession(session.id, {
+      turnStatus: "working",
+      turnStartedAt: new Date().toISOString(),
+    });
     return { session, roundId };
   }
 
@@ -735,8 +783,13 @@ describe("submit-round through Answer change", () => {
 
     await submitRound.run({ id: roundId });
 
-    expect(await readDecision("d")).toMatchObject({ currentAnswer: "B", answerKind: "own-answer" });
-    expect(await historyOf("d")).toMatchObject([{ answer: "A", answerKind: "own-answer" }]);
+    expect(await readDecision("d")).toMatchObject({
+      currentAnswer: "B",
+      answerKind: "own-answer",
+    });
+    expect(await historyOf("d")).toMatchObject([
+      { answer: "A", answerKind: "own-answer" },
+    ]);
     expect(await readDecision("y")).toMatchObject({
       supersededById: null,
       supersessionAnswer: null,
@@ -765,7 +818,9 @@ describe("submit-round through Answer change", () => {
       answerKind: "own-answer",
       dispositionTarget: null,
     });
-    expect(await historyOf("q")).toMatchObject([{ answer: "not now", answerKind: "dispositioned" }]);
+    expect(await historyOf("q")).toMatchObject([
+      { answer: "not now", answerKind: "dispositioned" },
+    ]);
   });
 
   it("row 2: records no history for a decision answered for the first time", async () => {
@@ -778,7 +833,10 @@ describe("submit-round through Answer change", () => {
 
     await submitRound.run({ id: roundId });
 
-    expect(await readDecision("d")).toMatchObject({ currentAnswer: "B", answerKind: "own-answer" });
+    expect(await readDecision("d")).toMatchObject({
+      currentAnswer: "B",
+      answerKind: "own-answer",
+    });
     expect(await historyOf("d")).toEqual([]);
   });
 
@@ -792,7 +850,10 @@ describe("submit-round through Answer change", () => {
 
     await submitRound.run({ id: roundId });
 
-    expect(await readDecision("d")).toMatchObject({ answerKind: "unknown", settledAt: null });
+    expect(await readDecision("d")).toMatchObject({
+      answerKind: "unknown",
+      settledAt: null,
+    });
   });
 
   it("row 4: marks a done-proposed session's spec not current", async () => {
@@ -801,7 +862,10 @@ describe("submit-round through Answer change", () => {
     const roundId = await seedOpenRound(session.id, [
       { decisionId: "d", draftAnswer: "B", draftAnswerKind: "own-answer" },
     ]);
-    await setSession(session.id, { state: "done-proposed", doneSummary: "Nothing left, we thought." });
+    await setSession(session.id, {
+      state: "done-proposed",
+      doneSummary: "Nothing left, we thought.",
+    });
     await seedCurrentSpec(session.id);
     scriptInterviewer([nothingMore]);
 
@@ -816,18 +880,27 @@ describe("submit-round through Answer change", () => {
 
     const submitting = submitRound.run({ id: roundId });
     await expect(submitting).rejects.toThrow(LOCK_MESSAGE);
-    await expect(submitting).rejects.toMatchObject({ errorCode: "turn-in-progress", statusCode: 409 });
+    await expect(submitting).rejects.toMatchObject({
+      errorCode: "turn-in-progress",
+      statusCode: 409,
+    });
 
     expect(await readDecision("d")).toEqual(before);
     expect(await historyOf("d")).toEqual([]);
-    expect(await readRound(roundId)).toMatchObject({ submissionState: "open", submittedAt: null });
+    expect(await readRound(roundId)).toMatchObject({
+      submissionState: "open",
+      submittedAt: null,
+    });
   });
 
   it("row 6a: refuses a submitted round as submitted before checking the turn lock", async () => {
     const { roundId } = await aWorkingSessionWithACompleteRound();
     await getDb()
       .update(schema.rounds)
-      .set({ submissionState: "submitted", submittedAt: new Date().toISOString() })
+      .set({
+        submissionState: "submitted",
+        submittedAt: new Date().toISOString(),
+      })
       .where(eq(schema.rounds.id, roundId));
 
     await expect(submitRound.run({ id: roundId })).rejects.toMatchObject({
@@ -868,13 +941,20 @@ describe("submit-round through Answer change", () => {
     // Each settle makes three `decisions` updates: its own and two claim
     // withdrawals. The fourth is the second card's own.
     harness.failDecisionsUpdateAt = 4;
-    await expect(submitRound.run({ id: roundId })).rejects.toThrow("decisions update failed");
+    await expect(submitRound.run({ id: roundId })).rejects.toThrow(
+      "decisions update failed",
+    );
     harness.failDecisionsUpdateAt = 0;
 
-    expect([await readDecision("d1"), await readDecision("d2")]).toEqual(before);
+    expect([await readDecision("d1"), await readDecision("d2")]).toEqual(
+      before,
+    );
     expect(await historyOf("d1")).toEqual([]);
     expect(await historyOf("d2")).toEqual([]);
-    expect(await readRound(roundId)).toMatchObject({ submissionState: "open", submittedAt: null });
+    expect(await readRound(roundId)).toMatchObject({
+      submissionState: "open",
+      submittedAt: null,
+    });
   });
 
   it("runs every query of the submission through one transaction's handle", async () => {
@@ -890,7 +970,10 @@ describe("submit-round through Answer change", () => {
       { decisionId: "d1", draftAnswer: "B", draftAnswerKind: "own-answer" },
       { decisionId: "d2", draftAnswer: "C", draftAnswerKind: "own-answer" },
     ]);
-    await setSession(session.id, { state: "done-proposed", doneSummary: "Nothing left, we thought." });
+    await setSession(session.id, {
+      state: "done-proposed",
+      doneSummary: "Nothing left, we thought.",
+    });
     scriptInterviewer([nothingMore]);
 
     harness.recording = true;
@@ -1057,7 +1140,10 @@ describe("stale review", () => {
       "settled",
       "settled",
     ]);
-    expect(tree.storage?.answer).toEqual({ text: "On disk", kind: "own-answer" });
+    expect(tree.storage?.answer).toEqual({
+      text: "On disk",
+      kind: "own-answer",
+    });
   });
 
   it("applies a mixed review: one reconfirmed, one re-asked with a new question", async () => {
@@ -1277,7 +1363,9 @@ describe("stale review", () => {
       },
     );
 
-    await reopenDecision.run({ decisionId: (await treeBy(sessionId)).shape!.id });
+    await reopenDecision.run({
+      decisionId: (await treeBy(sessionId)).shape!.id,
+    });
     const next = await answerOpenRound(sessionId, "A page, after all");
 
     const asked = interviewer.requests.find(
@@ -1291,12 +1379,12 @@ describe("stale review", () => {
       "storage",
       "sync",
     ]);
-    expect(
-      interviewer.requests[interviewer.requests.length - 1],
-    ).toMatchObject({
-      kind: "propose-round",
-      userAddedDecisions: [{ key: added.key }],
-    });
+    expect(interviewer.requests[interviewer.requests.length - 1]).toMatchObject(
+      {
+        kind: "propose-round",
+        userAddedDecisions: [{ key: added.key }],
+      },
+    );
 
     const tree = await treeBy(sessionId);
     expect([tree.shape?.state, tree.storage?.state, tree.sync?.state]).toEqual([
@@ -1463,7 +1551,7 @@ describe("stale review", () => {
 
     expect(interviewer.requests[5]).toMatchObject({
       rejectionReason: expect.stringContaining(
-        '`recommendedChoice` to 4, which is not one of its 2 choices',
+        "`recommendedChoice` to 4, which is not one of its 2 choices",
       ),
     });
     expect((await treeBy(sessionId)).sync).toMatchObject({
@@ -1490,9 +1578,9 @@ describe("stale review", () => {
     const reopened = (await treeBy(sessionId)).shape!;
     await reopenDecision.run({ decisionId: reopened.id });
 
-    await expect(answerOpenRound(sessionId, "A page, after all")).rejects.toThrow(
-      /reviewed the stale decisions wrongly 3 times/,
-    );
+    await expect(
+      answerOpenRound(sessionId, "A page, after all"),
+    ).rejects.toThrow(/reviewed the stale decisions wrongly 3 times/);
 
     expect(
       interviewer.requests.filter((request) => request.kind === "review-stale"),
@@ -1668,7 +1756,10 @@ describe("submit-round records an accepted Leave-it choice as a builder's call",
     );
     const card = round.decisions[0]!;
 
-    await saveDraftAnswer.run({ decisionId: card.id, answerKind: "accepted-recommendation" });
+    await saveDraftAnswer.run({
+      decisionId: card.id,
+      answerKind: "accepted-recommendation",
+    });
     await submitRound.run({ id: round.id });
 
     const rows = await getDb()
@@ -1684,7 +1775,9 @@ describe("submit-round records an accepted Leave-it choice as a builder's call",
     expect(stored.settledAt).not.toBeNull();
 
     const snapshots = await decisionSnapshots(rows);
-    expect(snapshots.find((snapshot) => snapshot.key === "database")?.answer).toMatchObject({
+    expect(
+      snapshots.find((snapshot) => snapshot.key === "database")?.answer,
+    ).toMatchObject({
       kind: "builders-call",
     });
   });
@@ -1755,9 +1848,9 @@ describe("submit-round waits for an open exploration", () => {
   async function expectSubmitted(sessionId: string, roundId: string) {
     await submitRound.run({ id: roundId });
     const { rounds } = await listRounds.run({ sessionId });
-    expect(rounds.map(({ id, submissionState }) => ({ id, submissionState }))).toEqual([
-      { id: roundId, submissionState: "submitted" },
-    ]);
+    expect(
+      rounds.map(({ id, submissionState }) => ({ id, submissionState })),
+    ).toEqual([{ id: roundId, submissionState: "submitted" }]);
   }
 
   it("C5: submits once the exploration is finished with its summary", async () => {
@@ -1784,8 +1877,13 @@ describe("submit-round waits for an open exploration", () => {
 
   it("C7: submits while another session has an exploration open", async () => {
     const other = await twoCardRound();
-    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
-    const { sessionId, roundId, storage, tone } = await twoCardRound(nothingMore);
+    await seedExploration({
+      ...other,
+      decisionId: other.storage,
+      state: "open",
+    });
+    const { sessionId, roundId, storage, tone } =
+      await twoCardRound(nothingMore);
     for (const decisionId of [storage, tone]) {
       await saveDraftAnswer.run({ decisionId, answerKind: "deferred" });
     }
@@ -1794,6 +1892,9 @@ describe("submit-round waits for an open exploration", () => {
     await submitRound.run({ id: roundId });
 
     const { rounds } = await listRounds.run({ sessionId });
-    expect(rounds[0]).toMatchObject({ id: roundId, submissionState: "submitted" });
+    expect(rounds[0]).toMatchObject({
+      id: roundId,
+      submissionState: "submitted",
+    });
   });
 });

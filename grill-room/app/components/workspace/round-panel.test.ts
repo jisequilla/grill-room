@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { roundsExist, startPanelKind } from "@/components/workspace/round-panel";
+import {
+  roundsExist,
+  startPanelKind,
+} from "@/components/workspace/round-panel";
 
 describe("startPanelKind", () => {
   it("offers the next round only once a round exists, and nothing while unknown", () => {

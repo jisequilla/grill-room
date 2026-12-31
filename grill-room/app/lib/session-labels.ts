@@ -11,11 +11,10 @@ export const MODEL_LABEL_KEY: Record<SessionModel, string> = {
   sonnet: "sessions.modelSonnet",
 };
 
-export const ANSWERING_MODE_LABEL_KEY: Record<SessionAnsweringMode, string> =
-  {
-    "whole-round": "sessions.answeringModeWholeRound",
-    "one-at-a-time": "sessions.answeringModeOneAtATime",
-  };
+export const ANSWERING_MODE_LABEL_KEY: Record<SessionAnsweringMode, string> = {
+  "whole-round": "sessions.answeringModeWholeRound",
+  "one-at-a-time": "sessions.answeringModeOneAtATime",
+};
 
 export const DEPTH_LABEL_KEY: Record<Depth, string> = {
   "proof-of-concept": "sessions.depthProofOfConcept",

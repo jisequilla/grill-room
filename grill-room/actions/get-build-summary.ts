@@ -86,7 +86,8 @@ export default defineAction({
       tickets: ticketRows.length,
       recorded,
       firstAttemptPassed: firstAttemptPassedCount,
-      firstAttemptPassRate: recorded === 0 ? null : firstAttemptPassedCount / recorded,
+      firstAttemptPassRate:
+        recorded === 0 ? null : firstAttemptPassedCount / recorded,
       escalated: escalatedCount,
       byModel,
       records,

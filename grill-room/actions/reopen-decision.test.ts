@@ -37,12 +37,15 @@ const placing = vi.hoisted(() => ({
 }));
 
 vi.mock("../server/db/index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../server/db/index.js")>();
+  const original =
+    await importOriginal<typeof import("../server/db/index.js")>();
   // `getDb()` may hand back a lazy chain-recording proxy (itself a function)
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -63,28 +66,45 @@ vi.mock("../server/db/index.js", async (importOriginal) => {
         : `${handle} ${prop} ${name(table)}`,
     );
   };
-  const failing = <Handle extends object>(handle: Handle, kind: "db" | "tx"): Handle =>
+  const failing = <Handle extends object>(
+    handle: Handle,
+    kind: "db" | "tx",
+  ): Handle =>
     new Proxy(handle, {
       get(target, prop) {
         if (prop === "insert") {
           return (table: unknown) => {
             record(kind, "insert", table);
-            if (placing.failRoundDecisionsInsert && table === original.schema.roundDecisions) {
+            if (
+              placing.failRoundDecisionsInsert &&
+              table === original.schema.roundDecisions
+            ) {
               throw new Error("placing failed");
             }
-            return (target as { insert: (t: unknown) => unknown }).insert(table);
+            return (target as { insert: (t: unknown) => unknown }).insert(
+              table,
+            );
           };
         }
         if (prop === "select" || prop === "update" || prop === "delete") {
           return (...args: unknown[]) => {
             record(kind, prop, args[0]);
-            return (target as Record<typeof prop, (...a: unknown[]) => unknown>)[prop](...args);
+            return (
+              target as Record<typeof prop, (...a: unknown[]) => unknown>
+            )[prop](...args);
           };
         }
         if (prop === "transaction") {
-          return (callback: (tx: object) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: object) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             record(kind, "transaction");
-            return (Reflect.get(target, prop) as (...args: unknown[]) => Promise<unknown>).call(
+            return (
+              Reflect.get(target, prop) as (
+                ...args: unknown[]
+              ) => Promise<unknown>
+            ).call(
               target,
               async (tx: object) => {
                 const result = await callback(failing(tx, "tx"));
@@ -202,9 +222,9 @@ describe("reopen-decision", () => {
   });
 
   it("throws for a decision id that does not exist", async () => {
-    await expect(
-      reopenDecision.run({ decisionId: "missing" }),
-    ).rejects.toThrow("Decision not found: missing");
+    await expect(reopenDecision.run({ decisionId: "missing" })).rejects.toThrow(
+      "Decision not found: missing",
+    );
   });
 
   it("puts a settled decision back on the frontier and everything under it in doubt", async () => {
@@ -235,7 +255,9 @@ describe("reopen-decision", () => {
         .select()
         .from(schema.roundDecisions)
         .where(eq(schema.roundDecisions.roundId, result.round!.id)),
-    ).toMatchObject([{ decisionId: result.round!.decisions[0]!.id, sortOrder: 0 }]);
+    ).toMatchObject([
+      { decisionId: result.round!.decisions[0]!.id, sortOrder: 0 },
+    ]);
     expect(result.round?.decisions[0]).toMatchObject({
       questionTitle: "Question shape",
       state: "frontier",
@@ -281,7 +303,10 @@ describe("reopen-decision", () => {
   it("leaves an interviewing session's row as it was", async () => {
     const { sessionId } = await aSettledChain();
     const sessionRow = async () =>
-      getDb().select().from(schema.sessions).where(eq(schema.sessions.id, sessionId));
+      getDb()
+        .select()
+        .from(schema.sessions)
+        .where(eq(schema.sessions.id, sessionId));
     const before = await sessionRow();
     expect(before[0]).toMatchObject({ state: "interviewing" });
 
@@ -404,9 +429,9 @@ describe("reopen-decision", () => {
       .set({ withdrawnAt: new Date().toISOString() })
       .where(eq(schema.decisions.id, withdrawn));
 
-    await expect(
-      reopenDecision.run({ decisionId: withdrawn }),
-    ).rejects.toThrow(/can be reopened\. "Question storage" is withdrawn\./);
+    await expect(reopenDecision.run({ decisionId: withdrawn })).rejects.toThrow(
+      /can be reopened\. "Question storage" is withdrawn\./,
+    );
   });
 
   it("refuses a decision the user added that the interviewer has not placed yet", async () => {
@@ -417,9 +442,9 @@ describe("reopen-decision", () => {
       body: "Came to me in the shower.",
     });
 
-    await expect(
-      reopenDecision.run({ decisionId: added.id }),
-    ).rejects.toThrow(/is unplaced\./);
+    await expect(reopenDecision.run({ decisionId: added.id })).rejects.toThrow(
+      /is unplaced\./,
+    );
   });
 
   it("refuses while the interviewer is working", async () => {
@@ -457,9 +482,9 @@ describe("reopen-decision", () => {
     await reopenDecision.run({ decisionId: shapeId });
     placing.recording = false;
 
-    expect(placing.log.filter((entry) => entry.endsWith(" transaction"))).toEqual([
-      "db transaction",
-    ]);
+    expect(
+      placing.log.filter((entry) => entry.endsWith(" transaction")),
+    ).toEqual(["db transaction"]);
     const begin = placing.log.indexOf("db transaction");
     const end = placing.log.indexOf("commit");
     expect(placing.log.slice(begin + 1, end)).toEqual([
@@ -497,22 +522,38 @@ describe("reopen-decision", () => {
       .where(eq(schema.sessions.id, sessionId));
     const shapeId = await decisionId(sessionId, "shape");
     const snapshot = async () => ({
-      decision: await getDb().select().from(schema.decisions).where(eq(schema.decisions.id, shapeId)),
+      decision: await getDb()
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.id, shapeId)),
       history: await getDb()
         .select()
         .from(schema.decisionHistory)
         .where(eq(schema.decisionHistory.decisionId, shapeId)),
-      session: await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, sessionId)),
-      spec: await getDb().select().from(schema.specs).where(eq(schema.specs.sessionId, sessionId)),
-      rounds: await getDb().select().from(schema.rounds).where(eq(schema.rounds.sessionId, sessionId)),
+      session: await getDb()
+        .select()
+        .from(schema.sessions)
+        .where(eq(schema.sessions.id, sessionId)),
+      spec: await getDb()
+        .select()
+        .from(schema.specs)
+        .where(eq(schema.specs.sessionId, sessionId)),
+      rounds: await getDb()
+        .select()
+        .from(schema.rounds)
+        .where(eq(schema.rounds.sessionId, sessionId)),
     });
     const before = await snapshot();
-    expect(before.rounds.filter((round) => round.submissionState === "open")).toEqual([]);
+    expect(
+      before.rounds.filter((round) => round.submissionState === "open"),
+    ).toEqual([]);
     expect(before.session[0]).toMatchObject({ state: "done-proposed" });
     expect(before.spec[0]).toMatchObject({ current: true });
 
     placing.failRoundDecisionsInsert = true;
-    await expect(reopenDecision.run({ decisionId: shapeId })).rejects.toThrow("placing failed");
+    await expect(reopenDecision.run({ decisionId: shapeId })).rejects.toThrow(
+      "placing failed",
+    );
     placing.failRoundDecisionsInsert = false;
 
     expect(await snapshot()).toEqual(before);

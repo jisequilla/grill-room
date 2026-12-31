@@ -33,11 +33,20 @@ const card = (overrides: Partial<Input> = {}) =>
 const open = { explorationState: "open", openDecision: OWN } as const;
 const working = { turnStatus: "working" } as const;
 const nothing = { show: "nothing" };
-const button = { show: "button", again: false, disabled: false, finishFirst: null };
+const button = {
+  show: "button",
+  again: false,
+  disabled: false,
+  finishFirst: null,
+};
 
 describe("cardExploration", () => {
   it.each<[string, Partial<Input>, unknown]>([
-    ["C1: open, with the panel on it", { ...open, panelDecisionId: "storage" }, nothing],
+    [
+      "C1: open, with the panel on it",
+      { ...open, panelDecisionId: "storage" },
+      nothing,
+    ],
     [
       "C2: open, with the panel closed",
       open,
@@ -64,9 +73,21 @@ describe("cardExploration", () => {
       { show: "marker", finishDisabled: true },
     ],
     ["C3: answered", { answered: true }, nothing],
-    ["C3: answered, once explored", { answered: true, explorationState: "done" }, nothing],
-    ["C3: answered while another is open", { answered: true, openDecision: OTHER }, nothing],
-    ["C3: answered while a turn works", { answered: true, ...working }, nothing],
+    [
+      "C3: answered, once explored",
+      { answered: true, explorationState: "done" },
+      nothing,
+    ],
+    [
+      "C3: answered while another is open",
+      { answered: true, openDecision: OTHER },
+      nothing,
+    ],
+    [
+      "C3: answered while a turn works",
+      { answered: true, ...working },
+      nothing,
+    ],
     [
       "C4: another is open",
       { openDecision: OTHER },
@@ -83,14 +104,22 @@ describe("cardExploration", () => {
       { ...button, again: true, disabled: true, finishFirst: "How blunt?" },
     ],
     ["C5: a turn works", working, { ...button, disabled: true }],
-    ["C5: a request is pending", { requestPending: true }, { ...button, disabled: true }],
+    [
+      "C5: a request is pending",
+      { requestPending: true },
+      { ...button, disabled: true },
+    ],
     [
       "C5: a turn works, once explored",
       { ...working, explorationState: "done" },
       { ...button, again: true, disabled: true },
     ],
     ["C6: otherwise", {}, button],
-    ["C6: once explored", { explorationState: "done" }, { ...button, again: true }],
+    [
+      "C6: once explored",
+      { explorationState: "done" },
+      { ...button, again: true },
+    ],
   ])("%s", (_row, input, expected) => {
     expect(card(input)).toEqual(expected);
   });
@@ -172,14 +201,23 @@ describe("isRefusal", () => {
   });
 
   it("anything else is a failure, no code included", () => {
-    for (const code of ["rate-limited", "exploration-timeout", "failed", undefined]) {
+    for (const code of [
+      "rate-limited",
+      "exploration-timeout",
+      "failed",
+      undefined,
+    ]) {
       expect(isRefusal(code)).toBe(false);
     }
   });
 });
 
 describe("the message being sent", () => {
-  const message = (seq: number, author: "owner" | "interviewer", text: string) => ({
+  const message = (
+    seq: number,
+    author: "owner" | "interviewer",
+    text: string,
+  ) => ({
     seq,
     author,
     text,
@@ -259,7 +297,9 @@ describe("explorePanelView", () => {
     messages: [],
     replyOwed,
   });
-  const failed = (during: ExplorationProblem["during"]): ExplorationProblem => ({
+  const failed = (
+    during: ExplorationProblem["during"],
+  ): ExplorationProblem => ({
     decisionId: "storage",
     during,
     refused: false,

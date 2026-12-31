@@ -1,13 +1,21 @@
 import { useActionQuery } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
-import { useSetHeaderActions, useSetPageTitle } from "@agent-native/toolkit/app-shell";
+import {
+  useSetHeaderActions,
+  useSetPageTitle,
+} from "@agent-native/toolkit/app-shell";
 import { IconPlus } from "@tabler/icons-react";
 
 import { useNewSession } from "@/components/sessions/new-session-context";
 import { SessionList } from "@/components/sessions/session-list";
 import { SessionListSkeleton } from "@/components/sessions/session-list-skeleton";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { APP_TITLE } from "@/lib/app-config";
 
 export function meta() {

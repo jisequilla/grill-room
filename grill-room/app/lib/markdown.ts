@@ -104,7 +104,10 @@ function parseBlocks(lines: readonly string[]): BlockNode[] {
       paragraph.push(current.trim());
       index += 1;
     }
-    blocks.push({ type: "paragraph", children: parseInline(paragraph.join("\n")) });
+    blocks.push({
+      type: "paragraph",
+      children: parseInline(paragraph.join("\n")),
+    });
   }
 
   return blocks;
@@ -133,7 +136,9 @@ function dedent(group: readonly string[]): string[] {
   const strip = indents.length > 0 ? Math.min(...indents) : 0;
   return [
     group[0] ?? "",
-    ...continuation.map((line) => (line.trim() === "" ? "" : line.slice(strip))),
+    ...continuation.map((line) =>
+      line.trim() === "" ? "" : line.slice(strip),
+    ),
   ];
 }
 
@@ -211,11 +216,7 @@ function underscoreMayOpen(text: string, at: number): boolean {
  * whitespace, and an underscore may not be followed by a word character, for
  * the same reason {@link underscoreMayOpen} exists.
  */
-function findCloser(
-  text: string,
-  from: number,
-  delimiter: string,
-): number {
+function findCloser(text: string, from: number, delimiter: string): number {
   const char = delimiter[0];
   let index = from;
 
@@ -227,7 +228,9 @@ function findCloser(
     const following = text[found + delimiter.length];
     const closesTightly = previous !== undefined && !/\s/.test(previous);
     const wordSafe =
-      char !== "_" || following === undefined || !/[\p{L}\p{N}]/u.test(following);
+      char !== "_" ||
+      following === undefined ||
+      !/[\p{L}\p{N}]/u.test(following);
 
     if (found > from && closesTightly && wordSafe) return found;
     index = found + delimiter.length;
@@ -265,7 +268,10 @@ export function parseInline(text: string): InlineNode[] {
       const close = text.indexOf(fence, index + run);
       if (close !== -1 && close > index + run) {
         flush();
-        nodes.push({ type: "code", value: text.slice(index + run, close).trim() });
+        nodes.push({
+          type: "code",
+          value: text.slice(index + run, close).trim(),
+        });
         index = close + run;
         continue;
       }
@@ -274,13 +280,16 @@ export function parseInline(text: string): InlineNode[] {
     if (char === "[") {
       const closeLabel = text.indexOf("]", index + 1);
       const label = closeLabel !== -1 ? text.slice(index + 1, closeLabel) : "";
-      const validLabel = label.length > 0 && !label.includes("[") && !label.includes("]");
+      const validLabel =
+        label.length > 0 && !label.includes("[") && !label.includes("]");
 
       if (validLabel && text[closeLabel + 1] === "(") {
         const destStart = closeLabel + 2;
         const closeDest = text.indexOf(")", destStart);
-        const destination = closeDest !== -1 ? text.slice(destStart, closeDest) : "";
-        const validDestination = destination.length > 0 && !/\s/.test(destination);
+        const destination =
+          closeDest !== -1 ? text.slice(destStart, closeDest) : "";
+        const validDestination =
+          destination.length > 0 && !/\s/.test(destination);
 
         if (validDestination) {
           flush();

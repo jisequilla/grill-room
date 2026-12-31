@@ -206,7 +206,9 @@ function usageColumns(metrics: CliMetrics | null) {
     cliDurationMs: metrics?.cliDurationMs ?? null,
     cliApiDurationMs: metrics?.cliApiDurationMs ?? null,
     sessionId: metrics?.sessionId ?? null,
-    toolCallsJson: metrics?.toolCalls ? JSON.stringify(metrics.toolCalls) : null,
+    toolCallsJson: metrics?.toolCalls
+      ? JSON.stringify(metrics.toolCalls)
+      : null,
   };
 }
 
@@ -215,7 +217,9 @@ function toolCallsOf(json: string | null): ToolCallCounts | null {
   if (json == null) return null;
   try {
     const parsed: unknown = JSON.parse(json);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed)
       ? (parsed as ToolCallCounts)
       : null;
   } catch {
@@ -277,7 +281,10 @@ export async function findRunningTurn(
     .select({ id: schema.turns.id })
     .from(schema.turns)
     .where(
-      and(eq(schema.turns.sessionId, sessionId), isNull(schema.turns.completedAt)),
+      and(
+        eq(schema.turns.sessionId, sessionId),
+        isNull(schema.turns.completedAt),
+      ),
     )
     .orderBy(desc(schema.turns.startedAt), desc(schema.turns.id))
     .limit(1);

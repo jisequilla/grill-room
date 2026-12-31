@@ -13,15 +13,22 @@ import updateProject from "./update-project.js";
 const repos = useTempGitRepos();
 
 function addRemote(root: string): void {
-  execFileSync("git", ["-C", root, "remote", "add", "origin", "https://example.invalid/repo.git"], {
-    stdio: "ignore",
-  });
+  execFileSync(
+    "git",
+    ["-C", root, "remote", "add", "origin", "https://example.invalid/repo.git"],
+    {
+      stdio: "ignore",
+    },
+  );
 }
 
 describe("get-handoff recipeWarning", () => {
   useTestDatabase();
 
-  async function sessionOn(options: { remote: boolean; deliveryRecipe: "pull-request" | "local-merge" }) {
+  async function sessionOn(options: {
+    remote: boolean;
+    deliveryRecipe: "pull-request" | "local-merge";
+  }) {
     const root = repos.create();
     if (options.remote) addRemote(root);
     const project = await registerProject.run({
@@ -39,7 +46,10 @@ describe("get-handoff recipeWarning", () => {
   }
 
   it("warns for a pull-request project with no remote, with no handoff generated", async () => {
-    const { session } = await sessionOn({ remote: false, deliveryRecipe: "pull-request" });
+    const { session } = await sessionOn({
+      remote: false,
+      deliveryRecipe: "pull-request",
+    });
 
     const result = await getHandoff.run({ sessionId: session.id });
 
@@ -48,23 +58,38 @@ describe("get-handoff recipeWarning", () => {
   });
 
   it("stops warning once the project is switched to local-merge", async () => {
-    const { project, session } = await sessionOn({ remote: false, deliveryRecipe: "pull-request" });
+    const { project, session } = await sessionOn({
+      remote: false,
+      deliveryRecipe: "pull-request",
+    });
 
     await updateProject.run({ id: project.id, deliveryRecipe: "local-merge" });
 
-    expect((await getHandoff.run({ sessionId: session.id })).recipeWarning).toBeNull();
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).recipeWarning,
+    ).toBeNull();
   });
 
   it("does not warn for a pull-request project with a remote", async () => {
-    const { session } = await sessionOn({ remote: true, deliveryRecipe: "pull-request" });
+    const { session } = await sessionOn({
+      remote: true,
+      deliveryRecipe: "pull-request",
+    });
 
-    expect((await getHandoff.run({ sessionId: session.id })).recipeWarning).toBeNull();
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).recipeWarning,
+    ).toBeNull();
   });
 
   it("does not warn for a session with no project", async () => {
-    const { session } = await sessionOn({ remote: false, deliveryRecipe: "pull-request" });
+    const { session } = await sessionOn({
+      remote: false,
+      deliveryRecipe: "pull-request",
+    });
     await setSessionProject.run({ sessionId: session.id, projectId: null });
 
-    expect((await getHandoff.run({ sessionId: session.id })).recipeWarning).toBeNull();
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).recipeWarning,
+    ).toBeNull();
   });
 });

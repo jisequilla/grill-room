@@ -356,7 +356,10 @@ export async function decisionSnapshots(
  * into seeing a different picture of the project than the others.
  */
 export async function projectContextFor(
-  session: Pick<typeof schema.sessions.$inferSelect, "id" | "idea" | "projectId">,
+  session: Pick<
+    typeof schema.sessions.$inferSelect,
+    "id" | "idea" | "projectId"
+  >,
 ): Promise<ProjectContext | null> {
   const report = await currentScoutReport(session);
   return report ? projectContextOf(report) : null;

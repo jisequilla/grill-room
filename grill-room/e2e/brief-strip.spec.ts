@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -39,7 +45,9 @@ function git(repo: string, args: string[]): void {
 }
 
 function numberedLines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /**
@@ -75,7 +83,10 @@ function createFixtureRepo(): string {
 /** Runs readiness (which scouts first, since the session has a project) and
  * waits for the verdict, exactly as `e2e/project-scout.spec.ts` does. */
 async function assessReadiness(page: Page): Promise<void> {
-  await page.getByTestId("readiness-panel").getByTestId("readiness-assess").click();
+  await page
+    .getByTestId("readiness-panel")
+    .getByTestId("readiness-assess")
+    .click();
   await expect(
     page.getByTestId("readiness-panel").getByTestId("readiness-verdict"),
   ).toHaveAttribute("data-verdict", "ready");
@@ -101,8 +112,9 @@ async function assessReadiness(page: Page): Promise<void> {
  */
 async function installFlashDetector(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    (window as unknown as { __briefStripFlashed: boolean }).__briefStripFlashed =
-      false;
+    (
+      window as unknown as { __briefStripFlashed: boolean }
+    ).__briefStripFlashed = false;
     const looksFlashed = () => {
       if (document.querySelector('[data-testid="scout-panel"]')) return true;
       const toggle = document.querySelector('[data-testid="brief-toggle"]');
@@ -186,7 +198,9 @@ test.describe("brief strip", () => {
 
     // ---- Open round 1, in the same page: the strip collapses live --------
     await page
-      .getByRole("button", { name: /^(Start the interview|Ask for the next round)$/ })
+      .getByRole("button", {
+        name: /^(Start the interview|Ask for the next round)$/,
+      })
       .click();
 
     const cards = page.getByTestId("round-card");
@@ -228,7 +242,9 @@ test.describe("brief strip", () => {
 
     await assessReadiness(page);
     await page
-      .getByRole("button", { name: /^(Start the interview|Ask for the next round)$/ })
+      .getByRole("button", {
+        name: /^(Start the interview|Ask for the next round)$/,
+      })
       .click();
     await expect(page.getByTestId("round-card")).toHaveCount(1);
 
@@ -281,7 +297,9 @@ test.describe("brief strip: no project, a stored readiness judgment", () => {
     // summary is the readiness verdict alone (no project, no "Scout:" half).
     await chooseScenario(request, sessionId, "canned-interview");
     await page
-      .getByRole("button", { name: /^(Start the interview|Ask for the next round)$/ })
+      .getByRole("button", {
+        name: /^(Start the interview|Ask for the next round)$/,
+      })
       .click();
     await expect(page.getByTestId("round-card")).toHaveCount(2);
 
@@ -296,13 +314,14 @@ test.describe("brief strip: no project, a stored readiness judgment", () => {
 
     const readinessPanel = page.getByTestId("readiness-panel");
     await expect(readinessPanel).toBeVisible();
-    await expect(readinessPanel.getByTestId("readiness-verdict")).toHaveAttribute(
-      "data-verdict",
-      "ready",
-    );
+    await expect(
+      readinessPanel.getByTestId("readiness-verdict"),
+    ).toHaveAttribute("data-verdict", "ready");
     // Read-only from here on: `assess-readiness` refuses with `has-rounds`
     // once any round exists, so neither control is offered any more.
     await expect(readinessPanel.getByTestId("readiness-assess")).toHaveCount(0);
-    await expect(readinessPanel.getByTestId("readiness-reassess")).toHaveCount(0);
+    await expect(readinessPanel.getByTestId("readiness-reassess")).toHaveCount(
+      0,
+    );
   });
 });

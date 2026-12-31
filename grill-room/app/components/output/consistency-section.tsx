@@ -4,7 +4,11 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
-import { IconAlertTriangle, IconChecks, IconRefresh } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconChecks,
+  IconRefresh,
+} from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -25,7 +29,8 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
-export type ConsistencyList = AgentNativeActionRegistry["list-consistency-findings"]["result"];
+export type ConsistencyList =
+  AgentNativeActionRegistry["list-consistency-findings"]["result"];
 export type ConsistencyCard = ConsistencyList["findings"][number];
 type Place = ConsistencyCard["at"];
 
@@ -69,12 +74,18 @@ function PlaceQuote({ place }: { place: Place }) {
 }
 
 /** What became of an asked card's decision, in one line. */
-function decisionLine(card: ConsistencyCard, t: ReturnType<typeof useT>): string {
+function decisionLine(
+  card: ConsistencyCard,
+  t: ReturnType<typeof useT>,
+): string {
   const decision = card.decision;
   if (decision === null) return t("output.consistencyDecisionGone");
-  if (decision.state === "withdrawn") return t("output.consistencyDecisionWithdrawn");
+  if (decision.state === "withdrawn")
+    return t("output.consistencyDecisionWithdrawn");
   if (decision.state === "settled") {
-    return t("output.consistencyDecisionAnswered", { answer: decision.answer ?? "" });
+    return t("output.consistencyDecisionAnswered", {
+      answer: decision.answer ?? "",
+    });
   }
   return t("output.consistencyDecisionWaiting");
 }
@@ -218,16 +229,28 @@ export function ConsistencyCardsView({
       onClick={onCheckAgain}
       data-testid="consistency-check-again"
     >
-      {checking ? <Spinner className="size-4" /> : <IconRefresh className="size-4" />}
-      {t(checking ? "output.consistencyChecking" : "output.consistencyCheckAgain")}
+      {checking ? (
+        <Spinner className="size-4" />
+      ) : (
+        <IconRefresh className="size-4" />
+      )}
+      {t(
+        checking
+          ? "output.consistencyChecking"
+          : "output.consistencyCheckAgain",
+      )}
     </Button>
   );
 
   return (
     <section className="space-y-3" data-testid="consistency-section">
       <div className="space-y-1">
-        <h2 className="text-sm font-medium">{t("output.consistencyHeading")}</h2>
-        <p className="text-sm text-muted-foreground">{t("output.consistencyHint")}</p>
+        <h2 className="text-sm font-medium">
+          {t("output.consistencyHeading")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("output.consistencyHint")}
+        </p>
       </div>
 
       {list.note ? (
@@ -246,7 +269,9 @@ export function ConsistencyCardsView({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3"
           data-testid="consistency-unchecked"
         >
-          <p className="text-sm text-muted-foreground">{t("output.consistencyUnchecked")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("output.consistencyUnchecked")}
+          </p>
           {checkAgain}
         </div>
       ) : null}
@@ -256,7 +281,9 @@ export function ConsistencyCardsView({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3"
           data-testid="consistency-not-judged"
         >
-          <p className="text-sm text-muted-foreground">{t("output.consistencyNotJudged")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("output.consistencyNotJudged")}
+          </p>
           {checkAgain}
         </div>
       ) : null}
@@ -349,7 +376,10 @@ export function ConsistencyAskOptions({
         .map((card) => {
           const id = `consistency-ask-option-${card.number}`;
           return (
-            <li key={card.id} className="flex items-start gap-3 rounded-lg border px-3 py-2">
+            <li
+              key={card.id}
+              className="flex items-start gap-3 rounded-lg border px-3 py-2"
+            >
               <Checkbox
                 id={id}
                 className="mt-0.5"
@@ -357,7 +387,10 @@ export function ConsistencyAskOptions({
                 onCheckedChange={(value) => onToggle(card.id, value === true)}
                 data-testid={id}
               />
-              <label htmlFor={id} className="min-w-0 text-sm leading-snug break-words">
+              <label
+                htmlFor={id}
+                className="min-w-0 text-sm leading-snug break-words"
+              >
                 {card.question}
               </label>
             </li>
@@ -395,14 +428,18 @@ export function ConsistencySection({
 
   const dismiss = useActionMutation("dismiss-consistency-finding", {
     onError: (error: unknown) =>
-      toast.error(actionErrorMessage(error) ?? t("output.consistencyDismissFailed")),
+      toast.error(
+        actionErrorMessage(error) ?? t("output.consistencyDismissFailed"),
+      ),
     onSettled,
   });
 
   const check = useActionMutation("check-consistency", {
     timeoutMs: TURN_TIMEOUT_MS,
     onError: (error: unknown) =>
-      toast.error(actionErrorMessage(error) ?? t("output.consistencyCheckFailed")),
+      toast.error(
+        actionErrorMessage(error) ?? t("output.consistencyCheckFailed"),
+      ),
     onSettled,
   });
 
@@ -412,7 +449,9 @@ export function ConsistencySection({
       navigate(`/sessions/${sessionId}`);
     },
     onError: (error: unknown) =>
-      toast.error(actionErrorMessage(error) ?? t("output.consistencyAskFailed")),
+      toast.error(
+        actionErrorMessage(error) ?? t("output.consistencyAskFailed"),
+      ),
     onSettled,
   });
 
@@ -430,17 +469,27 @@ export function ConsistencySection({
         ticketsCurrent={ticketsData?.ticketsCurrent ?? false}
         working={working}
         checking={check.isPending}
-        dismissingId={dismiss.isPending ? (dismiss.variables?.findingId ?? null) : null}
+        dismissingId={
+          dismiss.isPending ? (dismiss.variables?.findingId ?? null) : null
+        }
         onAnswer={setAsking}
         onDismiss={(card) => dismiss.mutate({ findingId: card.id })}
         onCheckAgain={() => check.mutate({ sessionId })}
       />
 
-      <Dialog open={asking !== null} onOpenChange={(open) => (open ? null : setAsking(null))}>
-        <DialogContent className="sm:max-w-xl" data-testid="consistency-ask-dialog">
+      <Dialog
+        open={asking !== null}
+        onOpenChange={(open) => (open ? null : setAsking(null))}
+      >
+        <DialogContent
+          className="sm:max-w-xl"
+          data-testid="consistency-ask-dialog"
+        >
           <DialogHeader>
             <DialogTitle>{t("output.consistencyAskTitle")}</DialogTitle>
-            <DialogDescription>{t("output.consistencyAskDescription")}</DialogDescription>
+            <DialogDescription>
+              {t("output.consistencyAskDescription")}
+            </DialogDescription>
           </DialogHeader>
           <ConsistencyAskOptions
             cards={list.findings}
@@ -455,7 +504,11 @@ export function ConsistencySection({
             }
           />
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setAsking(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setAsking(null)}
+            >
               {t("workspace.cancel")}
             </Button>
             <ConsistencyAskConfirm
@@ -466,7 +519,9 @@ export function ConsistencySection({
               label={
                 ask.isPending
                   ? t("output.consistencyAsking")
-                  : t("output.consistencyAskConfirm", { count: askedFindingIds(list.findings, checked).length })
+                  : t("output.consistencyAskConfirm", {
+                      count: askedFindingIds(list.findings, checked).length,
+                    })
               }
               onConfirm={(findingIds) => ask.mutate({ findingIds })}
             />

@@ -44,7 +44,8 @@ export default defineAction({
 
     const updated = await dismiss(row.id, { now: new Date().toISOString() });
 
-    if (!updated) fail("Failed to dismiss the restatement.", { statusCode: 500 });
+    if (!updated)
+      fail("Failed to dismiss the restatement.", { statusCode: 500 });
 
     return describeDecisions([updated])[0];
   },

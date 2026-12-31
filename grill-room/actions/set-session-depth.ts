@@ -35,7 +35,8 @@ export default defineAction({
         )
         .limit(1);
 
-      if (!session) fail(`Session not found: ${sessionId}`, { statusCode: 404 });
+      if (!session)
+        fail(`Session not found: ${sessionId}`, { statusCode: 404 });
 
       const [round] = await tx
         .select({ id: schema.rounds.id })

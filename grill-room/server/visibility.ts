@@ -95,7 +95,9 @@ export async function classifyVisibility(
 ): Promise<ClassifiedFile[]> {
   if (absolutePaths.length === 0) return [];
 
-  const relativePaths = absolutePaths.map((absolutePath) => toRepoRelative(root, absolutePath));
+  const relativePaths = absolutePaths.map((absolutePath) =>
+    toRepoRelative(root, absolutePath),
+  );
 
   // `ls-files` treats its arguments as pathspecs; `:(literal)` keeps a name
   // that happens to contain `*`, `?`, or `[` from being read as a glob.
@@ -105,7 +107,9 @@ export async function classifyVisibility(
     "--",
     ...relativePaths.map((relative) => `:(literal)${relative}`),
   ]);
-  const tracked = new Set(lsFiles.stdout.split("\0").filter((entry) => entry.length > 0));
+  const tracked = new Set(
+    lsFiles.stdout.split("\0").filter((entry) => entry.length > 0),
+  );
 
   // `check-ignore` is classified by the shared, position-based helper (see
   // `check-ignore.ts`): every argument prefixed with `./` so a leading `:`
@@ -157,10 +161,20 @@ export function buildVisibilityWarnings(options: {
   files: readonly ClassifiedFile[];
   visibility: ProjectVisibility;
 }): VisibilityWarnings {
-  const { root, bundleRelativePaths, workingBundleRelativePath, files, visibility } = options;
-  const untrackedFiles = files.filter((file) => file.visibility === "untracked");
+  const {
+    root,
+    bundleRelativePaths,
+    workingBundleRelativePath,
+    files,
+    visibility,
+  } = options;
+  const untrackedFiles = files.filter(
+    (file) => file.visibility === "untracked",
+  );
   const ignoredFiles = files.filter((file) => file.visibility === "ignored");
-  const uncheckedFiles = files.filter((file) => file.visibility === "unchecked");
+  const uncheckedFiles = files.filter(
+    (file) => file.visibility === "unchecked",
+  );
   const hasUntracked = untrackedFiles.length > 0;
   const hasIgnored = ignoredFiles.length > 0;
   const hasUnchecked = uncheckedFiles.length > 0;
@@ -186,7 +200,9 @@ export function buildVisibilityWarnings(options: {
     ? [
         "These files are ignored by this repository and cannot be committed without changing that rule. " +
           "Agents will need absolute paths into this checkout instead.",
-        ...ignoredFiles.map((file) => `git -C ${root} check-ignore -v ${file.relativePath}`),
+        ...ignoredFiles.map(
+          (file) => `git -C ${root} check-ignore -v ${file.relativePath}`,
+        ),
       ].join("\n")
     : null;
 
@@ -194,14 +210,18 @@ export function buildVisibilityWarnings(options: {
     ? [
         "git could not tell whether these files are ignored by this repository. Run each command below " +
           "to see git's error.",
-        ...uncheckedFiles.map((file) => `git -C ${root} check-ignore -v ${file.relativePath}`),
+        ...uncheckedFiles.map(
+          (file) => `git -C ${root} check-ignore -v ${file.relativePath}`,
+        ),
       ].join("\n")
     : null;
 
   const workingFiles = files.filter((file) =>
     isUnderFolder(file.relativePath, workingBundleRelativePath),
   );
-  const workingIgnored = workingFiles.some((file) => file.visibility === "ignored");
+  const workingIgnored = workingFiles.some(
+    (file) => file.visibility === "ignored",
+  );
   const workingKnownNotIgnored = workingFiles.some(
     (file) => file.visibility === "tracked" || file.visibility === "untracked",
   );
@@ -210,7 +230,11 @@ export function buildVisibilityWarnings(options: {
     mismatchWarning =
       `This project's visibility flag says "tracked", but the exported files are ignored by this ` +
       `repository. Update the flag in project settings, or fix .gitignore.`;
-  } else if (visibility === "ignored" && !workingIgnored && workingKnownNotIgnored) {
+  } else if (
+    visibility === "ignored" &&
+    !workingIgnored &&
+    workingKnownNotIgnored
+  ) {
     // A tracked or untracked file directly contradicts the "ignored" flag,
     // whether or not other files in the same bundle are unchecked. The
     // warning stays null only when every non-ignored file is unchecked: with
@@ -248,8 +272,13 @@ export async function buildVisibilityReport(options: {
   const files = await classifyVisibility(options.root, options.absolutePaths);
   const warnings = buildVisibilityWarnings({
     root: options.root,
-    bundleRelativePaths: options.bundleDirs.map((dir) => toRepoRelative(options.root, dir)),
-    workingBundleRelativePath: toRepoRelative(options.root, options.workingBundleDir),
+    bundleRelativePaths: options.bundleDirs.map((dir) =>
+      toRepoRelative(options.root, dir),
+    ),
+    workingBundleRelativePath: toRepoRelative(
+      options.root,
+      options.workingBundleDir,
+    ),
     files,
     visibility: options.visibility,
   });

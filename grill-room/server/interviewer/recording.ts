@@ -95,7 +95,10 @@ export async function loadRecording(file: string): Promise<Scenario> {
  * that name; throws whatever {@link loadRecording} throws without registering
  * anything.
  */
-export async function registerRecording(name: string, file: string): Promise<void> {
+export async function registerRecording(
+  name: string,
+  file: string,
+): Promise<void> {
   const scenario = await loadRecording(file);
   fakeScenarios[name] = scenario;
 }

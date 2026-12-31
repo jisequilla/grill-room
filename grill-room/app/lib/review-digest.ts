@@ -55,7 +55,11 @@ export function classifyHistoryEntry(
 ): ReviewVerdict | null {
   const entries = decision.previousAnswers;
   const entry = entries[index];
-  if (!entry || !entry.interviewerReason || entry.interviewerReason.trim() === "") {
+  if (
+    !entry ||
+    !entry.interviewerReason ||
+    entry.interviewerReason.trim() === ""
+  ) {
     return null;
   }
 
@@ -67,7 +71,8 @@ export function classifyHistoryEntry(
   const followingText = next ? next.text : (decision.answer?.text ?? null);
   const followingKind = next ? next.kind : (decision.answer?.kind ?? null);
 
-  const unchanged = followingKind === entry.kind && followingText === entry.text;
+  const unchanged =
+    followingKind === entry.kind && followingText === entry.text;
   return unchanged ? "reconfirm" : "re-ask";
 }
 
@@ -143,7 +148,9 @@ export interface ReviewEvent {
  * of which ancestor a stale decision is reviewed under, so a dependent is
  * never attributed to more than one event for the same entry.
  */
-export function reviewEvents(decisions: readonly TreeDecision[]): ReviewEvent[] {
+export function reviewEvents(
+  decisions: readonly TreeDecision[],
+): ReviewEvent[] {
   const byId = new Map(decisions.map((decision) => [decision.id, decision]));
 
   const reviewedByReopenId = new Map<string, ReviewedDependent[]>();
@@ -190,7 +197,9 @@ export function reviewEvents(decisions: readonly TreeDecision[]): ReviewEvent[] 
   }
 
   const events = decisions
-    .filter((decision) => decision.reopenedAt != null && decision.answer != null)
+    .filter(
+      (decision) => decision.reopenedAt != null && decision.answer != null,
+    )
     .map((decision): ReviewEvent => {
       const reopenedAt = decision.reopenedAt as string;
       const reopenRecord = decision.previousAnswers.find(
@@ -206,7 +215,11 @@ export function reviewEvents(decisions: readonly TreeDecision[]): ReviewEvent[] 
           : null,
         newAnswer: decision.answer,
         reviewed: (reviewedByReopenId.get(decision.id) ?? []).sort((a, b) =>
-          a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : 0,
+          a.recordedAt < b.recordedAt
+            ? -1
+            : a.recordedAt > b.recordedAt
+              ? 1
+              : 0,
         ),
       };
     });
@@ -234,7 +247,9 @@ export function reviewEvents(decisions: readonly TreeDecision[]): ReviewEvent[] 
 export function reviewCompletedAt(event: ReviewEvent): string {
   const last = event.reviewed[event.reviewed.length - 1];
   if (!last) return event.reopenedAt;
-  return last.recordedAt > event.reopenedAt ? last.recordedAt : event.reopenedAt;
+  return last.recordedAt > event.reopenedAt
+    ? last.recordedAt
+    : event.reopenedAt;
 }
 
 /**
@@ -278,7 +293,10 @@ export function mostRecentReAskBefore(
     if (entry.recordedAt > beforeIso) return;
     if (classifyHistoryEntry(decision, index) !== "re-ask") return;
     if (!found || entry.recordedAt > found.recordedAt) {
-      found = { reason: entry.interviewerReason as string, recordedAt: entry.recordedAt };
+      found = {
+        reason: entry.interviewerReason as string,
+        recordedAt: entry.recordedAt,
+      };
     }
   });
 

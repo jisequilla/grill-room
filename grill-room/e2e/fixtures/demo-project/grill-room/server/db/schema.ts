@@ -190,7 +190,9 @@ export const decisions = table(
      * choice. Rows written before choices carried a rationale hold `[]`, which
      * is why the two arrays are read as a zip rather than required to match.
      */
-    choiceRationalesJson: text("choice_rationales_json").notNull().default("[]"),
+    choiceRationalesJson: text("choice_rationales_json")
+      .notNull()
+      .default("[]"),
     recommendedAnswer: text("recommended_answer"),
     /**
      * Index into the choices of the one the recommendation picks. Null when the

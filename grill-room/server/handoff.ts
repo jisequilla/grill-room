@@ -44,16 +44,22 @@ import path from "node:path";
 
 import { eq } from "@agent-native/core/db/schema";
 
+import {
+  BUNDLE_TOKEN,
+  DOCS_TOKEN,
+  withBundleToken,
+  withDocsToken,
+} from "../shared/bundle-tokens.js";
+import { inputGapPhrase } from "../shared/input-gaps.js";
 import type {
   DeliveryRecipe,
   ProjectTrackerKind,
   ProjectVisibility,
   TicketKind,
 } from "../shared/session-constants.js";
-import { BUNDLE_TOKEN, DOCS_TOKEN, withBundleToken, withDocsToken } from "../shared/bundle-tokens.js";
-import { inputGapPhrase } from "../shared/input-gaps.js";
 import { DEFAULT_MAX_TICKETS_IN_FLIGHT } from "../shared/session-constants.js";
 import { cardsCurrent } from "./consistency.js";
+import { getDb, schema } from "./db/index.js";
 import {
   parseDelegationProposals,
   parseDelegationValues,
@@ -61,7 +67,6 @@ import {
   type DelegationProposals,
   type DelegationValues,
 } from "./delegation-values.js";
-import { getDb, schema } from "./db/index.js";
 import {
   adrSuggestionList,
   hashExportContent,
@@ -70,15 +75,17 @@ import {
   READINESS_OVERRIDE_SENTENCE,
   sanitizeTicketSlug,
 } from "./export.js";
-import type { AdrConvention } from "./project-facts.js";
-import { readinessOverride } from "./readiness.js";
-import { latestScoutReport } from "./scout-report.js";
-import { describeDecisions } from "./tree.js";
 // Type-only: erased at compile time, so this never becomes a runtime import.
 // `server/brief-grounding.ts` already imports this module at runtime, and a
 // runtime import back into it would be a cycle.
-import type { ConsistencyPlace, HandoffScoutResult } from "./interviewer/index.js";
+import type {
+  ConsistencyPlace,
+  HandoffScoutResult,
+} from "./interviewer/index.js";
+import type { AdrConvention } from "./project-facts.js";
 import { getProject } from "./projects.js";
+import { readinessOverride } from "./readiness.js";
+import { latestScoutReport } from "./scout-report.js";
 import {
   computeWaves,
   describeTickets,
@@ -90,8 +97,14 @@ import {
   type UserStory,
   userStories,
 } from "./tickets.js";
+import { describeDecisions } from "./tree.js";
 
-export { BUNDLE_TOKEN, DOCS_TOKEN, fillBundlePath, withDocsToken } from "../shared/bundle-tokens.js";
+export {
+  BUNDLE_TOKEN,
+  DOCS_TOKEN,
+  fillBundlePath,
+  withDocsToken,
+} from "../shared/bundle-tokens.js";
 
 /** The handoff's file name at the top of the bundle. */
 export const HANDOFF_FILE = "HANDOFF.md";
@@ -169,7 +182,11 @@ export interface HandoffSource {
    * `markdown` feeds HANDOFF.md's opening but never the fingerprint: every
    * write of the spec's text also sets `updatedAt`, which it already hashes.
    */
-  spec: { updatedAt: string; ticketsGeneratedAt: string | null; markdown: string };
+  spec: {
+    updatedAt: string;
+    ticketsGeneratedAt: string | null;
+    markdown: string;
+  };
   /** In number order. */
   tickets: readonly HandoffTicket[];
   /** Ticket numbers grouped by wave, wave 1 first. */
@@ -298,8 +315,13 @@ export interface ExportFacts {
 }
 
 /** The facts a render uses: the export's when given, otherwise the stored flag and not greenfield. */
-function factsFor(source: HandoffSource, exportFacts?: ExportFacts): ExportFacts {
-  return exportFacts ?? { visibility: source.project.visibility, greenfield: false };
+function factsFor(
+  source: HandoffSource,
+  exportFacts?: ExportFacts,
+): ExportFacts {
+  return (
+    exportFacts ?? { visibility: source.project.visibility, greenfield: false }
+  );
 }
 
 /** The durable bundle folder's visibility: its own when measured, otherwise the working folder's. */
@@ -354,12 +376,16 @@ export function transitiveBlockers(
   ticketNumber: number,
   tickets: readonly BlockedTicket[],
 ): number[] {
-  const blockersOf = new Map(tickets.map((ticket) => [ticket.number, ticket.blockedBy]));
+  const blockersOf = new Map(
+    tickets.map((ticket) => [ticket.number, ticket.blockedBy]),
+  );
   const seen = new Set<number>([ticketNumber]);
   const ordered: number[] = [];
   let frontier = [ticketNumber];
   while (frontier.length > 0) {
-    const next = [...new Set(frontier.flatMap((number) => blockersOf.get(number) ?? []))]
+    const next = [
+      ...new Set(frontier.flatMap((number) => blockersOf.get(number) ?? [])),
+    ]
       .filter((number) => !seen.has(number))
       .sort((a, b) => a - b);
     for (const number of next) seen.add(number);
@@ -387,7 +413,9 @@ export function blockerThatCreates(
       (entry) =>
         entry.number === blocker &&
         entry.filesToChange.some(
-          (file) => file.change === "create" && path.posix.normalize(file.path) === target,
+          (file) =>
+            file.change === "create" &&
+            path.posix.normalize(file.path) === target,
         ),
     );
     if (creates) return blocker;
@@ -415,7 +443,11 @@ export interface RenderedHandoff {
 export function handoffFingerprint(source: HandoffSource): string {
   const canonical = {
     version: 1,
-    session: { id: source.session.id, title: source.session.title, idea: source.session.idea },
+    session: {
+      id: source.session.id,
+      title: source.session.title,
+      idea: source.session.idea,
+    },
     spec: {
       updatedAt: source.spec.updatedAt,
       ticketsGeneratedAt: source.spec.ticketsGeneratedAt,
@@ -438,8 +470,12 @@ export function handoffFingerprint(source: HandoffSource): string {
       ...(source.project.deliveryRecipe === "pull-request"
         ? {}
         : { deliveryRecipe: source.project.deliveryRecipe }),
-      ...(source.project.adversarialReview === false ? { adversarialReview: false } : {}),
-      ...(source.project.preflightStep === false ? { preflightStep: false } : {}),
+      ...(source.project.adversarialReview === false
+        ? { adversarialReview: false }
+        : {}),
+      ...(source.project.preflightStep === false
+        ? { preflightStep: false }
+        : {}),
       ...(source.project.maxTicketsInFlight === undefined ||
       source.project.maxTicketsInFlight === DEFAULT_MAX_TICKETS_IN_FLIGHT
         ? {}
@@ -465,11 +501,16 @@ export function handoffFingerprint(source: HandoffSource): string {
           })),
         }
       : {}),
-    ...(source.consistencyNotCurrent === true ? { consistencyNotCurrent: true } : {}),
+    ...(source.consistencyNotCurrent === true
+      ? { consistencyNotCurrent: true }
+      : {}),
     ...(source.adrTicket
       ? {
           adrTicket: {
-            suggestions: source.adrTicket.suggestions.map(({ key, title }) => ({ key, title })),
+            suggestions: source.adrTicket.suggestions.map(({ key, title }) => ({
+              key,
+              title,
+            })),
             convention: source.adrTicket.convention,
           },
         }
@@ -508,7 +549,9 @@ export function renderAdrTicketBody(adrTicket: HandoffAdrTicket): string {
     "Record the repo's ADRs from the suggestions Grill Room wrote for this build.",
     "",
     `The suggestions are in \`${BUNDLE_TOKEN}/adr-suggestions/\`, one per decision:`,
-    ...adrTicket.suggestions.map((suggestion) => `- \`${suggestion.key}.md\`: ${suggestion.title}`),
+    ...adrTicket.suggestions.map(
+      (suggestion) => `- \`${suggestion.key}.md\`: ${suggestion.title}`,
+    ),
     "",
     "If that folder is not in your worktree, read it from the main checkout at the same path. Never write to it.",
     "",
@@ -539,11 +582,14 @@ function recordingAdrsSection(source: HandoffSource): string {
 }
 
 /** The stored tracker commands as a name → command map; empty when absent or unreadable. */
-export function parseTrackerCommands(json: string | null): Record<string, string> {
+export function parseTrackerCommands(
+  json: string | null,
+): Record<string, string> {
   if (!json) return {};
   try {
     const parsed: unknown = JSON.parse(json);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+      return {};
     return Object.fromEntries(
       Object.entries(parsed as Record<string, unknown>).filter(
         (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -566,7 +612,9 @@ export function bundlePathFor(
 ): string {
   if (visibility === "ignored") return bundleDir;
   const prefix = rootPath.endsWith("/") ? rootPath : `${rootPath}/`;
-  const relative = bundleDir.startsWith(prefix) ? bundleDir.slice(prefix.length) : bundleDir;
+  const relative = bundleDir.startsWith(prefix)
+    ? bundleDir.slice(prefix.length)
+    : bundleDir;
   return relative.split("\\").join("/");
 }
 
@@ -577,11 +625,16 @@ interface TicketNames {
 
 function ticketNames(ticket: HandoffTicket, total: number): TicketNames {
   const label = padTicketNumber(ticket.number, total);
-  return { label, fileStem: `${label}-${sanitizeTicketSlug(ticket.slug, ticket.number)}` };
+  return {
+    label,
+    fileStem: `${label}-${sanitizeTicketSlug(ticket.slug, ticket.number)}`,
+  };
 }
 
 function blockerLabels(ticket: HandoffTicket, total: number): string[] {
-  return [...ticket.blockedBy].sort((a, b) => a - b).map((n) => padTicketNumber(n, total));
+  return [...ticket.blockedBy]
+    .sort((a, b) => a - b)
+    .map((n) => padTicketNumber(n, total));
 }
 
 function codeBlock(text: string, language = "bash"): string {
@@ -600,7 +653,8 @@ function inlineCode(value: string): string {
   const runs = value.match(/`+/g) ?? [];
   const longestRun = runs.reduce((max, run) => Math.max(max, run.length), 0);
   const fence = "`".repeat(longestRun + 1);
-  const padded = value.startsWith("`") || value.endsWith("`") ? ` ${value} ` : value;
+  const padded =
+    value.startsWith("`") || value.endsWith("`") ? ` ${value} ` : value;
   return `${fence}${padded}${fence}`;
 }
 
@@ -654,7 +708,10 @@ function workingPathsNote(source: HandoffSource, facts: ExportFacts): string {
   ].join(" ");
 }
 
-function beforeDelegatingSection(source: HandoffSource, facts: ExportFacts): string {
+function beforeDelegatingSection(
+  source: HandoffSource,
+  facts: ExportFacts,
+): string {
   const lines = ["## Before delegating the first ticket", ""];
   const { deliveryRecipe } = source.project;
   const { visibility } = facts;
@@ -683,7 +740,11 @@ function beforeDelegatingSection(source: HandoffSource, facts: ExportFacts): str
           ? BUNDLE_TOKEN
           : null;
   if (added !== null) {
-    const committed = rootsAgree(facts) ? "bundle" : durableVisibility === "tracked" ? "spec" : "tickets and briefs";
+    const committed = rootsAgree(facts)
+      ? "bundle"
+      : durableVisibility === "tracked"
+        ? "spec"
+        : "tickets and briefs";
     if (deliveryRecipe === "pull-request") {
       const opening =
         committed === "bundle"
@@ -715,7 +776,10 @@ function beforeDelegatingSection(source: HandoffSource, facts: ExportFacts): str
         `Grill Room never commits in this repository; ${opening}`,
         "",
         codeBlock(
-          [`git add ${added}`, `git commit -m "Add the ${source.session.title} handoff bundle"`].join("\n"),
+          [
+            `git add ${added}`,
+            `git commit -m "Add the ${source.session.title} handoff bundle"`,
+          ].join("\n"),
         ),
         "",
         "Commit again whenever the bundle is re-exported.",
@@ -787,17 +851,25 @@ interface DelegationRules {
  * the page renders its confirmed text only. The project's dismissals never
  * render.
  */
-function delegationRules(source: HandoffSource, grounding: HandoffGrounding | null): DelegationRules {
-  const values = parseDelegationValues(source.project.delegationValuesJson ?? null);
+function delegationRules(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): DelegationRules {
+  const values = parseDelegationValues(
+    source.project.delegationValuesJson ?? null,
+  );
   const pending = pendingDelegationProposals({
     proposed: grounding?.delegationProposals,
     values,
-    dismissed: parseDelegationProposals(source.project.delegationProposalsJson ?? null),
+    dismissed: parseDelegationProposals(
+      source.project.delegationProposalsJson ?? null,
+    ),
     maxTicketsInFlight: maxTicketsInFlight(source),
   });
   const proposals: DelegationProposals = {};
   for (const entry of pending) {
-    if (entry.confirmed === null) Object.assign(proposals, { [entry.slot]: entry.proposal });
+    if (entry.confirmed === null)
+      Object.assign(proposals, { [entry.slot]: entry.proposal });
   }
   return { values, proposals };
 }
@@ -812,7 +884,8 @@ function pendingProposal<S extends DelegationSlot>(
   return rules.values[slot] === undefined ? rules.proposals[slot] : undefined;
 }
 
-const DEFAULT_PRUNE_STEP = "Prune merged worktrees (`git worktree remove <path>`, then `git worktree prune`).";
+const DEFAULT_PRUNE_STEP =
+  "Prune merged worktrees (`git worktree remove <path>`, then `git worktree prune`).";
 
 function pruneStepText(rules: DelegationRules): string {
   const confirmed = rules.values.pruneCommand;
@@ -833,7 +906,10 @@ function pendingPruneLines(rules: DelegationRules): string[] {
 }
 
 /** The pre-flight bullet and its prompt, last in "Before launching a ticket"; absent means on. */
-function preflightLines(source: HandoffSource, grounding: HandoffGrounding | null): string[] {
+function preflightLines(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): string[] {
   if (source.project.preflightStep === false) return [];
   const rules = delegationRules(source, grounding);
   const confirmed = rules.values.preflight;
@@ -863,11 +939,19 @@ export function citationPath(citation: string): string {
  * value or proposal is stored, the none-found line when a grounding read the
  * rule sources and proposed nothing, otherwise nothing.
  */
-function delegationRulesNote(source: HandoffSource, grounding: HandoffGrounding | null): string | null {
+function delegationRulesNote(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): string | null {
   const { values, proposals } = delegationRules(source, grounding);
-  const citations = [...Object.values(values), ...Object.values(proposals)].map((entry) => entry.citation);
+  const citations = [...Object.values(values), ...Object.values(proposals)].map(
+    (entry) => entry.citation,
+  );
   if (citations.length > 0) {
-    const files = [...new Set(citations.map(citationPath))].sort().map(inlineCode).join(", ");
+    const files = [...new Set(citations.map(citationPath))]
+      .sort()
+      .map(inlineCode)
+      .join(", ");
     return `Where this lifecycle differs from the repository's own rules, the repository's rule wins: ${files}.`;
   }
   const proposedNothing =
@@ -882,7 +966,9 @@ function delegationRulesNote(source: HandoffSource, grounding: HandoffGrounding 
 /** Paths as inline code: `` `a` and `b` ``, or `` `a`, `b` and `c` ``. */
 function pathList(paths: readonly string[]): string {
   const codes = paths.map(inlineCode);
-  return codes.length <= 1 ? codes.join("") : `${codes.slice(0, -1).join(", ")} and ${codes[codes.length - 1]}`;
+  return codes.length <= 1
+    ? codes.join("")
+    : `${codes.slice(0, -1).join(", ")} and ${codes[codes.length - 1]}`;
 }
 
 /**
@@ -891,9 +977,14 @@ function pathList(paths: readonly string[]): string {
  * per ordering the separation added. Otherwise they come from Blocked-by, and
  * the section says overlaps were not checked.
  */
-function wavesSection(source: HandoffSource, exportFacts?: ExportFacts): string {
+function wavesSection(
+  source: HandoffSource,
+  exportFacts?: ExportFacts,
+): string {
   const total = source.tickets.length;
-  const byNumber = new Map(source.tickets.map((ticket) => [ticket.number, ticket]));
+  const byNumber = new Map(
+    source.tickets.map((ticket) => [ticket.number, ticket]),
+  );
   const checked = exportFacts?.waves !== undefined;
   const waves = exportFacts?.waves ?? source.waves;
   const cap = maxTicketsInFlight(source);
@@ -912,7 +1003,11 @@ function wavesSection(source: HandoffSource, exportFacts?: ExportFacts): string 
   }
 
   if (checked) {
-    const waveOf = new Map(waves.flatMap((wave, index) => wave.map((number) => [number, index] as const)));
+    const waveOf = new Map(
+      waves.flatMap((wave, index) =>
+        wave.map((number) => [number, index] as const),
+      ),
+    );
     const edges = [...(exportFacts?.implicitEdges ?? [])].sort(
       (a, b) =>
         (waveOf.get(a.ticket) ?? 0) - (waveOf.get(b.ticket) ?? 0) ||
@@ -956,7 +1051,9 @@ function wavesSection(source: HandoffSource, exportFacts?: ExportFacts): string 
     }
   });
   if (source.adrTicket) {
-    const blockers = source.adrTicket.blockedBy.map((number) => padTicketNumber(number, total));
+    const blockers = source.adrTicket.blockedBy.map((number) =>
+      padTicketNumber(number, total),
+    );
     const label = adrLabel(source);
     lines.push(
       "",
@@ -965,7 +1062,8 @@ function wavesSection(source: HandoffSource, exportFacts?: ExportFacts): string 
       `- **${label} ${source.adrTicket.title}** (blocked by ${blockers.join(", ")}; self-contained: delegate it from its ticket file; it has no brief)`,
       `  - Ticket: \`${BUNDLE_TOKEN}/issues/${label}-${source.adrTicket.slug}.md\``,
     );
-    if (source.project.trackerKind === "markdown") lines.push("  - Status: ready-for-agent");
+    if (source.project.trackerKind === "markdown")
+      lines.push("  - Status: ready-for-agent");
   }
   return lines.join("\n");
 }
@@ -988,10 +1086,15 @@ function executionPlanSection(
   exportFacts?: ExportFacts,
 ): string {
   const total = source.tickets.length;
-  const byNumber = new Map(source.tickets.map((ticket) => [ticket.number, ticket]));
+  const byNumber = new Map(
+    source.tickets.map((ticket) => [ticket.number, ticket]),
+  );
   const checked = exportFacts?.waves !== undefined;
   const waves = exportFacts?.waves ?? source.waves;
-  const found = longestChain(source.tickets, exportFacts?.implicitEdges ?? []) ?? {
+  const found = longestChain(
+    source.tickets,
+    exportFacts?.implicitEdges ?? [],
+  ) ?? {
     length: 0,
     chain: [],
   };
@@ -1026,7 +1129,9 @@ function executionPlanSection(
     "Every ticket in flight draws on the same subscription's rate limit, and a rate-limited failure reads like a failed ticket; each one's reports also need your attention before it can merge.";
   const rules = delegationRules(source, grounding);
   const confirmedCap = rules.values.maxTicketsInFlight;
-  const repositorySets = confirmedCap ? ` The repository sets this cap: ${inlineCode(confirmedCap.citation)}.` : "";
+  const repositorySets = confirmedCap
+    ? ` The repository sets this cap: ${inlineCode(confirmedCap.citation)}.`
+    : "";
   const capLine =
     cap === 1
       ? `- Run one ticket at a time.${repositorySets} ${why}`
@@ -1094,7 +1199,7 @@ function pullRequestLifecycle(
   return [
     "## Delegation lifecycle",
     "",
-    "Every ticket runs in its own worktree (Agent tool, `isolation: \"worktree\"`) and reaches `main` only through a pull request you have reviewed and verified. Worktrees are created from `origin/main`, not from local `main`, so work merged only locally is invisible to the next worktree.",
+    'Every ticket runs in its own worktree (Agent tool, `isolation: "worktree"`) and reaches `main` only through a pull request you have reviewed and verified. Worktrees are created from `origin/main`, not from local `main`, so work merged only locally is invisible to the next worktree.',
     "",
     ...(note === null ? [] : [note, ""]),
     "### Before launching a ticket",
@@ -1107,7 +1212,7 @@ function pullRequestLifecycle(
     "",
     "- Commits only on its worktree branch; runs no git command outside its worktree and never touches `main`.",
     `- Runs ${verify}; it must pass.`,
-    "- Checks `gh auth status`. If the active account is not the one this repository expects, it stops before pushing and reports \"push pending: gh account\" with its commit hash.",
+    '- Checks `gh auth status`. If the active account is not the one this repository expects, it stops before pushing and reports "push pending: gh account" with its commit hash.',
     "- Otherwise pushes its branch (`git push -u origin HEAD`) and opens a **draft** pull request against `main` with `gh pr create --draft`. The title names the ticket; the body carries the ticket path, files changed, the exact verification output, and anything the brief left ambiguous.",
     "- Reports the PR, then stops. It never merges, and a draft is never merged by anyone.",
     "",
@@ -1166,7 +1271,7 @@ function localMergeLifecycle(
   return [
     "## Delegation lifecycle",
     "",
-    "Every ticket runs in its own worktree (Agent tool, `isolation: \"worktree\"`), on its own branch, and reaches `main` only once you merge it in locally. With `worktree.baseRef` set to `head` (see \"Before delegating the first ticket\"), each new worktree branches from your current local `main`, so work merged there is immediately visible to the next one.",
+    'Every ticket runs in its own worktree (Agent tool, `isolation: "worktree"`), on its own branch, and reaches `main` only once you merge it in locally. With `worktree.baseRef` set to `head` (see "Before delegating the first ticket"), each new worktree branches from your current local `main`, so work merged there is immediately visible to the next one.',
     "",
     ...(note === null ? [] : [note, ""]),
     "### Before launching a ticket",
@@ -1205,7 +1310,10 @@ function lifecycleSection(
  * no build ticket of this handoff is flagged. A stale grounding's flags
  * still count; gates and tickets not in the handoff are skipped.
  */
-function twoLensBlock(source: HandoffSource, grounding: HandoffGrounding | null): string[] | null {
+function twoLensBlock(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): string[] | null {
   if (grounding === null) return null;
   const total = source.tickets.length;
   const flagged = source.tickets
@@ -1215,7 +1323,9 @@ function twoLensBlock(source: HandoffSource, grounding: HandoffGrounding | null)
       const flag = groundingEntryFor(grounding, ticket)?.twoLensReview ?? null;
       return flag === null
         ? []
-        : [`- **${padTicketNumber(ticket.number, total)} ${ticket.title}** (${inlineCode(flag.citation)})`];
+        : [
+            `- **${padTicketNumber(ticket.number, total)} ${ticket.title}** (${inlineCode(flag.citation)})`,
+          ];
     });
   if (flagged.length === 0) return null;
   const recipeSentence =
@@ -1248,7 +1358,10 @@ function twoLensBlock(source: HandoffSource, grounding: HandoffGrounding | null)
  * appended to the ticket file, since the one-line `Status:` line has no room
  * for a rejected round's findings.
  */
-function reviewingSection(source: HandoffSource, grounding: HandoffGrounding | null): string {
+function reviewingSection(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): string {
   let verdict: string;
   if (source.project.deliveryRecipe === "pull-request") {
     verdict =
@@ -1308,7 +1421,9 @@ function recordingSection(): string {
 }
 
 function commandsList(commands: Record<string, string>): string[] {
-  return Object.entries(commands).map(([name, command]) => `- \`${name}\`: \`${command}\``);
+  return Object.entries(commands).map(
+    ([name, command]) => `- \`${name}\`: \`${command}\``,
+  );
 }
 
 function trackingSection(source: HandoffSource): string {
@@ -1332,7 +1447,11 @@ function trackingSection(source: HandoffSource): string {
       );
     }
     if (hasCommands) {
-      lines.push("The repository's declared tracker commands:", "", ...commandsList(commands));
+      lines.push(
+        "The repository's declared tracker commands:",
+        "",
+        ...commandsList(commands),
+      );
     } else {
       lines.push(
         "- `bd ready`: find work that is ready",
@@ -1343,7 +1462,10 @@ function trackingSection(source: HandoffSource): string {
     return lines.join("\n");
   }
 
-  const doneStatus = source.project.deliveryRecipe === "pull-request" ? "done (PR #<n>)" : "done (merged)";
+  const doneStatus =
+    source.project.deliveryRecipe === "pull-request"
+      ? "done (PR #<n>)"
+      : "done (merged)";
   const lines = [
     "## Tracking in this file",
     "",
@@ -1356,7 +1478,12 @@ function trackingSection(source: HandoffSource): string {
     );
   }
   if (hasCommands) {
-    lines.push("", "The repository's declared tracker commands:", "", ...commandsList(commands));
+    lines.push(
+      "",
+      "The repository's declared tracker commands:",
+      "",
+      ...commandsList(commands),
+    );
   }
   return lines.join("\n");
 }
@@ -1373,7 +1500,7 @@ function buildRecordSection(source: HandoffSource): string | null {
   const command = [
     "pnpm action set-build-record",
     `--sessionId ${source.session.id} --ticketNumber <ticket-number>`,
-    '--model <model> --firstAttemptPassed <true|false> --escalated <true|false>',
+    "--model <model> --firstAttemptPassed <true|false> --escalated <true|false>",
     '--promptMissing "<what the brief was missing>" --ticketStatus done',
   ].join(" ");
   const lines = [
@@ -1432,7 +1559,10 @@ function uncoveredStoriesSection(stories: readonly UserStory[]): string {
   ].join("\n");
 }
 
-function unresolvedInputsSection(source: HandoffSource, gaps: readonly InputGap[]): string {
+function unresolvedInputsSection(
+  source: HandoffSource,
+  gaps: readonly InputGap[],
+): string {
   const total = source.tickets.length;
   const label = (n: number) => padTicketNumber(n, total);
   return [
@@ -1441,14 +1571,19 @@ function unresolvedInputsSection(source: HandoffSource, gaps: readonly InputGap[
     "A ticket below needs an input no ticket produces. Before delegating it, add a ticket that produces it, add the missing Blocked by, or confirm with the owner that it already exists.",
     "",
     ...gaps.map((gap) => {
-      const slug = source.tickets.find((ticket) => ticket.number === gap.ticket)?.slug;
+      const slug = source.tickets.find(
+        (ticket) => ticket.number === gap.ticket,
+      )?.slug;
       return `- Ticket ${label(gap.ticket)}${slug === undefined ? "" : ` (${slug})`} needs ${JSON.stringify(gap.item)}: ${inputGapPhrase(gap, label)}`;
     }),
   ].join("\n");
 }
 
 /** A card's place in HANDOFF.md: the spec section, or the ticket padded as its issue file is. */
-function handoffCardPlace(place: ConsistencyPlace, totalTickets: number): string {
+function handoffCardPlace(
+  place: ConsistencyPlace,
+  totalTickets: number,
+): string {
   return place.artefact === "spec"
     ? `spec, ${place.section}: "${place.quote}"`
     : `ticket ${padTicketNumber(place.ticket!, totalTickets)}: "${place.quote}"`;
@@ -1470,8 +1605,13 @@ export interface RuleConflict {
 }
 
 /** The required files of one claim that no boundary path matches, each once, in the claim's order and spelling. */
-function missingRequiredFiles(entry: HandoffTicketGrounding, requiredFiles: readonly string[]): string[] {
-  const boundaries = new Set(entry.filesToChange.map((file) => path.posix.normalize(file.path)));
+function missingRequiredFiles(
+  entry: HandoffTicketGrounding,
+  requiredFiles: readonly string[],
+): string[] {
+  const boundaries = new Set(
+    entry.filesToChange.map((file) => path.posix.normalize(file.path)),
+  );
   const seen = new Set<string>();
   const missing: string[] = [];
   for (const file of requiredFiles) {
@@ -1484,7 +1624,10 @@ function missingRequiredFiles(entry: HandoffTicketGrounding, requiredFiles: read
 }
 
 /** Every rule conflict of the handoff's build tickets, by ticket number, then claim order. */
-export function ruleConflicts(source: HandoffSource, grounding: HandoffGrounding | null): RuleConflict[] {
+export function ruleConflicts(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): RuleConflict[] {
   if (grounding === null) return [];
   return [...source.tickets]
     .filter((ticket) => !isGate(ticket))
@@ -1496,23 +1639,43 @@ export function ruleConflicts(source: HandoffSource, grounding: HandoffGrounding
         const missingFiles = missingRequiredFiles(entry, claim.requiredFiles);
         return missingFiles.length === 0
           ? []
-          : [{ ticket: ticket.number, citation: claim.citation, statement: claim.statement, missingFiles }];
+          : [
+              {
+                ticket: ticket.number,
+                citation: claim.citation,
+                statement: claim.statement,
+                missingFiles,
+              },
+            ];
       });
     });
 }
 
-export type AcceptedRuleConflict = RuleConflict & { waiverId: string; reason: string };
+export type AcceptedRuleConflict = RuleConflict & {
+  waiverId: string;
+  reason: string;
+};
 
 function normalizedPathSet(paths: readonly string[]): string[] {
   return [...new Set(paths.map((file) => path.posix.normalize(file)))].sort();
 }
 
-function waiverApplies(waiver: HandoffRuleWaiver, conflict: RuleConflict): boolean {
+function waiverApplies(
+  waiver: HandoffRuleWaiver,
+  conflict: RuleConflict,
+): boolean {
   if (waiver.ticket !== conflict.ticket) return false;
-  if (path.posix.normalize(waiver.rulePath) !== path.posix.normalize(citationPath(conflict.citation))) return false;
+  if (
+    path.posix.normalize(waiver.rulePath) !==
+    path.posix.normalize(citationPath(conflict.citation))
+  )
+    return false;
   const waived = normalizedPathSet(waiver.missingFiles);
   const missing = normalizedPathSet(conflict.missingFiles);
-  return waived.length === missing.length && waived.every((file, index) => file === missing[index]);
+  return (
+    waived.length === missing.length &&
+    waived.every((file, index) => file === missing[index])
+  );
 }
 
 /** The rule conflicts split into the open ones and those the owner accepted, each in `ruleConflicts` order. */
@@ -1523,8 +1686,15 @@ export function partitionRuleConflicts(
   const open: RuleConflict[] = [];
   const accepted: AcceptedRuleConflict[] = [];
   for (const conflict of ruleConflicts(source, grounding)) {
-    const waiver = (source.ruleWaivers ?? []).find((candidate) => waiverApplies(candidate, conflict));
-    if (waiver) accepted.push({ ...conflict, waiverId: waiver.id, reason: waiver.reason });
+    const waiver = (source.ruleWaivers ?? []).find((candidate) =>
+      waiverApplies(candidate, conflict),
+    );
+    if (waiver)
+      accepted.push({
+        ...conflict,
+        waiverId: waiver.id,
+        reason: waiver.reason,
+      });
     else open.push(conflict);
   }
   return { open, accepted };
@@ -1533,10 +1703,18 @@ export function partitionRuleConflicts(
 const OPEN_QUESTIONS_HEADING = "## Questions the spec and tickets leave open";
 
 /** The open-questions section, or the not-judged paragraph in its place; null when neither applies. */
-function openQuestionsSection(source: HandoffSource, grounding: HandoffGrounding | null): string | null {
+function openQuestionsSection(
+  source: HandoffSource,
+  grounding: HandoffGrounding | null,
+): string | null {
   const total = source.tickets.length;
-  const titles = new Map(source.tickets.map((ticket) => [ticket.number, ticket.title]));
-  const { open: conflicts, accepted } = partitionRuleConflicts(source, grounding);
+  const titles = new Map(
+    source.tickets.map((ticket) => [ticket.number, ticket.title]),
+  );
+  const { open: conflicts, accepted } = partitionRuleConflicts(
+    source,
+    grounding,
+  );
   const acceptedBlock =
     accepted.length === 0
       ? []
@@ -1580,9 +1758,13 @@ function openQuestionsSection(source: HandoffSource, grounding: HandoffGrounding
             ),
           ];
   }
-  const blocks = [body, conflictBlock, acceptedBlock].filter((block) => block.length > 0);
+  const blocks = [body, conflictBlock, acceptedBlock].filter(
+    (block) => block.length > 0,
+  );
   if (blocks.length === 0) return null;
-  const parts = blocks.flatMap((block, index) => (index === 0 ? block : ["", ...block]));
+  const parts = blocks.flatMap((block, index) =>
+    index === 0 ? block : ["", ...block],
+  );
   return [OPEN_QUESTIONS_HEADING, "", ...parts].join("\n");
 }
 
@@ -1594,7 +1776,10 @@ function briefOpenQuestionsSection(
 ): string | null {
   const quoting = (source.openCards ?? []).flatMap((card) => {
     const side = [card.at, card.against].find(
-      (place) => place !== null && place.artefact === "ticket" && place.ticket === ticket.number,
+      (place) =>
+        place !== null &&
+        place.artefact === "ticket" &&
+        place.ticket === ticket.number,
     );
     return side ? [`- ${card.question} ("${side.quote}")`] : [];
   });
@@ -1622,7 +1807,13 @@ function briefOpenQuestionsSection(
           ),
         ];
   const gap = cards.length > 0 && block.length > 0 ? [""] : [];
-  return ["## Open questions on this ticket", "", ...cards, ...gap, ...block].join("\n");
+  return [
+    "## Open questions on this ticket",
+    "",
+    ...cards,
+    ...gap,
+    ...block,
+  ].join("\n");
 }
 
 export function renderHandoffMarkdown(
@@ -1632,9 +1823,14 @@ export function renderHandoffMarkdown(
   grounding: HandoffGrounding | null = null,
 ): string {
   const facts = factsFor(source, exportFacts);
-  const exceptions = [...(hasGates(source) ? ["gates"] : []), ...(source.adrTicket ? ["the ADR ticket"] : [])];
+  const exceptions = [
+    ...(hasGates(source) ? ["gates"] : []),
+    ...(source.adrTicket ? ["the ADR ticket"] : []),
+  ];
   const briefsPerTicket =
-    exceptions.length > 0 ? `one per ticket except ${exceptions.join(" and ")}` : "one per ticket";
+    exceptions.length > 0
+      ? `one per ticket except ${exceptions.join(" and ")}`
+      : "one per ticket";
   const sections = [
     `# Handoff: ${source.session.title}`,
     ...openingSections(source.spec.markdown, source.session.idea),
@@ -1673,18 +1869,28 @@ export function renderHandoffMarkdown(
     ...(source.unresolvedInputs && source.unresolvedInputs.length > 0
       ? [unresolvedInputsSection(source, source.unresolvedInputs)]
       : []),
-    ...[openQuestionsSection(source, grounding)].filter((section): section is string => section !== null),
+    ...[openQuestionsSection(source, grounding)].filter(
+      (section): section is string => section !== null,
+    ),
     lifecycleSection(source, groundingCurrent, grounding),
   ];
-  if (source.project.adversarialReview) sections.push(reviewingSection(source, grounding));
+  if (source.project.adversarialReview)
+    sections.push(reviewingSection(source, grounding));
   sections.push(recordingSection(), trackingSection(source));
-  const buildRecords = source.project.buildRecordLogging ? buildRecordSection(source) : null;
+  const buildRecords = source.project.buildRecordLogging
+    ? buildRecordSection(source)
+    : null;
   if (buildRecords !== null) sections.push(buildRecords);
   return `${sections.join("\n\n")}\n`;
 }
 
 /** One file's Step 0 sentence when the two bundle folders differ in visibility: the file follows its own folder's. */
-function accessSentence(subject: string, filePath: string, visibility: ProjectVisibility, greenfield: boolean): string {
+function accessSentence(
+  subject: string,
+  filePath: string,
+  visibility: ProjectVisibility,
+  greenfield: boolean,
+): string {
   if (visibility === "ignored") {
     return `${subject} is ignored by git, so it is NOT in your worktree: read it by absolute path from the main checkout at ${filePath}. Never write to it.`;
   }
@@ -1699,8 +1905,18 @@ function bundleAccess(facts: ExportFacts, fileStem: string): string {
   const ticketPath = `\`${BUNDLE_TOKEN}/issues/${fileStem}.md\``;
   if (!rootsAgree(facts)) {
     return [
-      accessSentence("The spec", specPath, durableVisibilityOf(facts), facts.greenfield),
-      accessSentence("Your ticket", ticketPath, facts.visibility, facts.greenfield),
+      accessSentence(
+        "The spec",
+        specPath,
+        durableVisibilityOf(facts),
+        facts.greenfield,
+      ),
+      accessSentence(
+        "Your ticket",
+        ticketPath,
+        facts.visibility,
+        facts.greenfield,
+      ),
     ].join(" ");
   }
   if (facts.visibility === "tracked" && facts.greenfield) {
@@ -1724,7 +1940,10 @@ function ticketsNotReachingOne(tickets: readonly HandoffTicket[]): number[] {
   return tickets
     .filter((ticket) => !isGate(ticket))
     .map((ticket) => ticket.number)
-    .filter((number) => number !== 1 && !transitiveBlockers(number, tickets).includes(1));
+    .filter(
+      (number) =>
+        number !== 1 && !transitiveBlockers(number, tickets).includes(1),
+    );
 }
 
 /** English list join for the greenfield reach note: "A", "A and B", "A, B and C". */
@@ -1747,9 +1966,13 @@ function greenfieldVerifyLine(source: HandoffSource): string {
   const total = source.tickets.length;
   const first = padTicketNumber(1, total);
   const setUp = `This repository has no commits yet, so this command does not exist until ticket ${first} sets it up.`;
-  const nonReaching = ticketsNotReachingOne(source.tickets).map((number) => padTicketNumber(number, total));
+  const nonReaching = ticketsNotReachingOne(source.tickets).map((number) =>
+    padTicketNumber(number, total),
+  );
   if (nonReaching.length === 0) {
-    const others = hasGates(source) ? "every other build ticket" : "every other ticket";
+    const others = hasGates(source)
+      ? "every other build ticket"
+      : "every other ticket";
     return `${setUp} Ticket ${first}'s acceptance includes it passing, and ${others} waits for ticket ${first}.`;
   }
   const acceptance = `Ticket ${first}'s acceptance includes it passing.`;
@@ -1760,7 +1983,10 @@ function greenfieldVerifyLine(source: HandoffSource): string {
   return `${setUp} ${acceptance} Tickets ${joinList(nonReaching)} do not depend on ticket ${first}, so run ticket ${first} first and merge it before starting them.`;
 }
 
-function greenfieldVerifyNote(source: HandoffSource, ticketNumber: number): string {
+function greenfieldVerifyNote(
+  source: HandoffSource,
+  ticketNumber: number,
+): string {
   const verify = inlineCode(source.project.verifyCommand);
   if (ticketNumber === 1) {
     return `This repository has no commits yet: this ticket sets up ${verify}. Make it run and pass from the repository root; that is part of your acceptance.`;
@@ -1788,7 +2014,9 @@ function briefStepZero(
     `Your worktree was created from ${base}. Before anything else, confirm that the existing files this ticket builds on, named under File boundaries, are present. If any is missing, stop and report; do not recreate them.`,
     "",
     bundleAccess(facts, fileStem),
-    ...(facts.greenfield ? ["", greenfieldVerifyNote(source, ticketNumber)] : []),
+    ...(facts.greenfield
+      ? ["", greenfieldVerifyNote(source, ticketNumber)]
+      : []),
   ].join("\n");
 }
 
@@ -1807,7 +2035,7 @@ function briefDeliverySection(source: HandoffSource, prTitle: string): string {
     return [
       "## Delivery",
       "",
-      "When verification passes, run `gh auth status`. If the active account is not the one this repository expects, do not switch it: stop after committing and report \"push pending: gh account\" with your commit hash.",
+      'When verification passes, run `gh auth status`. If the active account is not the one this repository expects, do not switch it: stop after committing and report "push pending: gh account" with your commit hash.',
       "",
       `Otherwise run \`git push -u origin HEAD\`, then \`gh pr create --draft\` against \`main\`, titled ${prTitle}, with a body giving the ticket path, the files changed, the exact verification output, and anything this brief left ambiguous. ${readyLine}`,
     ].join("\n");
@@ -1827,9 +2055,17 @@ function briefDeliverySection(source: HandoffSource, prTitle: string): string {
 function briefReportSection(source: HandoffSource): string {
   const verify = source.project.verifyCommand;
   const isPr = source.project.deliveryRecipe === "pull-request";
-  const lines = ["## Report, then stop", "", "Report:", "", "- worktree path and branch;"];
+  const lines = [
+    "## Report, then stop",
+    "",
+    "Report:",
+    "",
+    "- worktree path and branch;",
+  ];
   if (isPr) {
-    lines.push("- the PR URL, or \"push pending: gh account\" with your commit hash;");
+    lines.push(
+      '- the PR URL, or "push pending: gh account" with your commit hash;',
+    );
   }
   lines.push(
     "- commits and files changed;",
@@ -1848,7 +2084,9 @@ function groundingEntryFor(
   grounding: HandoffGrounding | null,
   ticket: HandoffTicket,
 ): HandoffTicketGrounding | null {
-  return grounding?.tickets.find((entry) => entry.number === ticket.number) ?? null;
+  return (
+    grounding?.tickets.find((entry) => entry.number === ticket.number) ?? null
+  );
 }
 
 /**
@@ -1877,21 +2115,38 @@ function fileBoundariesContent(
   entry: HandoffTicketGrounding,
   grounding: HandoffGrounding,
 ): string {
-  const creates = entry.filesToChange.filter((file) => file.change === "create");
+  const creates = entry.filesToChange.filter(
+    (file) => file.change === "create",
+  );
   const edits = entry.filesToChange.filter((file) => file.change === "edit");
   const total = source.tickets.length;
   const editLine = (filePath: string): string => {
-    const creator = blockerThatCreates(filePath, entry.number, source.tickets, grounding.tickets);
+    const creator = blockerThatCreates(
+      filePath,
+      entry.number,
+      source.tickets,
+      grounding.tickets,
+    );
     return creator === null
       ? `- \`${filePath}\``
       : `- \`${filePath}\` (created by ticket ${padTicketNumber(creator, total)})`;
   };
   const groups: string[] = [];
   if (creates.length > 0) {
-    groups.push(["Files to create:", "", ...creates.map((file) => `- \`${file.path}\``)].join("\n"));
+    groups.push(
+      [
+        "Files to create:",
+        "",
+        ...creates.map((file) => `- \`${file.path}\``),
+      ].join("\n"),
+    );
   }
   if (edits.length > 0) {
-    groups.push(["Files to edit:", "", ...edits.map((file) => editLine(file.path))].join("\n"));
+    groups.push(
+      ["Files to edit:", "", ...edits.map((file) => editLine(file.path))].join(
+        "\n",
+      ),
+    );
   }
   if (entry.reach.length > 0) {
     groups.push(
@@ -1907,12 +2162,16 @@ function fileBoundariesContent(
   }
   if (entry.buildsOnFiles.length > 0) {
     groups.push(
-      ["Existing files it builds on:", "", ...entry.buildsOnFiles.map((citation) => `- \`${citation}\``)].join(
-        "\n",
-      ),
+      [
+        "Existing files it builds on:",
+        "",
+        ...entry.buildsOnFiles.map((citation) => `- \`${citation}\``),
+      ].join("\n"),
     );
   }
-  return groups.length > 0 ? groups.join("\n\n") : "No files to create or edit.";
+  return groups.length > 0
+    ? groups.join("\n\n")
+    : "No files to create or edit.";
 }
 
 function codebaseFactsContent(
@@ -1925,7 +2184,9 @@ function codebaseFactsContent(
     ...entry.facts.map((fact) => `- ${fact.statement} (\`${fact.citation}\`)`),
     ...(entry.rules ?? []).map((rule) => {
       const required =
-        rule.requiredFiles.length === 0 ? "" : ` It requires ${rule.requiredFiles.map(inlineCode).join(", ")}.`;
+        rule.requiredFiles.length === 0
+          ? ""
+          : ` It requires ${rule.requiredFiles.map(inlineCode).join(", ")}.`;
       return `- Repository rule: ${rule.statement} (${inlineCode(rule.citation)}).${required}`;
     }),
   ];
@@ -1990,7 +2251,11 @@ function codebaseFactsSection(
       "_Slot for the orchestrating session: verified facts about the code this ticket touches._",
     ].join("\n");
   }
-  return ["## Codebase facts", "", codebaseFactsContent(source, ticket, grounding, entry)].join("\n");
+  return [
+    "## Codebase facts",
+    "",
+    codebaseFactsContent(source, ticket, grounding, entry),
+  ].join("\n");
 }
 
 /**
@@ -2028,7 +2293,10 @@ function buildsOnSection(
  * shows the command alone. Absent entirely when the ticket has no grounding
  * entry.
  */
-function provedBySection(ticket: HandoffTicket, grounding: HandoffGrounding | null): string | null {
+function provedBySection(
+  ticket: HandoffTicket,
+  grounding: HandoffGrounding | null,
+): string | null {
   const entry = groundingEntryFor(grounding, ticket);
   if (!entry) return null;
   const { testPath, command } = entry.provedBy;
@@ -2095,7 +2363,13 @@ export function renderBrief(
       "- Run git only inside your worktree. Never run git against another checkout, never commit directly on `main`, and never merge anything.",
       "- Commit on your worktree branch as you go.",
     ].join("\n"),
-    ["## Verify", "", "From the repository root in your worktree, this must exit 0:", "", codeBlock(verify)].join("\n"),
+    [
+      "## Verify",
+      "",
+      "From the repository root in your worktree, this must exit 0:",
+      "",
+      codeBlock(verify),
+    ].join("\n"),
     briefDeliverySection(source, prTitle),
     briefReportSection(source),
   ];
@@ -2109,14 +2383,23 @@ export function renderBrief(
  */
 function blockedByLine(source: HandoffSource, ticket: HandoffTicket): string {
   const total = source.tickets.length;
-  const gateNumbers = new Set(source.tickets.filter(isGate).map((other) => other.number));
+  const gateNumbers = new Set(
+    source.tickets.filter(isGate).map((other) => other.number),
+  );
   const sorted = [...ticket.blockedBy].sort((a, b) => a - b);
-  const builds = sorted.filter((number) => !gateNumbers.has(number)).map((n) => padTicketNumber(n, total));
-  const gates = sorted.filter((number) => gateNumbers.has(number)).map((n) => padTicketNumber(n, total));
+  const builds = sorted
+    .filter((number) => !gateNumbers.has(number))
+    .map((n) => padTicketNumber(n, total));
+  const gates = sorted
+    .filter((number) => gateNumbers.has(number))
+    .map((n) => padTicketNumber(n, total));
   const parts: string[] = [];
-  if (builds.length > 0) parts.push(`${builds.join(", ")} (merged before this brief was delegated)`);
+  if (builds.length > 0)
+    parts.push(`${builds.join(", ")} (merged before this brief was delegated)`);
   if (gates.length > 0) {
-    parts.push(`${gates.length === 1 ? "gate" : "gates"} ${gates.join(", ")} (met before this brief was delegated)`);
+    parts.push(
+      `${gates.length === 1 ? "gate" : "gates"} ${gates.join(", ")} (met before this brief was delegated)`,
+    );
   }
   return parts.length > 0 ? parts.join("; ") : "none";
 }
@@ -2126,18 +2409,28 @@ export interface RenderHandoffOptions {
   grounding?: HandoffGrounding | null;
 }
 
-export function renderHandoff(source: HandoffSource, options: RenderHandoffOptions = {}): RenderedHandoff {
+export function renderHandoff(
+  source: HandoffSource,
+  options: RenderHandoffOptions = {},
+): RenderedHandoff {
   const total = source.tickets.length;
   const groundingCurrent = (options.grounding ?? null)?.current === true;
   return {
-    markdown: renderHandoffMarkdown(source, groundingCurrent, undefined, options.grounding ?? null),
+    markdown: renderHandoffMarkdown(
+      source,
+      groundingCurrent,
+      undefined,
+      options.grounding ?? null,
+    ),
     // A gate has no builder, so it gets no brief. Padding still counts every
     // ticket, so a brief's name matches its issue file.
-    briefs: source.tickets.filter((ticket) => !isGate(ticket)).map((ticket) => ({
-      ticketNumber: ticket.number,
-      relativePath: `briefs/${ticketNames(ticket, total).fileStem}.md`,
-      markdown: renderBrief(source, ticket, { grounding: options.grounding }),
-    })),
+    briefs: source.tickets
+      .filter((ticket) => !isGate(ticket))
+      .map((ticket) => ({
+        ticketNumber: ticket.number,
+        relativePath: `briefs/${ticketNames(ticket, total).fileStem}.md`,
+        markdown: renderBrief(source, ticket, { grounding: options.grounding }),
+      })),
   };
 }
 
@@ -2160,20 +2453,29 @@ export async function loadHandoffSource(
     .where(eq(schema.sessions.id, sessionId))
     .limit(1);
   if (!session) {
-    return { refusal: { errorCode: "session-not-found", message: `Session not found: ${sessionId}` } };
+    return {
+      refusal: {
+        errorCode: "session-not-found",
+        message: `Session not found: ${sessionId}`,
+      },
+    };
   }
   if (!session.projectId) {
     return {
       refusal: {
         errorCode: "no-project",
-        message: "Choose the project this session exports into before generating a handoff.",
+        message:
+          "Choose the project this session exports into before generating a handoff.",
       },
     };
   }
   const project = await getProject(session.projectId);
   if (!project) {
     return {
-      refusal: { errorCode: "project-not-found", message: `Project not found: ${session.projectId}` },
+      refusal: {
+        errorCode: "project-not-found",
+        message: `Project not found: ${session.projectId}`,
+      },
     };
   }
   const [spec] = await db
@@ -2183,7 +2485,10 @@ export async function loadHandoffSource(
     .limit(1);
   if (!spec) {
     return {
-      refusal: { errorCode: "spec-missing", message: "This session has no spec yet." },
+      refusal: {
+        errorCode: "spec-missing",
+        message: "This session has no spec yet.",
+      },
     };
   }
   const rows = await db
@@ -2195,7 +2500,8 @@ export async function loadHandoffSource(
     return {
       refusal: {
         errorCode: "no-tickets",
-        message: "This session has no tickets. Break the spec into tickets first.",
+        message:
+          "This session has no tickets. Break the spec into tickets first.",
       },
     };
   }
@@ -2215,7 +2521,10 @@ export async function loadHandoffSource(
     stories.length === 0 || tickets.some((ticket) => ticket.implements === null)
       ? null
       : uncoveredStories(
-          tickets.map((ticket) => ({ kind: ticket.kind, implements: ticket.implements ?? [] })),
+          tickets.map((ticket) => ({
+            kind: ticket.kind,
+            implements: ticket.implements ?? [],
+          })),
           stories,
         );
 
@@ -2236,11 +2545,14 @@ export async function loadHandoffSource(
           number: row.number,
           kind: row.kind,
           at: JSON.parse(row.atJson) as ConsistencyPlace,
-          against: row.againstJson ? (JSON.parse(row.againstJson) as ConsistencyPlace) : null,
+          against: row.againstJson
+            ? (JSON.parse(row.againstJson) as ConsistencyPlace)
+            : null,
           question: row.question,
         }))
     : [];
-  const consistencyNotCurrent = spec.consistencyAttemptedFor != null && !current;
+  const consistencyNotCurrent =
+    spec.consistencyAttemptedFor != null && !current;
 
   const decisionRows = await db
     .select()
@@ -2253,7 +2565,9 @@ export async function loadHandoffSource(
     (await latestScoutReport(sessionId))?.facts.adrConvention ?? null,
   );
 
-  const numberById = new Map(tickets.map((ticket) => [ticket.id, ticket.number]));
+  const numberById = new Map(
+    tickets.map((ticket) => [ticket.id, ticket.number]),
+  );
   const ruleWaivers: HandoffRuleWaiver[] = (
     await db
       .select()
@@ -2330,7 +2644,9 @@ function overrideMissing(
 
 export type HandoffRow = typeof schema.handoffs.$inferSelect;
 
-export async function getHandoffRow(sessionId: string): Promise<HandoffRow | undefined> {
+export async function getHandoffRow(
+  sessionId: string,
+): Promise<HandoffRow | undefined> {
   const [row] = await getDb()
     .select()
     .from(schema.handoffs)
@@ -2360,7 +2676,8 @@ export function parseBriefs(json: string): StoredHandoffBrief[] {
   if (!Array.isArray(parsed)) return [];
   return parsed.flatMap((entry) => {
     if (typeof entry !== "object" || entry === null) return [];
-    const { ticketNumber, relativePath, markdown, generatedSha256 } = entry as Record<string, unknown>;
+    const { ticketNumber, relativePath, markdown, generatedSha256 } =
+      entry as Record<string, unknown>;
     if (
       typeof ticketNumber !== "number" ||
       typeof relativePath !== "string" ||
@@ -2396,7 +2713,10 @@ export function storedHandoffText(row: HandoffRow): StoredHandoffText {
 }
 
 function isBriefEdited(brief: StoredHandoffBrief): boolean {
-  return brief.generatedSha256 !== undefined && hashExportContent(brief.markdown) !== brief.generatedSha256;
+  return (
+    brief.generatedSha256 !== undefined &&
+    hashExportContent(brief.markdown) !== brief.generatedSha256
+  );
 }
 
 function byTicketNumber(a: StoredHandoffBrief, b: StoredHandoffBrief): number {
@@ -2416,7 +2736,10 @@ export interface HandoffEdits {
   outdatedBriefs: number[];
 }
 
-export function describeHandoffEdits(stored: StoredHandoffText, source: HandoffSource | null): HandoffEdits {
+export function describeHandoffEdits(
+  stored: StoredHandoffText,
+  source: HandoffSource | null,
+): HandoffEdits {
   if (stored.markdownGeneratedSha256 === null) {
     return { handoffEdited: false, editedBriefs: [], outdatedBriefs: [] };
   }
@@ -2425,17 +2748,21 @@ export function describeHandoffEdits(stored: StoredHandoffText, source: HandoffS
     source === null
       ? []
       : edited.filter((brief) => {
-          const ticket = source.tickets.find((candidate) => candidate.number === brief.ticketNumber);
+          const ticket = source.tickets.find(
+            (candidate) => candidate.number === brief.ticketNumber,
+          );
           if (!ticket) return true;
           // A baseline taken before {{DOCS}} existed hashed the spec path under {{BUNDLE}}.
           const rendered = renderBrief(source, ticket);
           return (
             hashExportContent(rendered) !== brief.generatedSha256 &&
-            hashExportContent(withBundleToken(rendered)) !== brief.generatedSha256
+            hashExportContent(withBundleToken(rendered)) !==
+              brief.generatedSha256
           );
         });
   return {
-    handoffEdited: hashExportContent(stored.markdown) !== stored.markdownGeneratedSha256,
+    handoffEdited:
+      hashExportContent(stored.markdown) !== stored.markdownGeneratedSha256,
     editedBriefs: edited.map((brief) => brief.ticketNumber),
     outdatedBriefs: outdated.map((brief) => brief.ticketNumber),
   };
@@ -2464,7 +2791,10 @@ function freshlyGenerated(rendered: RenderedHandoff): RegeneratedHandoff {
   return {
     markdown: rendered.markdown,
     markdownGeneratedSha256: hashExportContent(rendered.markdown),
-    briefs: rendered.briefs.map((brief) => ({ ...brief, generatedSha256: hashExportContent(brief.markdown) })),
+    briefs: rendered.briefs.map((brief) => ({
+      ...brief,
+      generatedSha256: hashExportContent(brief.markdown),
+    })),
     editedAt: null,
   };
 }
@@ -2490,17 +2820,27 @@ export function regenerateHandoff(
   if (stored === null || overwriteEdits) return { handoff: fresh };
 
   if (stored.markdownGeneratedSha256 === null) {
-    return stored.editedAt ? { refusal: HANDOFF_EDITED_MESSAGE } : { handoff: fresh };
+    return stored.editedAt
+      ? { refusal: HANDOFF_EDITED_MESSAGE }
+      : { handoff: fresh };
   }
   if (hashExportContent(stored.markdown) !== stored.markdownGeneratedSha256) {
     return { refusal: HANDOFF_MARKDOWN_EDITED_MESSAGE };
   }
 
   const edited = stored.briefs.filter(isBriefEdited).sort(byTicketNumber);
-  const renderedNumbers = new Set(rendered.briefs.map((brief) => brief.ticketNumber));
-  const removed = edited.filter((brief) => !renderedNumbers.has(brief.ticketNumber));
+  const renderedNumbers = new Set(
+    rendered.briefs.map((brief) => brief.ticketNumber),
+  );
+  const removed = edited.filter(
+    (brief) => !renderedNumbers.has(brief.ticketNumber),
+  );
   if (removed.length > 0) {
-    return { refusal: removedEditedBriefsMessage(removed.map((brief) => brief.relativePath)) };
+    return {
+      refusal: removedEditedBriefsMessage(
+        removed.map((brief) => brief.relativePath),
+      ),
+    };
   }
 
   const kept = new Map(edited.map((brief) => [brief.ticketNumber, brief]));
@@ -2545,8 +2885,16 @@ export function baselineAfterEdit(
   context: { legacy: boolean; current: boolean; source: HandoffSource | null },
 ): string | undefined {
   const old = brief.generatedSha256;
-  if (context.legacy || old === undefined || !context.current || context.source === null) return old;
-  const ticket = context.source.tickets.find((candidate) => candidate.number === brief.ticketNumber);
+  if (
+    context.legacy ||
+    old === undefined ||
+    !context.current ||
+    context.source === null
+  )
+    return old;
+  const ticket = context.source.tickets.find(
+    (candidate) => candidate.number === brief.ticketNumber,
+  );
   if (!ticket) return old;
   const rendered = renderBrief(context.source, ticket);
   const oldTokenSavedUnchanged =
@@ -2584,7 +2932,13 @@ export async function saveGeneratedHandoff(
   }
   const [row] = await db
     .insert(schema.handoffs)
-    .values({ ...texts, id: randomUUID(), sessionId, revision: 1, createdAt: now })
+    .values({
+      ...texts,
+      id: randomUUID(),
+      sessionId,
+      revision: 1,
+      createdAt: now,
+    })
     .returning();
   return row!;
 }
@@ -2619,8 +2973,12 @@ export interface HandoffView extends HandoffEdits {
 }
 
 /** A stored handoff as the actions return it, against today's inputs (null when they cannot be read). */
-export function describeHandoff(row: HandoffRow, source: HandoffSource | null): HandoffView {
-  const currentFingerprint = source === null ? null : handoffFingerprint(source);
+export function describeHandoff(
+  row: HandoffRow,
+  source: HandoffSource | null,
+): HandoffView {
+  const currentFingerprint =
+    source === null ? null : handoffFingerprint(source);
   const stored = storedHandoffText(row);
   return {
     markdown: row.markdown,
@@ -2636,7 +2994,8 @@ export function describeHandoff(row: HandoffRow, source: HandoffSource | null): 
     generatedAt: row.generatedAt,
     editedAt: row.editedAt,
     exportedAt: row.exportedAt,
-    exportStale: row.exportedRevision !== null && row.exportedRevision !== row.revision,
+    exportStale:
+      row.exportedRevision !== null && row.exportedRevision !== row.revision,
   };
 }
 
@@ -2665,8 +3024,10 @@ export async function getExportGate(sessionId: string): Promise<ExportGate> {
   if (!row) return { blocked: true, reason: "handoff-missing" };
 
   const loaded = await loadHandoffSource(sessionId);
-  const currentFingerprint = "source" in loaded ? handoffFingerprint(loaded.source) : null;
-  if (currentFingerprint !== row.fingerprint) return { blocked: true, reason: "handoff-stale" };
+  const currentFingerprint =
+    "source" in loaded ? handoffFingerprint(loaded.source) : null;
+  if (currentFingerprint !== row.fingerprint)
+    return { blocked: true, reason: "handoff-stale" };
 
   return { blocked: false, reason: null };
 }

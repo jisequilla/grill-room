@@ -39,11 +39,12 @@ async function beat(page: Page, locator?: Locator): Promise<void> {
 /**
  * Builds a throwaway git repository from the committed fixture files
  * (`e2e/fixtures/demo-project/`) — exactly the files the recorded scout
- * cited, copied verbatim from the repository at recording time (see that
- * directory's own citations). The demo project's git history, and therefore
- * its `HEAD` commit, is new every run; nothing in the replay depends on it
- * matching the commit the recording names; only the file contents and their
- * relative paths have to.
+ * cited, copied from the repository at recording time and formatted since,
+ * with the recording's citations renumbered to match (see that directory's
+ * own citations). The demo project's git history, and therefore its `HEAD`
+ * commit, is new every run; nothing in the replay depends on it matching the
+ * commit the recording names; only the file contents and their relative paths
+ * have to.
  */
 function buildDemoProjectRepo(): string {
   const repoDir = mkdtempSync(path.join(tmpdir(), "grill-room-demo-project-"));
@@ -141,7 +142,10 @@ test("demo: the whole app, from idea to export", async ({ page, request }) => {
       has: page.locator(`[data-key="${key}"]`),
     });
 
-  for (const key of ["decisions-md-beside-spec", "decisions-md-content-shape"]) {
+  for (const key of [
+    "decisions-md-beside-spec",
+    "decisions-md-content-shape",
+  ]) {
     const row = scoutPanel.locator(
       `[data-testid="scout-decision"][data-key="${key}"]`,
     );
@@ -289,7 +293,9 @@ test("demo: the whole app, from idea to export", async ({ page, request }) => {
   await acceptCard(
     "How the next scout is kept from reading Unresolved items as decisions",
   );
-  await acceptCard("Exactly which states land in Unresolved, and what each line shows");
+  await acceptCard(
+    "Exactly which states land in Unresolved, and what each line shows",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
   await expect(doneHeading).toBeVisible({ timeout: 30_000 });

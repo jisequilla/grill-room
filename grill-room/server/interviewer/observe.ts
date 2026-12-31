@@ -102,7 +102,10 @@ export async function observeCall<Result>(
   try {
     result = await run();
   } catch (error) {
-    await end(outcomeOfFailure(error, fallsBack(error)), metricsOfFailure(error));
+    await end(
+      outcomeOfFailure(error, fallsBack(error)),
+      metricsOfFailure(error),
+    );
     throw error;
   }
   await end({ kind: "success", rawOutput: result.rawOutput }, result.metrics);

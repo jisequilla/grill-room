@@ -1,12 +1,20 @@
 import { useActionQuery } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
 import { useSetPageTitle } from "@agent-native/toolkit/app-shell";
+import type {
+  DeliveryRecipe,
+  ProjectTrackerKind,
+  ProjectVisibility,
+} from "@shared/session-constants";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 import { useNewSession } from "@/components/sessions/new-session-context";
-import { SessionList, filterSessions } from "@/components/sessions/session-list";
+import {
+  SessionList,
+  filterSessions,
+} from "@/components/sessions/session-list";
 import { SessionListSkeleton } from "@/components/sessions/session-list-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +33,6 @@ import {
   VISIBILITY_LABEL_KEY,
   type Project,
 } from "@/lib/projects";
-
-import type {
-  DeliveryRecipe,
-  ProjectTrackerKind,
-  ProjectVisibility,
-} from "@shared/session-constants";
 
 export function meta() {
   return [{ title: `Project - ${APP_TITLE}` }];
@@ -176,7 +178,9 @@ function ProjectFields({ project }: { project: Project }) {
     },
     {
       label: t("projects.trackerKindLabel"),
-      value: t(TRACKER_KIND_LABEL_KEY[project.trackerKind as ProjectTrackerKind]),
+      value: t(
+        TRACKER_KIND_LABEL_KEY[project.trackerKind as ProjectTrackerKind],
+      ),
     },
     {
       label: t("projects.visibilityLabel"),

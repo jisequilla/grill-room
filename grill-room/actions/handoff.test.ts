@@ -5,8 +5,15 @@ import path from "node:path";
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { serializeDelegationProposals, serializeDelegationValues } from "../server/delegation-values.js";
-import { EXPORT_MANIFEST_FILE, hashExportContent, parseExportManifest } from "../server/export.js";
+import {
+  serializeDelegationProposals,
+  serializeDelegationValues,
+} from "../server/delegation-values.js";
+import {
+  EXPORT_MANIFEST_FILE,
+  hashExportContent,
+  parseExportManifest,
+} from "../server/export.js";
 import {
   BUNDLE_TOKEN,
   DOCS_TOKEN,
@@ -161,7 +168,12 @@ async function aReadySession(
   ]);
   await synthesizeSpec.run({ sessionId: session.id });
   await breakIntoTickets.run({ sessionId: session.id });
-  return { root, project, session, bundleDir: path.join(root, ".scratch", "grill-room") };
+  return {
+    root,
+    project,
+    session,
+    bundleDir: path.join(root, ".scratch", "grill-room"),
+  };
 }
 
 async function ticketId(sessionId: string, number: number): Promise<string> {
@@ -175,22 +187,36 @@ describe("handoff generation", () => {
 
   it("reports no handoff and why generation is refused before there are tickets", async () => {
     const root = repos.create();
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+    });
     const noProject = await createSession.run({ title: "A", idea: "An idea." });
-    const noSpec = await createSession.run({ title: "B", idea: "An idea.", projectId: project.id });
+    const noSpec = await createSession.run({
+      title: "B",
+      idea: "An idea.",
+      projectId: project.id,
+    });
 
     expect(await getHandoff.run({ sessionId: noProject.id })).toMatchObject({
       handoff: null,
       canGenerate: false,
       cannotGenerateReason: { errorCode: "no-project" },
     });
-    await expect(generateHandoff.run({ sessionId: noProject.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: noProject.id }),
+    ).rejects.toMatchObject({
       errorCode: "no-project",
     });
-    await expect(generateHandoff.run({ sessionId: noSpec.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: noSpec.id }),
+    ).rejects.toMatchObject({
       errorCode: "spec-missing",
     });
-    await expect(getHandoff.run({ sessionId: "missing" })).rejects.toThrow("Session not found");
+    await expect(getHandoff.run({ sessionId: "missing" })).rejects.toThrow(
+      "Session not found",
+    );
   });
 
   it("generates HANDOFF.md and one brief per ticket, current and never exported", async () => {
@@ -211,15 +237,22 @@ describe("handoff generation", () => {
 
     const read = await getHandoff.run({ sessionId: session.id });
     expect(read.canGenerate).toBe(true);
-    expect(read.handoff).toMatchObject({ stale: false, markdown: generated.markdown });
+    expect(read.handoff).toMatchObject({
+      stale: false,
+      markdown: generated.markdown,
+    });
   });
 
   it("renders waves from the stored blockedBy", async () => {
     const { session } = await aReadySession();
     const { markdown } = await generateHandoff.run({ sessionId: session.id });
-    const order = ["### Wave 1", "**01 Ticket 1**", "**03 Ticket 3**", "### Wave 2", "**02 Ticket 2**"].map(
-      (needle) => markdown.indexOf(needle),
-    );
+    const order = [
+      "### Wave 1",
+      "**01 Ticket 1**",
+      "**03 Ticket 3**",
+      "### Wave 2",
+      "**02 Ticket 2**",
+    ].map((needle) => markdown.indexOf(needle));
     expect(order.every((index) => index > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
@@ -272,7 +305,9 @@ describe("handoff generation", () => {
         "## Delegation lifecycle",
       ].join("\n"),
     );
-    expect(markdown.indexOf("## Waves")).toBeLessThan(markdown.indexOf("## Stories no ticket implements"));
+    expect(markdown.indexOf("## Waves")).toBeLessThan(
+      markdown.indexOf("## Stories no ticket implements"),
+    );
   });
 
   it("renders no stories section when every story is implemented", async () => {
@@ -350,9 +385,14 @@ describe("handoff generation", () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
 
-    await setTicketBlockedBy.run({ ticketId: await ticketId(session.id, 3), blockedBy: [2] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketId(session.id, 3),
+      blockedBy: [2],
+    });
 
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
     expect(regenerated.stale).toBe(false);
@@ -367,9 +407,13 @@ describe("handoff generation", () => {
     scriptInterviewer([ticketsTurn(THREE_TICKETS)]);
     await breakIntoTickets.run({ sessionId: session.id });
 
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     await generateHandoff.run({ sessionId: session.id });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(false);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(false);
   });
 
   it("goes stale when a project field the templates use changes", async () => {
@@ -377,14 +421,18 @@ describe("handoff generation", () => {
     await generateHandoff.run({ sessionId: session.id });
 
     await updateProject.run({ id: project.id, verifyCommand: "just verify" });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
     expect(regenerated.stale).toBe(false);
     expect(regenerated.markdown).toContain("```bash\njust verify\n```");
 
     await updateProject.run({ id: project.id, buildRecordLogging: true });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     const withRecords = await generateHandoff.run({ sessionId: session.id });
     expect(withRecords.markdown).toContain(
       `pnpm action set-build-record --sessionId ${session.id} --ticketNumber <ticket-number> `,
@@ -398,11 +446,15 @@ describe("handoff generation", () => {
     await generateHandoff.run({ sessionId: session.id });
 
     await updateProject.run({ id: project.id, deliveryRecipe: "pull-request" });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     await generateHandoff.run({ sessionId: session.id });
 
     await updateProject.run({ id: project.id, adversarialReview: false });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
   });
 
   it("passes the pre-flight switch into the handoff source, and goes stale when it changes", async () => {
@@ -417,7 +469,9 @@ describe("handoff generation", () => {
     const after = await loadHandoffSource(session.id);
     if (!("source" in after)) throw new Error("expected a handoff source");
     expect(after.source.project.preflightStep).toBe(false);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     const { markdown } = await generateHandoff.run({ sessionId: session.id });
     expect(markdown).not.toContain("PREFLIGHT: clear");
   });
@@ -430,25 +484,41 @@ describe("handoff generation", () => {
     expect(before.source.project.delegationProposalsJson ?? null).toBeNull();
     await generateHandoff.run({ sessionId: session.id });
 
-    const values = serializeDelegationValues({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" } });
-    await getDb().update(schema.projects).set({ delegationValuesJson: values }).where(eq(schema.projects.id, project.id));
+    const values = serializeDelegationValues({
+      pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" },
+    });
+    await getDb()
+      .update(schema.projects)
+      .set({ delegationValuesJson: values })
+      .where(eq(schema.projects.id, project.id));
     const withValues = await loadHandoffSource(session.id);
     if (!("source" in withValues)) throw new Error("expected a handoff source");
     expect(withValues.source.project.delegationValuesJson).toBe(values);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     const { markdown } = await generateHandoff.run({ sessionId: session.id });
     expect(markdown).toContain("with the repository's command: `just prune`");
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(false);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(false);
 
-    const proposals = serializeDelegationProposals({ preflight: { citation: "AGENTS.md:9" } });
+    const proposals = serializeDelegationProposals({
+      preflight: { citation: "AGENTS.md:9" },
+    });
     await getDb()
       .update(schema.projects)
       .set({ delegationProposalsJson: proposals })
       .where(eq(schema.projects.id, project.id));
     const withProposals = await loadHandoffSource(session.id);
-    if (!("source" in withProposals)) throw new Error("expected a handoff source");
-    expect(withProposals.source.project.delegationProposalsJson).toBe(proposals);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    if (!("source" in withProposals))
+      throw new Error("expected a handoff source");
+    expect(withProposals.source.project.delegationProposalsJson).toBe(
+      proposals,
+    );
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
   });
 
   it("renders the project's tickets in flight in the cap line and the checked Waves intro", async () => {
@@ -456,7 +526,9 @@ describe("handoff generation", () => {
     await updateProject.run({ id: project.id, maxTicketsInFlight: 2 });
 
     const { markdown } = await generateHandoff.run({ sessionId: session.id });
-    expect(markdown).toContain("\n- Run at most 2 tickets at a time, even when a wave is wider.");
+    expect(markdown).toContain(
+      "\n- Run at most 2 tickets at a time, even when a wave is wider.",
+    );
 
     const loaded = await loadHandoffSource(session.id);
     if (!("source" in loaded)) throw new Error("expected a handoff source");
@@ -467,8 +539,12 @@ describe("handoff generation", () => {
       waves: loaded.source.waves,
       implicitEdges: [],
     });
-    expect(checked).toContain("\n- Run at most 2 tickets at a time, even when a wave is wider.");
-    expect(checked).toContain("in its own worktree; start with at most 2 at a time.");
+    expect(checked).toContain(
+      "\n- Run at most 2 tickets at a time, even when a wave is wider.",
+    );
+    expect(checked).toContain(
+      "in its own worktree; start with at most 2 at a time.",
+    );
   });
 
   it("refuses to regenerate over edits without confirmation, and overwrites them with it", async () => {
@@ -482,28 +558,42 @@ describe("handoff generation", () => {
     });
     expect(edited.editedAt).not.toBeNull();
     expect(edited.markdown).toBe("# My own handoff\n");
-    expect(edited.briefs.find((brief) => brief.ticketNumber === 2)?.markdown).toBe("# My own brief\n");
+    expect(
+      edited.briefs.find((brief) => brief.ticketNumber === 2)?.markdown,
+    ).toBe("# My own brief\n");
     // An edit is not a change of inputs: the handoff is still current.
     expect(edited.stale).toBe(false);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
     });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.markdown).toBe("# My own handoff\n");
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.markdown,
+    ).toBe("# My own handoff\n");
 
-    const overwritten = await generateHandoff.run({ sessionId: session.id, overwriteEdits: true });
+    const overwritten = await generateHandoff.run({
+      sessionId: session.id,
+      overwriteEdits: true,
+    });
     expect(overwritten.editedAt).toBeNull();
     expect(overwritten.markdown).toContain("# Handoff: Grill Room");
   });
 
   it("refuses edits without a handoff or for a ticket with no brief", async () => {
     const { session } = await aReadySession();
-    await expect(updateHandoff.run({ sessionId: session.id, markdown: "x" })).rejects.toMatchObject({
+    await expect(
+      updateHandoff.run({ sessionId: session.id, markdown: "x" }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-missing",
     });
     await generateHandoff.run({ sessionId: session.id });
     await expect(
-      updateHandoff.run({ sessionId: session.id, briefs: [{ ticketNumber: 9, markdown: "x" }] }),
+      updateHandoff.run({
+        sessionId: session.id,
+        briefs: [{ ticketNumber: 9, markdown: "x" }],
+      }),
     ).rejects.toMatchObject({ errorCode: "brief-not-found" });
   });
 });
@@ -531,18 +621,29 @@ async function makeLegacy(sessionId: string): Promise<void> {
     .set({
       markdownGeneratedSha256: null,
       briefsJson: JSON.stringify(
-        row.briefs.map(({ ticketNumber, relativePath, markdown }) => ({ ticketNumber, relativePath, markdown })),
+        row.briefs.map(({ ticketNumber, relativePath, markdown }) => ({
+          ticketNumber,
+          relativePath,
+          markdown,
+        })),
       ),
     })
     .where(eq(schema.handoffs.sessionId, sessionId));
 }
 
-async function editBrief(sessionId: string, ticketNumber: number, markdown: string) {
+async function editBrief(
+  sessionId: string,
+  ticketNumber: number,
+  markdown: string,
+) {
   return updateHandoff.run({ sessionId, briefs: [{ ticketNumber, markdown }] });
 }
 
 async function unblockTicket2(sessionId: string): Promise<void> {
-  await setTicketBlockedBy.run({ ticketId: await ticketId(sessionId, 2), blockedBy: [] });
+  await setTicketBlockedBy.run({
+    ticketId: await ticketId(sessionId, 2),
+    blockedBy: [],
+  });
 }
 
 const MY_BRIEF_2 = "# My brief 2\n";
@@ -558,24 +659,36 @@ describe("regenerating a handoff with edits", () => {
     const row = await storedHandoff(session.id);
     expect(row.markdownGeneratedSha256).toBe(hashExportContent(row.markdown));
     expect(row.briefs).toHaveLength(3);
-    for (const brief of row.briefs) expect(brief.generatedSha256).toBe(hashExportContent(brief.markdown));
+    for (const brief of row.briefs)
+      expect(brief.generatedSha256).toBe(hashExportContent(brief.markdown));
     expect(row.editedAt).toBeNull();
-    expect(generated).toMatchObject({ handoffEdited: false, editedBriefs: [], outdatedBriefs: [] });
+    expect(generated).toMatchObject({
+      handoffEdited: false,
+      editedBriefs: [],
+      outdatedBriefs: [],
+    });
   });
 
   it("row 11: a legacy row with no edits is rewritten with both baselines and stops being legacy", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
     await makeLegacy(session.id);
-    expect((await storedHandoff(session.id)).markdownGeneratedSha256).toBeNull();
+    expect(
+      (await storedHandoff(session.id)).markdownGeneratedSha256,
+    ).toBeNull();
 
     await unblockTicket2(session.id);
     const regenerated = await generateHandoff.run({ sessionId: session.id });
 
     const row = await storedHandoff(session.id);
     expect(row.markdownGeneratedSha256).toBe(hashExportContent(row.markdown));
-    for (const brief of row.briefs) expect(brief.generatedSha256).toBe(hashExportContent(brief.markdown));
-    expect(regenerated).toMatchObject({ stale: false, handoffEdited: false, editedBriefs: [] });
+    for (const brief of row.briefs)
+      expect(brief.generatedSha256).toBe(hashExportContent(brief.markdown));
+    expect(regenerated).toMatchObject({
+      stale: false,
+      handoffEdited: false,
+      editedBriefs: [],
+    });
   });
 
   it("row 2: with nothing edited, everything is rewritten from today's render with new baselines", async () => {
@@ -587,9 +700,14 @@ describe("regenerating a handoff with edits", () => {
     const { rendered } = await renderedToday(session.id);
     const row = await storedHandoff(session.id);
     expect(row.markdown).toBe(rendered.markdown);
-    expect(row.markdownGeneratedSha256).toBe(hashExportContent(rendered.markdown));
+    expect(row.markdownGeneratedSha256).toBe(
+      hashExportContent(rendered.markdown),
+    );
     expect(row.briefs).toEqual(
-      rendered.briefs.map((brief) => ({ ...brief, generatedSha256: hashExportContent(brief.markdown) })),
+      rendered.briefs.map((brief) => ({
+        ...brief,
+        generatedSha256: hashExportContent(brief.markdown),
+      })),
     );
     expect(row.editedAt).toBeNull();
     expect(regenerated.stale).toBe(false);
@@ -598,7 +716,8 @@ describe("regenerating a handoff with edits", () => {
   it("row 3: keeps an edited brief whose ticket changed, rewrites the rest, and names it outdated", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    const baselineBefore = (await storedHandoff(session.id)).briefs[1]!.generatedSha256;
+    const baselineBefore = (await storedHandoff(session.id)).briefs[1]!
+      .generatedSha256;
     await editBrief(session.id, 2, MY_BRIEF_2);
     const before = await storedHandoff(session.id);
     await unblockTicket2(session.id);
@@ -608,9 +727,17 @@ describe("regenerating a handoff with edits", () => {
     const { rendered } = await renderedToday(session.id);
     const row = await storedHandoff(session.id);
     expect(row.markdown).toBe(rendered.markdown);
-    expect(row.markdownGeneratedSha256).toBe(hashExportContent(rendered.markdown));
-    expect(row.briefs[0]).toEqual({ ...rendered.briefs[0], generatedSha256: hashExportContent(rendered.briefs[0]!.markdown) });
-    expect(row.briefs[2]).toEqual({ ...rendered.briefs[2], generatedSha256: hashExportContent(rendered.briefs[2]!.markdown) });
+    expect(row.markdownGeneratedSha256).toBe(
+      hashExportContent(rendered.markdown),
+    );
+    expect(row.briefs[0]).toEqual({
+      ...rendered.briefs[0],
+      generatedSha256: hashExportContent(rendered.briefs[0]!.markdown),
+    });
+    expect(row.briefs[2]).toEqual({
+      ...rendered.briefs[2],
+      generatedSha256: hashExportContent(rendered.briefs[2]!.markdown),
+    });
     expect(row.briefs[1]).toEqual({
       ticketNumber: 2,
       relativePath: "briefs/02-store-on-disk.md",
@@ -634,7 +761,10 @@ describe("regenerating a handoff with edits", () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
     await editBrief(session.id, 2, MY_BRIEF_2);
-    await setTicketBlockedBy.run({ ticketId: await ticketId(session.id, 3), blockedBy: [1] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketId(session.id, 3),
+      blockedBy: [1],
+    });
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
 
@@ -643,7 +773,10 @@ describe("regenerating a handoff with edits", () => {
     expect(row.briefs[1]!.markdown).toBe(MY_BRIEF_2);
     expect(row.briefs[2]!.markdown).toBe(rendered.briefs[2]!.markdown);
     expect(row.briefs[2]!.markdown).toContain("Blocked by: 01");
-    expect(regenerated).toMatchObject({ editedBriefs: [2], outdatedBriefs: [] });
+    expect(regenerated).toMatchObject({
+      editedBriefs: [2],
+      outdatedBriefs: [],
+    });
   });
 
   it("row 5: a brief saved back to exactly its generated text is not an edit, so it is rewritten", async () => {
@@ -676,11 +809,16 @@ describe("regenerating a handoff with edits", () => {
   it("row 6 and M1: refuses over an edited HANDOFF.md, writing nothing", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    await updateHandoff.run({ sessionId: session.id, markdown: "# My handoff\n" });
+    await updateHandoff.run({
+      sessionId: session.id,
+      markdown: "# My handoff\n",
+    });
     await unblockTicket2(session.id);
     const before = await storedHandoff(session.id);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       statusCode: 409,
       message:
@@ -697,7 +835,9 @@ describe("regenerating a handoff with edits", () => {
     await breakIntoTickets.run({ sessionId: session.id });
     const before = await storedHandoff(session.id);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       statusCode: 409,
       message:
@@ -707,18 +847,26 @@ describe("regenerating a handoff with edits", () => {
   });
 
   it("M2 for several briefs: names every removed edited brief in ticket order", async () => {
-    const tickets = ["a", "b", "c", "d", "e"].map((slug, index) => ({ number: index + 1, slug }));
+    const tickets = ["a", "b", "c", "d", "e"].map((slug, index) => ({
+      number: index + 1,
+      slug,
+    }));
     const { session } = await aReadySession({ tickets });
     await generateHandoff.run({ sessionId: session.id });
     await updateHandoff.run({
       sessionId: session.id,
-      briefs: [5, 3, 4].map((ticketNumber) => ({ ticketNumber, markdown: `# Mine ${ticketNumber}\n` })),
+      briefs: [5, 3, 4].map((ticketNumber) => ({
+        ticketNumber,
+        markdown: `# Mine ${ticketNumber}\n`,
+      })),
     });
     scriptInterviewer([ticketsTurn(tickets.slice(0, 2))]);
     await breakIntoTickets.run({ sessionId: session.id });
     const before = await storedHandoff(session.id);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       statusCode: 409,
       message:
@@ -739,7 +887,9 @@ describe("regenerating a handoff with edits", () => {
     await breakIntoTickets.run({ sessionId: session.id });
     const before = await storedHandoff(session.id);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       statusCode: 409,
       message:
@@ -756,7 +906,12 @@ describe("regenerating a handoff with edits", () => {
       ticketsTurn([
         THREE_TICKETS[0]!,
         { number: 2, slug: "store-on-disk", blockedBy: [1, 3] },
-        { number: 3, slug: "payment-account", kind: "gate", waitsFor: "A live payment account." },
+        {
+          number: 3,
+          slug: "payment-account",
+          kind: "gate",
+          waitsFor: "A live payment account.",
+        },
       ]),
     ]);
     await breakIntoTickets.run({ sessionId: session.id });
@@ -765,15 +920,22 @@ describe("regenerating a handoff with edits", () => {
     expect(handoff).toMatchObject({ editedBriefs: [3], outdatedBriefs: [3] });
 
     const before = await storedHandoff(session.id);
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       message:
         "The edited brief briefs/03-export-it.md has no ticket any more, so regenerating removes it. Confirm to overwrite the edits.",
     });
     expect(await storedHandoff(session.id)).toEqual(before);
 
-    const overwritten = await generateHandoff.run({ sessionId: session.id, overwriteEdits: true });
-    expect(overwritten.briefs.map((brief) => brief.ticketNumber)).toEqual([1, 2]);
+    const overwritten = await generateHandoff.run({
+      sessionId: session.id,
+      overwriteEdits: true,
+    });
+    expect(overwritten.briefs.map((brief) => brief.ticketNumber)).toEqual([
+      1, 2,
+    ]);
     expect(overwritten).toMatchObject({ editedBriefs: [], outdatedBriefs: [] });
     const row = await storedHandoff(session.id);
     expect(row.briefs.map((brief) => brief.ticketNumber)).toEqual([1, 2]);
@@ -788,25 +950,41 @@ describe("regenerating a handoff with edits", () => {
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
 
-    expect(regenerated.briefs.map((brief) => brief.ticketNumber)).toEqual([1, 2]);
+    expect(regenerated.briefs.map((brief) => brief.ticketNumber)).toEqual([
+      1, 2,
+    ]);
     expect(regenerated.briefs[1]!.markdown).toBe(MY_BRIEF_2);
-    expect((await storedHandoff(session.id)).briefs.map((brief) => brief.ticketNumber)).toEqual([1, 2]);
+    expect(
+      (await storedHandoff(session.id)).briefs.map(
+        (brief) => brief.ticketNumber,
+      ),
+    ).toEqual([1, 2]);
   });
 
   it("row 9: a new ticket leaves an edited brief's render alone, and gets a fresh brief with its baseline", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
     await editBrief(session.id, 2, MY_BRIEF_2);
-    scriptInterviewer([ticketsTurn([...THREE_TICKETS, { number: 4, slug: "ship-it" }])]);
+    scriptInterviewer([
+      ticketsTurn([...THREE_TICKETS, { number: 4, slug: "ship-it" }]),
+    ]);
     await breakIntoTickets.run({ sessionId: session.id });
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
 
     const row = await storedHandoff(session.id);
     expect(row.briefs[1]!.markdown).toBe(MY_BRIEF_2);
-    expect(row.briefs[3]).toMatchObject({ ticketNumber: 4, relativePath: "briefs/04-ship-it.md" });
-    expect(row.briefs[3]!.generatedSha256).toBe(hashExportContent(row.briefs[3]!.markdown));
-    expect(regenerated).toMatchObject({ editedBriefs: [2], outdatedBriefs: [] });
+    expect(row.briefs[3]).toMatchObject({
+      ticketNumber: 4,
+      relativePath: "briefs/04-ship-it.md",
+    });
+    expect(row.briefs[3]!.generatedSha256).toBe(
+      hashExportContent(row.briefs[3]!.markdown),
+    );
+    expect(regenerated).toMatchObject({
+      editedBriefs: [2],
+      outdatedBriefs: [],
+    });
   });
 
   it("row 10: keeps an edited brief at its ticket's new path when the slug changed, and names it outdated", async () => {
@@ -814,7 +992,11 @@ describe("regenerating a handoff with edits", () => {
     await generateHandoff.run({ sessionId: session.id });
     await editBrief(session.id, 2, MY_BRIEF_2);
     scriptInterviewer([
-      ticketsTurn([THREE_TICKETS[0]!, { number: 2, slug: "persist-to-disk", blockedBy: [1] }, THREE_TICKETS[2]!]),
+      ticketsTurn([
+        THREE_TICKETS[0]!,
+        { number: 2, slug: "persist-to-disk", blockedBy: [1] },
+        THREE_TICKETS[2]!,
+      ]),
     ]);
     await breakIntoTickets.run({ sessionId: session.id });
 
@@ -825,7 +1007,10 @@ describe("regenerating a handoff with edits", () => {
       relativePath: "briefs/02-persist-to-disk.md",
       markdown: MY_BRIEF_2,
     });
-    expect(regenerated).toMatchObject({ editedBriefs: [2], outdatedBriefs: [2] });
+    expect(regenerated).toMatchObject({
+      editedBriefs: [2],
+      outdatedBriefs: [2],
+    });
   });
 
   it("row 12 and M0: a legacy row with edits refuses with today's message, writing nothing", async () => {
@@ -835,10 +1020,13 @@ describe("regenerating a handoff with edits", () => {
     await makeLegacy(session.id);
     const before = await storedHandoff(session.id);
 
-    await expect(generateHandoff.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      generateHandoff.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "handoff-edited",
       statusCode: 409,
-      message: "The handoff was edited since it was generated. Confirm to overwrite the edits.",
+      message:
+        "The handoff was edited since it was generated. Confirm to overwrite the edits.",
     });
     expect(await storedHandoff(session.id)).toEqual(before);
   });
@@ -855,17 +1043,29 @@ describe("regenerating a handoff with edits", () => {
       if (legacy) await makeLegacy(session.id);
       await unblockTicket2(session.id);
 
-      const overwritten = await generateHandoff.run({ sessionId: session.id, overwriteEdits: true });
+      const overwritten = await generateHandoff.run({
+        sessionId: session.id,
+        overwriteEdits: true,
+      });
 
       const { rendered } = await renderedToday(session.id);
       const row = await storedHandoff(session.id);
       expect(row.markdown).toBe(rendered.markdown);
-      expect(row.markdownGeneratedSha256).toBe(hashExportContent(rendered.markdown));
+      expect(row.markdownGeneratedSha256).toBe(
+        hashExportContent(rendered.markdown),
+      );
       expect(row.briefs).toEqual(
-        rendered.briefs.map((brief) => ({ ...brief, generatedSha256: hashExportContent(brief.markdown) })),
+        rendered.briefs.map((brief) => ({
+          ...brief,
+          generatedSha256: hashExportContent(brief.markdown),
+        })),
       );
       expect(row.editedAt).toBeNull();
-      expect(overwritten).toMatchObject({ handoffEdited: false, editedBriefs: [], outdatedBriefs: [] });
+      expect(overwritten).toMatchObject({
+        handoffEdited: false,
+        editedBriefs: [],
+        outdatedBriefs: [],
+      });
     }
   });
 });
@@ -880,15 +1080,22 @@ describe("editing a handoff moves baselines", () => {
     await editBrief(session.id, 2, MY_BRIEF_2);
     await unblockTicket2(session.id);
     const regenerated = await generateHandoff.run({ sessionId: session.id });
-    expect(regenerated).toMatchObject({ editedBriefs: [2], outdatedBriefs: [2] });
+    expect(regenerated).toMatchObject({
+      editedBriefs: [2],
+      outdatedBriefs: [2],
+    });
 
     const saved = await editBrief(session.id, 2, MY_BRIEF_2);
 
     const { source } = await renderedToday(session.id);
     const row = await storedHandoff(session.id);
-    expect(row.briefs[1]!.generatedSha256).toBe(hashExportContent(renderBrief(source, source.tickets[1]!)));
+    expect(row.briefs[1]!.generatedSha256).toBe(
+      hashExportContent(renderBrief(source, source.tickets[1]!)),
+    );
     expect(saved).toMatchObject({ editedBriefs: [2], outdatedBriefs: [] });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff).toMatchObject({
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff,
+    ).toMatchObject({
       editedBriefs: [2],
       outdatedBriefs: [],
     });
@@ -897,12 +1104,19 @@ describe("editing a handoff moves baselines", () => {
   it("U2: a brief saved back to its generated text, still today's render, keeps its baseline", async () => {
     const { session } = await aReadySession();
     const generated = await generateHandoff.run({ sessionId: session.id });
-    const baseline = (await storedHandoff(session.id)).briefs[1]!.generatedSha256;
+    const baseline = (await storedHandoff(session.id)).briefs[1]!
+      .generatedSha256;
     await editBrief(session.id, 2, MY_BRIEF_2);
 
-    const savedBack = await editBrief(session.id, 2, generated.briefs[1]!.markdown);
+    const savedBack = await editBrief(
+      session.id,
+      2,
+      generated.briefs[1]!.markdown,
+    );
 
-    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(baseline);
+    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(
+      baseline,
+    );
     expect(savedBack).toMatchObject({ editedBriefs: [], outdatedBriefs: [] });
   });
 
@@ -922,37 +1136,55 @@ describe("editing a handoff moves baselines", () => {
     );
     expect(savedBack).toMatchObject({ editedBriefs: [2], outdatedBriefs: [] });
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect(result.ungroundedBriefs).toEqual(expect.arrayContaining([{ ticket: 2, reason: "edited" }]));
-    expect(await fs.readFile(path.join(bundleDir, "briefs", "02-store-on-disk.md"), "utf8")).toContain(
-      "Blocked by: 01",
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
+    expect(result.ungroundedBriefs).toEqual(
+      expect.arrayContaining([{ ticket: 2, reason: "edited" }]),
     );
+    expect(
+      await fs.readFile(
+        path.join(bundleDir, "briefs", "02-store-on-disk.md"),
+        "utf8",
+      ),
+    ).toContain("Blocked by: 01");
   });
 
   it("U3: an edit saved while stale keeps its baseline, and is named outdated after the next regeneration", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
-    const baseline = (await storedHandoff(session.id)).briefs[1]!.generatedSha256;
+    const baseline = (await storedHandoff(session.id)).briefs[1]!
+      .generatedSha256;
     await unblockTicket2(session.id);
 
     const saved = await editBrief(session.id, 2, MY_BRIEF_2);
     expect(saved.stale).toBe(true);
-    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(baseline);
+    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(
+      baseline,
+    );
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
-    expect(regenerated).toMatchObject({ stale: false, editedBriefs: [2], outdatedBriefs: [2] });
+    expect(regenerated).toMatchObject({
+      stale: false,
+      editedBriefs: [2],
+      outdatedBriefs: [2],
+    });
   });
 
   it("U3: an edit saved when the source is refused keeps its baseline", async () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
     await editBrief(session.id, 2, MY_BRIEF_2);
-    const baseline = (await storedHandoff(session.id)).briefs[1]!.generatedSha256;
+    const baseline = (await storedHandoff(session.id)).briefs[1]!
+      .generatedSha256;
     await setSessionProject.run({ sessionId: session.id, projectId: null });
 
     await editBrief(session.id, 2, "# Mine again\n");
 
-    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(baseline);
+    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(
+      baseline,
+    );
   });
 
   it("U4: an edit on a legacy row writes no baseline", async () => {
@@ -964,8 +1196,14 @@ describe("editing a handoff moves baselines", () => {
 
     const row = await storedHandoff(session.id);
     expect(row.markdownGeneratedSha256).toBeNull();
-    expect(row.briefs.every((brief) => brief.generatedSha256 === undefined)).toBe(true);
-    expect(saved).toMatchObject({ handoffEdited: false, editedBriefs: [], outdatedBriefs: [] });
+    expect(
+      row.briefs.every((brief) => brief.generatedSha256 === undefined),
+    ).toBe(true);
+    expect(saved).toMatchObject({
+      handoffEdited: false,
+      editedBriefs: [],
+      outdatedBriefs: [],
+    });
   });
 
   it("U5 and U6: replacing HANDOFF.md keeps its baseline, and the briefs not named keep theirs", async () => {
@@ -981,8 +1219,12 @@ describe("editing a handoff moves baselines", () => {
 
     const row = await storedHandoff(session.id);
     expect(row.markdownGeneratedSha256).toBe(before.markdownGeneratedSha256);
-    expect(row.briefs[0]!.generatedSha256).toBe(before.briefs[0]!.generatedSha256);
-    expect(row.briefs[2]!.generatedSha256).toBe(before.briefs[2]!.generatedSha256);
+    expect(row.briefs[0]!.generatedSha256).toBe(
+      before.briefs[0]!.generatedSha256,
+    );
+    expect(row.briefs[2]!.generatedSha256).toBe(
+      before.briefs[2]!.generatedSha256,
+    );
     expect(saved).toMatchObject({ handoffEdited: true, editedBriefs: [2] });
   });
 });
@@ -1005,7 +1247,10 @@ describe("the durable folder never enters the stored handoff", () => {
       expect(brief.markdown).not.toContain("docs/specs");
     }
 
-    await updateProject.run({ id: project.id, durableExportFolder: "docs/other" });
+    await updateProject.run({
+      id: project.id,
+      durableExportFolder: "docs/other",
+    });
 
     const read = await getHandoff.run({ sessionId: session.id });
     expect(read.handoff?.stale).toBe(false);
@@ -1030,8 +1275,14 @@ describe("saving an old brief unchanged keeps its baseline", () => {
     let oldText = "";
     const briefs = row.briefs.map((brief) => {
       if (brief.ticketNumber !== ticketNumber) return brief;
-      oldText = brief.markdown.split(`${DOCS_TOKEN}/spec.md`).join(`${BUNDLE_TOKEN}/spec.md`);
-      return { ...brief, markdown: oldText, generatedSha256: baseline ?? hashExportContent(oldText) };
+      oldText = brief.markdown
+        .split(`${DOCS_TOKEN}/spec.md`)
+        .join(`${BUNDLE_TOKEN}/spec.md`);
+      return {
+        ...brief,
+        markdown: oldText,
+        generatedSha256: baseline ?? hashExportContent(oldText),
+      };
     });
     expect(oldText).toContain(`${BUNDLE_TOKEN}/spec.md`);
     await getDb()
@@ -1045,7 +1296,9 @@ describe("saving an old brief unchanged keeps its baseline", () => {
     const { session } = await aReadySession();
     await generateHandoff.run({ sessionId: session.id });
     const oldText = await storeInOldTokenForm(session.id, 2);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff).toMatchObject({
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff,
+    ).toMatchObject({
       stale: false,
       editedBriefs: [],
     });
@@ -1053,7 +1306,9 @@ describe("saving an old brief unchanged keeps its baseline", () => {
     const saved = await editBrief(session.id, 2, oldText);
 
     expect(saved).toMatchObject({ editedBriefs: [], outdatedBriefs: [] });
-    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(hashExportContent(oldText));
+    expect((await storedHandoff(session.id)).briefs[1]!.generatedSha256).toBe(
+      hashExportContent(oldText),
+    );
   });
 
   it("an old-token brief whose text does not match its baseline is an edit, baselined on today's render", async () => {
@@ -1105,9 +1360,17 @@ describe("get-handoff's edit report", () => {
     await breakIntoTickets.run({ sessionId: session.id });
 
     const { handoff } = await getHandoff.run({ sessionId: session.id });
-    expect(handoff).toMatchObject({ handoffEdited: true, editedBriefs: [3], outdatedBriefs: [3] });
+    expect(handoff).toMatchObject({
+      handoffEdited: true,
+      editedBriefs: [3],
+      outdatedBriefs: [3],
+    });
     for (const brief of handoff!.briefs) {
-      expect(Object.keys(brief).sort()).toEqual(["markdown", "relativePath", "ticketNumber"]);
+      expect(Object.keys(brief).sort()).toEqual([
+        "markdown",
+        "relativePath",
+        "ticketNumber",
+      ]);
     }
   });
 
@@ -1116,7 +1379,9 @@ describe("get-handoff's edit report", () => {
     await generateHandoff.run({ sessionId: session.id });
     await editBrief(session.id, 2, MY_BRIEF_2);
     await unblockTicket2(session.id);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.outdatedBriefs).toEqual([2]);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.outdatedBriefs,
+    ).toEqual([2]);
 
     await setSessionProject.run({ sessionId: session.id, projectId: null });
 
@@ -1164,18 +1429,31 @@ describe("handoff export", () => {
       path.join(bundleDir, EXPORT_MANIFEST_FILE),
     ]);
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.written).toEqual(preview.files);
     expect(result.handoffExported).toBe(true);
 
-    const handoffOnDisk = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    const handoffOnDisk = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     expect(handoffOnDisk).not.toContain(BUNDLE_TOKEN);
     expect(handoffOnDisk).not.toContain(DOCS_TOKEN);
     expect(handoffOnDisk).toContain("- Spec: `docs/specs/grill-room/spec.md`");
-    expect(handoffOnDisk).toContain("git add docs/specs/grill-room .scratch/grill-room\n");
+    expect(handoffOnDisk).toContain(
+      "git add docs/specs/grill-room .scratch/grill-room\n",
+    );
 
-    const briefOnDisk = await fs.readFile(path.join(bundleDir, "briefs", "02-store-on-disk.md"), "utf8");
-    expect(briefOnDisk).toContain("`.scratch/grill-room/issues/02-store-on-disk.md`");
+    const briefOnDisk = await fs.readFile(
+      path.join(bundleDir, "briefs", "02-store-on-disk.md"),
+      "utf8",
+    );
+    expect(briefOnDisk).toContain(
+      "`.scratch/grill-room/issues/02-store-on-disk.md`",
+    );
 
     const manifest = parseExportManifest(
       await fs.readFile(path.join(bundleDir, EXPORT_MANIFEST_FILE), "utf8"),
@@ -1190,15 +1468,24 @@ describe("handoff export", () => {
   });
 
   it("writes absolute paths into the main checkout for an ignored project", async () => {
-    const { session, bundleDir } = await aReadySession({ visibility: "ignored", gitignore: ".scratch/\n" });
+    const { session, bundleDir } = await aReadySession({
+      visibility: "ignored",
+      gitignore: ".scratch/\n",
+    });
     await generateHandoff.run({ sessionId: session.id });
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    const handoffOnDisk = await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8");
+    const handoffOnDisk = await fs.readFile(
+      path.join(bundleDir, "HANDOFF.md"),
+      "utf8",
+    );
     // The durable docs/specs folder is not ignored, so the spec path stays repo-relative.
     expect(handoffOnDisk).toContain("- Spec: `docs/specs/grill-room/spec.md`");
     expect(handoffOnDisk).toContain(`- Tickets: \`${bundleDir}/issues/\``);
-    const briefOnDisk = await fs.readFile(path.join(bundleDir, "briefs", "01-build-the-workspace.md"), "utf8");
+    const briefOnDisk = await fs.readFile(
+      path.join(bundleDir, "briefs", "01-build-the-workspace.md"),
+      "utf8",
+    );
     expect(briefOnDisk).toContain(
       `by absolute path from the main checkout at \`${bundleDir}/issues/01-build-the-workspace.md\``,
     );
@@ -1209,14 +1496,21 @@ describe("handoff export", () => {
     await generateHandoff.run({ sessionId: session.id });
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
 
-    const edited = await updateHandoff.run({ sessionId: session.id, markdown: "# Edited\n" });
+    const edited = await updateHandoff.run({
+      sessionId: session.id,
+      markdown: "# Edited\n",
+    });
     expect(edited.exportStale).toBe(true);
 
     await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.exportStale).toBe(false);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.exportStale,
+    ).toBe(false);
 
     await generateHandoff.run({ sessionId: session.id, overwriteEdits: true });
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.exportStale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.exportStale,
+    ).toBe(true);
   });
 
   it("removes a dropped ticket's brief on re-export", async () => {
@@ -1232,10 +1526,16 @@ describe("handoff export", () => {
 
     const preview = await previewExport.run({ sessionId: session.id });
     expect(preview.removals).toEqual(
-      expect.arrayContaining([droppedBrief, path.join(bundleDir, "issues", "03-export-it.md")]),
+      expect.arrayContaining([
+        droppedBrief,
+        path.join(bundleDir, "issues", "03-export-it.md"),
+      ]),
     );
 
-    const result = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
     expect(result.removed).toContain(droppedBrief);
     await expect(fs.access(droppedBrief)).rejects.toThrow();
     await fs.access(path.join(bundleDir, "briefs", "02-store-on-disk.md"));
@@ -1274,26 +1574,34 @@ async function aCheckedSession(
     projectId: project.id,
   });
   const now = new Date().toISOString();
-  await getDb().insert(schema.decisions).values({
-    id: `d-storage-${session.id}`,
-    sessionId: session.id,
-    key: "storage",
-    questionTitle: "Where does the data live?",
-    questionBody: "",
-    offeredChoicesJson: "[]",
-    dependsOnJson: "[]",
-    introducedBy: "interviewer",
-    answerKind: "accepted-recommendation",
-    currentAnswer: "On disk",
-    settledAt: now,
-    createdAt: now,
-    updatedAt: now,
-  });
+  await getDb()
+    .insert(schema.decisions)
+    .values({
+      id: `d-storage-${session.id}`,
+      sessionId: session.id,
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      questionBody: "",
+      offeredChoicesJson: "[]",
+      dependsOnJson: "[]",
+      introducedBy: "interviewer",
+      answerKind: "accepted-recommendation",
+      currentAnswer: "On disk",
+      settledAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
   await confirmSession(session.id);
   const check = options.check === undefined ? checkTurn(SEVEN) : options.check;
   scriptInterviewer([
-    { kind: "synthesize-spec", result: { markdown: options.markdown ?? consistencySpecMarkdown() } },
-    options.tickets ?? { kind: "break-into-tickets", result: { tickets: consistencyTickets() } },
+    {
+      kind: "synthesize-spec",
+      result: { markdown: options.markdown ?? consistencySpecMarkdown() },
+    },
+    options.tickets ?? {
+      kind: "break-into-tickets",
+      result: { tickets: consistencyTickets() },
+    },
     ...(check ? [check] : []),
   ]);
   await synthesizeSpec.run({ sessionId: session.id });
@@ -1333,7 +1641,11 @@ describe("reopen cards in the handoff", () => {
         const { session } = await aCheckedSession();
         await getDb()
           .update(schema.specs)
-          .set({ consistencyAttemptedFor: null, consistencyCheckedFor: null, consistencySpecSha256: null })
+          .set({
+            consistencyAttemptedFor: null,
+            consistencyCheckedFor: null,
+            consistencySpecSha256: null,
+          })
           .where(eq(schema.specs.sessionId, session.id));
         return session.id;
       },
@@ -1355,7 +1667,8 @@ describe("reopen cards in the handoff", () => {
     [
       "the check failed: rate limited",
       async () =>
-        (await aCheckedSession({ check: rateLimitedTurn("check-consistency") })).session.id,
+        (await aCheckedSession({ check: rateLimitedTurn("check-consistency") }))
+          .session.id,
       [],
       true,
     ],
@@ -1366,7 +1679,10 @@ describe("reopen cards in the handoff", () => {
           await aCheckedSession({
             markdown: SPEC_MARKDOWN,
             tickets: ticketsTurn(
-              Array.from({ length: 41 }, (_, index) => ({ number: index + 1, slug: `ticket-${index + 1}` })),
+              Array.from({ length: 41 }, (_, index) => ({
+                number: index + 1,
+                slug: `ticket-${index + 1}`,
+              })),
             ),
             check: null,
           })
@@ -1379,7 +1695,12 @@ describe("reopen cards in the handoff", () => {
       async () => {
         const { session } = await aCheckedSession();
         scriptInterviewer([
-          { kind: "synthesize-spec", result: { markdown: `${consistencySpecMarkdown()}\nOne more line.\n` } },
+          {
+            kind: "synthesize-spec",
+            result: {
+              markdown: `${consistencySpecMarkdown()}\nOne more line.\n`,
+            },
+          },
         ]);
         await synthesizeSpec.run({ sessionId: session.id });
         return session.id;
@@ -1394,12 +1715,18 @@ describe("reopen cards in the handoff", () => {
         // What v76's backfill leaves for a breakdown whose check never succeeded.
         await getDb()
           .update(schema.specs)
-          .set({ consistencyAttemptedFor: null, consistencyCheckedFor: null, consistencySpecSha256: null })
+          .set({
+            consistencyAttemptedFor: null,
+            consistencyCheckedFor: null,
+            consistencySpecSha256: null,
+          })
           .where(eq(schema.specs.sessionId, session.id));
         scriptInterviewer([checkTurn(SEVEN)]);
         await checkConsistency.run({ sessionId: session.id });
         expect((await loadedSource(session.id)).openCards).toHaveLength(7);
-        await askConsistencyFindings.run({ findingIds: [await cardIdOf(session.id, 2)] });
+        await askConsistencyFindings.run({
+          findingIds: [await cardIdOf(session.id, 2)],
+        });
         return session.id;
       },
       [],
@@ -1409,30 +1736,43 @@ describe("reopen cards in the handoff", () => {
       "outdated: a card asked",
       async () => {
         const { session } = await aCheckedSession();
-        await askConsistencyFindings.run({ findingIds: [await cardIdOf(session.id, 2)] });
+        await askConsistencyFindings.run({
+          findingIds: [await cardIdOf(session.id, 2)],
+        });
         return session.id;
       },
       [],
       true,
     ],
-  ])("reads the consistency state from the stamps: %s", async (_, setup, numbers, notCurrent) => {
-    const sessionId = await setup();
+  ])(
+    "reads the consistency state from the stamps: %s",
+    async (_, setup, numbers, notCurrent) => {
+      const sessionId = await setup();
 
-    const source = await loadedSource(sessionId);
+      const source = await loadedSource(sessionId);
 
-    expect((source.openCards ?? []).map((card) => card.number)).toEqual(numbers);
-    expect(source.consistencyNotCurrent).toBe(notCurrent);
-  });
+      expect((source.openCards ?? []).map((card) => card.number)).toEqual(
+        numbers,
+      );
+      expect(source.consistencyNotCurrent).toBe(notCurrent);
+    },
+  );
 
   it("renders the not-judged paragraph once a card is asked, for a breakdown from before the attempt stamp checked on demand", async () => {
     const { session } = await aCheckedSession();
     await getDb()
       .update(schema.specs)
-      .set({ consistencyAttemptedFor: null, consistencyCheckedFor: null, consistencySpecSha256: null })
+      .set({
+        consistencyAttemptedFor: null,
+        consistencyCheckedFor: null,
+        consistencySpecSha256: null,
+      })
       .where(eq(schema.specs.sessionId, session.id));
     scriptInterviewer([checkTurn(SEVEN)]);
     await checkConsistency.run({ sessionId: session.id });
-    await askConsistencyFindings.run({ findingIds: [await cardIdOf(session.id, 2)] });
+    await askConsistencyFindings.run({
+      findingIds: [await cardIdOf(session.id, 2)],
+    });
 
     const generated = await generateHandoff.run({ sessionId: session.id });
 
@@ -1441,7 +1781,9 @@ describe("reopen cards in the handoff", () => {
 
   it("lists only open current cards", async () => {
     const { session } = await aCheckedSession();
-    await dismissConsistencyFinding.run({ findingId: await cardIdOf(session.id, 7) });
+    await dismissConsistencyFinding.run({
+      findingId: await cardIdOf(session.id, 7),
+    });
 
     const withDismissed = await loadedSource(session.id);
     expect(withDismissed.openCards).toEqual(
@@ -1456,44 +1798,65 @@ describe("reopen cards in the handoff", () => {
 
     // Made not current by a re-synthesis: no card at all, the open ones included.
     scriptInterviewer([
-      { kind: "synthesize-spec", result: { markdown: `${consistencySpecMarkdown()}\nOne more line.\n` } },
+      {
+        kind: "synthesize-spec",
+        result: { markdown: `${consistencySpecMarkdown()}\nOne more line.\n` },
+      },
     ]);
     await synthesizeSpec.run({ sessionId: session.id });
     expect((await loadedSource(session.id)).openCards).toEqual([]);
 
     // An asked card is left out: asking makes the rest not current too.
     const other = await aCheckedSession();
-    await askConsistencyFindings.run({ findingIds: [await cardIdOf(other.session.id, 2)] });
+    await askConsistencyFindings.run({
+      findingIds: [await cardIdOf(other.session.id, 2)],
+    });
     expect((await loadedSource(other.session.id)).openCards).toEqual([]);
   });
 
   it("dismissing a card makes the handoff stale, and keeps an edited brief as outdated", async () => {
     const { session } = await aCheckedSession();
     const generated = await generateHandoff.run({ sessionId: session.id });
-    expect(generated.markdown).toContain("## Questions the spec and tickets leave open");
-    expect(generated.briefs.find((brief) => brief.ticketNumber === 2)!.markdown).toContain(
+    expect(generated.markdown).toContain(
+      "## Questions the spec and tickets leave open",
+    );
+    expect(
+      generated.briefs.find((brief) => brief.ticketNumber === 2)!.markdown,
+    ).toContain(
       '- What is N, the number of cadences polling is capped at? ("capped at N x cadence")',
     );
     await editBrief(session.id, 2, MY_BRIEF_2);
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(false);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(false);
 
-    await dismissConsistencyFinding.run({ findingId: await cardIdOf(session.id, 2) });
+    await dismissConsistencyFinding.run({
+      findingId: await cardIdOf(session.id, 2),
+    });
 
-    expect((await getHandoff.run({ sessionId: session.id })).handoff?.stale).toBe(true);
+    expect(
+      (await getHandoff.run({ sessionId: session.id })).handoff?.stale,
+    ).toBe(true);
     expect(await previewExport.run({ sessionId: session.id })).toMatchObject({
       exportBlocked: true,
       exportBlockedReason: "handoff-stale",
     });
 
     const regenerated = await generateHandoff.run({ sessionId: session.id });
-    expect(regenerated).toMatchObject({ stale: false, editedBriefs: [2], outdatedBriefs: [2] });
+    expect(regenerated).toMatchObject({
+      stale: false,
+      editedBriefs: [2],
+      outdatedBriefs: [2],
+    });
     const row = await storedHandoff(session.id);
-    expect(row.briefs.find((brief) => brief.ticketNumber === 2)!.markdown).toBe(MY_BRIEF_2);
+    expect(row.briefs.find((brief) => brief.ticketNumber === 2)!.markdown).toBe(
+      MY_BRIEF_2,
+    );
     expect(row.markdown).not.toContain("What is N, the number of cadences");
     // An unedited brief of a quoted ticket regenerates with what is still open.
-    expect(row.briefs.find((brief) => brief.ticketNumber === 3)!.markdown).toContain(
-      "## Open questions on this ticket",
-    );
+    expect(
+      row.briefs.find((brief) => brief.ticketNumber === 3)!.markdown,
+    ).toContain("## Open questions on this ticket");
   });
 
   it("the not-judged paragraph survives a turn that clears the session's error", async () => {
@@ -1505,16 +1868,26 @@ describe("reopen cards in the handoff", () => {
       ]),
       check: rateLimitedTurn("check-consistency"),
       files: {
-        "src/ingest/metrics.ts": Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
-        "src/ingest/queue.ts": Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
-        "docs/adr/0003-queue.md": Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
+        "src/ingest/metrics.ts":
+          Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
+        "src/ingest/queue.ts":
+          Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
+        "docs/adr/0003-queue.md":
+          Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
       },
     });
-    expect(await getSession.run({ id: session.id })).toMatchObject({ turnErrorCode: "rate-limited" });
+    expect(await getSession.run({ id: session.id })).toMatchObject({
+      turnErrorCode: "rate-limited",
+    });
     const generated = await generateHandoff.run({ sessionId: session.id });
     expect(generated.markdown).toContain(NOT_JUDGED_LINE);
 
-    scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+    scriptInterviewer([
+      { kind: "handoff-scout", result: aHandoffScoutResult() },
+    ]);
     await groundBriefs.run({ sessionId: session.id });
 
     expect(await getSession.run({ id: session.id })).toMatchObject({
@@ -1532,7 +1905,11 @@ describe("loadHandoffSource sets the ADR ticket", () => {
   useTestDatabase();
   afterEach(resetInterviewer);
 
-  async function insertOwnAnswer(sessionId: string, key: string, extra: Record<string, unknown> = {}) {
+  async function insertOwnAnswer(
+    sessionId: string,
+    key: string,
+    extra: Record<string, unknown> = {},
+  ) {
     const now = new Date().toISOString();
     const id = randomUUID();
     await getDb()
@@ -1557,14 +1934,20 @@ describe("loadHandoffSource sets the ADR ticket", () => {
     expect((await loadedSource(session.id)).adrTicket).toBeNull();
 
     const decisionId = await insertOwnAnswer(session.id, "storage-engine");
-    await setAdrWorthy.run({ decisionId, adrWorthy: true, consequences: "Commits us to a file." });
+    await setAdrWorthy.run({
+      decisionId,
+      adrWorthy: true,
+      consequences: "Commits us to a file.",
+    });
 
     expect((await loadedSource(session.id)).adrTicket).toEqual({
       number: 4,
       slug: "record-adrs-from-suggestions",
       title: "Record ADRs from suggestions",
       blockedBy: [1, 2, 3],
-      suggestions: [{ key: "storage-engine", title: "Title of storage-engine" }],
+      suggestions: [
+        { key: "storage-engine", title: "Title of storage-engine" },
+      ],
       convention: null,
     });
   });
@@ -1628,7 +2011,9 @@ describe("inputs no ticket produces", () => {
         "## Delegation lifecycle",
       ].join("\n"),
     );
-    expect(markdown.indexOf("## Waves")).toBeLessThan(markdown.indexOf("## Inputs no ticket produces"));
+    expect(markdown.indexOf("## Waves")).toBeLessThan(
+      markdown.indexOf("## Inputs no ticket produces"),
+    );
   });
 
   it("renders no inputs section for tickets made before the consumes check", async () => {

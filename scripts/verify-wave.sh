@@ -6,8 +6,9 @@
 # Run from inside the repo or a linked worktree of it. Each <branch> is a name
 # on origin (no origin/ prefix). The branches are merged, in the order given,
 # into a scratch worktree of origin/main; the checkout itself is never changed.
-# In that worktree it runs the install, vitest, typecheck and lint (and `just e2e` and
-# `just e2e-demo` with --e2e), prints a summary, and removes the worktree on every exit.
+# In that worktree it runs the install, format check, vitest, typecheck and lint (and
+# `just e2e` and `just e2e-demo` with --e2e), prints a summary, and removes the worktree
+# on every exit.
 # Output of every command goes to <repo root>/.scratch/verify-wave/<pid>/;
 # stdout and stderr hold only the lines below.
 #
@@ -103,11 +104,13 @@ run_step() {
   return "$rc"
 }
 
-install_rc=""; vitest_rc=""; typecheck_rc=""; lint_rc=""; e2e_rc=""; demo_rc=""
+install_rc=""; format_rc=""; vitest_rc=""; typecheck_rc=""; lint_rc=""; e2e_rc=""; demo_rc=""
 
 run_step install pnpm install --frozen-lockfile --prefer-offline
 install_rc=$?
 if [ "$install_rc" -eq 0 ]; then
+  run_step format pnpm fmt:check
+  format_rc=$?
   run_step vitest pnpm exec vitest --run --maxWorkers=3
   vitest_rc=$?
   run_step typecheck pnpm typecheck
@@ -134,6 +137,7 @@ step_line() { # <name> <rc or empty>
 
 echo "merged: ${branches[*]}"
 step_line install "$install_rc"
+step_line format "$format_rc"
 step_line vitest "$vitest_rc"
 if [ -n "$vitest_rc" ]; then
   grep -E '^[[:space:]]*Test Files[[:space:]]' "$logdir/vitest.log" | tail -n 1 | sed 's/^[[:space:]]*//'

@@ -75,7 +75,9 @@ test.describe("project settings", () => {
     // No remote on the fixture repo, so registration guessed "local-merge",
     // visible on the row without opening Edit, and review defaults on (no
     // "no review" marker).
-    await expect(row.getByTestId("project-recipe-badge")).toHaveText(/Local merge/);
+    await expect(row.getByTestId("project-recipe-badge")).toHaveText(
+      /Local merge/,
+    );
     await expect(row.getByTestId("project-review-off-marker")).toHaveCount(0);
 
     await row.getByRole("button", { name: "Edit" }).click();
@@ -89,13 +91,17 @@ test.describe("project settings", () => {
     await recipeTrigger.click();
     await page.getByRole("option", { name: "Pull request" }).click();
     await expect(recipeTrigger).toHaveText(/Pull request/);
-    await expect(page.getByTestId("project-delivery-recipe-warning")).toBeVisible();
+    await expect(
+      page.getByTestId("project-delivery-recipe-warning"),
+    ).toBeVisible();
 
     await expect(page.getByRole("listbox")).toBeHidden();
     await recipeTrigger.click();
     await page.getByRole("option", { name: "Local merge" }).click();
     await expect(recipeTrigger).toHaveText(/Local merge/);
-    await expect(page.getByTestId("project-delivery-recipe-warning")).toHaveCount(0);
+    await expect(
+      page.getByTestId("project-delivery-recipe-warning"),
+    ).toHaveCount(0);
 
     await expect(page.getByRole("listbox")).toBeHidden();
     await recipeTrigger.click();
@@ -143,7 +149,9 @@ test.describe("project settings", () => {
     await page.reload();
 
     // The badge and marker on the row reflect the saved values too.
-    await expect(row.getByTestId("project-recipe-badge")).toHaveText(/Pull request/);
+    await expect(row.getByTestId("project-recipe-badge")).toHaveText(
+      /Pull request/,
+    );
     await expect(row.getByTestId("project-review-off-marker")).toBeVisible();
 
     await row.getByRole("button", { name: "Edit" }).click();
@@ -159,7 +167,9 @@ test.describe("project settings", () => {
       "aria-checked",
       "false",
     );
-    await expect(page.getByTestId("project-max-tickets-in-flight")).toHaveValue("2");
+    await expect(page.getByTestId("project-max-tickets-in-flight")).toHaveValue(
+      "2",
+    );
 
     // The stored values are unchanged by the reload and reopen alone.
     const reloadedResponse = await request.get(
@@ -173,7 +183,10 @@ test.describe("project settings", () => {
     expect(reloaded.maxTicketsInFlight).toBe(2);
   });
 
-  test("refuses tickets in flight of 11 beside the field", async ({ page, request }) => {
+  test("refuses tickets in flight of 11 beside the field", async ({
+    page,
+    request,
+  }) => {
     const root = createFixtureRepo();
     try {
       await registerProject(request, {
@@ -200,9 +213,9 @@ test.describe("project settings", () => {
       await page.getByTestId("project-save").click();
       await refusedResponse;
 
-      await expect(dialog.locator("#project-max-tickets-in-flight-hint")).toHaveText(
-        "Tickets in flight must be a whole number from 1 to 10.",
-      );
+      await expect(
+        dialog.locator("#project-max-tickets-in-flight-hint"),
+      ).toHaveText("Tickets in flight must be a whole number from 1 to 10.");
       await expect(inFlight).toHaveAttribute("aria-invalid", "true");
       await expect(dialog).toBeVisible();
     } finally {
@@ -255,7 +268,9 @@ test.describe("project settings", () => {
       await page.reload();
       await row.getByRole("button", { name: "Edit" }).click();
       await expect(dialog).toBeVisible();
-      await expect(page.getByTestId("project-max-tickets-in-flight")).toHaveValue("3");
+      await expect(
+        page.getByTestId("project-max-tickets-in-flight"),
+      ).toHaveValue("3");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

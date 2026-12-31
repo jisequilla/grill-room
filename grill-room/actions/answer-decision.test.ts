@@ -107,7 +107,10 @@ describe("answer-decision", () => {
     });
 
     await expect(
-      answerDecision.run({ decisionId: "decision-1", answer: "Something else" }),
+      answerDecision.run({
+        decisionId: "decision-1",
+        answer: "Something else",
+      }),
     ).rejects.toThrow(/not an unresolved loose end/);
   });
 
@@ -153,7 +156,10 @@ describe("answer-decision", () => {
       .where(eq(schema.sessions.id, session.id));
 
     await expect(
-      answerDecision.run({ decisionId: "decision-1", answer: "Something else" }),
+      answerDecision.run({
+        decisionId: "decision-1",
+        answer: "Something else",
+      }),
     ).rejects.toMatchObject({ errorCode: "not_a_loose_end", statusCode: 409 });
   });
 
@@ -191,7 +197,10 @@ describe("answer-decision", () => {
       .from(schema.decisions)
       .where(eq(schema.decisions.id, "decision-1"));
 
-    const refusal = answerDecision.run({ decisionId: "decision-1", answer: "A workspace" });
+    const refusal = answerDecision.run({
+      decisionId: "decision-1",
+      answer: "A workspace",
+    });
 
     await expect(refusal).rejects.toMatchObject({
       errorCode: "turn-in-progress",
@@ -261,7 +270,10 @@ describe("answer-decision", () => {
       supersessionAnswer: null,
       supersessionReason: null,
     });
-    expect(byId("decision-z")).toMatchObject({ replacedById: null, replacedReason: null });
+    expect(byId("decision-z")).toMatchObject({
+      replacedById: null,
+      replacedReason: null,
+    });
     const [spec] = await getDb()
       .select()
       .from(schema.specs)

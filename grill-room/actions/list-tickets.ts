@@ -3,7 +3,12 @@ import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
-import { computeWaves, describeTickets, ticketsAreCurrent, unresolvedInputs } from "../server/tickets.js";
+import {
+  computeWaves,
+  describeTickets,
+  ticketsAreCurrent,
+  unresolvedInputs,
+} from "../server/tickets.js";
 
 export default defineAction({
   description:

@@ -68,15 +68,23 @@ describe("ProjectDeliverySettings", () => {
   it("shows the pull-request recipe's own hint key, not the local-merge one", () => {
     const hint = recipeHint(render({ deliveryRecipe: "pull-request" }));
 
-    expect(hint).toContain(`data-hint-key="${DELIVERY_RECIPE_HINT_KEY["pull-request"]}"`);
-    expect(hint).not.toContain(`data-hint-key="${DELIVERY_RECIPE_HINT_KEY["local-merge"]}"`);
+    expect(hint).toContain(
+      `data-hint-key="${DELIVERY_RECIPE_HINT_KEY["pull-request"]}"`,
+    );
+    expect(hint).not.toContain(
+      `data-hint-key="${DELIVERY_RECIPE_HINT_KEY["local-merge"]}"`,
+    );
   });
 
   it("shows the local-merge recipe's own hint key, not the pull-request one", () => {
     const hint = recipeHint(render({ deliveryRecipe: "local-merge" }));
 
-    expect(hint).toContain(`data-hint-key="${DELIVERY_RECIPE_HINT_KEY["local-merge"]}"`);
-    expect(hint).not.toContain(`data-hint-key="${DELIVERY_RECIPE_HINT_KEY["pull-request"]}"`);
+    expect(hint).toContain(
+      `data-hint-key="${DELIVERY_RECIPE_HINT_KEY["local-merge"]}"`,
+    );
+    expect(hint).not.toContain(
+      `data-hint-key="${DELIVERY_RECIPE_HINT_KEY["pull-request"]}"`,
+    );
   });
 
   it("reflects the adversarial review switch's checked state", () => {
@@ -116,7 +124,9 @@ describe("ProjectDeliverySettings", () => {
     expect(html).toContain('data-testid="project-max-tickets-in-flight"');
     expect(html).toContain('id="project-max-tickets-in-flight"');
     expect(html).toContain('for="project-max-tickets-in-flight"');
-    expect(html).toContain('aria-describedby="project-max-tickets-in-flight-hint"');
+    expect(html).toContain(
+      'aria-describedby="project-max-tickets-in-flight-hint"',
+    );
     expect(html).toContain('id="project-max-tickets-in-flight-hint"');
     expect(html).toContain('type="number"');
     expect(html).toContain('min="1"');
@@ -126,10 +136,15 @@ describe("ProjectDeliverySettings", () => {
   });
 
   it("shows the field's error in place of its hint, and marks the input invalid", () => {
-    const html = render({ maxTicketsInFlightError: "Tickets in flight must be a whole number from 1 to 10." });
+    const html = render({
+      maxTicketsInFlightError:
+        "Tickets in flight must be a whole number from 1 to 10.",
+    });
 
     expect(html).toContain('aria-invalid="true"');
-    expect(html).toContain("Tickets in flight must be a whole number from 1 to 10.");
+    expect(html).toContain(
+      "Tickets in flight must be a whole number from 1 to 10.",
+    );
   });
 });
 
@@ -157,7 +172,9 @@ describe("seedDeliverySettings", () => {
       maxTicketsInFlight: 5,
     });
 
-    expect(seedDeliverySettings({ preflightStep: false }).preflightStep).toBe(false);
+    expect(seedDeliverySettings({ preflightStep: false }).preflightStep).toBe(
+      false,
+    );
 
     expect(
       seedDeliverySettings({
@@ -181,7 +198,11 @@ describe("seedDeliverySettings", () => {
       maxTicketsInFlight: 3,
     });
     expect(
-      seedDeliverySettings({ deliveryRecipe: null, adversarialReview: null, maxTicketsInFlight: null }),
+      seedDeliverySettings({
+        deliveryRecipe: null,
+        adversarialReview: null,
+        maxTicketsInFlight: null,
+      }),
     ).toEqual({
       deliveryRecipe: "pull-request",
       adversarialReview: true,
@@ -254,7 +275,9 @@ describe("warns when pull-request has no remote", () => {
   const TESTID = 'data-testid="project-delivery-recipe-warning"';
 
   it("renders for pull-request with no remote", () => {
-    expect(render({ deliveryRecipe: "pull-request", hasRemote: false })).toContain(TESTID);
+    expect(
+      render({ deliveryRecipe: "pull-request", hasRemote: false }),
+    ).toContain(TESTID);
   });
 
   it.each([
@@ -262,7 +285,10 @@ describe("warns when pull-request has no remote", () => {
     ["pull-request", true],
     ["pull-request", null],
     ["pull-request", undefined],
-  ] as const)("does not render for %s with hasRemote %s", (deliveryRecipe, hasRemote) => {
-    expect(render({ deliveryRecipe, hasRemote })).not.toContain(TESTID);
-  });
+  ] as const)(
+    "does not render for %s with hasRemote %s",
+    (deliveryRecipe, hasRemote) => {
+      expect(render({ deliveryRecipe, hasRemote })).not.toContain(TESTID);
+    },
+  );
 });

@@ -209,18 +209,25 @@ async function realLocation(target: string): Promise<string> {
   }
 }
 
-async function assertContained(targets: readonly string[], realRoot: string): Promise<void> {
+async function assertContained(
+  targets: readonly string[],
+  realRoot: string,
+): Promise<void> {
   for (const target of targets) {
-    if (!isStrictlyInside(await realLocation(target), realRoot)) refuseOutsideRoot(target);
+    if (!isStrictlyInside(await realLocation(target), realRoot))
+      refuseOutsideRoot(target);
   }
 }
 
 async function directoryNames(folder: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(folder, { withFileTypes: true });
-    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    return entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
   } catch (error) {
-    if (errorCode(error) === "ENOENT" || errorCode(error) === "ENOTDIR") return [];
+    if (errorCode(error) === "ENOENT" || errorCode(error) === "ENOTDIR")
+      return [];
     throw error;
   }
 }
@@ -246,7 +253,10 @@ async function manifestRemovals(
 ): Promise<string[]> {
   let content: string;
   try {
-    content = await fs.readFile(path.join(bundleDir, EXPORT_MANIFEST_FILE), "utf8");
+    content = await fs.readFile(
+      path.join(bundleDir, EXPORT_MANIFEST_FILE),
+      "utf8",
+    );
   } catch {
     return [];
   }
@@ -256,7 +266,8 @@ async function manifestRemovals(
   const manifestPath = path.join(bundleDir, EXPORT_MANIFEST_FILE);
   const removals = new Set<string>();
   for (const entry of listed) {
-    if (entry.length === 0 || path.isAbsolute(entry) || entry.includes("\0")) continue;
+    if (entry.length === 0 || path.isAbsolute(entry) || entry.includes("\0"))
+      continue;
     const absolute = path.resolve(bundleDir, entry);
     if (!isStrictlyInside(absolute, bundleDir)) continue;
     if (absolute === manifestPath || planned.has(absolute)) continue;
@@ -279,10 +290,13 @@ function checkFolderName(folderName: string): void {
     folderName === ".." ||
     /[\\/\0]/.test(folderName)
   ) {
-    fail(`The project's slug pattern produced an unusable folder name: "${folderName}"`, {
-      errorCode: "invalid-folder-name",
-      statusCode: 400,
-    });
+    fail(
+      `The project's slug pattern produced an unusable folder name: "${folderName}"`,
+      {
+        errorCode: "invalid-folder-name",
+        statusCode: 400,
+      },
+    );
   }
 }
 
@@ -294,7 +308,9 @@ function checkFolderName(folderName: string): void {
  * no project, no current spec, an empty slug, or any path that resolves
  * outside the real project root.
  */
-export async function planExportBundle(input: PlanExportBundleInput): Promise<ExportBundlePlan> {
+export async function planExportBundle(
+  input: PlanExportBundleInput,
+): Promise<ExportBundlePlan> {
   const db = getDb();
 
   const [session] = await db
@@ -302,7 +318,8 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     .from(schema.sessions)
     .where(eq(schema.sessions.id, input.sessionId))
     .limit(1);
-  if (!session) fail(`Session not found: ${input.sessionId}`, { statusCode: 404 });
+  if (!session)
+    fail(`Session not found: ${input.sessionId}`, { statusCode: 404 });
 
   if (!session.projectId) {
     fail("Choose the project this session exports into before exporting.", {
@@ -331,14 +348,18 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     });
   }
   if (!spec.current) {
-    fail("The spec is out of date with the design tree. Regenerate it before exporting.", {
-      errorCode: "spec-not-current",
-      statusCode: 409,
-    });
+    fail(
+      "The spec is out of date with the design tree. Regenerate it before exporting.",
+      {
+        errorCode: "spec-not-current",
+        statusCode: 409,
+      },
+    );
   }
 
   const proposedSlug = proposeSlug(session.title, session.id);
-  const slug = input.slug === undefined ? proposedSlug : sanitizeSlug(input.slug);
+  const slug =
+    input.slug === undefined ? proposedSlug : sanitizeSlug(input.slug);
   if (slug.length === 0) {
     fail("The slug needs at least one letter or digit.", {
       errorCode: "invalid-slug",
@@ -361,7 +382,11 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   const date = formatLocalDate(input.now ?? new Date());
   const folderName =
     findSequencedFolder(project.slugPattern, { slug, date }, existingNames) ??
-    applySlugPattern(project.slugPattern, { slug, date, seq: nextSequence(existingNames) });
+    applySlugPattern(project.slugPattern, {
+      slug,
+      date,
+      seq: nextSequence(existingNames),
+    });
   checkFolderName(folderName);
 
   const bundleDir = path.join(exportDir, folderName);
@@ -392,7 +417,11 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   const gate = await getExportGate(session.id);
   const handoffFiles: { relativePath: string; content: string }[] = [];
   if (handoff) {
-    const bundlePath = bundlePathFor(project.visibility, project.rootPath, bundleDir);
+    const bundlePath = bundlePathFor(
+      project.visibility,
+      project.rootPath,
+      bundleDir,
+    );
     handoffFiles.push({
       relativePath: HANDOFF_FILE,
       content: fillBundlePath(handoff.markdown, bundlePath),
@@ -413,7 +442,9 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     ...contentFiles,
     {
       relativePath: EXPORT_MANIFEST_FILE,
-      content: renderExportManifest(contentFiles.map((file) => file.relativePath)),
+      content: renderExportManifest(
+        contentFiles.map((file) => file.relativePath),
+      ),
     },
   ];
 
@@ -425,7 +456,11 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
         { errorCode: "path-escape", statusCode: 500 },
       );
     }
-    return { relativePath: file.relativePath, absolutePath, content: file.content };
+    return {
+      relativePath: file.relativePath,
+      absolutePath,
+      content: file.content,
+    };
   });
 
   const removals = await manifestRemovals(

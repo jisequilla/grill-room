@@ -50,7 +50,13 @@ describe("turn-records", () => {
       outcome: null,
     });
     expect(turn?.runs).toEqual([
-      { id: runId, runNumber: 1, manualRetry: false, createdAt: expect.any(String), attempts: [] },
+      {
+        id: runId,
+        runNumber: 1,
+        manualRetry: false,
+        createdAt: expect.any(String),
+        attempts: [],
+      },
     ]);
   });
 
@@ -104,7 +110,8 @@ describe("turn-records", () => {
     await completeAttempt({
       attemptId: first.attemptId,
       kind: "tree-rule-refusal",
-      reason: "Off-frontier question: asked about a decision not yet unblocked.",
+      reason:
+        "Off-frontier question: asked about a decision not yet unblocked.",
     });
 
     const second = await startAttempt(runId);
@@ -126,10 +133,13 @@ describe("turn-records", () => {
 
     const turn = await getTurnWithRuns(turnId);
     expect(turn?.runs).toHaveLength(1);
-    expect(turn?.runs[0]?.attempts.map((a) => a.attemptNumber)).toEqual([1, 2, 3]);
+    expect(turn?.runs[0]?.attempts.map((a) => a.attemptNumber)).toEqual([
+      1, 2, 3,
+    ]);
     expect(turn?.runs[0]?.attempts[0]).toMatchObject({
       kind: "tree-rule-refusal",
-      reason: "Off-frontier question: asked about a decision not yet unblocked.",
+      reason:
+        "Off-frontier question: asked about a decision not yet unblocked.",
     });
     expect(turn?.runs[0]?.attempts[1]).toMatchObject({
       kind: "schema-invalid",
@@ -149,7 +159,11 @@ describe("turn-records", () => {
       model: "fable",
     });
 
-    for (const reason of ["Unknown key.", "Duplicate title.", "Cycle detected."]) {
+    for (const reason of [
+      "Unknown key.",
+      "Duplicate title.",
+      "Cycle detected.",
+    ]) {
       const { attemptId } = await startAttempt(runId);
       await completeAttempt({ attemptId, kind: "tree-rule-refusal", reason });
     }
@@ -158,7 +172,9 @@ describe("turn-records", () => {
     const turn = await getTurnWithRuns(turnId);
     expect(turn?.outcome).toBe("invalid-proposal");
     expect(turn?.runs[0]?.attempts).toHaveLength(3);
-    expect(turn?.runs[0]?.attempts.every((a) => a.kind === "tree-rule-refusal")).toBe(true);
+    expect(
+      turn?.runs[0]?.attempts.every((a) => a.kind === "tree-rule-refusal"),
+    ).toBe(true);
   });
 
   it("records a resume fallback as its own attempt kind", async () => {
@@ -173,7 +189,8 @@ describe("turn-records", () => {
     await completeAttempt({
       attemptId: fallback.attemptId,
       kind: "resume-fallback",
-      reason: "Resuming the conversation failed; started a fresh, primed conversation.",
+      reason:
+        "Resuming the conversation failed; started a fresh, primed conversation.",
     });
     const success = await startAttempt(runId);
     await completeAttempt({ attemptId: success.attemptId, kind: "success" });
@@ -227,11 +244,19 @@ describe("turn-records", () => {
 
     const retryAttempt = await startAttempt(secondRunId);
     expect(retryAttempt.attemptNumber).toBe(1);
-    await completeAttempt({ attemptId: retryAttempt.attemptId, kind: "success" });
+    await completeAttempt({
+      attemptId: retryAttempt.attemptId,
+      kind: "success",
+    });
     await completeTurn({ turnId, outcome: "succeeded" });
 
     const turn = await getTurnWithRuns(turnId);
-    expect(turn?.runs.map((r) => ({ runNumber: r.runNumber, manualRetry: r.manualRetry }))).toEqual([
+    expect(
+      turn?.runs.map((r) => ({
+        runNumber: r.runNumber,
+        manualRetry: r.manualRetry,
+      })),
+    ).toEqual([
       { runNumber: 1, manualRetry: false },
       { runNumber: 2, manualRetry: true },
     ]);
@@ -255,7 +280,11 @@ describe("turn-records", () => {
   it("stores and reads back the model on every turn", async () => {
     const sessionId = await aSession();
     for (const model of ["fable", "opus", "sonnet"]) {
-      const { turnId } = await createTurn({ sessionId, turnKind: "assess-readiness", model });
+      const { turnId } = await createTurn({
+        sessionId,
+        turnKind: "assess-readiness",
+        model,
+      });
       const turn = await getTurnWithRuns(turnId);
       expect(turn?.model).toBe(model);
     }
@@ -272,9 +301,13 @@ describe("turn-records", () => {
     await getDb()
       .insert(schema.rounds)
       .values({ id: "round-1", sessionId, createdAt: now });
-    await getDb()
-      .insert(schema.specs)
-      .values({ id: "spec-1", sessionId, markdown: "# Spec", createdAt: now, updatedAt: now });
+    await getDb().insert(schema.specs).values({
+      id: "spec-1",
+      sessionId,
+      markdown: "# Spec",
+      createdAt: now,
+      updatedAt: now,
+    });
 
     const [round] = await getDb()
       .select()
@@ -394,7 +427,10 @@ describe("turn-records", () => {
     expect(running?.outcome).toBeNull();
 
     const retryAttempt = await startAttempt(retryRunId);
-    await completeAttempt({ attemptId: retryAttempt.attemptId, kind: "success" });
+    await completeAttempt({
+      attemptId: retryAttempt.attemptId,
+      kind: "success",
+    });
     await completeTurn({ turnId, outcome: "succeeded" });
 
     // Finished: completed again with the new outcome, no longer the running
@@ -623,7 +659,11 @@ describe("what each attempt stores of its usage", () => {
     // Past what any integer column holds: the database refuses the write.
     await aCall(
       recorder,
-      { kind: "schema-invalid", rawOutput: '{"bad":true}', reason: "Bad output." },
+      {
+        kind: "schema-invalid",
+        rawOutput: '{"bad":true}',
+        reason: "Bad output.",
+      },
       { ...metrics, inputTokens: 1e20 },
     );
     warn.mockRestore();

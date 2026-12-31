@@ -5,9 +5,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { useTempGitRepos } from "../test/git-repos.js";
-import type { RuleSource } from "./repo-rules.js";
-import { checkCitation } from "./scout-report.js";
-import { aHandoffScoutResult, NO_DELEGATION_PROPOSALS } from "./interviewer/test-fixtures.js";
 import {
   clampHandoffGroundingCitations,
   isTestFileByName,
@@ -16,6 +13,12 @@ import {
   reasonsToRefuseHandoffGrounding,
   type GroundedHandoffTicket,
 } from "./brief-grounding.js";
+import {
+  aHandoffScoutResult,
+  NO_DELEGATION_PROPOSALS,
+} from "./interviewer/test-fixtures.js";
+import type { RuleSource } from "./repo-rules.js";
+import { checkCitation } from "./scout-report.js";
 
 const repos = useTempGitRepos();
 
@@ -26,7 +29,10 @@ const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 function setGitConfig(root: string, key: string, value: string): void {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of INHERITED_REPO_VARIABLES) delete env[name];
-  execFileSync("git", ["-C", root, "config", key, value], { env, stdio: "ignore" });
+  execFileSync("git", ["-C", root, "config", key, value], {
+    env,
+    stdio: "ignore",
+  });
 }
 
 /** The `GroundedHandoffTicket` input for a single, unblocked ticket. */
@@ -63,7 +69,10 @@ function refuseSingleCreate(root: string, path: string): Promise<string[]> {
   const result = aBareResult();
   result.tickets[0]!.filesToChange = [{ path, change: "create" }];
   result.tickets[0]!.provedBy.testPath = path;
-  return reasonsToRefuseHandoffGrounding(result, { projectRoot: root, tickets: aSingleTicket() });
+  return reasonsToRefuseHandoffGrounding(result, {
+    projectRoot: root,
+    tickets: aSingleTicket(),
+  });
 }
 
 describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
@@ -79,7 +88,9 @@ describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
     const reasons = await refuseSingleCreate(root, 'dist/😀".js');
 
     expect(reasons).toEqual([
-      expect.stringContaining('Ticket 1 marks dist/😀".js as create, but git ignores that path'),
+      expect.stringContaining(
+        'Ticket 1 marks dist/😀".js as create, but git ignores that path',
+      ),
     ]);
   });
 
@@ -97,7 +108,9 @@ describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
     const reasons = await refuseSingleCreate(root, nfdPath);
 
     expect(reasons).toEqual([
-      expect.stringContaining(`Ticket 1 marks ${nfdPath} as create, but git ignores that path`),
+      expect.stringContaining(
+        `Ticket 1 marks ${nfdPath} as create, but git ignores that path`,
+      ),
     ]);
   });
 
@@ -135,7 +148,9 @@ describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
     const reasons = await refuseSingleCreate(root, path);
 
     expect(reasons).toEqual([
-      expect.stringContaining(`Ticket 1 marks ${path} as create, but git ignores that path`),
+      expect.stringContaining(
+        `Ticket 1 marks ${path} as create, but git ignores that path`,
+      ),
     ]);
   });
 
@@ -157,7 +172,9 @@ describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
     });
 
     expect(reasons).toEqual([
-      expect.stringContaining("Ticket 1 marks dist/plain.js as create, but git ignores that path"),
+      expect.stringContaining(
+        "Ticket 1 marks dist/plain.js as create, but git ignores that path",
+      ),
     ]);
   });
 
@@ -190,7 +207,9 @@ describe("reasonsToRefuseHandoffGrounding's ignored-path check", () => {
       const reasons = await refuseSingleCreate(root, "dist/keep.js");
 
       expect(reasons).toEqual([
-        expect.stringContaining("Ticket 1 marks dist/keep.js as create, but git ignores that path"),
+        expect.stringContaining(
+          "Ticket 1 marks dist/keep.js as create, but git ignores that path",
+        ),
       ]);
     });
   });
@@ -212,7 +231,10 @@ function aTicket(
 ): ScoutTicket {
   return {
     number,
-    filesToChange: Object.entries(files).map(([path, change]) => ({ path, change })),
+    filesToChange: Object.entries(files).map(([path, change]) => ({
+      path,
+      change,
+    })),
     reach: [],
     buildsOnFiles: [],
     facts: [],
@@ -242,8 +264,14 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
-          aTicket(3, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [{ blocker: 1, createdPath: EXPORT }]),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
+          aTicket(3, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [
+            { blocker: 1, createdPath: EXPORT },
+          ]),
         ],
       },
       {
@@ -267,11 +295,20 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
-          aTicket(4, { [server]: "create", [serverTest]: "create" }, serverTest, [
-            { blocker: 1, createdPath: EXPORT },
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
+          aTicket(
+            4,
+            { [server]: "create", [serverTest]: "create" },
+            serverTest,
+            [{ blocker: 1, createdPath: EXPORT }],
+          ),
+          aTicket(5, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [
+            { blocker: 4, createdPath: server },
           ]),
-          aTicket(5, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [{ blocker: 4, createdPath: server }]),
         ],
       },
       {
@@ -299,7 +336,11 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           // Direct blocker whose single entry already names another file it creates.
           // Its check and its proof follow the cd rule: after `cd backend`,
           // paths are relative to backend; the build covers the whole module.
@@ -317,13 +358,24 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
             "cd backend && go build ./... && go test ./export/...",
           ),
           // Direct blocker whose single entry is the file this ticket edits.
-          aTicket(4, { [server]: "create", [serverTest]: "create", [EXPORT_TEST]: "edit" }, serverTest, [
-            { blocker: 1, createdPath: EXPORT_TEST },
-          ]),
+          aTicket(
+            4,
+            {
+              [server]: "create",
+              [serverTest]: "create",
+              [EXPORT_TEST]: "edit",
+            },
+            serverTest,
+            [{ blocker: 1, createdPath: EXPORT_TEST }],
+          ),
           // Ticket 1 is further up the chain: only ticket 4, its direct blocker, has an entry.
           // Its check does not cd, so it names the path from the repository root.
           aTicket(5, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [
-            { blocker: 4, createdPath: server, check: `grep -n 'func ' ${server}` },
+            {
+              blocker: 4,
+              createdPath: server,
+              check: `grep -n 'func ' ${server}`,
+            },
           ]),
         ],
       },
@@ -350,18 +402,29 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(3, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            3,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           {
             ...aTicket(
               5,
               { "backend/server/server.go": "edit" },
               null,
-              [{ blocker: 3, createdPath: EXPORT, check: "cd backend && grep -n 'func ' export/export.go" }],
+              [
+                {
+                  blocker: 3,
+                  createdPath: EXPORT,
+                  check: "cd backend && grep -n 'func ' export/export.go",
+                },
+              ],
               "cd backend && go build ./...",
             ),
             facts: [
               {
-                statement: "The spec excludes handler tests, so this ticket is proved by building the whole module; server.go is the package the handler joins.",
+                statement:
+                  "The spec excludes handler tests, so this ticket is proved by building the whole module; server.go is the package the handler joins.",
                 citation: "backend/server/server.go:1",
               },
             ],
@@ -384,13 +447,22 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
     // As buildHandoffScoutPrompt tells the scout: ticket 1 sets up the runner
     // and is proved by its test command; a later ticket is collected through
     // its blocker, with no collection fact.
-    const root = repos.create({ files: { "README.md": "# Greenfield\n" }, commit: false });
+    const root = repos.create({
+      files: { "README.md": "# Greenfield\n" },
+      commit: false,
+    });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { "package.json": "create", "vitest.config.ts": "create" }, null, [], "pnpm test"),
+          aTicket(
+            1,
+            { "package.json": "create", "vitest.config.ts": "create" },
+            null,
+            [],
+            "pnpm test",
+          ),
           aTicket(
             2,
             { "src/a.test.ts": "create", "src/b.ts": "create" },
@@ -428,8 +500,14 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
-          aTicket(3, { [upper]: "create" }, upper, [{ blocker: 1, createdPath: EXPORT }]),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
+          aTicket(3, { [upper]: "create" }, upper, [
+            { blocker: 1, createdPath: EXPORT },
+          ]),
           // Precomposed "é" with a trailing slash, against a decomposed, upper-case "E" + U+0301.
           aTicket(4, { "docs/café/": "create" }, "docs/café/", [
             { blocker: 1, createdPath: EXPORT },
@@ -450,7 +528,9 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       },
     );
 
-    const doubles = reasons.filter((reason) => reason.includes("only one ticket may create a path"));
+    const doubles = reasons.filter((reason) =>
+      reason.includes("only one ticket may create a path"),
+    );
     expect(doubles).toEqual([
       `Tickets 1 and 3 both mark ${EXPORT_TEST} (as ${upper} in ticket 3, the same path on a case-insensitive file system) as create; only one ticket may create a path. Ticket 1 comes first (an earlier wave of the Blocked-by graph, or the lower number within a wave), so it keeps the create. Ticket 3 is blocked by ticket 1, so mark ${EXPORT_TEST} as edit in ticket 3: a ticket may edit a file one of its blockers creates.`,
       "Tickets 4 and 5 both mark docs/café/ (as docs/CAFÉ in ticket 5, the same path on a case-insensitive file system) as create; only one ticket may create a path. Ticket 4 comes first (an earlier wave of the Blocked-by graph, or the lower number within a wave), so it keeps the create. Ticket 5 may mark it edit only when it is blocked by ticket 4, directly or through its blockers, and it is not; drop it from ticket 5's filesToChange, or have ticket 5 create a file of its own beside it.",
@@ -464,7 +544,11 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           aTicket(9, { [EXPORT_TEST]: "create" }, EXPORT_TEST),
         ],
       },
@@ -483,7 +567,11 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           aTicket(2, { [EXPORT_TEST]: "edit" }, EXPORT_TEST),
         ],
       },
@@ -527,8 +615,14 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
-          aTicket(3, { [EXPORT_TEST]: "create" }, EXPORT_TEST, [{ blocker: 1, createdPath: EXPORT }]),
+          aTicket(
+            1,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
+          aTicket(3, { [EXPORT_TEST]: "create" }, EXPORT_TEST, [
+            { blocker: 1, createdPath: EXPORT },
+          ]),
         ],
       },
       {
@@ -556,7 +650,9 @@ describe("reasonsToRefuseHandoffGrounding on a file a blocker creates", () => {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
           aTicket(1, { [one]: "create" }, one),
-          aTicket(2, { [shared]: "create" }, shared, [{ blocker: 1, createdPath: one }]),
+          aTicket(2, { [shared]: "create" }, shared, [
+            { blocker: 1, createdPath: one },
+          ]),
           aTicket(3, { [shared]: "create", [threeTest]: "create" }, threeTest),
         ],
       },
@@ -620,10 +716,15 @@ describe("reasonsToRefuseHandoffGrounding's buildsOn citation syntax check", () 
     // src/x/../a.ts resolves to src/a.ts, which exists — so checkCitation's
     // own resolve-then-compare check would accept it; the syntax check must
     // catch the `..` on shape alone, before that happens.
-    const root = repos.create({ files: { "src/a.ts": "export const a = 1;\n" } });
+    const root = repos.create({
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [blockerTicket(), aCitationBuildsOnTicket("src/x/../a.ts:1")] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [blockerTicket(), aCitationBuildsOnTicket("src/x/../a.ts:1")],
+      },
       { projectRoot: root, tickets: TICKETS },
     );
 
@@ -636,7 +737,10 @@ describe("reasonsToRefuseHandoffGrounding's buildsOn citation syntax check", () 
     const root = repos.create({ files: { "README.md": "# Marathon\n" } });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [blockerTicket(), aCitationBuildsOnTicket("/abs/a.ts:1")] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [blockerTicket(), aCitationBuildsOnTicket("/abs/a.ts:1")],
+      },
       { projectRoot: root, tickets: TICKETS },
     );
 
@@ -648,10 +752,15 @@ describe("reasonsToRefuseHandoffGrounding's buildsOn citation syntax check", () 
   });
 
   it("refuses a buildsOn citation whose line range runs backwards", async () => {
-    const root = repos.create({ files: { "README.md": "# Marathon\nSecond line\n" } });
+    const root = repos.create({
+      files: { "README.md": "# Marathon\nSecond line\n" },
+    });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [blockerTicket(), aCitationBuildsOnTicket("README.md:2-1")] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [blockerTicket(), aCitationBuildsOnTicket("README.md:2-1")],
+      },
       { projectRoot: root, tickets: TICKETS },
     );
 
@@ -666,7 +775,10 @@ describe("reasonsToRefuseHandoffGrounding's buildsOn citation syntax check", () 
     const root = repos.create({ files: { "README.md": "# Marathon\n" } });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [blockerTicket(), aCitationBuildsOnTicket("README.md:1")] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [blockerTicket(), aCitationBuildsOnTicket("README.md:1")],
+      },
       { projectRoot: root, tickets: TICKETS },
     );
 
@@ -676,7 +788,9 @@ describe("reasonsToRefuseHandoffGrounding's buildsOn citation syntax check", () 
 
 describe("leading-slash handoff citations", () => {
   it("refuses a leading-slash buildsOnFiles citation", async () => {
-    const root = repos.create({ files: { "src/a.ts": "export const a = 1;\n" } });
+    const root = repos.create({
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
     const ticket = aTicket(1, {}, null, [], "true");
     ticket.buildsOnFiles = ["/src/a.ts:1"];
 
@@ -691,7 +805,9 @@ describe("leading-slash handoff citations", () => {
   });
 
   it("refuses a leading-slash facts citation", async () => {
-    const root = repos.create({ files: { "src/a.ts": "export const a = 1;\n" } });
+    const root = repos.create({
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
     const ticket = aTicket(1, {}, null, [], "true");
     ticket.facts = [{ statement: "A fact.", citation: "/src/a.ts:1" }];
 
@@ -717,7 +833,11 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(3, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            3,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           aTicket(
             4,
             { [EXPORT_TEST]: "edit" },
@@ -748,10 +868,16 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
   });
 
   it.each([
-    ["a leading ./ and a trailing slash on the folder", "cd ./backend/ && grep -n x backend/export/export.go"],
+    [
+      "a leading ./ and a trailing slash on the folder",
+      "cd ./backend/ && grep -n x backend/export/export.go",
+    ],
     ["a ; instead of &&", "cd backend; grep -n x backend/export/export.go"],
     ["a quoted path", "cd backend && grep -n x 'backend/export/export.go'"],
-    ["a ./ in front of the path", "cd backend && grep -n x ./backend/export/export.go"],
+    [
+      "a ./ in front of the path",
+      "cd backend && grep -n x ./backend/export/export.go",
+    ],
   ])("refuses it with %s", async (_label, check) => {
     const reasons = await refuseTicket4(check);
 
@@ -763,7 +889,10 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
   });
 
   it.each([
-    ["a cd whose paths are relative to it", "cd backend && go test ./export/..."],
+    [
+      "a cd whose paths are relative to it",
+      "cd backend && go test ./export/...",
+    ],
     ["a root path with no cd", "grep -n x backend/export/export.go"],
     ["a word that holds the folder only mid-word", "cd a && ls b/a/x"],
     [
@@ -775,32 +904,63 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
   });
 
   it.each([
-    ["Django's mysite/mysite/", "mysite", "mysite/mysite/settings.py", "cd mysite && grep -n INSTALLED_APPS mysite/settings.py"],
-    ["a package named like its folder", "api", "api/api/tests/test_export.py", "cd api && pytest api/tests/test_export.py"],
-  ])("accepts a path after cd when the project really nests the folder: %s", async (_label, dir, nested, command) => {
-    const root = repos.create({ files: { [nested]: "x = 1\n" } });
+    [
+      "Django's mysite/mysite/",
+      "mysite",
+      "mysite/mysite/settings.py",
+      "cd mysite && grep -n INSTALLED_APPS mysite/settings.py",
+    ],
+    [
+      "a package named like its folder",
+      "api",
+      "api/api/tests/test_export.py",
+      "cd api && pytest api/tests/test_export.py",
+    ],
+  ])(
+    "accepts a path after cd when the project really nests the folder: %s",
+    async (_label, dir, nested, command) => {
+      const root = repos.create({ files: { [nested]: "x = 1\n" } });
 
-    const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [aTicket(1, { [`${dir}/new_test.py`]: "create" }, `${dir}/new_test.py`, [], command)] },
-      { projectRoot: root, tickets: aSingleTicket() },
-    );
+      const reasons = await reasonsToRefuseHandoffGrounding(
+        {
+          delegationProposals: NO_DELEGATION_PROPOSALS,
+          tickets: [
+            aTicket(
+              1,
+              { [`${dir}/new_test.py`]: "create" },
+              `${dir}/new_test.py`,
+              [],
+              command,
+            ),
+          ],
+        },
+        { projectRoot: root, tickets: aSingleTicket() },
+      );
 
-    expect(reasons).toEqual([]);
-  });
+      expect(reasons).toEqual([]);
+    },
+  );
 
   it("still refuses the third run's check in a project with a backend/ folder but no backend/backend/", async () => {
-    const root = repos.create({ files: { "backend/go.mod": "module backend\n" } });
+    const root = repos.create({
+      files: { "backend/go.mod": "module backend\n" },
+    });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(3, { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST),
+          aTicket(
+            3,
+            { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+            EXPORT_TEST,
+          ),
           aTicket(4, { [EXPORT_TEST]: "edit" }, EXPORT_TEST, [
             {
               blocker: 3,
               createdPath: EXPORT_TEST,
-              check: "cd backend && go test ./export/... && grep -n 'func Test' backend/export/export_test.go",
+              check:
+                "cd backend && go test ./export/... && grep -n 'func Test' backend/export/export_test.go",
             },
           ]),
         ],
@@ -815,7 +975,9 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
     );
 
     expect(reasons).toEqual([
-      expect.stringContaining("Ticket 4's buildsOn check on ticket 3 runs `cd backend` and then names backend/export/export_test.go"),
+      expect.stringContaining(
+        "Ticket 4's buildsOn check on ticket 3 runs `cd backend` and then names backend/export/export_test.go",
+      ),
     ]);
   });
 
@@ -841,7 +1003,9 @@ describe("reasonsToRefuseHandoffGrounding on a check or command whose path ignor
 
 describe("reasonsToRefuseHandoffGrounding on what counts as a proof", () => {
   it("refuses the third run's ticket 1: proved by the openapi.yaml it edits, with a parse that passes today", async () => {
-    const root = repos.create({ files: { "api/openapi.yaml": "openapi: 3.0.3\n" } });
+    const root = repos.create({
+      files: { "api/openapi.yaml": "openapi: 3.0.3\n" },
+    });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
       {
@@ -865,16 +1029,35 @@ describe("reasonsToRefuseHandoffGrounding on what counts as a proof", () => {
   });
 
   it("accepts a null testPath on a ticket that changes files, and still applies the cd rule to its command", async () => {
-    const root = repos.create({ files: { "backend/server/server.go": "package server\n" } });
+    const root = repos.create({
+      files: { "backend/server/server.go": "package server\n" },
+    });
     const accepted = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [aTicket(1, { "backend/server/server.go": "edit" }, null, [], "cd backend && go build ./...")] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [
+          aTicket(
+            1,
+            { "backend/server/server.go": "edit" },
+            null,
+            [],
+            "cd backend && go build ./...",
+          ),
+        ],
+      },
       { projectRoot: root, tickets: aSingleTicket() },
     );
     const refused = await reasonsToRefuseHandoffGrounding(
       {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [
-          aTicket(1, { "backend/server/server.go": "edit" }, null, [], "cd backend && grep -n Export backend/server/server.go"),
+          aTicket(
+            1,
+            { "backend/server/server.go": "edit" },
+            null,
+            [],
+            "cd backend && grep -n Export backend/server/server.go",
+          ),
         ],
       },
       { projectRoot: root, tickets: aSingleTicket() },
@@ -882,15 +1065,33 @@ describe("reasonsToRefuseHandoffGrounding on what counts as a proof", () => {
 
     expect(accepted).toEqual([]);
     expect(refused).toEqual([
-      expect.stringContaining("Ticket 1's provedBy.command runs `cd backend` and then names backend/server/server.go"),
+      expect.stringContaining(
+        "Ticket 1's provedBy.command runs `cd backend` and then names backend/server/server.go",
+      ),
     ]);
   });
 
   it.each([
-    ["a _test.go it creates", { [EXPORT]: "create", [EXPORT_TEST]: "create" }, EXPORT_TEST],
-    ["a foo.spec.ts it edits", { "src/foo.ts": "edit", "src/foo.spec.ts": "edit" }, "src/foo.spec.ts"],
-    ["a file under tests/ it edits", { "app/export.py": "edit", "tests/helpers.py": "edit" }, "tests/helpers.py"],
-    ["a non-test file it creates", { "backend/export/check.go": "create" }, "backend/export/check.go"],
+    [
+      "a _test.go it creates",
+      { [EXPORT]: "create", [EXPORT_TEST]: "create" },
+      EXPORT_TEST,
+    ],
+    [
+      "a foo.spec.ts it edits",
+      { "src/foo.ts": "edit", "src/foo.spec.ts": "edit" },
+      "src/foo.spec.ts",
+    ],
+    [
+      "a file under tests/ it edits",
+      { "app/export.py": "edit", "tests/helpers.py": "edit" },
+      "tests/helpers.py",
+    ],
+    [
+      "a non-test file it creates",
+      { "backend/export/check.go": "create" },
+      "backend/export/check.go",
+    ],
   ] as const)("accepts %s", async (_label, files, testPath) => {
     const root = repos.create({
       files: {
@@ -902,7 +1103,10 @@ describe("reasonsToRefuseHandoffGrounding on what counts as a proof", () => {
     });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [aTicket(1, { ...files }, testPath)] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [aTicket(1, { ...files }, testPath)],
+      },
       { projectRoot: root, tickets: aSingleTicket() },
     );
 
@@ -972,7 +1176,9 @@ const EXPORT_FOLDER_FILES: Record<string, string> = {
 
 describe("measureReach", () => {
   it("measureReach counts tracked files only", async () => {
-    const root = repos.create({ files: { ...EXPORT_FOLDER_FILES, "src/d.ts": "exportFolderTwo\n" } });
+    const root = repos.create({
+      files: { ...EXPORT_FOLDER_FILES, "src/d.ts": "exportFolderTwo\n" },
+    });
 
     expect(await measureReach(root, "exportFolder")).toBe(3);
     expect(await measureReach(root, "noSuchSymbol")).toBe(0);
@@ -992,7 +1198,9 @@ describe("measureReach", () => {
   it("throws ReachUnmeasurable where it cannot search", async () => {
     const folder = repos.plainFolder({ "a.ts": "exportFolder\n" });
 
-    const failure = await measureReach(folder, "exportFolder").catch((error: unknown) => error);
+    const failure = await measureReach(folder, "exportFolder").catch(
+      (error: unknown) => error,
+    );
 
     expect(failure).toBeInstanceOf(ReachUnmeasurable);
     expect((failure as ReachUnmeasurable).exitCode).not.toBe(0);
@@ -1002,13 +1210,18 @@ describe("measureReach", () => {
   it("turns an unmeasurable reach into a refusal reason in the check", async () => {
     const folder = repos.plainFolder({ "a.ts": "exportFolder\n" });
 
-    const reasons = await reasonsToRefuseHandoffGrounding(aResultReaching([{ symbol: "exportFolder" }]), {
-      projectRoot: folder,
-      tickets: aSingleTicket(),
-    });
+    const reasons = await reasonsToRefuseHandoffGrounding(
+      aResultReaching([{ symbol: "exportFolder" }]),
+      {
+        projectRoot: folder,
+        tickets: aSingleTicket(),
+      },
+    );
 
     expect(reasons).toEqual([
-      expect.stringMatching(/^Ticket 1's reach `exportFolder` could not be checked: git grep exited \d+\.$/),
+      expect.stringMatching(
+        /^Ticket 1's reach `exportFolder` could not be checked: git grep exited \d+\.$/,
+      ),
     ]);
   });
 });
@@ -1044,7 +1257,10 @@ function aRuleClaim(
 ): ReturnType<typeof aHandoffScoutResult> {
   const result = aBareResult();
   const ticket = result.tickets[0]!;
-  ticket.filesToChange = files.map((file) => ({ path: file, change: "edit" as const }));
+  ticket.filesToChange = files.map((file) => ({
+    path: file,
+    change: "edit" as const,
+  }));
   ticket.provedBy = { testPath: null, command: "npm test" };
   tweak(ticket, result);
   return result;
@@ -1080,11 +1296,15 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
   });
 
   it("refuses silence on a glob-matched source (R5)", async () => {
-    expect(await refusals(aRuleClaim(["web/package.json"]))).toEqual([noEntryFor("`web/package.json`")]);
+    expect(await refusals(aRuleClaim(["web/package.json"]))).toEqual([
+      noEntryFor("`web/package.json`"),
+    ]);
   });
 
   it("refuses silence on a dot-file the glob matches (R5)", async () => {
-    expect(await refusals(aRuleClaim(["web/.env.example"]))).toEqual([noEntryFor("`web/.env.example`")]);
+    expect(await refusals(aRuleClaim(["web/.env.example"]))).toEqual([
+      noEntryFor("`web/.env.example`"),
+    ]);
   });
 
   it("accepts an entry with required files", async () => {
@@ -1164,14 +1384,18 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
     const claim = aRuleClaim(["web/package.json"], (ticket) => {
       ticket.rules = [rule(`${VERSIONING}:3`, ["web/missing.json"])];
     });
-    expect(await refusals(claim)).toEqual([notAFile(`${VERSIONING}:3`, "web/missing.json")]);
+    expect(await refusals(claim)).toEqual([
+      notAFile(`${VERSIONING}:3`, "web/missing.json"),
+    ]);
   });
 
   it("refuses a required file outside the root (R4)", async () => {
     const claim = aRuleClaim(["web/package.json"], (ticket) => {
       ticket.rules = [rule(`${VERSIONING}:3`, ["../outside.json"])];
     });
-    expect(await refusals(claim)).toEqual([notAFile(`${VERSIONING}:3`, "../outside.json")]);
+    expect(await refusals(claim)).toEqual([
+      notAFile(`${VERSIONING}:3`, "../outside.json"),
+    ]);
   });
 
   it("refuses a required file that is a folder (R4)", async () => {
@@ -1211,7 +1435,9 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
         pruneCommand: { command: "just prune", citation: "CLAUDE.md:9" },
       };
     });
-    expect(await refusals(claim)).toEqual([`Citation "CLAUDE.md:9" cites line 9, but CLAUDE.md has 3 lines.`]);
+    expect(await refusals(claim)).toEqual([
+      `Citation "CLAUDE.md:9" cites line 9, but CLAUDE.md has 3 lines.`,
+    ]);
   });
 
   it("refuses a proposal citing a non-source (R1), naming the slot", async () => {
@@ -1279,7 +1505,10 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
     const claim = aRuleClaim(["src/a.ts"], (ticket) => {
       ticket.rules = [rule("docs/rules.md:1"), rule("docs/rules.md:1")];
     });
-    expect(await refusals(claim)).toEqual([notInSource("docs/rules.md:1"), notInSource("docs/rules.md:1")]);
+    expect(await refusals(claim)).toEqual([
+      notInSource("docs/rules.md:1"),
+      notInSource("docs/rules.md:1"),
+    ]);
   });
 
   it("checks rule claims against the rule sources it is given, not the disk", async () => {
@@ -1287,7 +1516,9 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
       aRuleClaim(["web/package.json"], (ticket) => {
         ticket.rules = [rule(`${VERSIONING}:3`)];
       });
-    const given: RuleSource[] = [{ path: "CLAUDE.md", globs: null, lineCount: 3 }];
+    const given: RuleSource[] = [
+      { path: "CLAUDE.md", globs: null, lineCount: 3 },
+    ];
 
     const refused = await refusals(claim(), { ruleSources: given });
     const collected = await refusals(claim());
@@ -1299,30 +1530,61 @@ describe("reasonsToRefuseHandoffGrounding on rule claims", () => {
   });
 
   it("seam: every rules, two-lens and proposal shape the handoff prompt describes passes the rule checks", async () => {
-    const shapes: [string, string[], (ticket: RuleTicket, result: ReturnType<typeof aHandoffScoutResult>) => void][] = [
-      ["a rule with required files", ["web/package.json"], (t) => {
-        t.rules = [rule(`${VERSIONING}:3-5`, ["web/package.json"])];
-      }],
-      ["a rule with requiredFiles empty", ["web/package.json"], (t) => {
-        t.rules = [rule(`${VERSIONING}:3`)];
-      }],
-      ["twoLensReview null", ["src/a.ts"], (t) => {
-        t.twoLensReview = null;
-      }],
-      ["twoLensReview set", ["src/a.ts"], (t) => {
-        t.twoLensReview = { citation: "CLAUDE.md:2" };
-      }],
-      ["proposals all null", ["src/a.ts"], (_t, r) => {
-        r.delegationProposals = NO_DELEGATION_PROPOSALS;
-      }],
-      ["proposals all set", ["src/a.ts"], (_t, r) => {
-        r.delegationProposals = {
-          maxTicketsInFlight: { value: 3, citation: "CLAUDE.md:1" },
-          pruneCommand: { command: "just prune", citation: "CLAUDE.md:2" },
-          reviewRule: { citation: "CLAUDE.md:2-3" },
-          preflight: { citation: `${VERSIONING}:4` },
-        };
-      }],
+    const shapes: [
+      string,
+      string[],
+      (
+        ticket: RuleTicket,
+        result: ReturnType<typeof aHandoffScoutResult>,
+      ) => void,
+    ][] = [
+      [
+        "a rule with required files",
+        ["web/package.json"],
+        (t) => {
+          t.rules = [rule(`${VERSIONING}:3-5`, ["web/package.json"])];
+        },
+      ],
+      [
+        "a rule with requiredFiles empty",
+        ["web/package.json"],
+        (t) => {
+          t.rules = [rule(`${VERSIONING}:3`)];
+        },
+      ],
+      [
+        "twoLensReview null",
+        ["src/a.ts"],
+        (t) => {
+          t.twoLensReview = null;
+        },
+      ],
+      [
+        "twoLensReview set",
+        ["src/a.ts"],
+        (t) => {
+          t.twoLensReview = { citation: "CLAUDE.md:2" };
+        },
+      ],
+      [
+        "proposals all null",
+        ["src/a.ts"],
+        (_t, r) => {
+          r.delegationProposals = NO_DELEGATION_PROPOSALS;
+        },
+      ],
+      [
+        "proposals all set",
+        ["src/a.ts"],
+        (_t, r) => {
+          r.delegationProposals = {
+            maxTicketsInFlight: { value: 3, citation: "CLAUDE.md:1" },
+            pruneCommand: { command: "just prune", citation: "CLAUDE.md:2" },
+            reviewRule: { citation: "CLAUDE.md:2-3" },
+            preflight: { citation: `${VERSIONING}:4` },
+          };
+        },
+      ],
     ];
     for (const [name, files, tweak] of shapes) {
       expect(await refusals(aRuleClaim(files, tweak)), name).toEqual([]);
@@ -1335,17 +1597,46 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
     `Ticket 1's reach \`${symbol}\` is not one identifier; give a single name such as \`exportFolder\`.`;
   const noTrackedFile = (symbol: string) =>
     `Ticket 1 declares a reach for \`${symbol}\`, which no tracked file contains; a reach is for a symbol that exists in the repository today. Spell it as the code does, or drop the reach.`;
-  const twice = (symbol: string) => `Ticket 1 declares the reach \`${symbol}\` twice.`;
+  const twice = (symbol: string) =>
+    `Ticket 1 declares the reach \`${symbol}\` twice.`;
 
   it.each([
     { name: "an empty reach", reach: [], expected: [] },
-    { name: "a symbol in many committed files", reach: ["exportFolder"], expected: [] },
-    { name: "a symbol with a space", reach: ["export Folder"], expected: [notOneIdentifier("export Folder")] },
-    { name: "a dotted symbol", reach: ["a.b"], expected: [notOneIdentifier("a.b")] },
-    { name: "a dollar symbol", reach: ["$foo"], expected: [notOneIdentifier("$foo")] },
-    { name: "an option-looking symbol", reach: ["-O"], expected: [notOneIdentifier("-O")] },
-    { name: "a symbol no file holds", reach: ["exportFoldr"], expected: [noTrackedFile("exportFoldr")] },
-    { name: "a repeated symbol", reach: ["exportFolder", "exportFolder"], expected: [twice("exportFolder")] },
+    {
+      name: "a symbol in many committed files",
+      reach: ["exportFolder"],
+      expected: [],
+    },
+    {
+      name: "a symbol with a space",
+      reach: ["export Folder"],
+      expected: [notOneIdentifier("export Folder")],
+    },
+    {
+      name: "a dotted symbol",
+      reach: ["a.b"],
+      expected: [notOneIdentifier("a.b")],
+    },
+    {
+      name: "a dollar symbol",
+      reach: ["$foo"],
+      expected: [notOneIdentifier("$foo")],
+    },
+    {
+      name: "an option-looking symbol",
+      reach: ["-O"],
+      expected: [notOneIdentifier("-O")],
+    },
+    {
+      name: "a symbol no file holds",
+      reach: ["exportFoldr"],
+      expected: [noTrackedFile("exportFoldr")],
+    },
+    {
+      name: "a repeated symbol",
+      reach: ["exportFolder", "exportFolder"],
+      expected: [twice("exportFolder")],
+    },
     {
       name: "an invalid symbol twice",
       reach: ["a b", "a b"],
@@ -1354,21 +1645,32 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
     {
       name: "invalid twice, then a symbol no file holds three times",
       reach: ["a b", "a b", "exportFoldr", "exportFoldr", "exportFoldr"],
-      expected: [notOneIdentifier("a b"), notOneIdentifier("a b"), noTrackedFile("exportFoldr"), twice("exportFoldr")],
+      expected: [
+        notOneIdentifier("a b"),
+        notOneIdentifier("a b"),
+        noTrackedFile("exportFoldr"),
+        twice("exportFoldr"),
+      ],
     },
-  ])("gives $name exactly the reasons of the table", async ({ reach, expected }) => {
-    const root = repos.create({ files: EXPORT_FOLDER_FILES });
+  ])(
+    "gives $name exactly the reasons of the table",
+    async ({ reach, expected }) => {
+      const root = repos.create({ files: EXPORT_FOLDER_FILES });
 
-    const reasons = await reasonsToRefuseHandoffGrounding(
-      aResultReaching(reach.map((symbol) => ({ symbol }))),
-      { projectRoot: root, tickets: aSingleTicket() },
-    );
+      const reasons = await reasonsToRefuseHandoffGrounding(
+        aResultReaching(reach.map((symbol) => ({ symbol }))),
+        { projectRoot: root, tickets: aSingleTicket() },
+      );
 
-    expect(reasons).toEqual(expected);
-  });
+      expect(reasons).toEqual(expected);
+    },
+  );
 
   it("refuses a symbol only an untracked or ignored file holds", async () => {
-    const root = repos.create({ files: { "src/a.ts": "x\n" }, gitignore: "ignored.ts\n" });
+    const root = repos.create({
+      files: { "src/a.ts": "x\n" },
+      gitignore: "ignored.ts\n",
+    });
     writeFileSync(path.join(root, "ignored.ts"), "onlyIgnored\n");
     writeFileSync(path.join(root, "untracked.ts"), "onlyUntracked\n");
 
@@ -1377,7 +1679,10 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
       { projectRoot: root, tickets: aSingleTicket() },
     );
 
-    expect(reasons).toEqual([noTrackedFile("onlyIgnored"), noTrackedFile("onlyUntracked")]);
+    expect(reasons).toEqual([
+      noTrackedFile("onlyIgnored"),
+      noTrackedFile("onlyUntracked"),
+    ]);
   });
 
   it("checks each ticket's reach on its own and numbers its reasons by ticket", async () => {
@@ -1387,7 +1692,11 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
       delegationProposals: NO_DELEGATION_PROPOSALS,
       tickets: [
         first,
-        { ...first, number: 2, reach: [{ symbol: "exportFolder" }, { symbol: "a b" }] },
+        {
+          ...first,
+          number: 2,
+          reach: [{ symbol: "exportFolder" }, { symbol: "a b" }],
+        },
       ],
     };
 
@@ -1410,10 +1719,19 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
       { number: 2, blockedBy: [] },
     ];
 
-    function refuseSecondTicketReaching(projectRoot: string, reach: string[]): Promise<string[]> {
+    function refuseSecondTicketReaching(
+      projectRoot: string,
+      reach: string[],
+    ): Promise<string[]> {
       const first = aResultReaching([{ symbol: "exportFolder" }]).tickets[0]!;
       return reasonsToRefuseHandoffGrounding(
-        { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [first, { ...first, number: 2, reach: reach.map((symbol) => ({ symbol })) }] },
+        {
+          delegationProposals: NO_DELEGATION_PROPOSALS,
+          tickets: [
+            first,
+            { ...first, number: 2, reach: reach.map((symbol) => ({ symbol })) },
+          ],
+        },
         { projectRoot, tickets: BOTH_TICKETS },
       );
     }
@@ -1421,9 +1739,14 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
     it("numbers the twice reason by ticket 2", async () => {
       const root = repos.create({ files: EXPORT_FOLDER_FILES });
 
-      const reasons = await refuseSecondTicketReaching(root, ["exportFolder", "exportFolder"]);
+      const reasons = await refuseSecondTicketReaching(root, [
+        "exportFolder",
+        "exportFolder",
+      ]);
 
-      expect(reasons).toEqual(["Ticket 2 declares the reach `exportFolder` twice."]);
+      expect(reasons).toEqual([
+        "Ticket 2 declares the reach `exportFolder` twice.",
+      ]);
     });
 
     it("numbers the no-tracked-file reason by ticket 2", async () => {
@@ -1441,7 +1764,13 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
       const first = aResultReaching([]).tickets[0]!;
 
       const reasons = await reasonsToRefuseHandoffGrounding(
-        { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [first, { ...first, number: 2, reach: [{ symbol: "exportFolder" }] }] },
+        {
+          delegationProposals: NO_DELEGATION_PROPOSALS,
+          tickets: [
+            first,
+            { ...first, number: 2, reach: [{ symbol: "exportFolder" }] },
+          ],
+        },
         { projectRoot: folder, tickets: BOTH_TICKETS },
       );
 
@@ -1456,7 +1785,10 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
     const first = aResultReaching([{ symbol: "exportFolder" }]).tickets[0]!;
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      { delegationProposals: NO_DELEGATION_PROPOSALS, tickets: [first, { ...first, number: 2 }] },
+      {
+        delegationProposals: NO_DELEGATION_PROPOSALS,
+        tickets: [first, { ...first, number: 2 }],
+      },
       {
         projectRoot: root,
         tickets: [
@@ -1472,10 +1804,13 @@ describe("reasonsToRefuseHandoffGrounding on a reach", () => {
   it("does not search for an invalid entry", async () => {
     const folder = repos.plainFolder();
 
-    const reasons = await reasonsToRefuseHandoffGrounding(aResultReaching([{ symbol: "a b" }]), {
-      projectRoot: folder,
-      tickets: aSingleTicket(),
-    });
+    const reasons = await reasonsToRefuseHandoffGrounding(
+      aResultReaching([{ symbol: "a b" }]),
+      {
+        projectRoot: folder,
+        tickets: aSingleTicket(),
+      },
+    );
 
     expect(reasons).toEqual([notOneIdentifier("a b")]);
   });
@@ -1489,7 +1824,10 @@ describe("the reach seam", () => {
     const root = repos.create({ files: EXPORT_FOLDER_FILES });
 
     const reasons = await reasonsToRefuseHandoffGrounding(
-      aResultReaching([{ symbol: "exportFolder" }], [{ path: "src/a.ts", change: "edit" }]),
+      aResultReaching(
+        [{ symbol: "exportFolder" }],
+        [{ path: "src/a.ts", change: "edit" }],
+      ),
       { projectRoot: root, tickets: aSingleTicket() },
     );
 
@@ -1499,14 +1837,19 @@ describe("the reach seam", () => {
 
 describe("reasonsToRefuseHandoffGrounding on a root document the fact pack showed", () => {
   it("accepts an edit of, and a fact citing, a root document the fact pack showed", async () => {
-    const root = repos.create({ files: { "CLAUDE.md": "# Agent instructions\nBe brief.\n" } });
+    const root = repos.create({
+      files: { "CLAUDE.md": "# Agent instructions\nBe brief.\n" },
+    });
     const result = aBareResult();
     result.tickets[0]!.filesToChange = [
       { path: "CLAUDE.md", change: "edit" },
       { path: "test/fixture.test.ts", change: "create" },
     ];
     result.tickets[0]!.facts = [
-      { statement: "The agent instructions ask for brevity.", citation: "CLAUDE.md:2" },
+      {
+        statement: "The agent instructions ask for brevity.",
+        citation: "CLAUDE.md:2",
+      },
     ];
 
     const reasons = await reasonsToRefuseHandoffGrounding(result, {
@@ -1530,15 +1873,22 @@ describe("clampHandoffGroundingCitations", () => {
   it("clampHandoffGroundingCitations returns a new result and leaves a frozen input untouched", () => {
     const root = repos.create({
       files: {
-        "src/ingest/metrics.ts": Array.from({ length: 30 }, () => "x").join("\n") + "\n",
-        "docs/adr/0003-queue.md": Array.from({ length: 9 }, () => "x").join("\n") + "\n",
+        "src/ingest/metrics.ts":
+          Array.from({ length: 30 }, () => "x").join("\n") + "\n",
+        "docs/adr/0003-queue.md":
+          Array.from({ length: 9 }, () => "x").join("\n") + "\n",
       },
     });
     const result = aHandoffScoutResult();
     const ticket = result.tickets[1]!;
     ticket.buildsOnFiles = ["src/ingest/metrics.ts:25-99"];
-    ticket.facts = [{ statement: "Ingest lag.", citation: "src/ingest/metrics.ts:12-40" }];
-    ticket.buildsOn[0] = { ...ticket.buildsOn[0]!, citation: "docs/adr/0003-queue.md:5-10" };
+    ticket.facts = [
+      { statement: "Ingest lag.", citation: "src/ingest/metrics.ts:12-40" },
+    ];
+    ticket.buildsOn[0] = {
+      ...ticket.buildsOn[0]!,
+      citation: "docs/adr/0003-queue.md:5-10",
+    };
     deepFreeze(result);
 
     const clamped = clampHandoffGroundingCitations(result, root);
@@ -1548,14 +1898,20 @@ describe("clampHandoffGroundingCitations", () => {
     expect(stored.buildsOnFiles).toEqual(["src/ingest/metrics.ts:25-30"]);
     expect(stored.facts[0]!.citation).toBe("src/ingest/metrics.ts:12-30");
     expect(stored.buildsOn[0]!.citation).toBe("docs/adr/0003-queue.md:5-9");
-    expect(result.tickets[1]!.buildsOnFiles).toEqual(["src/ingest/metrics.ts:25-99"]);
+    expect(result.tickets[1]!.buildsOnFiles).toEqual([
+      "src/ingest/metrics.ts:25-99",
+    ]);
   });
 
   it("clamps rule, two-lens and proposal citations", () => {
     const root = repos.create({ files: RULE_FIXTURE_FILES });
     const result = aBareResult();
     result.tickets[0]!.rules = [
-      { citation: ".claude/rules/versioning.md:6-20", statement: "Bump.", requiredFiles: [] },
+      {
+        citation: ".claude/rules/versioning.md:6-20",
+        statement: "Bump.",
+        requiredFiles: [],
+      },
     ];
     result.tickets[0]!.twoLensReview = null;
     result.delegationProposals = {
@@ -1566,12 +1922,20 @@ describe("clampHandoffGroundingCitations", () => {
 
     const clamped = clampHandoffGroundingCitations(result, root);
 
-    expect(clamped.tickets[0]!.rules[0]!.citation).toBe(".claude/rules/versioning.md:6-8");
+    expect(clamped.tickets[0]!.rules[0]!.citation).toBe(
+      ".claude/rules/versioning.md:6-8",
+    );
     expect(clamped.tickets[0]!.twoLensReview).toBeNull();
-    expect(clamped.delegationProposals.reviewRule).toEqual({ citation: "CLAUDE.md:2-3" });
+    expect(clamped.delegationProposals.reviewRule).toEqual({
+      citation: "CLAUDE.md:2-3",
+    });
     expect(clamped.delegationProposals.pruneCommand).toBeNull();
-    expect(result.tickets[0]!.rules[0]!.citation).toBe(".claude/rules/versioning.md:6-20");
-    expect(result.delegationProposals.reviewRule).toEqual({ citation: "CLAUDE.md:2-9" });
+    expect(result.tickets[0]!.rules[0]!.citation).toBe(
+      ".claude/rules/versioning.md:6-20",
+    );
+    expect(result.delegationProposals.reviewRule).toEqual({
+      citation: "CLAUDE.md:2-9",
+    });
   });
 
   it("clamps every delegationProposals slot's citation", () => {
@@ -1602,6 +1966,8 @@ describe("clampHandoffGroundingCitations", () => {
 
     const clamped = clampHandoffGroundingCitations(result, root);
 
-    expect(clamped.tickets[0]!.twoLensReview).toEqual({ citation: "CLAUDE.md:3" });
+    expect(clamped.tickets[0]!.twoLensReview).toEqual({
+      citation: "CLAUDE.md:3",
+    });
   });
 });

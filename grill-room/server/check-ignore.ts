@@ -79,7 +79,11 @@ export async function checkIgnored(
     return { status: "exit-error", exitCode: checked.exitCode };
   }
   if (lines.length !== paths.length) {
-    return { status: "count-mismatch", lineCount: lines.length, pathCount: paths.length };
+    return {
+      status: "count-mismatch",
+      lineCount: lines.length,
+      pathCount: paths.length,
+    };
   }
 
   const ignored = new Map<string, boolean>();

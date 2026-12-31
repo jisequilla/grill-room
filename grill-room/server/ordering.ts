@@ -33,10 +33,7 @@ export function laterTimestamp(
  * operation where insertion order is the order that matters and no explicit
  * ordering column exists for it.
  */
-export function increasingTimestamps(
-  seed: string,
-  count: number,
-): string[] {
+export function increasingTimestamps(seed: string, count: number): string[] {
   const start = Date.parse(seed);
   return Array.from({ length: count }, (_, index) =>
     new Date(start + index).toISOString(),

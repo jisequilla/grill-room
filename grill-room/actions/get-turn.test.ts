@@ -106,7 +106,10 @@ describe("get-turn", () => {
       await expect(requestNextRound.run({ sessionId })).rejects.toThrow();
       await requestNextRound.run({ sessionId });
 
-      const latest = await findLatestTurn({ sessionId, turnKind: "propose-round" });
+      const latest = await findLatestTurn({
+        sessionId,
+        turnKind: "propose-round",
+      });
       const turn = await getTurn.run({ turnId: latest!.id });
       const attempts = turn.runs.flatMap((run) => run.attempts);
       const canned = {

@@ -22,8 +22,8 @@ import {
   type ScriptedTurn,
   setInterviewer,
 } from "../server/interviewer/index.js";
-import { MAX_TURN_RETRIES } from "../server/turn.js";
 import { findLatestTurn } from "../server/turn-records.js";
+import { MAX_TURN_RETRIES } from "../server/turn.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import askConsistencyFindings from "./ask-consistency-findings.js";
 import breakIntoTickets from "./break-into-tickets.js";
@@ -116,7 +116,9 @@ async function aSettledStorageDecision(sessionId: string): Promise<string> {
 }
 
 /** A confirmed session with a settled `storage` decision and a current spec, not yet broken into tickets. */
-async function aSessionWithSpec(markdown = consistencySpecMarkdown()): Promise<string> {
+async function aSessionWithSpec(
+  markdown = consistencySpecMarkdown(),
+): Promise<string> {
   const session = await aSession();
   await aSettledStorageDecision(session.id);
   await confirm(session.id);
@@ -134,7 +136,10 @@ async function aSessionWithTickets(
 ): Promise<string> {
   const sessionId = await aSessionWithSpec(options.markdown);
   scriptInterviewer([
-    { kind: "break-into-tickets", result: { tickets: options.tickets ?? consistencyTickets() } },
+    {
+      kind: "break-into-tickets",
+      result: { tickets: options.tickets ?? consistencyTickets() },
+    },
     ...(options.check ? [options.check] : []),
   ]);
   await breakIntoTickets.run({ sessionId });
@@ -145,7 +150,10 @@ function checkTurn(findings: ConsistencyFinding[]): ScriptedTurn {
   return { kind: "check-consistency", result: { findings } };
 }
 
-function inSpec(quote: string, section = "Implementation Decisions"): ConsistencyPlace {
+function inSpec(
+  quote: string,
+  section = "Implementation Decisions",
+): ConsistencyPlace {
   return { artefact: "spec", section, ticket: null, quote };
 }
 
@@ -159,7 +167,10 @@ const SEVEN = consistencyFindingsResult().findings;
 function sevenWithMisquotes(...numbers: number[]): ConsistencyFinding[] {
   return SEVEN.map((finding, index) =>
     numbers.includes(index + 1)
-      ? { ...finding, at: { ...finding.at, quote: `${finding.at.quote} (misquoted)` } }
+      ? {
+          ...finding,
+          at: { ...finding.at, quote: `${finding.at.quote} (misquoted)` },
+        }
       : finding,
   );
 }
@@ -216,7 +227,9 @@ describe("check-consistency", () => {
       const tickets = consistencyTickets().map((ticket) =>
         ticket.number === 4 ? { ...ticket, blockedBy: [1, 2, 3, 5] } : ticket,
       );
-      const sessionId = await aSessionWithTickets({ tickets: [gate, ...tickets].reverse() });
+      const sessionId = await aSessionWithTickets({
+        tickets: [gate, ...tickets].reverse(),
+      });
       await getDb()
         .update(schema.sessions)
         .set({ docsFolder: "/tmp/grill-room-docs" })
@@ -224,7 +237,10 @@ describe("check-consistency", () => {
       const before = await getSession.run({ id: sessionId });
       expect(before.conversationId).not.toBeNull();
       const refused = sevenWithMisquotes(1);
-      const interviewer = scriptInterviewer([checkTurn(refused), checkTurn(SEVEN)]);
+      const interviewer = scriptInterviewer([
+        checkTurn(refused),
+        checkTurn(SEVEN),
+      ]);
 
       await checkConsistency.run({ sessionId });
 
@@ -251,7 +267,9 @@ describe("check-consistency", () => {
       }
       expect(requests[0]!.previousResult).toBeNull();
       expect(requests[1]!.previousResult).toEqual({ findings: refused });
-      expect((await getSession.run({ id: sessionId })).conversationId).toBe(before.conversationId);
+      expect((await getSession.run({ id: sessionId })).conversationId).toBe(
+        before.conversationId,
+      );
     });
 
     it("A3: sends the session's depth and no technical level", async () => {
@@ -264,7 +282,8 @@ describe("check-consistency", () => {
 
       await checkConsistency.run({ sessionId });
 
-      const context = (interviewer.requests[0] as CheckConsistencyRequest).context;
+      const context = (interviewer.requests[0] as CheckConsistencyRequest)
+        .context;
       expect(context.depth).toBe("proof-of-concept");
       expect("technicalLevel" in context).toBe(false);
     });
@@ -275,7 +294,11 @@ describe("check-consistency", () => {
       [
         "a misquote",
         { ...SEVEN[0]!, at: inSpec("must outlast the benchmark horizons") },
-        misquote(1, "must outlast the benchmark horizons", `the spec's "Implementation Decisions" section`),
+        misquote(
+          1,
+          "must outlast the benchmark horizons",
+          `the spec's "Implementation Decisions" section`,
+        ),
       ],
       [
         "a ticket not in the breakdown",
@@ -289,13 +312,20 @@ describe("check-consistency", () => {
       ],
     ])("rejects %s, and asks again", async (_, bad, reason) => {
       const sessionId = await aSessionWithTickets();
-      const interviewer = scriptInterviewer([checkTurn([bad]), checkTurn([SEVEN[0]!])]);
+      const interviewer = scriptInterviewer([
+        checkTurn([bad]),
+        checkTurn([SEVEN[0]!]),
+      ]);
 
       const list = await checkConsistency.run({ sessionId });
 
       expect(interviewer.requests).toHaveLength(2);
-      expect((interviewer.requests[1] as CheckConsistencyRequest).rejectionReason).toBe(reason);
-      expect(list.findings.map((finding) => finding.question)).toEqual([SEVEN[0]!.question]);
+      expect(
+        (interviewer.requests[1] as CheckConsistencyRequest).rejectionReason,
+      ).toBe(reason);
+      expect(list.findings.map((finding) => finding.question)).toEqual([
+        SEVEN[0]!.question,
+      ]);
     });
 
     it("rejects a decision key the tree holds but has reopened, and asks again", async () => {
@@ -303,8 +333,14 @@ describe("check-consistency", () => {
       await reopenDecision.run({ decisionId: `d-storage-${sessionId}` });
       await confirm(sessionId);
       scriptInterviewer([
-        { kind: "synthesize-spec", result: { markdown: consistencySpecMarkdown() } },
-        { kind: "break-into-tickets", result: { tickets: consistencyTickets() } },
+        {
+          kind: "synthesize-spec",
+          result: { markdown: consistencySpecMarkdown() },
+        },
+        {
+          kind: "break-into-tickets",
+          result: { tickets: consistencyTickets() },
+        },
       ]);
       await synthesizeSpec.run({ sessionId });
       await breakIntoTickets.run({ sessionId });
@@ -317,27 +353,41 @@ describe("check-consistency", () => {
 
       const list = await checkConsistency.run({ sessionId });
 
-      expect((interviewer.requests[0] as CheckConsistencyRequest).context.decisions).toContainEqual(
-        expect.objectContaining({ key: "storage" }),
-      );
-      expect((interviewer.requests[1] as CheckConsistencyRequest).rejectionReason).toBe(
+      expect(
+        (interviewer.requests[0] as CheckConsistencyRequest).context.decisions,
+      ).toContainEqual(expect.objectContaining({ key: "storage" }));
+      expect(
+        (interviewer.requests[1] as CheckConsistencyRequest).rejectionReason,
+      ).toBe(
         'Finding 1 names decision "storage", which is not a settled decision of this tree. Give a settled decision\'s key, or null.',
       );
-      expect(list.findings.map((finding) => finding.decisionKey)).toEqual([null]);
+      expect(list.findings.map((finding) => finding.decisionKey)).toEqual([
+        null,
+      ]);
     });
 
     it("after the last retry, keeps the valid findings and notes the dropped ones", async () => {
       const sessionId = await aSessionWithTickets();
-      const invalid = { ...SEVEN[1]!, at: inTicket(2, "capped at M x cadence") };
+      const invalid = {
+        ...SEVEN[1]!,
+        at: inTicket(2, "capped at M x cadence"),
+      };
       const interviewer = scriptInterviewer(
-        Array.from({ length: MAX_TURN_RETRIES + 1 }, () => checkTurn([SEVEN[0]!, invalid])),
+        Array.from({ length: MAX_TURN_RETRIES + 1 }, () =>
+          checkTurn([SEVEN[0]!, invalid]),
+        ),
       );
 
       const list = await checkConsistency.run({ sessionId });
 
       expect(interviewer.requests).toHaveLength(MAX_TURN_RETRIES + 1);
-      expect(list.findings.map((finding) => finding.question)).toEqual([SEVEN[0]!.question]);
-      const turn = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+      expect(list.findings.map((finding) => finding.question)).toEqual([
+        SEVEN[0]!.question,
+      ]);
+      const turn = await findLatestTurn({
+        sessionId,
+        turnKind: "check-consistency",
+      });
       expect(turn?.outcome).toBe("succeeded");
       const attempts = turn!.runs[0]!.attempts;
       expect(attempts.map((attempt) => attempt.kind)).toEqual([
@@ -358,29 +408,62 @@ describe("check-consistency", () => {
 
       const list = await checkConsistency.run({ sessionId });
 
-      expect(list.findings.map((finding) => [finding.number, finding.status, finding.question])).toEqual(
+      expect(
+        list.findings.map((finding) => [
+          finding.number,
+          finding.status,
+          finding.question,
+        ]),
+      ).toEqual(
         SEVEN.map((finding, index) => [index + 1, "open", finding.question]),
       );
-      expect(list.findings.map(({ kind, at, against, decisionKey }) => ({ kind, at, against, decisionKey }))).toEqual(
-        SEVEN.map(({ kind, at, against, decisionKey }) => ({ kind, at, against, decisionKey })),
+      expect(
+        list.findings.map(({ kind, at, against, decisionKey }) => ({
+          kind,
+          at,
+          against,
+          decisionKey,
+        })),
+      ).toEqual(
+        SEVEN.map(({ kind, at, against, decisionKey }) => ({
+          kind,
+          at,
+          against,
+          decisionKey,
+        })),
       );
       const spec = await specRow(sessionId);
-      const turn = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+      const turn = await findLatestTurn({
+        sessionId,
+        turnKind: "check-consistency",
+      });
       expect(spec.consistencyCheckedFor).toBe(spec.ticketsGeneratedAt);
       expect(spec.consistencyTurnId).toBe(turn!.id);
-      expect(list).toMatchObject({ checked: true, current: true, turnId: turn!.id });
+      expect(list).toMatchObject({
+        checked: true,
+        current: true,
+        turnId: turn!.id,
+      });
     });
 
     it("stores no cards for no findings, deleting the earlier ones, and stamps the spec", async () => {
       const sessionId = await aSessionWithTickets();
       scriptInterviewer([checkTurn(SEVEN.slice(0, 3))]);
-      expect((await checkConsistency.run({ sessionId })).findings).toHaveLength(3);
-      const first = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+      expect((await checkConsistency.run({ sessionId })).findings).toHaveLength(
+        3,
+      );
+      const first = await findLatestTurn({
+        sessionId,
+        turnKind: "check-consistency",
+      });
       scriptInterviewer([checkTurn([])]);
 
       const list = await checkConsistency.run({ sessionId });
 
-      const second = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+      const second = await findLatestTurn({
+        sessionId,
+        turnKind: "check-consistency",
+      });
       expect(second!.id).not.toBe(first!.id);
       expect(list).toEqual({
         findings: [],
@@ -403,7 +486,9 @@ describe("check-consistency", () => {
       // The same finding, its quote wrapped differently: the match key is
       // the kind and both quotes, normalised.
       const again = SEVEN.map((finding, index) =>
-        index === 4 ? { ...finding, at: inTicket(3, "Checkout or\n  Payment Element") } : finding,
+        index === 4
+          ? { ...finding, at: inTicket(3, "Checkout or\n  Payment Element") }
+          : finding,
       );
       scriptInterviewer([checkTurn(again)]);
 
@@ -428,7 +513,9 @@ describe("check-consistency", () => {
       expect(contradiction.kind).toBe("spec-ticket-contradiction");
       await dismissConsistencyFinding.run({ findingId: contradiction.id });
       const swapped = SEVEN.map((finding, index) =>
-        index === 3 ? { ...finding, at: finding.against!, against: finding.at } : finding,
+        index === 3
+          ? { ...finding, at: finding.against!, against: finding.at }
+          : finding,
       );
       scriptInterviewer([checkTurn(swapped)]);
 
@@ -441,7 +528,9 @@ describe("check-consistency", () => {
       });
     });
 
-    it.each<[string, (finding: ConsistencyFinding) => ConsistencyFinding, number]>([
+    it.each<
+      [string, (finding: ConsistencyFinding) => ConsistencyFinding, number]
+    >([
       [
         "another kind at the dismissed quote",
         (finding) => ({ ...finding, kind: "unnamed-target" }),
@@ -451,7 +540,10 @@ describe("check-consistency", () => {
         "a contradiction with another `against` quote",
         (finding) => ({
           ...finding,
-          against: inTicket(1, "delete run data once it is older than the retention window"),
+          against: inTicket(
+            1,
+            "delete run data once it is older than the retention window",
+          ),
         }),
         3,
       ],
@@ -459,7 +551,9 @@ describe("check-consistency", () => {
       const sessionId = await aSessionWithTickets();
       scriptInterviewer([checkTurn(SEVEN)]);
       const first = await checkConsistency.run({ sessionId });
-      await dismissConsistencyFinding.run({ findingId: first.findings[index]!.id });
+      await dismissConsistencyFinding.run({
+        findingId: first.findings[index]!.id,
+      });
       const changed = SEVEN.map((finding, position) =>
         position === index ? change(finding) : finding,
       );
@@ -468,14 +562,21 @@ describe("check-consistency", () => {
       const list = await checkConsistency.run({ sessionId });
 
       expect(list.findings).toHaveLength(7);
-      expect(list.findings.map((finding) => finding.status)).toEqual(SEVEN.map(() => "open"));
+      expect(list.findings.map((finding) => finding.status)).toEqual(
+        SEVEN.map(() => "open"),
+      );
     });
 
     it("stores one card for a contradiction reported in both orders", async () => {
       const sessionId = await aSessionWithTickets();
       const both = [
         SEVEN[3]!,
-        { ...SEVEN[3]!, at: SEVEN[3]!.against!, against: SEVEN[3]!.at, question: "Now or later?" },
+        {
+          ...SEVEN[3]!,
+          at: SEVEN[3]!.against!,
+          against: SEVEN[3]!.at,
+          question: "Now or later?",
+        },
       ];
       const interviewer = scriptInterviewer(
         Array.from({ length: MAX_TURN_RETRIES + 1 }, () => checkTurn(both)),
@@ -483,10 +584,12 @@ describe("check-consistency", () => {
 
       const list = await checkConsistency.run({ sessionId });
 
-      expect((interviewer.requests[1] as CheckConsistencyRequest).rejectionReason).toBe(
-        "Finding 2 repeats finding 1. Report each finding once.",
-      );
-      expect(list.findings.map((finding) => finding.question)).toEqual([SEVEN[3]!.question]);
+      expect(
+        (interviewer.requests[1] as CheckConsistencyRequest).rejectionReason,
+      ).toBe("Finding 2 repeats finding 1. Report each finding once.");
+      expect(list.findings.map((finding) => finding.question)).toEqual([
+        SEVEN[3]!.question,
+      ]);
     });
 
     it("stores a finding matching an asked card open", async () => {
@@ -498,8 +601,14 @@ describe("check-consistency", () => {
       // synthesize, and break into tickets, whose check reports the same seven.
       await confirm(sessionId);
       scriptInterviewer([
-        { kind: "synthesize-spec", result: { markdown: consistencySpecMarkdown() } },
-        { kind: "break-into-tickets", result: { tickets: consistencyTickets() } },
+        {
+          kind: "synthesize-spec",
+          result: { markdown: consistencySpecMarkdown() },
+        },
+        {
+          kind: "break-into-tickets",
+          result: { tickets: consistencyTickets() },
+        },
         checkTurn(SEVEN),
       ]);
       await synthesizeSpec.run({ sessionId });
@@ -528,25 +637,35 @@ describe("check-consistency", () => {
 
       const list = await checkConsistency.run({ sessionId });
 
-      expect(list.findings.map((finding) => finding.status)).toEqual(SEVEN.map(() => "open"));
+      expect(list.findings.map((finding) => finding.status)).toEqual(
+        SEVEN.map(() => "open"),
+      );
       const earlierIds = new Set(first.findings.map((finding) => finding.id));
-      expect(list.findings.filter((finding) => earlierIds.has(finding.id))).toEqual([]);
+      expect(
+        list.findings.filter((finding) => earlierIds.has(finding.id)),
+      ).toEqual([]);
     });
 
     it("stores the 5 valid findings of 7 numbered 1-5 after the last retry, and notes the dropped ones", async () => {
       const sessionId = await aSessionWithTickets();
       const findings = sevenWithMisquotes(2, 5);
-      scriptInterviewer(Array.from({ length: MAX_TURN_RETRIES + 1 }, () => checkTurn(findings)));
+      scriptInterviewer(
+        Array.from({ length: MAX_TURN_RETRIES + 1 }, () => checkTurn(findings)),
+      );
 
       const list = await checkConsistency.run({ sessionId });
 
-      expect(list.findings.map((finding) => [finding.number, finding.question])).toEqual(
-        [SEVEN[0]!, SEVEN[2]!, SEVEN[3]!, SEVEN[5]!, SEVEN[6]!].map((finding, index) => [
-          index + 1,
-          finding.question,
-        ]),
+      expect(
+        list.findings.map((finding) => [finding.number, finding.question]),
+      ).toEqual(
+        [SEVEN[0]!, SEVEN[2]!, SEVEN[3]!, SEVEN[5]!, SEVEN[6]!].map(
+          (finding, index) => [index + 1, finding.question],
+        ),
       );
-      const turn = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+      const turn = await findLatestTurn({
+        sessionId,
+        turnKind: "check-consistency",
+      });
       const attempts = turn!.runs[0]!.attempts;
       expect(attempts[attempts.length - 1]!.reason).toBe(
         `Kept the valid findings after the last retry. Dropped finding 2 (${misquote(2, "capped at N x cadence (misquoted)", "ticket 2")}); finding 5 (${misquote(5, "Checkout or Payment Element (misquoted)", "ticket 3")}).`,
@@ -566,7 +685,9 @@ describe("check-consistency", () => {
 
       expect(await listConsistencyFindings.run({ sessionId })).toEqual(before);
       const specAfter = await specRow(sessionId);
-      expect(specAfter.consistencyCheckedFor).toBe(specBefore.consistencyCheckedFor);
+      expect(specAfter.consistencyCheckedFor).toBe(
+        specBefore.consistencyCheckedFor,
+      );
       expect(specAfter.consistencyTurnId).toBe(specBefore.consistencyTurnId);
     });
 
@@ -580,11 +701,15 @@ describe("check-consistency", () => {
         checkConsistency: () => Promise.reject(new Error("The check broke.")),
       });
 
-      await expect(checkConsistency.run({ sessionId })).rejects.toThrow("The check broke.");
+      await expect(checkConsistency.run({ sessionId })).rejects.toThrow(
+        "The check broke.",
+      );
 
       expect(await listConsistencyFindings.run({ sessionId })).toEqual(before);
       const specAfter = await specRow(sessionId);
-      expect(specAfter.consistencyCheckedFor).toBe(specBefore.consistencyCheckedFor);
+      expect(specAfter.consistencyCheckedFor).toBe(
+        specBefore.consistencyCheckedFor,
+      );
       expect(specAfter.consistencyTurnId).toBe(specBefore.consistencyTurnId);
       expect(await getSession.run({ id: sessionId })).toMatchObject({
         turnStatus: "failed",
@@ -597,14 +722,16 @@ describe("check-consistency", () => {
   describe("list-consistency-findings reports whether the cards match today's tickets", () => {
     it("reads unchecked with no spec, unchecked before any pass, current after one, and not current once the spec is synthesized again", async () => {
       const bare = await aSession();
-      expect(await listConsistencyFindings.run({ sessionId: bare.id })).toEqual({
-        findings: [],
-        checked: false,
-        current: false,
-        askable: false,
-        note: null,
-        turnId: null,
-      });
+      expect(await listConsistencyFindings.run({ sessionId: bare.id })).toEqual(
+        {
+          findings: [],
+          checked: false,
+          current: false,
+          askable: false,
+          note: null,
+          turnId: null,
+        },
+      );
 
       const sessionId = await aSessionWithSpec();
       expect(await listConsistencyFindings.run({ sessionId })).toMatchObject({
@@ -614,7 +741,10 @@ describe("check-consistency", () => {
       });
 
       scriptInterviewer([
-        { kind: "break-into-tickets", result: { tickets: consistencyTickets() } },
+        {
+          kind: "break-into-tickets",
+          result: { tickets: consistencyTickets() },
+        },
         checkTurn(SEVEN),
       ]);
       await breakIntoTickets.run({ sessionId });
@@ -623,7 +753,12 @@ describe("check-consistency", () => {
         current: true,
       });
 
-      scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: consistencySpecMarkdown() } }]);
+      scriptInterviewer([
+        {
+          kind: "synthesize-spec",
+          result: { markdown: consistencySpecMarkdown() },
+        },
+      ]);
       await synthesizeSpec.run({ sessionId });
       const list = await listConsistencyFindings.run({ sessionId });
       expect(list).toMatchObject({ checked: true, current: false });
@@ -632,7 +767,9 @@ describe("check-consistency", () => {
 
     it("reads not current after a decision is reopened", async () => {
       const sessionId = await aSessionWithTickets({ check: checkTurn(SEVEN) });
-      expect((await listConsistencyFindings.run({ sessionId })).current).toBe(true);
+      expect((await listConsistencyFindings.run({ sessionId })).current).toBe(
+        true,
+      );
 
       await reopenDecision.run({ decisionId: `d-storage-${sessionId}` });
 
@@ -644,7 +781,10 @@ describe("check-consistency", () => {
     it("reads not current after a breakdown whose pass is rate-limited", async () => {
       const sessionId = await aSessionWithTickets({ check: checkTurn(SEVEN) });
       scriptInterviewer([
-        { kind: "break-into-tickets", result: { tickets: consistencyTickets() } },
+        {
+          kind: "break-into-tickets",
+          result: { tickets: consistencyTickets() },
+        },
         rateLimitedTurn("check-consistency"),
       ]);
 
@@ -657,15 +797,30 @@ describe("check-consistency", () => {
   });
 
   describe("refusals", () => {
-    const setups: [string, () => Promise<string>, string, number, string | RegExp][] = [
-      ["an unknown session", async () => "missing", "action_failed", 404, "Session not found: missing"],
+    const setups: [
+      string,
+      () => Promise<string>,
+      string,
+      number,
+      string | RegExp,
+    ][] = [
+      [
+        "an unknown session",
+        async () => "missing",
+        "action_failed",
+        404,
+        "Session not found: missing",
+      ],
       [
         "a turn in progress",
         async () => {
           const sessionId = await aSessionWithTickets();
           await getDb()
             .update(schema.sessions)
-            .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
+            .set({
+              turnStatus: "working",
+              turnStartedAt: new Date().toISOString(),
+            })
             .where(eq(schema.sessions.id, sessionId));
           return sessionId;
         },
@@ -691,12 +846,23 @@ describe("check-consistency", () => {
         409,
         /no spec yet/,
       ],
-      ["a session with no tickets", () => aSessionWithSpec(), "no-tickets", 409, /no tickets yet/],
+      [
+        "a session with no tickets",
+        () => aSessionWithSpec(),
+        "no-tickets",
+        409,
+        /no tickets yet/,
+      ],
       [
         "tickets not current with the spec",
         async () => {
           const sessionId = await aSessionWithTickets();
-          scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: consistencySpecMarkdown() } }]);
+          scriptInterviewer([
+            {
+              kind: "synthesize-spec",
+              result: { markdown: consistencySpecMarkdown() },
+            },
+          ]);
           await synthesizeSpec.run({ sessionId });
           return sessionId;
         },
@@ -706,16 +872,19 @@ describe("check-consistency", () => {
       ],
     ];
 
-    it.each(setups)("refuses %s", async (_, setup, errorCode, statusCode, message) => {
-      const sessionId = await setup();
-      const interviewer = scriptInterviewer([]);
+    it.each(setups)(
+      "refuses %s",
+      async (_, setup, errorCode, statusCode, message) => {
+        const sessionId = await setup();
+        const interviewer = scriptInterviewer([]);
 
-      const refusal = checkConsistency.run({ sessionId });
+        const refusal = checkConsistency.run({ sessionId });
 
-      await expect(refusal).rejects.toMatchObject({ errorCode, statusCode });
-      await expect(refusal).rejects.toThrow(message);
-      expect(interviewer.requests).toHaveLength(0);
-    });
+        await expect(refusal).rejects.toMatchObject({ errorCode, statusCode });
+        await expect(refusal).rejects.toThrow(message);
+        expect(interviewer.requests).toHaveLength(0);
+      },
+    );
 
     it("refuses more tickets than one check covers", async () => {
       const sessionId = await aSessionWithTickets({
@@ -730,10 +899,13 @@ describe("check-consistency", () => {
       await expect(refusal).rejects.toMatchObject({
         errorCode: "too-many-tickets",
         statusCode: 409,
-        message: "The breakdown has 41 tickets; one consistency check covers at most 40.",
+        message:
+          "The breakdown has 41 tickets; one consistency check covers at most 40.",
       });
       expect(interviewer.requests).toHaveLength(0);
-      expect(await findLatestTurn({ sessionId, turnKind: "check-consistency" })).toBeNull();
+      expect(
+        await findLatestTurn({ sessionId, turnKind: "check-consistency" }),
+      ).toBeNull();
       const after = await getSession.run({ id: sessionId });
       expect(after.turnErrorCode).toBe(before.turnErrorCode);
       expect(after.turnErrorMessage).toBe(before.turnErrorMessage);
@@ -745,7 +917,9 @@ describe("check-consistency", () => {
         markdown: GOOD_SPEC_MARKDOWN,
         tickets: flatTickets(MAX_HANDOFF_SCOUT_TICKETS + 1),
       });
-      scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } }]);
+      scriptInterviewer([
+        { kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } },
+      ]);
       await synthesizeSpec.run({ sessionId });
       const interviewer = scriptInterviewer([]);
 
@@ -764,8 +938,12 @@ describe("check-consistency", () => {
 
       await checkConsistency.run({ sessionId });
 
-      expect(interviewer.requests.map((request) => request.kind)).toEqual(["check-consistency"]);
-      expect((interviewer.requests[0] as CheckConsistencyRequest).tickets).toHaveLength(40);
+      expect(interviewer.requests.map((request) => request.kind)).toEqual([
+        "check-consistency",
+      ]);
+      expect(
+        (interviewer.requests[0] as CheckConsistencyRequest).tickets,
+      ).toHaveLength(40);
     });
   });
 
@@ -774,7 +952,9 @@ describe("check-consistency", () => {
       const sessionId = await aSessionWithTickets({ check: checkTurn(SEVEN) });
       const { findings } = await listConsistencyFindings.run({ sessionId });
 
-      const list = await dismissConsistencyFinding.run({ findingId: findings[1]!.id });
+      const list = await dismissConsistencyFinding.run({
+        findingId: findings[1]!.id,
+      });
 
       expect(list.findings.map((finding) => finding.status)).toEqual([
         "open",
@@ -789,7 +969,9 @@ describe("check-consistency", () => {
     });
 
     it("refuses a card that does not exist", async () => {
-      await expect(dismissConsistencyFinding.run({ findingId: "missing" })).rejects.toMatchObject({
+      await expect(
+        dismissConsistencyFinding.run({ findingId: "missing" }),
+      ).rejects.toMatchObject({
         errorCode: "finding-not-found",
         statusCode: 404,
       });
@@ -811,9 +993,14 @@ describe("check-consistency", () => {
       await askConsistencyFindings.run({ findingIds: [findings[1]!.id] });
       const before = await listConsistencyFindings.run({ sessionId });
 
-      const refusal = dismissConsistencyFinding.run({ findingId: findings[1]!.id });
+      const refusal = dismissConsistencyFinding.run({
+        findingId: findings[1]!.id,
+      });
 
-      await expect(refusal).rejects.toMatchObject({ errorCode: "not-open", statusCode: 409 });
+      await expect(refusal).rejects.toMatchObject({
+        errorCode: "not-open",
+        statusCode: 409,
+      });
       await expect(refusal).rejects.toThrow("Finding 2 is already asked.");
       expect(await listConsistencyFindings.run({ sessionId })).toEqual(before);
     });
@@ -826,7 +1013,10 @@ describe("check-consistency", () => {
 
     await checkConsistency.run({ sessionId });
 
-    const turn = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "check-consistency",
+    });
     expect(turn).toMatchObject({
       sessionId,
       turnKind: "check-consistency",
@@ -834,7 +1024,10 @@ describe("check-consistency", () => {
       outcome: "succeeded",
     });
     const attempts = turn!.runs[0]!.attempts;
-    expect(attempts.map((attempt) => attempt.kind)).toEqual(["tree-rule-refusal", "success"]);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual([
+      "tree-rule-refusal",
+      "success",
+    ]);
     for (const attempt of attempts) {
       expect(attempt).toMatchObject({ ...FAKE_CLI_METRICS });
     }
@@ -869,8 +1062,12 @@ describe("check-consistency", () => {
     const [first, retry] = interviewer.requests as CheckConsistencyRequest[];
     // The model was shown those words, wrapped across a line of the task
     // section's examples: a check matching against the prompt would accept them.
-    expect(normaliseQuote(buildPrompt(first!))).toContain("capped at N x cadence");
-    expect(retry!.rejectionReason).toBe(misquote(1, "capped at N x cadence", "ticket 1"));
+    expect(normaliseQuote(buildPrompt(first!))).toContain(
+      "capped at N x cadence",
+    );
+    expect(retry!.rejectionReason).toBe(
+      misquote(1, "capped at N x cadence", "ticket 1"),
+    );
   });
 
   describe("seam: every finding shaped as the prompt describes passes the check", () => {
@@ -917,7 +1114,8 @@ describe("check-consistency", () => {
         ]);
         await breakIntoTickets.run({ sessionId });
         const sent = breakdown.requests.find(
-          (request): request is CheckConsistencyRequest => request.kind === "check-consistency",
+          (request): request is CheckConsistencyRequest =>
+            request.kind === "check-consistency",
         )!;
         const prompt = buildPrompt(sent);
 
@@ -937,10 +1135,14 @@ describe("check-consistency", () => {
         expect(sections).toEqual(
           specSections(consistencySpecMarkdown()).map((found) => found.name),
         );
-        const section = sections.find((name) => name === "Implementation Decisions")!;
+        const section = sections.find(
+          (name) => name === "Implementation Decisions",
+        )!;
         // The one settled decision in the prompt's tree.
         expect(prompt).toContain("[storage]");
-        expect(prompt).toContain("Waits for: An account on the staging host, from the owner");
+        expect(prompt).toContain(
+          "Waits for: An account on the staging host, from the owner",
+        );
 
         const spec = (quote: string): ConsistencyPlace => ({
           artefact: "spec",
@@ -954,13 +1156,17 @@ describe("check-consistency", () => {
           ticket: number,
           quote,
         });
-        const [placeholder, fillIn] = [spec(EXAMPLES.placeholder), ticket(1, "Fill in Retention")];
+        const [placeholder, fillIn] = [
+          spec(EXAMPLES.placeholder),
+          ticket(1, "Fill in Retention"),
+        ];
         const shaped: ConsistencyFinding[] = [
           {
             kind: "unquantified-threshold",
             at: spec(EXAMPLES.threshold),
             against: null,
-            question: "How long after the benchmark ends must run data be kept?",
+            question:
+              "How long after the benchmark ends must run data be kept?",
             decisionKey: null,
           },
           {
@@ -988,7 +1194,8 @@ describe("check-consistency", () => {
             kind: "open-choice",
             at: ticket(3, EXAMPLES.choice),
             against: null,
-            question: "Which does the booking payment use: Checkout or Payment Element?",
+            question:
+              "Which does the booking payment use: Checkout or Payment Element?",
             decisionKey: null,
           },
           {
@@ -1029,9 +1236,10 @@ describe("check-consistency", () => {
 
         expect(interviewer.requests).toHaveLength(1);
         expect(list.findings).toHaveLength(shaped.length);
-        expect(new Set(list.findings.map((finding) => finding.kind)).size).toBe(6);
+        expect(new Set(list.findings.map((finding) => finding.kind)).size).toBe(
+          6,
+        );
       },
     );
   });
 });
-

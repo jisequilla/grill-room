@@ -9,12 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type RefObject } from "react";
 import { toast } from "sonner";
 
-import { DecisionStateBadge } from "@/components/workspace/decision-state-badge";
-import {
-  BATCH_STATUS_LABEL_KEY,
-  type BatchOutcome,
-  type BatchOutcomeStatus,
-} from "@/components/workspace/batch/batch-result";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,6 +21,12 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  BATCH_STATUS_LABEL_KEY,
+  type BatchOutcome,
+  type BatchOutcomeStatus,
+} from "@/components/workspace/batch/batch-result";
+import { DecisionStateBadge } from "@/components/workspace/decision-state-badge";
 import type { DecisionState } from "@/lib/decisions";
 import {
   isApplicable,
@@ -118,7 +118,10 @@ function Summary({ result }: { result: BatchResult }) {
             ["not-reopenable", "workspace.batchSummarySkipped"],
           ] as const
         ).map(([status, key]) => (
-          <div key={status} className="flex items-baseline justify-between gap-2">
+          <div
+            key={status}
+            className="flex items-baseline justify-between gap-2"
+          >
             <dt className="text-muted-foreground">{t(key)}</dt>
             <dd className="tabular-nums">{countBy(result.outcomes, status)}</dd>
           </div>
@@ -141,7 +144,10 @@ function Summary({ result }: { result: BatchResult }) {
 
       <ul className="space-y-1">
         {result.outcomes.map((outcome) => (
-          <li key={outcome.decisionId} className="text-xs text-muted-foreground">
+          <li
+            key={outcome.decisionId}
+            className="text-xs text-muted-foreground"
+          >
             {outcome.title} — {t(BATCH_STATUS_LABEL_KEY[outcome.status])}
           </li>
         ))}
@@ -325,7 +331,11 @@ export function ApplyBatchDialog({
             ) : null}
 
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+              >
                 {t("workspace.cancel")}
               </Button>
               <Button
@@ -336,7 +346,11 @@ export function ApplyBatchDialog({
               >
                 {t("workspace.batchPreview")}
               </Button>
-              <Button type="button" disabled={!applicable || isPending} onClick={apply}>
+              <Button
+                type="button"
+                disabled={!applicable || isPending}
+                onClick={apply}
+              >
                 {isPending && <Spinner className="size-4" />}
                 {isPending
                   ? t("workspace.batchApplying")

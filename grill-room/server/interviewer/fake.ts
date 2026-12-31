@@ -292,7 +292,9 @@ export const fakeScenarios: Record<string, Scenario> = {
   "long-chain": { turns: longChainTurns() },
   "unproduced-inputs": { turns: unproducedInputsTurns() },
   "consistency-findings": { turns: consistencyFindingsTurns() },
-  "consistency-check-rate-limited": { turns: consistencyCheckRateLimitedTurns() },
+  "consistency-check-rate-limited": {
+    turns: consistencyCheckRateLimitedTurns(),
+  },
   exploration: { turns: explorationTurns() },
   // Long enough to reload the page while the interviewer writes.
   "explore-panel": { turns: explorePanelTurns(), delayMs: 5_000 },
@@ -389,7 +391,10 @@ export function createScenarioInterviewer(
   registry: Record<string, Scenario> = fakeScenarios,
   defaultScenario: string = DEFAULT_SCENARIO,
 ): ScenarioInterviewer {
-  const sessions = new Map<string, { queue: ScriptedTurn[]; delayMs: number }>();
+  const sessions = new Map<
+    string,
+    { queue: ScriptedTurn[]; delayMs: number }
+  >();
   const requests: InterviewerRequest[] = [];
 
   function scenarioNamed(name: string): Scenario {
@@ -403,7 +408,10 @@ export function createScenarioInterviewer(
 
   function start(sessionId: string, name: string) {
     const scenario = scenarioNamed(name);
-    const state = { queue: [...scenario.turns], delayMs: scenario.delayMs ?? 0 };
+    const state = {
+      queue: [...scenario.turns],
+      delayMs: scenario.delayMs ?? 0,
+    };
     sessions.set(sessionId, state);
     return state;
   }
@@ -562,7 +570,9 @@ function createScriptedInterviewer(
     if (next.resumeFallback) {
       const lost = new InterviewerError(
         "failed",
-        next.resumeFallback === true ? DEFAULT_RESUME_FAILURE : next.resumeFallback,
+        next.resumeFallback === true
+          ? DEFAULT_RESUME_FAILURE
+          : next.resumeFallback,
       );
       try {
         await observeCall(
@@ -597,7 +607,10 @@ function createScriptedInterviewer(
   }
 
   return {
-    proposeRound: (request: ProposeRoundRequest, observer?: ModelCallObserver) =>
+    proposeRound: (
+      request: ProposeRoundRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"propose-round">>
       >,
@@ -633,11 +646,17 @@ function createScriptedInterviewer(
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"assess-readiness">>
       >,
-    scoutProject: (request: ScoutProjectRequest, observer?: ModelCallObserver) =>
+    scoutProject: (
+      request: ScoutProjectRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"scout-project">>
       >,
-    scoutHandoff: (request: HandoffScoutRequest, observer?: ModelCallObserver) =>
+    scoutHandoff: (
+      request: HandoffScoutRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"handoff-scout">>
       >,
@@ -648,7 +667,10 @@ function createScriptedInterviewer(
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"check-consistency">>
       >,
-    sharpenCards: (request: SharpenCardsRequest, observer?: ModelCallObserver) =>
+    sharpenCards: (
+      request: SharpenCardsRequest,
+      observer?: ModelCallObserver,
+    ) =>
       turn(request, observer) as Promise<
         InterviewerTurn<ResultFor<"sharpen-cards">>
       >,
@@ -753,7 +775,8 @@ function firstSharpeningCards(): ScriptedTurn {
             },
           ],
           recommendedChoice: 0,
-          recommendedAnswer: "A sheet is a thing that can be built and grilled.",
+          recommendedAnswer:
+            "A sheet is a thing that can be built and grilled.",
         },
         {
           key: "sharpen-who",
@@ -1101,8 +1124,14 @@ export function replacementTurns(): ScriptedTurn[] {
           title: "Where does the data live?",
           body: "Storage is worth settling before anything reads it.",
           choices: [
-            { label: "On disk", rationale: "Simple, and one machine is enough." },
-            { label: "In the cloud", rationale: "Shared, and costs an account." },
+            {
+              label: "On disk",
+              rationale: "Simple, and one machine is enough.",
+            },
+            {
+              label: "In the cloud",
+              rationale: "Shared, and costs an account.",
+            },
           ],
           recommendedChoice: 0,
           recommendedAnswer: "On disk, in a local database.",
@@ -1296,7 +1325,8 @@ export function gateTicketTurns(): ScriptedTurn[] {
             body: "The owner opens the account; it is in place once API keys are issued.",
             blockedBy: [],
             kind: "gate",
-            waitsFor: "A live account on the payment platform, with API keys issued.",
+            waitsFor:
+              "A live account on the payment platform, with API keys issued.",
             implements: [],
             implementsDecisions: [],
           },
@@ -1368,7 +1398,9 @@ export function longChainTurns(): ScriptedTurn[] {
     ["delete-items", "Deleting items"],
     ["export-items", "Exporting items"],
   ];
-  const breakdown = (blockedBy: (number: number) => number[]): ScriptedTurn => ({
+  const breakdown = (
+    blockedBy: (number: number) => number[],
+  ): ScriptedTurn => ({
     kind: "break-into-tickets",
     result: {
       tickets: titles.map(([slug, title], index) => ({
@@ -1514,7 +1546,14 @@ export function consistencyTickets(): ResultFor<"break-into-tickets">["tickets"]
       [],
       [1],
     ),
-    ticket(2, "poll-hook-events", "Poll the hook events", "Poll the hook log. Polling is capped at N x cadence.", [1], []),
+    ticket(
+      2,
+      "poll-hook-events",
+      "Poll the hook events",
+      "Poll the hook log. Polling is capped at N x cadence.",
+      [1],
+      [],
+    ),
     ticket(
       3,
       "take-booking-payments",
@@ -1583,14 +1622,16 @@ export function consistencyFindingsResult(): ResultFor<"check-consistency"> {
         kind: "open-choice",
         at: ticket(3, "Checkout or Payment Element"),
         against: null,
-        question: "Which does the booking payment use: Checkout or Payment Element?",
+        question:
+          "Which does the booking payment use: Checkout or Payment Element?",
         decisionKey: null,
       },
       {
         kind: "undefaulted-value",
         at: spec("follow a defined timeout"),
         against: null,
-        question: "How long can an accepted booking stay unpaid before it times out?",
+        question:
+          "How long can an accepted booking stay unpaid before it times out?",
         decisionKey: null,
       },
       {
@@ -1615,17 +1656,26 @@ export function consistencyFindingsTurns(): ScriptedTurn[] {
   const [first, ...rest] = accepted.findings;
   const misquoted: ResultFor<"check-consistency"> = {
     findings: [
-      { ...first!, at: { ...first!.at, quote: "must outlast the benchmark horizons" } },
+      {
+        ...first!,
+        at: { ...first!.at, quote: "must outlast the benchmark horizons" },
+      },
       ...rest,
     ],
   };
   return [
     ...cannedInterviewTurns().map((turn): ScriptedTurn => {
       if (turn.kind === "synthesize-spec") {
-        return { kind: "synthesize-spec", result: { markdown: consistencySpecMarkdown() } };
+        return {
+          kind: "synthesize-spec",
+          result: { markdown: consistencySpecMarkdown() },
+        };
       }
       if (turn.kind === "break-into-tickets") {
-        return { kind: "break-into-tickets", result: { tickets: consistencyTickets() } };
+        return {
+          kind: "break-into-tickets",
+          result: { tickets: consistencyTickets() },
+        };
       }
       return turn;
     }),
@@ -1642,7 +1692,9 @@ export function consistencyFindingsTurns(): ScriptedTurn[] {
  */
 export function consistencyCheckRateLimitedTurns(): ScriptedTurn[] {
   return [
-    ...consistencyFindingsTurns().filter((turn) => turn.kind !== "check-consistency"),
+    ...consistencyFindingsTurns().filter(
+      (turn) => turn.kind !== "check-consistency",
+    ),
     rateLimitedTurn("check-consistency"),
   ];
 }
@@ -1720,7 +1772,8 @@ export function attentionLevelsTurns(): ScriptedTurn[] {
           closeCall: false,
           pureTaste: true,
           levelReason: "Pure taste, and cheap to change.",
-          giveUp: "Gives up nothing: it beats every alternative on every count.",
+          giveUp:
+            "Gives up nothing: it beats every alternative on every count.",
         }),
         aProposedDecision("retention", {
           title: "How long are exports kept?",
@@ -2015,7 +2068,12 @@ export function cannedInterviewTurns(): ScriptedTurn[] {
       // not answered anywhere else in the tree, so nothing is superseded and
       // the user resolves it by hand, exactly as before this turn existed.
       kind: "find-superseded",
-      result: { supersessions: [], replacements: [], deferrals: [], restatements: [] },
+      result: {
+        supersessions: [],
+        replacements: [],
+        deferrals: [],
+        restatements: [],
+      },
     },
     {
       kind: "synthesize-spec",

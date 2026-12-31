@@ -19,7 +19,9 @@ export function SessionProjectSection({
   const t = useT();
   const setProject = useActionMutation("set-session-project", {
     onError: (error: unknown) => {
-      toast.error(actionErrorMessage(error) ?? t("projects.sessionProjectSaveFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("projects.sessionProjectSaveFailed"),
+      );
     },
   });
 
@@ -29,7 +31,11 @@ export function SessionProjectSection({
       <div className="max-w-sm">
         <ProjectSelect
           id="output-project"
-          value={setProject.isPending ? (setProject.variables?.projectId ?? null) : projectId}
+          value={
+            setProject.isPending
+              ? (setProject.variables?.projectId ?? null)
+              : projectId
+          }
           onChange={(next) => setProject.mutate({ sessionId, projectId: next })}
           disabled={setProject.isPending}
           aria-describedby="output-project-hint"

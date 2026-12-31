@@ -116,7 +116,12 @@ describe("classifyHistoryEntry", () => {
   it("prefers the next history entry over the live answer when there is one", () => {
     const d = decision({
       previousAnswers: [
-        history("kept", "own-answer", "T2", "reconfirmed under the first reopen"),
+        history(
+          "kept",
+          "own-answer",
+          "T2",
+          "reconfirmed under the first reopen",
+        ),
         // A later, unrelated reopen of this same decision: its own record
         // shows the answer was still "kept" right before that reopen, so the
         // earlier entry reads as a reconfirm even though the *live* answer is
@@ -160,7 +165,10 @@ describe("classifyHistoryEntry", () => {
 
 describe("reviewEvents", () => {
   it("returns nothing for a tree with no reopen", () => {
-    const decisions = [decision({ id: "a" }), decision({ id: "b", dependsOn: ["a"] })];
+    const decisions = [
+      decision({ id: "a" }),
+      decision({ id: "b", dependsOn: ["a"] }),
+    ];
     expect(reviewEvents(decisions)).toEqual([]);
   });
 
@@ -183,7 +191,13 @@ describe("reviewEvents", () => {
       id: "e2",
       dependsOn: ["d"],
       previousAnswers: [
-        history("e2-old-answer", "own-answer", "T2b", "doesn't fit anymore", "e2"),
+        history(
+          "e2-old-answer",
+          "own-answer",
+          "T2b",
+          "doesn't fit anymore",
+          "e2",
+        ),
       ],
       answer: null,
     });

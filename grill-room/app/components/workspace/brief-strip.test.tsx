@@ -1,13 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import enUS from "@/i18n/en-US";
 import {
   BriefStrip,
   briefSummary,
   nextBriefStripOpenState,
 } from "@/components/workspace/brief-strip";
-import type { Readiness, ScoutReport } from "@/components/workspace/readiness-panel";
+import type {
+  Readiness,
+  ScoutReport,
+} from "@/components/workspace/readiness-panel";
+import enUS from "@/i18n/en-US";
 
 /**
  * A translate function that reads this app's own `en-US.ts` copy directly —
@@ -56,14 +59,70 @@ function scoutReport(overrides: Partial<ScoutReport> = {}): ScoutReport {
     result: {
       currentState: [],
       proposedDecisions: [
-        { key: "a", title: "A", statement: "a", source: "recorded", citation: "x:1", reason: "r" },
-        { key: "b", title: "B", statement: "b", source: "recorded", citation: "x:1", reason: "r" },
-        { key: "c", title: "C", statement: "c", source: "inferred", citation: "x:1", reason: "r" },
-        { key: "d", title: "D", statement: "d", source: "inferred", citation: "x:1", reason: "r" },
-        { key: "e", title: "E", statement: "e", source: "inferred", citation: "x:1", reason: "r" },
-        { key: "f", title: "F", statement: "f", source: "inferred", citation: "x:1", reason: "r" },
-        { key: "g", title: "G", statement: "g", source: "inferred", citation: "x:1", reason: "r" },
-        { key: "h", title: "H", statement: "h", source: "inferred", citation: "x:1", reason: "r" },
+        {
+          key: "a",
+          title: "A",
+          statement: "a",
+          source: "recorded",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "b",
+          title: "B",
+          statement: "b",
+          source: "recorded",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "c",
+          title: "C",
+          statement: "c",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "d",
+          title: "D",
+          statement: "d",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "e",
+          title: "E",
+          statement: "e",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "f",
+          title: "F",
+          statement: "f",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "g",
+          title: "G",
+          statement: "g",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
+        {
+          key: "h",
+          title: "H",
+          statement: "h",
+          source: "inferred",
+          citation: "x:1",
+          reason: "r",
+        },
       ],
       previousDecisions: [],
     },
@@ -125,7 +184,14 @@ describe("briefSummary", () => {
       {
         hasProject: true,
         scoutReport: scoutReport({
-          dispositions: { a: "kept", b: "undecided", c: "dropped", d: "undecided", e: "dropped", f: "dropped" },
+          dispositions: {
+            a: "kept",
+            b: "undecided",
+            c: "dropped",
+            d: "undecided",
+            e: "dropped",
+            f: "dropped",
+          },
         }),
         scoutWorking: false,
         readiness: judged("not-ready"),
@@ -134,7 +200,9 @@ describe("briefSummary", () => {
       realT,
     );
 
-    expect(summary).toBe("Scout: read 0c00712 · 1 kept, 3 dropped, 2 to review · Not ready");
+    expect(summary).toBe(
+      "Scout: read 0c00712 · 1 kept, 3 dropped, 2 to review · Not ready",
+    );
   });
 
   it("shows no commits yet when the project has none", () => {
@@ -149,7 +217,9 @@ describe("briefSummary", () => {
       realT,
     );
 
-    expect(summary).toBe("Scout: read · no commits yet · 2 kept, 6 dropped · Ready");
+    expect(summary).toBe(
+      "Scout: read · no commits yet · 2 kept, 6 dropped · Ready",
+    );
   });
 
   it("says the scout was never run, for a project with no report yet", () => {

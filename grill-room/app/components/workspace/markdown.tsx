@@ -1,10 +1,6 @@
 import { Fragment } from "react";
 
-import {
-  parseMarkdown,
-  type BlockNode,
-  type InlineNode,
-} from "@/lib/markdown";
+import { parseMarkdown, type BlockNode, type InlineNode } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
 /**

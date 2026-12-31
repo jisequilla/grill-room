@@ -4,14 +4,13 @@ import { IconMenu2 } from "@tabler/icons-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 
+import { NewSessionProvider } from "@/components/sessions/new-session-context";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-
-import { NewSessionProvider } from "@/components/sessions/new-session-context";
 
 import { Sidebar } from "./Sidebar";
 

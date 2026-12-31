@@ -207,7 +207,12 @@ function IdeaEditor({
         </p>
       ) : null}
       <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={saving} data-testid="idea-save">
+        <Button
+          type="submit"
+          size="sm"
+          disabled={saving}
+          data-testid="idea-save"
+        >
           {saving && <Spinner className="size-4" />}
           {t(saving ? "workspace.ideaSaving" : "workspace.ideaSave")}
         </Button>

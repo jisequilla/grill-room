@@ -83,7 +83,9 @@ async function openFromMenuAndClose(
   // The page is interactive again: nothing left `pointer-events: none` on the
   // body, and a header button answers a real click.
   await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents))
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.body).pointerEvents),
+    )
     .not.toBe("none");
   await page.getByTestId("header-overflow").click();
   await expect(page.getByRole("menu")).toBeVisible();
@@ -184,7 +186,9 @@ test.describe("at 390×844", () => {
     await chooseScenario(request, sessionId, "supersession");
 
     // The tree has no column here.
-    await expect(page.getByRole("heading", { name: "Design tree" })).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: "Design tree" }),
+    ).toBeHidden();
 
     await page.getByRole("button", { name: "Start the interview" }).click();
     const cards = page.getByTestId("round-card");
@@ -385,7 +389,9 @@ test.describe("at 1280×720", () => {
     await expect(page.getByRole("menuitemradio")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await expect(page.getByRole("heading", { name: "Design tree" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Design tree" }),
+    ).toBeVisible();
 
     // The visible "Add my own decision" still owns its dialog, so focus
     // returns to it.

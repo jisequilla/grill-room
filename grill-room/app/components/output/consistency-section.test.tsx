@@ -3,8 +3,6 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup as renderBare } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { i18nCatalog } from "@/i18n";
-
 import {
   askedFindingIds,
   ConsistencyAskConfirm,
@@ -13,17 +11,25 @@ import {
   ConsistencyCardsView,
   type ConsistencyList,
 } from "@/components/output/consistency-section";
+import { i18nCatalog } from "@/i18n";
 
 /** Renders with the app's English messages, as the page does. */
 function renderToStaticMarkup(node: ReactNode): string {
   return renderBare(
-    <AgentNativeI18nProvider catalog={i18nCatalog} initialLocale="en-US" persistPreference={false}>
+    <AgentNativeI18nProvider
+      catalog={i18nCatalog}
+      initialLocale="en-US"
+      persistPreference={false}
+    >
       {node}
     </AgentNativeI18nProvider>,
   );
 }
 
-function aCard(number: number, overrides: Partial<ConsistencyCard> = {}): ConsistencyCard {
+function aCard(
+  number: number,
+  overrides: Partial<ConsistencyCard> = {},
+): ConsistencyCard {
   return {
     id: `card-${number}`,
     number,
@@ -91,7 +97,10 @@ function cardOf(html: string, number: number): string {
   expect(at, `card ${number} is rendered`).toBeGreaterThan(-1);
   const start = html.lastIndexOf("<", at);
   const next = html.indexOf('data-testid="consistency-card-', at + 1);
-  return html.slice(start, next === -1 ? html.length : html.lastIndexOf("<", next));
+  return html.slice(
+    start,
+    next === -1 ? html.length : html.lastIndexOf("<", next),
+  );
 }
 
 function asked(
@@ -105,7 +114,9 @@ const DECISION = { id: "d-1", key: "retention-horizon-1a2b3c4d" };
 
 describe("ConsistencyCardsView", () => {
   it("renders nothing while the session has no tickets", () => {
-    expect(render(aList(), { hasTickets: false })).not.toContain("consistency-section");
+    expect(render(aList(), { hasTickets: false })).not.toContain(
+      "consistency-section",
+    );
   });
 
   it("shows the note, not destructive, with the message, its code, and Check again", () => {
@@ -115,7 +126,10 @@ describe("ConsistencyCardsView", () => {
         checked: false,
         current: false,
         askable: false,
-        note: { code: "rate-limited", message: "The Claude subscription is rate limited right now." },
+        note: {
+          code: "rate-limited",
+          message: "The Claude subscription is rate limited right now.",
+        },
       }),
     );
 
@@ -123,8 +137,12 @@ describe("ConsistencyCardsView", () => {
     expect(note).toContain('data-error-code="rate-limited"');
     expect(note).toContain('role="alert"');
     expect(note).not.toContain("destructive");
-    expect(note).toContain(">The consistency check did not run on these tickets<");
-    expect(html).toContain("The Claude subscription is rate limited right now.");
+    expect(note).toContain(
+      ">The consistency check did not run on these tickets<",
+    );
+    expect(html).toContain(
+      "The Claude subscription is rate limited right now.",
+    );
     expect(html).toContain('data-testid="consistency-check-again"');
     expect(html).not.toContain('data-testid="consistency-unchecked"');
   });
@@ -138,21 +156,28 @@ describe("ConsistencyCardsView", () => {
         askable: false,
         note: {
           code: "too-many-tickets",
-          message: "The breakdown has 41 tickets; one consistency check covers at most 40, so the check was skipped.",
+          message:
+            "The breakdown has 41 tickets; one consistency check covers at most 40, so the check was skipped.",
         },
       }),
     );
 
-    expect(element(html, "consistency-note")).toContain('data-error-code="too-many-tickets"');
+    expect(element(html, "consistency-note")).toContain(
+      'data-error-code="too-many-tickets"',
+    );
     expect(html).toContain("The breakdown has 41 tickets");
     expect(html).not.toContain('data-testid="consistency-check-again"');
   });
 
   it("shows unchecked tickets with Check again when no check was accepted and there is no note", () => {
-    const html = render(aList({ findings: [], checked: false, current: false, askable: false }));
+    const html = render(
+      aList({ findings: [], checked: false, current: false, askable: false }),
+    );
 
     expect(html).toContain('data-testid="consistency-unchecked"');
-    expect(element(html, "consistency-unchecked")).toContain(">These tickets have not been checked.<");
+    expect(element(html, "consistency-unchecked")).toContain(
+      ">These tickets have not been checked.<",
+    );
     expect(html).toContain('data-testid="consistency-check-again"');
     expect(html).not.toContain('data-testid="consistency-none"');
   });
@@ -161,7 +186,9 @@ describe("ConsistencyCardsView", () => {
     const html = render(aList({ findings: [] }));
 
     expect(html).toContain('data-testid="consistency-none"');
-    expect(html).toContain("The consistency check found nothing the spec and tickets leave open.</div>");
+    expect(html).toContain(
+      "The consistency check found nothing the spec and tickets leave open.</div>",
+    );
     expect(html).not.toContain('data-testid="consistency-unchecked"');
     expect(html).not.toContain('data-testid="consistency-outdated"');
   });
@@ -178,7 +205,12 @@ describe("ConsistencyCardsView", () => {
               ticket: null,
               quote: "Retention is a placeholder for a later ticket.",
             },
-            against: { artefact: "ticket", section: null, ticket: 1, quote: "Fill in Retention" },
+            against: {
+              artefact: "ticket",
+              section: null,
+              ticket: 1,
+              quote: "Fill in Retention",
+            },
             question: "Does ticket 1 fill in Retention now?",
             decisionKey: "storage",
           }),
@@ -201,7 +233,9 @@ describe("ConsistencyCardsView", () => {
   });
 
   it("mutes a dismissed card, with no buttons", () => {
-    const html = render(aList({ findings: [aCard(2, { status: "dismissed" })] }));
+    const html = render(
+      aList({ findings: [aCard(2, { status: "dismissed" })] }),
+    );
 
     const card = cardOf(html, 2);
     expect(card).toContain('data-status="dismissed"');
@@ -212,16 +246,40 @@ describe("ConsistencyCardsView", () => {
   });
 
   it.each<[string, ConsistencyCard["decision"], string]>([
-    ["unplaced", { ...DECISION, state: "unplaced", answer: null }, "Waiting for the interview"],
-    ["frontier", { ...DECISION, state: "frontier", answer: null }, "Waiting for the interview"],
-    ["blocked", { ...DECISION, state: "blocked", answer: null }, "Waiting for the interview"],
-    ["stale", { ...DECISION, state: "stale", answer: null }, "Waiting for the interview"],
+    [
+      "unplaced",
+      { ...DECISION, state: "unplaced", answer: null },
+      "Waiting for the interview",
+    ],
+    [
+      "frontier",
+      { ...DECISION, state: "frontier", answer: null },
+      "Waiting for the interview",
+    ],
+    [
+      "blocked",
+      { ...DECISION, state: "blocked", answer: null },
+      "Waiting for the interview",
+    ],
+    [
+      "stale",
+      { ...DECISION, state: "stale", answer: null },
+      "Waiting for the interview",
+    ],
     [
       "settled",
-      { ...DECISION, state: "settled", answer: "Keep it 30 days after the benchmark ends." },
+      {
+        ...DECISION,
+        state: "settled",
+        answer: "Keep it 30 days after the benchmark ends.",
+      },
       "Answered: Keep it 30 days after the benchmark ends.",
     ],
-    ["withdrawn", { ...DECISION, state: "withdrawn", answer: null }, "The interviewer withdrew this question"],
+    [
+      "withdrawn",
+      { ...DECISION, state: "withdrawn", answer: null },
+      "The interviewer withdrew this question",
+    ],
     ["gone", null, "The decision is gone"],
   ])("shows an asked card whose decision is %s", (_, decision, line) => {
     const html = render(aList({ findings: [asked(3, decision)] }));
@@ -255,16 +313,26 @@ describe("ConsistencyCardsView", () => {
     );
     expect(html).toContain('data-testid="consistency-check-again"');
 
-    const noCards = render(aList({ findings: [], current: false, askable: false }));
+    const noCards = render(
+      aList({ findings: [], current: false, askable: false }),
+    );
     expect(noCards).toContain('data-testid="consistency-not-judged"');
     expect(noCards).toContain('data-testid="consistency-check-again"');
 
     // Not while the tickets are out of date (the check would be refused), nor
     // while the cards are askable, nor when the note already offers it.
-    expect(render(earlierCards, { ticketsCurrent: false })).not.toContain("consistency-check-again");
-    expect(render(aList({ current: false, askable: true }))).not.toContain("consistency-not-judged");
+    expect(render(earlierCards, { ticketsCurrent: false })).not.toContain(
+      "consistency-check-again",
+    );
+    expect(render(aList({ current: false, askable: true }))).not.toContain(
+      "consistency-not-judged",
+    );
     const withNote = render(
-      aList({ current: false, askable: false, note: { code: "rate-limited", message: "Later." } }),
+      aList({
+        current: false,
+        askable: false,
+        note: { code: "rate-limited", message: "Later." },
+      }),
     );
     expect(withNote).not.toContain("consistency-not-judged");
   });
@@ -274,9 +342,12 @@ describe("ConsistencyCardsView", () => {
     expect(element(html, "consistency-answer-1")).toContain(DISABLED);
     expect(element(html, "consistency-dismiss-1")).toContain(DISABLED);
 
-    const unchecked = render(aList({ findings: [], checked: false, current: false, askable: false }), {
-      working: true,
-    });
+    const unchecked = render(
+      aList({ findings: [], checked: false, current: false, askable: false }),
+      {
+        working: true,
+      },
+    );
     expect(element(unchecked, "consistency-check-again")).toContain(DISABLED);
   });
 });
@@ -292,7 +363,11 @@ describe("the ask dialog", () => {
 
   it("lists every open card as a checkbox, the clicked one checked", () => {
     const html = renderToStaticMarkup(
-      <ConsistencyAskOptions cards={cards} checked={new Set(["card-2"])} onToggle={() => {}} />,
+      <ConsistencyAskOptions
+        cards={cards}
+        checked={new Set(["card-2"])}
+        onToggle={() => {}}
+      />,
     );
 
     for (const number of [1, 2, 5]) {
@@ -300,8 +375,12 @@ describe("the ask dialog", () => {
     }
     expect(html).not.toContain("consistency-ask-option-3");
     expect(html).not.toContain("consistency-ask-option-4");
-    expect(element(html, "consistency-ask-option-2")).toContain('data-state="checked"');
-    expect(element(html, "consistency-ask-option-1")).toContain('data-state="unchecked"');
+    expect(element(html, "consistency-ask-option-2")).toContain(
+      'data-state="checked"',
+    );
+    expect(element(html, "consistency-ask-option-1")).toContain(
+      'data-state="unchecked"',
+    );
   });
 
   it("sends exactly the checked open cards when the confirm is pressed", () => {
@@ -331,9 +410,14 @@ describe("the ask dialog", () => {
   });
 
   it("confirms exactly the checked open cards, in number order", () => {
-    expect(askedFindingIds(cards, new Set(["card-5", "card-2"]))).toEqual(["card-2", "card-5"]);
+    expect(askedFindingIds(cards, new Set(["card-5", "card-2"]))).toEqual([
+      "card-2",
+      "card-5",
+    ]);
     expect(askedFindingIds(cards, new Set())).toEqual([]);
     // A checked id that is no longer open is never sent.
-    expect(askedFindingIds(cards, new Set(["card-3", "card-4", "card-1"]))).toEqual(["card-1"]);
+    expect(
+      askedFindingIds(cards, new Set(["card-3", "card-4", "card-1"])),
+    ).toEqual(["card-1"]);
   });
 });

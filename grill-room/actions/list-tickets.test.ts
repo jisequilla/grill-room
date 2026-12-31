@@ -2,7 +2,10 @@ import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { unproducedInputsTurns } from "../server/interviewer/fake.js";
-import { resetInterviewer, scriptInterviewer } from "../server/interviewer/index.js";
+import {
+  resetInterviewer,
+  scriptInterviewer,
+} from "../server/interviewer/index.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import breakIntoTickets from "./break-into-tickets.js";
 import createSession from "./create-session.js";

@@ -66,7 +66,10 @@ async function setAside(
 }
 
 async function rowOf(id: string) {
-  const [row] = await getDb().select().from(schema.decisions).where(eq(schema.decisions.id, id));
+  const [row] = await getDb()
+    .select()
+    .from(schema.decisions)
+    .where(eq(schema.decisions.id, id));
   return row!;
 }
 
@@ -94,11 +97,18 @@ describe("move-set-aside-decision", () => {
     await setAside(session.id, "builders-call");
     const before = await rowOf("d-x");
 
-    const result = await moveSetAsideDecision.run({ decisionId: "d-x", target: "open-question" });
+    const result = await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "open-question",
+    });
 
     const after = await rowOf("d-x");
     expect(after.updatedAt).not.toBe(SETTLED_AT);
-    expect(after).toEqual({ ...before, dispositionTarget: "open-question", updatedAt: after.updatedAt });
+    expect(after).toEqual({
+      ...before,
+      dispositionTarget: "open-question",
+      updatedAt: after.updatedAt,
+    });
     expect(result).toEqual(describeDecisions([after])[0]);
   });
 
@@ -107,10 +117,17 @@ describe("move-set-aside-decision", () => {
     await setAside(session.id, "open-question");
     const before = await rowOf("d-x");
 
-    await moveSetAsideDecision.run({ decisionId: "d-x", target: "builders-call" });
+    await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "builders-call",
+    });
 
     const after = await rowOf("d-x");
-    expect(after).toEqual({ ...before, dispositionTarget: "builders-call", updatedAt: after.updatedAt });
+    expect(after).toEqual({
+      ...before,
+      dispositionTarget: "builders-call",
+      updatedAt: after.updatedAt,
+    });
     expect(after.updatedAt).not.toBe(SETTLED_AT);
   });
 
@@ -119,17 +136,28 @@ describe("move-set-aside-decision", () => {
     await setAside(session.id, "out-of-scope");
     const before = await rowOf("d-x");
 
-    await moveSetAsideDecision.run({ decisionId: "d-x", target: "builders-call" });
+    await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "builders-call",
+    });
 
     const after = await rowOf("d-x");
-    expect(after).toEqual({ ...before, dispositionTarget: "builders-call", updatedAt: after.updatedAt });
+    expect(after).toEqual({
+      ...before,
+      dispositionTarget: "builders-call",
+      updatedAt: after.updatedAt,
+    });
     expect(after.updatedAt).not.toBe(SETTLED_AT);
   });
 
   it("row 9: refuses an id that does not exist", async () => {
     await expectRefusal(
       { decisionId: "missing", target: "open-question" },
-      { errorCode: "not-found", statusCode: 404 , message: "Decision not found: missing" },
+      {
+        errorCode: "not-found",
+        statusCode: 404,
+        message: "Decision not found: missing",
+      },
     );
   });
 
@@ -146,7 +174,11 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-own", target: "builders-call" },
-      { errorCode: "not-set-aside", statusCode: 409 , message: `"Own" is not a settled set-aside decision, so there is no target to move.` },
+      {
+        errorCode: "not-set-aside",
+        statusCode: 409,
+        message: `"Own" is not a settled set-aside decision, so there is no target to move.`,
+      },
     );
   });
 
@@ -162,27 +194,43 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-unknown", target: "builders-call" },
-      { errorCode: "not-set-aside", statusCode: 409 , message: `"Unknown" is not a settled set-aside decision, so there is no target to move.` },
+      {
+        errorCode: "not-set-aside",
+        statusCode: 409,
+        message: `"Unknown" is not a settled set-aside decision, so there is no target to move.`,
+      },
     );
   });
 
   it("row 12: refuses a withdrawn set-aside decision", async () => {
     const session = await aSession();
-    await setAside(session.id, "builders-call", { withdrawnAt: "2026-10-02T00:00:00.000Z" });
+    await setAside(session.id, "builders-call", {
+      withdrawnAt: "2026-10-02T00:00:00.000Z",
+    });
 
     await expectRefusal(
       { decisionId: "d-x", target: "open-question" },
-      { errorCode: "not-set-aside", statusCode: 409 , message: `"Where does the data live?" is not a settled set-aside decision, so there is no target to move.` },
+      {
+        errorCode: "not-set-aside",
+        statusCode: 409,
+        message: `"Where does the data live?" is not a settled set-aside decision, so there is no target to move.`,
+      },
     );
   });
 
   it("row 13: refuses an unplaced decision", async () => {
     const session = await aSession();
-    await setAside(session.id, "builders-call", { awaitingPlacementSince: "2026-10-02T00:00:00.000Z" });
+    await setAside(session.id, "builders-call", {
+      awaitingPlacementSince: "2026-10-02T00:00:00.000Z",
+    });
 
     await expectRefusal(
       { decisionId: "d-x", target: "open-question" },
-      { errorCode: "decision-unplaced", statusCode: 409 , message: `"Where does the data live?" is a user-added decision awaiting the interviewer's placement, so it cannot be moved yet.` },
+      {
+        errorCode: "decision-unplaced",
+        statusCode: 409,
+        message: `"Where does the data live?" is a user-added decision awaiting the interviewer's placement, so it cannot be moved yet.`,
+      },
     );
   });
 
@@ -194,11 +242,17 @@ describe("move-set-aside-decision", () => {
       questionTitle: "Dependency",
       reopenedAt: "2026-10-02T00:00:00.000Z",
     });
-    await setAside(session.id, "builders-call", { dependsOnJson: JSON.stringify(["d-dep"]) });
+    await setAside(session.id, "builders-call", {
+      dependsOnJson: JSON.stringify(["d-dep"]),
+    });
 
     await expectRefusal(
       { decisionId: "d-x", target: "open-question" },
-      { errorCode: "decision-stale", statusCode: 409 , message: `"Where does the data live?" is stale: the stale review that runs on the next turn resolves it before it can be moved.` },
+      {
+        errorCode: "decision-stale",
+        statusCode: 409,
+        message: `"Where does the data live?" is stale: the stale review that runs on the next turn resolves it before it can be moved.`,
+      },
     );
   });
 
@@ -222,7 +276,11 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-own", target: "builders-call" },
-      { errorCode: "decision-stale", statusCode: 409 , message: `"Own" is stale: the stale review that runs on the next turn resolves it before it can be moved.` },
+      {
+        errorCode: "decision-stale",
+        statusCode: 409,
+        message: `"Own" is stale: the stale review that runs on the next turn resolves it before it can be moved.`,
+      },
     );
   });
 
@@ -232,7 +290,11 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-x", target: "builders-call" },
-      { errorCode: "same-target", statusCode: 409 , message: `"Where does the data live?" is already set aside as builders-call.` },
+      {
+        errorCode: "same-target",
+        statusCode: 409,
+        message: `"Where does the data live?" is already set aside as builders-call.`,
+      },
     );
   });
 
@@ -243,7 +305,11 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-x", target: "builders-call" },
-      { errorCode: "same-target", statusCode: 409 , message: `"Where does the data live?" is already set aside as builders-call.` },
+      {
+        errorCode: "same-target",
+        statusCode: 409,
+        message: `"Where does the data live?" is already set aside as builders-call.`,
+      },
     );
   });
 
@@ -254,7 +320,12 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-x", target: "open-question" },
-      { errorCode: "turn-in-progress", statusCode: 409 , message: "The interviewer is working on this session. Wait for the turn to finish before moving a decision." },
+      {
+        errorCode: "turn-in-progress",
+        statusCode: 409,
+        message:
+          "The interviewer is working on this session. Wait for the turn to finish before moving a decision.",
+      },
     );
   });
 
@@ -272,7 +343,11 @@ describe("move-set-aside-decision", () => {
 
     await expectRefusal(
       { decisionId: "d-own", target: "builders-call" },
-      { errorCode: "not-set-aside", statusCode: 409 , message: `"Own" is not a settled set-aside decision, so there is no target to move.` },
+      {
+        errorCode: "not-set-aside",
+        statusCode: 409,
+        message: `"Own" is not a settled set-aside decision, so there is no target to move.`,
+      },
     );
   });
 
@@ -289,10 +364,15 @@ describe("move-set-aside-decision", () => {
       dependsOnJson: JSON.stringify(["d-x"]),
     });
 
-    await moveSetAsideDecision.run({ decisionId: "d-x", target: "open-question" });
+    await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "open-question",
+    });
 
     const rows = await getDb().select().from(schema.decisions);
-    const dependent = describeDecisions(rows).find((row) => row.id === "d-dependent");
+    const dependent = describeDecisions(rows).find(
+      (row) => row.id === "d-dependent",
+    );
     expect(dependent?.state).toBe("settled");
     expect((await rowOf("d-x")).reopenedAt).toBeNull();
   });
@@ -314,11 +394,20 @@ describe("move-set-aside-decision", () => {
     });
     await setAside(session.id, "builders-call");
 
-    await moveSetAsideDecision.run({ decisionId: "d-x", target: "open-question" });
+    await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "open-question",
+    });
 
-    const [after] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, session.id));
+    const [after] = await getDb()
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, session.id));
     expect(after?.state).toBe("confirmed");
-    const [spec] = await getDb().select().from(schema.specs).where(eq(schema.specs.sessionId, session.id));
+    const [spec] = await getDb()
+      .select()
+      .from(schema.specs)
+      .where(eq(schema.specs.sessionId, session.id));
     expect(spec?.current).toBe(false);
   });
 
@@ -326,7 +415,10 @@ describe("move-set-aside-decision", () => {
     const session = await aSession();
     await setAside(session.id, "builders-call");
 
-    await moveSetAsideDecision.run({ decisionId: "d-x", target: "open-question" });
+    await moveSetAsideDecision.run({
+      decisionId: "d-x",
+      target: "open-question",
+    });
 
     expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
   });

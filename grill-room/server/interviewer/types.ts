@@ -1,10 +1,10 @@
-import type { HandoffFactPack } from "../handoff-fact-pack.js";
-import type { ProjectServerFacts } from "../project-facts.js";
 import type {
   Depth,
   ExplorationMessageAuthor,
   TechnicalLevel,
 } from "../../shared/session-constants.js";
+import type { HandoffFactPack } from "../handoff-fact-pack.js";
+import type { ProjectServerFacts } from "../project-facts.js";
 import type { InterviewerErrorCode } from "./errors.js";
 import type {
   AssessReadinessResult,
@@ -598,7 +598,9 @@ export function isProjectScoutRequest(
 export function isExploreRequest(
   request: InterviewerRequest,
 ): request is ExploreDecisionRequest | ExploreSummaryRequest {
-  return request.kind === "explore-decision" || request.kind === "explore-summary";
+  return (
+    request.kind === "explore-decision" || request.kind === "explore-summary"
+  );
 }
 
 /** A request narrowed to one kind, for generic code over every kind. */

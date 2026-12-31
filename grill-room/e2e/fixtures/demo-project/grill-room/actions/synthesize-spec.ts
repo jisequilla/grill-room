@@ -223,7 +223,8 @@ export default defineAction({
       },
     });
 
-    if (!stored) fail("Failed to store the synthesized spec.", { statusCode: 500 });
+    if (!stored)
+      fail("Failed to store the synthesized spec.", { statusCode: 500 });
 
     return stored;
   },

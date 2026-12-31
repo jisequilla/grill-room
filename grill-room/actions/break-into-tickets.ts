@@ -12,11 +12,13 @@ import {
 import { getDb, schema } from "../server/db/index.js";
 import { headCommit } from "../server/export-bundle.js";
 import { collectHandoffFactPack } from "../server/handoff-fact-pack.js";
-import { getInterviewer, MAX_HANDOFF_SCOUT_TICKETS } from "../server/interviewer/index.js";
+import {
+  getInterviewer,
+  MAX_HANDOFF_SCOUT_TICKETS,
+} from "../server/interviewer/index.js";
 import type { BreakIntoTicketsResult } from "../server/interviewer/index.js";
 import { lastExportFolders } from "../server/project-facts.js";
 import { getProject } from "../server/projects.js";
-import { describeDecisions } from "../server/tree.js";
 import {
   chainNote,
   citableDecisionKeys,
@@ -34,6 +36,7 @@ import {
   userStories,
   validateTicketSet,
 } from "../server/tickets.js";
+import { describeDecisions } from "../server/tree.js";
 import {
   askUntilAccepted,
   decisionSnapshots,
@@ -151,22 +154,31 @@ export default defineAction({
         // A repository with no commits has no verify command yet: ticket 1
         // sets it up and every other ticket waits for it. Measured once per
         // breakdown, so every retry is judged against the same answer.
-        const project = session!.projectId ? await getProject(session!.projectId) : undefined;
+        const project = session!.projectId
+          ? await getProject(session!.projectId)
+          : undefined;
         const verifyCommand = project?.verifyCommand ?? null;
-        const greenfield = project ? (await headCommit(project.rootPath)) === null : false;
+        const greenfield = project
+          ? (await headCommit(project.rootPath)) === null
+          : false;
         // The tracked files let the tickets name what they touch. The
         // breakdown still runs without them when collecting fails.
         const trackedFiles = project
           ? await collectHandoffFactPack(project.rootPath, {
               excludeFolders: lastExportFolders(session!),
             }).then(
-              (pack) => ({ files: pack.trackedFiles, omitted: pack.trackedFilesOmitted }),
+              (pack) => ({
+                files: pack.trackedFiles,
+                omitted: pack.trackedFilesOmitted,
+              }),
               () => null,
             )
           : null;
         // The spec's numbered user stories, read once so every retry is
         // judged against the same list. None skips the story check.
-        const stories = userStories(spec!.markdown).map((story) => story.number);
+        const stories = userStories(spec!.markdown).map(
+          (story) => story.number,
+        );
 
         // The decisions the tickets may cite, read once like the stories. None
         // skips the decision check.
@@ -227,12 +239,20 @@ export default defineAction({
               ...decisionReasons(result.tickets, decisionViews),
             ];
             const chain = chainReason(result.tickets);
-            if (chain !== null && !chainSentBack && attemptsAsked <= MAX_TURN_RETRIES) {
+            if (
+              chain !== null &&
+              !chainSentBack &&
+              attemptsAsked <= MAX_TURN_RETRIES
+            ) {
               reasons.push(chain);
               chainSentBack = true;
             }
             const gaps = unproducedInputs(result.tickets, trackedFiles);
-            if (gaps.length > 0 && !gapsSentBack && attemptsAsked <= MAX_TURN_RETRIES) {
+            if (
+              gaps.length > 0 &&
+              !gapsSentBack &&
+              attemptsAsked <= MAX_TURN_RETRIES
+            ) {
               reasons.push(unproducedReason(gaps));
               gapsSentBack = true;
             }
@@ -265,13 +285,18 @@ export default defineAction({
 
         const now = new Date().toISOString();
         const idByNumber = new Map(
-          accepted.result.tickets.map((ticket) => [ticket.number, randomUUID()]),
+          accepted.result.tickets.map((ticket) => [
+            ticket.number,
+            randomUUID(),
+          ]),
         );
 
         // Cascades to the build records of the tickets being replaced; the
         // check above already refused this unless force was passed or there
         // was nothing to lose.
-        await db.delete(schema.tickets).where(eq(schema.tickets.sessionId, sessionId));
+        await db
+          .delete(schema.tickets)
+          .where(eq(schema.tickets.sessionId, sessionId));
 
         await db.insert(schema.tickets).values(
           accepted.result.tickets.map((ticket) => ({
@@ -292,11 +317,17 @@ export default defineAction({
                 ? []
                 : storedImplementsDecisions(ticket.implementsDecisions),
             ),
-            consumesJson: JSON.stringify(ticket.kind === "gate" ? [] : trimmedConsumes(ticket.consumes)),
+            consumesJson: JSON.stringify(
+              ticket.kind === "gate" ? [] : trimmedConsumes(ticket.consumes),
+            ),
             producesJson: JSON.stringify(trimmedProduces(ticket.produces)),
             unproducedJson: JSON.stringify(
               gaps
-                .filter((gap) => gap.ticket === ticket.number && gap.reason !== "not-upstream")
+                .filter(
+                  (gap) =>
+                    gap.ticket === ticket.number &&
+                    gap.reason !== "not-upstream",
+                )
                 .map(({ item, from, reason }) => ({ item, from, reason })),
             ),
             blockedByJson: JSON.stringify(
@@ -328,9 +359,14 @@ export default defineAction({
           ticketCount > MAX_HANDOFF_SCOUT_TICKETS
             ? {
                 code: "too-many-tickets",
-                message: tooManyTicketsMessage(ticketCount, MAX_HANDOFF_SCOUT_TICKETS, true),
+                message: tooManyTicketsMessage(
+                  ticketCount,
+                  MAX_HANDOFF_SCOUT_TICKETS,
+                  true,
+                ),
               }
-            : (await checkConsistencyForBreakdown({ session: session! })).failure;
+            : (await checkConsistencyForBreakdown({ session: session! }))
+                .failure;
 
         return accepted.conversationId;
       },
@@ -354,7 +390,9 @@ export default defineAction({
   },
 });
 
-function trimmedConsumes(consumes: BreakIntoTicketsResult["tickets"][number]["consumes"]) {
+function trimmedConsumes(
+  consumes: BreakIntoTicketsResult["tickets"][number]["consumes"],
+) {
   return consumes
     .map(({ item, from }) => ({ item: item.trim(), from }))
     .filter(({ item }) => item !== "");

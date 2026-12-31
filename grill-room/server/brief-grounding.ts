@@ -37,7 +37,11 @@ import {
   type HandoffScoutResult,
   type InterviewerModel,
 } from "./interviewer/index.js";
-import { collectRuleSources, rulesForFiles, type RuleSource } from "./repo-rules.js";
+import {
+  collectRuleSources,
+  rulesForFiles,
+  type RuleSource,
+} from "./repo-rules.js";
 import { checkCitation, clampCitation } from "./scout-report.js";
 import { computeWaves } from "./tickets.js";
 
@@ -143,7 +147,8 @@ export async function storeBriefGrounding(input: {
  */
 async function currentHead(root: string): Promise<string | null | undefined> {
   const inside = await runGit(root, ["rev-parse", "--is-inside-work-tree"]);
-  if (inside.exitCode !== 0 || inside.stdout.trim() !== "true") return undefined;
+  if (inside.exitCode !== 0 || inside.stdout.trim() !== "true")
+    return undefined;
   const head = await runGit(root, ["rev-parse", "HEAD"]);
   return head.exitCode === 0 ? head.stdout.trim() : null;
 }
@@ -249,7 +254,10 @@ interface SymlinkedAncestor {
  * the path's folders from the root down, lstat-ing each existing ancestor,
  * and stops at the first that does not exist (nothing further to find).
  */
-function symlinkedAncestor(realRoot: string, candidate: string): SymlinkedAncestor | null {
+function symlinkedAncestor(
+  realRoot: string,
+  candidate: string,
+): SymlinkedAncestor | null {
   const segments = path
     .relative(realRoot, candidate)
     .split(path.sep)
@@ -268,7 +276,10 @@ function symlinkedAncestor(realRoot: string, candidate: string): SymlinkedAncest
     if (stat.isSymbolicLink()) {
       const link = path.relative(realRoot, current).split(path.sep).join("/");
       try {
-        const target = path.relative(realRoot, realpathSync(current)).split(path.sep).join("/");
+        const target = path
+          .relative(realRoot, realpathSync(current))
+          .split(path.sep)
+          .join("/");
         return { link, target };
       } catch {
         return { link, target: null };
@@ -315,7 +326,9 @@ function missingEditReason(
   result: HandoffScoutResult,
 ): string {
   const base = `Ticket ${ticketNumber} marks ${filePath} as edit, but no such file exists in the project and none of its blockers creates it; mark it create, name a file that exists, or edit a file one of its blockers (directly or through their own blockers) marks as create.`;
-  const creators = creatorsOf(result, filePath).filter((number) => number !== ticketNumber);
+  const creators = creatorsOf(result, filePath).filter(
+    (number) => number !== ticketNumber,
+  );
   if (creators.length === 0) return base;
   const named = creators.map((number) => `ticket ${number}`).join(" and ");
   const verb = creators.length === 1 ? "creates" : "create";
@@ -357,8 +370,11 @@ function doubleCreateReasons(
     for (const file of ticket.filesToChange) {
       if (file.change !== "create") continue;
       const key = collisionKey(file.path);
-      const entry = creators.get(key) ?? { spellings: new Map<number, string>() };
-      if (!entry.spellings.has(ticket.number)) entry.spellings.set(ticket.number, file.path);
+      const entry = creators.get(key) ?? {
+        spellings: new Map<number, string>(),
+      };
+      if (!entry.spellings.has(ticket.number))
+        entry.spellings.set(ticket.number, file.path);
       creators.set(key, entry);
     }
   }
@@ -431,7 +447,9 @@ export function isTestFileByName(filePath: string): boolean {
  * accepted, as is an edited test file, and a null `testPath` (a ticket the
  * spec keeps untested, proved by its command alone) is not checked.
  */
-function editedProofReason(ticket: HandoffScoutResult["tickets"][number]): string | null {
+function editedProofReason(
+  ticket: HandoffScoutResult["tickets"][number],
+): string | null {
   const { testPath } = ticket.provedBy;
   if (testPath === null) return null;
   const edited = ticket.filesToChange.some(
@@ -448,12 +466,20 @@ function editedProofReason(ticket: HandoffScoutResult["tickets"][number]): strin
  * root itself, an absolute path or a parent folder.
  */
 function leadingCd(command: string): { dir: string; rest: string } | null {
-  const match = /^\s*cd\s+(["']?)([^\s"';&|]+)\1\s*(?:&&|;)(.*)$/s.exec(command);
+  const match = /^\s*cd\s+(["']?)([^\s"';&|]+)\1\s*(?:&&|;)(.*)$/s.exec(
+    command,
+  );
   if (!match) return null;
   let dir = match[2]!;
   while (dir.startsWith("./")) dir = dir.slice(2);
   dir = dir.replace(/\/+$/, "");
-  if (dir === "" || dir === "." || dir.startsWith("/") || dir.startsWith("~") || dir.split("/").includes("..")) {
+  if (
+    dir === "" ||
+    dir === "." ||
+    dir.startsWith("/") ||
+    dir.startsWith("~") ||
+    dir.split("/").includes("..")
+  ) {
     return null;
   }
   return { dir, rest: match[3]! };
@@ -479,7 +505,10 @@ function pathIgnoringCd(
   if (exists(path.join(projectRoot, cd.dir, cd.dir))) return null;
   const prefix = `${cd.dir}/`;
   for (const segment of cd.rest.split(/&&|\|\||;|\|/)) {
-    const words = segment.trim().split(/\s+/).filter((word) => word !== "");
+    const words = segment
+      .trim()
+      .split(/\s+/)
+      .filter((word) => word !== "");
     if (words[0] === "cd") break;
     for (const raw of words) {
       let word = raw.replace(/^["'(]+/, "").replace(/["')]+$/, "");
@@ -491,12 +520,17 @@ function pathIgnoringCd(
 }
 
 /** The refusal reason for a command whose path ignores its own `cd`, or null. */
-function cdReason(command: string, runs: string, projectRoot: string): string | null {
+function cdReason(
+  command: string,
+  runs: string,
+  projectRoot: string,
+): string | null {
   const found = pathIgnoringCd(command, projectRoot);
   if (!found) return null;
   const { dir, word } = found;
   const relative = word.slice(dir.length + 1);
-  const suggestion = relative === "" ? ". (the folder the cd moved into)" : relative;
+  const suggestion =
+    relative === "" ? ". (the folder the cd moved into)" : relative;
   return `${runs} runs \`cd ${dir}\` and then names ${word}; after \`cd ${dir}\`, paths are relative to ${dir}, so it would look for ${dir}/${word}. Write it as ${suggestion}, or run the command from the repository root without the cd.`;
 }
 
@@ -552,8 +586,18 @@ export class ReachUnmeasurable extends Error {
  * How many tracked files contain `symbol` as a whole word, as
  * `git grep -lw <symbol>` lists them from the project root: 0 when none.
  */
-export async function measureReach(projectRoot: string, symbol: string): Promise<number> {
-  const result = await runGit(projectRoot, ["grep", "-l", "-w", "-F", "-e", symbol]);
+export async function measureReach(
+  projectRoot: string,
+  symbol: string,
+): Promise<number> {
+  const result = await runGit(projectRoot, [
+    "grep",
+    "-l",
+    "-w",
+    "-F",
+    "-e",
+    symbol,
+  ]);
   if (result.exitCode === 0) {
     return result.stdout.split("\n").filter((line) => line.length > 0).length;
   }
@@ -581,7 +625,8 @@ function backticked(values: readonly string[]): string {
 function isExistingFileInside(realRoot: string, file: string): boolean {
   if (!staysInsideRepo(file) || path.isAbsolute(file)) return false;
   const resolved = path.resolve(realRoot, file);
-  if (!isInside(realRoot, resolved) || !resolvesInside(realRoot, resolved)) return false;
+  if (!isInside(realRoot, resolved) || !resolvesInside(realRoot, resolved))
+    return false;
   try {
     return statSync(realpathSync(resolved)).isFile();
   } catch {
@@ -610,7 +655,11 @@ function ruleClaimReasons(
       ? `${head}; the repository has no rule sources, so leave rules empty, twoLensReview null and every delegationProposals slot null.`
       : `${head}; cite a line of ${backticked(ruleSources.map((source) => source.path))}${remedy}.`;
   };
-  const checkClaimCitation = (citation: string, subject: string, remedy: string): RuleSource | null => {
+  const checkClaimCitation = (
+    citation: string,
+    subject: string,
+    remedy: string,
+  ): RuleSource | null => {
     const source = sourceOf(citation);
     if (!source) {
       reasons.push(notASource(subject, remedy));
@@ -622,7 +671,12 @@ function ruleClaimReasons(
   };
 
   const proposals = result.delegationProposals;
-  for (const slot of ["maxTicketsInFlight", "pruneCommand", "reviewRule", "preflight"] as const) {
+  for (const slot of [
+    "maxTicketsInFlight",
+    "pruneCommand",
+    "reviewRule",
+    "preflight",
+  ] as const) {
     const proposal = proposals[slot];
     if (proposal === null) continue;
     checkClaimCitation(
@@ -637,7 +691,9 @@ function ruleClaimReasons(
       ruleSources,
       ticket.filesToChange.map((file) => file.path),
     );
-    const matched = new Map(globMatched.map((entry) => [entry.path, entry.files]));
+    const matched = new Map(
+      globMatched.map((entry) => [entry.path, entry.files]),
+    );
 
     for (const rule of ticket.rules) {
       const source = checkClaimCitation(
@@ -668,7 +724,9 @@ function ruleClaimReasons(
     }
 
     for (const [sourcePath, files] of matched) {
-      const answered = ticket.rules.some((rule) => samePath(citationPath(rule.citation), sourcePath));
+      const answered = ticket.rules.some((rule) =>
+        samePath(citationPath(rule.citation), sourcePath),
+      );
       if (!answered) {
         reasons.push(
           `Ticket ${ticket.number} changes ${backticked(files)}, which ${sourcePath}'s paths: globs match, but its rules has no entry citing ${sourcePath}; read it and give one entry, with requiredFiles: [] if it requires no files of this ticket.`,
@@ -679,8 +737,13 @@ function ruleClaimReasons(
   return reasons;
 }
 
-function clampSlot<Slot extends { citation: string } | null>(slot: Slot, projectRoot: string): Slot {
-  return slot === null ? slot : { ...slot, citation: clampCitation(projectRoot, slot.citation) };
+function clampSlot<Slot extends { citation: string } | null>(
+  slot: Slot,
+  projectRoot: string,
+): Slot {
+  return slot === null
+    ? slot
+    : { ...slot, citation: clampCitation(projectRoot, slot.citation) };
 }
 
 /**
@@ -712,7 +775,13 @@ export function clampHandoffGroundingCitations(
       twoLensReview:
         ticket.twoLensReview === null
           ? null
-          : { ...ticket.twoLensReview, citation: clampCitation(projectRoot, ticket.twoLensReview.citation) },
+          : {
+              ...ticket.twoLensReview,
+              citation: clampCitation(
+                projectRoot,
+                ticket.twoLensReview.citation,
+              ),
+            },
       buildsOnFiles: ticket.buildsOnFiles.map((citation) =>
         clampCitation(projectRoot, citation),
       ),
@@ -813,7 +882,10 @@ export async function reasonsToRefuseHandoffGrounding(
   );
   const timesReported = new Map<number, number>();
   for (const ticket of result.tickets) {
-    timesReported.set(ticket.number, (timesReported.get(ticket.number) ?? 0) + 1);
+    timesReported.set(
+      ticket.number,
+      (timesReported.get(ticket.number) ?? 0) + 1,
+    );
   }
   for (const number of handoffNumbers) {
     const times = timesReported.get(number) ?? 0;
@@ -837,10 +909,17 @@ export async function reasonsToRefuseHandoffGrounding(
 
   for (const ticket of result.tickets) {
     const paths = [
-      ...ticket.filesToChange.map((file) => ({ field: "filesToChange", path: file.path })),
+      ...ticket.filesToChange.map((file) => ({
+        field: "filesToChange",
+        path: file.path,
+      })),
       ...ticket.buildsOn.flatMap((entry) => [
-        ...(entry.createdPath === null ? [] : [{ field: "createdPath", path: entry.createdPath }]),
-        ...(entry.editedPath === null ? [] : [{ field: "editedPath", path: entry.editedPath }]),
+        ...(entry.createdPath === null
+          ? []
+          : [{ field: "createdPath", path: entry.createdPath }]),
+        ...(entry.editedPath === null
+          ? []
+          : [{ field: "editedPath", path: entry.editedPath }]),
       ]),
       ...(ticket.provedBy.testPath === null
         ? []
@@ -898,7 +977,9 @@ export async function reasonsToRefuseHandoffGrounding(
     const blockers = blockersOf.get(ticket.number);
     if (!blockers) continue;
     for (const blocker of [...blockers].sort((a, b) => a - b)) {
-      const entries = ticket.buildsOn.filter((entry) => entry.blocker === blocker).length;
+      const entries = ticket.buildsOn.filter(
+        (entry) => entry.blocker === blocker,
+      ).length;
       if (entries === 0) {
         reasons.push(
           `Ticket ${ticket.number} is blocked by ticket ${blocker}, but its buildsOn has no entry for ticket ${blocker}; give one buildsOn entry per blocker, naming what this ticket needs from it and the check that proves it.`,
@@ -923,9 +1004,11 @@ export async function reasonsToRefuseHandoffGrounding(
         input.projectRoot,
       );
       if (checkCd) reasons.push(checkCd);
-      const forms = [entry.citation, entry.createdPath, entry.editedPath].filter(
-        (value) => value !== null,
-      ).length;
+      const forms = [
+        entry.citation,
+        entry.createdPath,
+        entry.editedPath,
+      ].filter((value) => value !== null).length;
       if (forms === 0) {
         reasons.push(
           `${on} says neither where it lives nor where ticket ${entry.blocker} puts it; set exactly one of citation (existing code), createdPath (a file ticket ${entry.blocker} creates), or editedPath with symbol (what ticket ${entry.blocker} adds to a file it edits).`,
@@ -1025,7 +1108,12 @@ export async function reasonsToRefuseHandoffGrounding(
           );
         } else if (
           !isFile &&
-          blockerThatCreates(file.path, ticket.number, input.tickets, result.tickets) === null
+          blockerThatCreates(
+            file.path,
+            ticket.number,
+            input.tickets,
+            result.tickets,
+          ) === null
         ) {
           reasons.push(missingEditReason(ticket.number, file.path, result));
         }
@@ -1100,7 +1188,9 @@ export async function reasonsToRefuseHandoffGrounding(
       if (seen.has(symbol)) {
         if (!reportedTwice.has(symbol)) {
           reportedTwice.add(symbol);
-          reasons.push(`Ticket ${ticket.number} declares the reach \`${symbol}\` twice.`);
+          reasons.push(
+            `Ticket ${ticket.number} declares the reach \`${symbol}\` twice.`,
+          );
         }
         continue;
       }

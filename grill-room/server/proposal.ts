@@ -148,9 +148,7 @@ const SUPERSEDABLE_REASONS: readonly LooseEndReason[] = [
 ];
 
 /** Rows of the loose ends this turn would ask about, in tree order. */
-function supersedableLooseEnds(
-  rows: readonly DecisionRow[],
-): DecisionRow[] {
+function supersedableLooseEnds(rows: readonly DecisionRow[]): DecisionRow[] {
   const reasons = classifyLooseEnds(treeFacts(rows));
   return rows.filter((row) => {
     const reason = reasons.get(row.id);
@@ -159,7 +157,10 @@ function supersedableLooseEnds(
 }
 
 /** Answer kinds that answer a question for real, rather than set it aside. */
-const ANSWERED_KINDS: readonly string[] = ["accepted-recommendation", "own-answer"];
+const ANSWERED_KINDS: readonly string[] = [
+  "accepted-recommendation",
+  "own-answer",
+];
 
 /** Rows answered for real and derived settled, in the order given. */
 function answeredRows(rows: readonly DecisionRow[]): DecisionRow[] {
@@ -194,9 +195,7 @@ function settledAfter(
  * never sit on the same decision: this skips the one, and
  * {@link deferrableDecisions} skips the other.
  */
-function replaceableDecisions(
-  rows: readonly DecisionRow[],
-): DecisionRow[] {
+function replaceableDecisions(rows: readonly DecisionRow[]): DecisionRow[] {
   const answered = answeredRows(rows);
   return answered.filter(
     (row) =>
@@ -233,9 +232,7 @@ export function laterKeysOf(
  * a deferral or a note to self; a disposition, a kept repo decision and a
  * loose end are not own answers.
  */
-function deferrableDecisions(
-  rows: readonly DecisionRow[],
-): DecisionRow[] {
+function deferrableDecisions(rows: readonly DecisionRow[]): DecisionRow[] {
   const states = deriveTreeStates(treeFacts(rows));
   return rows.filter(
     (row) =>
@@ -350,7 +347,8 @@ export async function propose(
   const db = opts.db ?? getDb();
   const row = await readDecision(db, id);
 
-  if (row.proposalKind != null) return { stored: false, skip: "already-pending" };
+  if (row.proposalKind != null)
+    return { stored: false, skip: "already-pending" };
   if (isDismissed(row, proposal)) return { stored: false, skip: "dismissed" };
 
   const rows = await db
@@ -358,7 +356,9 @@ export async function propose(
     .from(schema.decisions)
     .where(eq(schema.decisions.sessionId, row.sessionId))
     .orderBy(schema.decisions.createdAt, schema.decisions.id);
-  if (!eligibleFor(proposal.kind, rows).some((candidate) => candidate.id === id)) {
+  if (
+    !eligibleFor(proposal.kind, rows).some((candidate) => candidate.id === id)
+  ) {
     return { stored: false, skip: "not-eligible" };
   }
 

@@ -50,12 +50,12 @@ import {
   treeFacts,
   type DecisionRow,
 } from "./tree.js";
+import { TURN_SUCCEEDED, type TurnRecorder } from "./turn-recorder.js";
 import {
   completeTurn,
   findLatestCompletedTurn,
   findRunningTurn,
 } from "./turn-records.js";
-import { TURN_SUCCEEDED, type TurnRecorder } from "./turn-recorder.js";
 import {
   askUntilAccepted,
   decisionSnapshots,
@@ -186,7 +186,13 @@ export async function startExploration(
           createdAt: now,
           updatedAt: now,
         });
-        await addReply(tx, { explorationId: id, decisionId, seq: 0, reply, now });
+        await addReply(tx, {
+          explorationId: id,
+          decisionId,
+          seq: 0,
+          reply,
+          now,
+        });
       });
     },
   });

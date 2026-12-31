@@ -1,7 +1,7 @@
+import { createHash } from "node:crypto";
+
 import { eq } from "@agent-native/core/db/schema";
 import { describe, expect, it } from "vitest";
-
-import { createHash } from "node:crypto";
 
 import acceptRestatement from "../actions/accept-restatement.js";
 import createSession from "../actions/create-session.js";
@@ -16,12 +16,19 @@ import {
 } from "./export.js";
 import type { StoredReadiness } from "./readiness.js";
 import type { ScoutReportWithStaleness } from "./scout-report.js";
-import { describeDecisions, type DecisionView, type PreviousAnswerView } from "./tree.js";
+import {
+  describeDecisions,
+  type DecisionView,
+  type PreviousAnswerView,
+} from "./tree.js";
 
 let counter = 0;
 
 /** A settled interviewer decision answered with its recommendation, unless told otherwise. */
-function decision(key: string, overrides: Partial<DecisionView> = {}): DecisionView {
+function decision(
+  key: string,
+  overrides: Partial<DecisionView> = {},
+): DecisionView {
   counter += 1;
   return {
     id: `id-${key}`,
@@ -60,15 +67,28 @@ function decision(key: string, overrides: Partial<DecisionView> = {}): DecisionV
   };
 }
 
-function keptRepo(key: string, citation: string, source: "recorded" | "inferred" = "recorded") {
+function keptRepo(
+  key: string,
+  citation: string,
+  source: "recorded" | "inferred" = "recorded",
+) {
   return decision(key, {
     introducedBy: "repo",
     answer: { text: `Statement of ${key}`, kind: "repo-established" },
-    repo: { source, citation, statement: `Statement of ${key}`, scoutReportId: "report-1" },
+    repo: {
+      source,
+      citation,
+      statement: `Statement of ${key}`,
+      scoutReportId: "report-1",
+    },
   });
 }
 
-function outOfScope(key: string, note: string, overrides: Partial<DecisionView> = {}) {
+function outOfScope(
+  key: string,
+  note: string,
+  overrides: Partial<DecisionView> = {},
+) {
   return decision(key, {
     answer: { text: note, kind: "dispositioned" },
     dispositionTarget: "out-of-scope",
@@ -90,7 +110,10 @@ function buildersCall(key: string) {
   });
 }
 
-function decisionsFile(decisions: readonly DecisionView[], sessionTitle = "Grill Room"): string | undefined {
+function decisionsFile(
+  decisions: readonly DecisionView[],
+  sessionTitle = "Grill Room",
+): string | undefined {
   const plan = planExport({
     history: {},
     sessionTitle,
@@ -102,7 +125,8 @@ function decisionsFile(decisions: readonly DecisionView[], sessionTitle = "Grill
     readinessOverride: null,
     scoutReport: null,
   });
-  return plan.files.find((file) => file.relativePath === "decisions.md")?.content;
+  return plan.files.find((file) => file.relativePath === "decisions.md")
+    ?.content;
 }
 
 const CHOICES = [
@@ -131,7 +155,10 @@ describe("planExport: decisions.md", () => {
       decision("naming", {
         introducedBy: "user",
         choices: CHOICES,
-        answer: { text: "Call it Grill Room,\nnot Grillr.", kind: "own-answer" },
+        answer: {
+          text: "Call it Grill Room,\nnot Grillr.",
+          kind: "own-answer",
+        },
         dependsOn: ["id-storage"],
       }),
       outOfScope("mobile", "Desktop only for now."),
@@ -187,7 +214,10 @@ describe("planExport: decisions.md", () => {
         choices: CHOICES,
         recommendedChoice: 0,
         recommendedAnswer: "SQLite, because one file is enough.",
-        answer: { text: "SQLite, because one file is enough.", kind: "accepted-recommendation" },
+        answer: {
+          text: "SQLite, because one file is enough.",
+          kind: "accepted-recommendation",
+        },
       }),
       decision("same", {
         choices: CHOICES,
@@ -258,13 +288,18 @@ describe("planExport: decisions.md", () => {
         recommendedAnswer: "SQLite, because one file is enough.",
         answer: { text: "Postgres", kind: "own-answer" },
       }),
-      decision("typed", { choices: CHOICES, answer: { text: "Flat JSON files", kind: "own-answer" } }),
+      decision("typed", {
+        choices: CHOICES,
+        answer: { text: "Flat JSON files", kind: "own-answer" },
+      }),
     ])!;
 
     expect(content).toContain(
       "- **Decision:** Postgres\n- **Why (interviewer's case):** Scales, but needs a server.\n- **Origin:** interviewer · another offered option",
     );
-    expect(content).toContain("- **Decision:** Flat JSON files\n- **Origin:** interviewer · own answer");
+    expect(content).toContain(
+      "- **Decision:** Flat JSON files\n- **Origin:** interviewer · own answer",
+    );
     expect(content).not.toContain("Recommendation note");
     expect(content).not.toContain("SQLite, because");
   });
@@ -300,7 +335,12 @@ describe("planExport: decisions.md", () => {
       decision("repo-db", {
         introducedBy: "repo",
         answer: { text: "Move to Postgres.", kind: "accepted-recommendation" },
-        repo: { source: "recorded", citation: "docs/adr/0001.md:3", statement: "SQLite.", scoutReportId: null },
+        repo: {
+          source: "recorded",
+          citation: "docs/adr/0001.md:3",
+          statement: "SQLite.",
+          scoutReportId: null,
+        },
       }),
     ]);
     expect(recorded).toContain("- **Origin:** repo (recorded) · reopened");
@@ -313,8 +353,18 @@ describe("planExport: decisions.md", () => {
         introducedBy: "repo",
         dependsOn: ["id-shape"],
         answer: { text: "Move to Postgres.", kind: "own-answer" },
-        repo: { source: "inferred", citation: "server/db/index.ts:4", statement: "SQLite.", scoutReportId: null },
-        replacedBy: { id: "id-location", key: "location", title: "Title of location", reason: "The data moved to a synced folder." },
+        repo: {
+          source: "inferred",
+          citation: "server/db/index.ts:4",
+          statement: "SQLite.",
+          scoutReportId: null,
+        },
+        replacedBy: {
+          id: "id-location",
+          key: "location",
+          title: "Title of location",
+          reason: "The data moved to a synced folder.",
+        },
       }),
       decision("location"),
     ])!;
@@ -334,7 +384,12 @@ describe("planExport: decisions.md", () => {
   it("names a replacer that is not an entry by its key", () => {
     const content = decisionsFile([
       decision("storage", {
-        replacedBy: { id: "id-gone", key: "gone", title: null, reason: "Moved." },
+        replacedBy: {
+          id: "id-gone",
+          key: "gone",
+          title: null,
+          reason: "Moved.",
+        },
       }),
     ])!;
 
@@ -349,7 +404,11 @@ describe("planExport: decisions.md", () => {
         settledBy: { id: "id-shape", key: "shape", title: "Title of shape" },
       }),
       decision("hosting", {
-        settledBy: { id: "id-repo-stack", key: "repo-stack", title: "Title of repo-stack" },
+        settledBy: {
+          id: "id-repo-stack",
+          key: "repo-stack",
+          title: "Title of repo-stack",
+        },
       }),
     ])!;
 
@@ -381,9 +440,14 @@ describe("planExport: decisions.md", () => {
   });
 
   it("lists a kept repo decision only under Built under, as key and citation, never restated", () => {
-    const content = decisionsFile([keptRepo("repo-stack", "AGENTS.md:12"), decision("storage")])!;
+    const content = decisionsFile([
+      keptRepo("repo-stack", "AGENTS.md:12"),
+      decision("storage"),
+    ])!;
 
-    expect(content).toContain("## Built under\n\n- `repo-stack`: AGENTS.md:12\n");
+    expect(content).toContain(
+      "## Built under\n\n- `repo-stack`: AGENTS.md:12\n",
+    );
     expect(content).not.toContain("Statement of repo-stack");
     expect(content).not.toContain('id="repo-stack"');
     expect(content).not.toContain("Title of repo-stack");
@@ -391,7 +455,10 @@ describe("planExport: decisions.md", () => {
 
   it("keeps a settled own answer whose deferral is only proposed as an entry", () => {
     const pending = decision("hold", {
-      answer: { text: "Wait until dispute handling is settled", kind: "own-answer" },
+      answer: {
+        text: "Wait until dispute handling is settled",
+        kind: "own-answer",
+      },
       deferralReason: "The answer waits on dispute handling.",
     });
 
@@ -404,7 +471,10 @@ describe("planExport: decisions.md", () => {
 
   it("names a dependency on a builder's call as one", () => {
     const entry = (key: string, dependsOn: string) =>
-      decision(key, { dependsOn: [dependsOn], answer: { text: `Answer of ${key}`, kind: "own-answer" } });
+      decision(key, {
+        dependsOn: [dependsOn],
+        answer: { text: `Answer of ${key}`, kind: "own-answer" },
+      });
     const render = (kind: "open-question" | "builders-call" | "out-of-scope") =>
       decisionsFile([
         decision("metrics", {
@@ -427,13 +497,21 @@ describe("planExport: decisions.md", () => {
         "- **Decision:** Answer of hosting",
         "- **Origin:** interviewer · own answer",
         `- **Depends on:** ${reference}`,
-        ...(outOfScope ? ["", "## Out of scope", "", "- **Title of metrics**: Later."] : []),
+        ...(outOfScope
+          ? ["", "## Out of scope", "", "- **Title of metrics**: Later."]
+          : []),
         "",
       ].join("\n");
 
-    expect(render("open-question")).toBe(file("Title of metrics (open question, see spec)"));
-    expect(render("builders-call")).toBe(file("Title of metrics (builder's call, see spec)"));
-    expect(render("out-of-scope")).toBe(file("Title of metrics (out of scope)", true));
+    expect(render("open-question")).toBe(
+      file("Title of metrics (open question, see spec)"),
+    );
+    expect(render("builders-call")).toBe(
+      file("Title of metrics (builder's call, see spec)"),
+    );
+    expect(render("out-of-scope")).toBe(
+      file("Title of metrics (out of scope)", true),
+    );
   });
 
   it("gives a builder's call no entry and no heading, and no file when nothing else is settled", () => {
@@ -461,15 +539,35 @@ describe("planExport: decisions.md", () => {
 
   it("leaves out loose ends, open questions, builder's calls, and anything not settled, withdrawn or unplaced", () => {
     const left = [
-      decision("unknown", { state: "frontier", answer: { text: "", kind: "unknown" } }),
-      decision("pushed", { state: "frontier", answer: { text: "Wrong question", kind: "pushed-back" } }),
-      decision("deferred", { state: "frontier", answer: { text: "", kind: "deferred" } }),
-      decision("prototype", { state: "frontier", answer: { text: "Try it", kind: "prototype-flagged" } }),
+      decision("unknown", {
+        state: "frontier",
+        answer: { text: "", kind: "unknown" },
+      }),
+      decision("pushed", {
+        state: "frontier",
+        answer: { text: "Wrong question", kind: "pushed-back" },
+      }),
+      decision("deferred", {
+        state: "frontier",
+        answer: { text: "", kind: "deferred" },
+      }),
+      decision("prototype", {
+        state: "frontier",
+        answer: { text: "Try it", kind: "prototype-flagged" },
+      }),
       decision("never", { state: "frontier", answer: null }),
-      decision("blocked", { state: "blocked", answer: null, dependsOn: ["id-never"] }),
+      decision("blocked", {
+        state: "blocked",
+        answer: null,
+        dependsOn: ["id-never"],
+      }),
       decision("stale", { state: "stale" }),
       decision("withdrawn", { state: "withdrawn" }),
-      decision("unplaced", { state: "unplaced", introducedBy: "user", answer: null }),
+      decision("unplaced", {
+        state: "unplaced",
+        introducedBy: "user",
+        answer: null,
+      }),
       openQuestion("question"),
       buildersCall("builder"),
       outOfScope("stale-scope", "Stale note", { state: "stale" }),
@@ -501,12 +599,16 @@ describe("planExport: decisions.md", () => {
     ];
 
     const content = decisionsFile(tree)!;
-    const anchors = [...content.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]);
+    const anchors = [...content.matchAll(/<a id="([^"]+)"><\/a>/g)].map(
+      (match) => match[1],
+    );
     expect(anchors).toEqual(["beta", "zeta", "alpha", "gamma"]);
     expect(content).toContain(
       "## Out of scope\n\n- **Title of m-scope**: Not now.\n- **Title of z-scope**: Later.\n- **Title of a-scope**: Never.\n",
     );
-    expect(content).toContain("## Built under\n\n- `repo-a`: a.md:1\n- `repo-b`: b.md:1\n");
+    expect(content).toContain(
+      "## Built under\n\n- `repo-a`: a.md:1\n- `repo-b`: b.md:1\n",
+    );
 
     expect(decisionsFile(tree)).toBe(content);
     expect(decisionsFile([...tree].reverse())).toBe(content);
@@ -519,7 +621,9 @@ describe("planExport: decisions.md", () => {
       decision("gone", { state: "withdrawn" }),
     ])!;
 
-    expect(content).toContain("- **Depends on:** Title of mobile (out of scope)\n");
+    expect(content).toContain(
+      "- **Depends on:** Title of mobile (out of scope)\n",
+    );
     expect(content).not.toContain("Title of gone");
     expect(content).not.toContain("](#mobile)");
   });
@@ -530,7 +634,15 @@ describe("planExport: decisions.md", () => {
       sessionTitle: "Grill Room",
       idea: "An idea.",
       specMarkdown: "A spec.",
-      tickets: [{ number: 1, slug: "first", title: "First", body: "Body", blockedBy: [] }],
+      tickets: [
+        {
+          number: 1,
+          slug: "first",
+          title: "First",
+          body: "Body",
+          blockedBy: [],
+        },
+      ],
       decisions: [decision("only")],
       readiness: null,
       readinessOverride: null,
@@ -560,13 +672,16 @@ describe("planExport: decisions.md", () => {
   });
 
   it("does not plan decisions.md with only Built under, or with nothing", () => {
-    expect(decisionsFile([keptRepo("repo-stack", "AGENTS.md:12")])).toBeUndefined();
+    expect(
+      decisionsFile([keptRepo("repo-stack", "AGENTS.md:12")]),
+    ).toBeUndefined();
     expect(decisionsFile([openQuestion("question")])).toBeUndefined();
     expect(decisionsFile([])).toBeUndefined();
   });
 });
 
-const IDEA = "Export an intent.md alongside the spec so a reader understands why the feature exists.";
+const IDEA =
+  "Export an intent.md alongside the spec so a reader understands why the feature exists.";
 
 function readinessJudgment(
   ideaJudged: string,
@@ -578,7 +693,8 @@ function readinessJudgment(
       evidence: [],
       objective: "Write intent.md into every export bundle.",
       objectiveIsProcess: false,
-      expectedOutcome: "A reader of the repo can see why the feature exists without opening Grill Room.",
+      expectedOutcome:
+        "A reader of the repo can see why the feature exists without opening Grill Room.",
       unknowns: [],
       verdict: "ready",
       missing: [],
@@ -596,7 +712,8 @@ function scoutReportFixture(
     stale: boolean;
   }> = {},
 ): ScoutReportWithStaleness {
-  const commitRead = overrides.commitRead === undefined ? "abc123" : overrides.commitRead;
+  const commitRead =
+    overrides.commitRead === undefined ? "abc123" : overrides.commitRead;
   return {
     id: "report-1",
     sessionId: "session-1",
@@ -667,7 +784,11 @@ describe("planExport: intent.md", () => {
     const content = intentFile({
       readiness: readinessJudgment(IDEA, {
         evidence: [
-          { text: "The user said re-exports were silently destroying edits.", source: "idea", citation: null },
+          {
+            text: "The user said re-exports were silently destroying edits.",
+            source: "idea",
+            citation: null,
+          },
           {
             text: "The export bundle already writes decisions.md next to spec.md.",
             source: "repo",
@@ -742,14 +863,20 @@ describe("planExport: intent.md", () => {
       ].join("\n"),
     );
 
-    const readyContent = intentFile({ readiness: readinessJudgment(IDEA), scoutReport: null });
+    const readyContent = intentFile({
+      readiness: readinessJudgment(IDEA),
+      scoutReport: null,
+    });
     expect(readyContent).not.toContain(
       "The interview that followed worked through what this judgment lacked; decisions.md and spec.md hold the result.",
     );
   });
 
   it("reads exactly 'Not judged for this version of the idea.' when there is no readiness judgment", () => {
-    const content = intentFile({ readiness: null, scoutReport: scoutReportFixture() });
+    const content = intentFile({
+      readiness: null,
+      scoutReport: scoutReportFixture(),
+    });
 
     expect(content).toBe(
       [
@@ -776,7 +903,9 @@ describe("planExport: intent.md", () => {
 
   it("reads exactly 'Not judged for this version of the idea.' when the judgment was made for an earlier idea", () => {
     const content = intentFile({
-      readiness: readinessJudgment("An earlier version of the idea.", { verdict: "not-ready" }),
+      readiness: readinessJudgment("An earlier version of the idea.", {
+        verdict: "not-ready",
+      }),
       scoutReport: null,
     });
 
@@ -828,7 +957,10 @@ describe("planExport: intent.md", () => {
   });
 
   it("has no 'Project state' section when the session has never been scouted", () => {
-    const content = intentFile({ readiness: readinessJudgment(IDEA), scoutReport: null });
+    const content = intentFile({
+      readiness: readinessJudgment(IDEA),
+      scoutReport: null,
+    });
 
     expect(content).toBe(
       [
@@ -852,16 +984,29 @@ describe("planExport: intent.md", () => {
   });
 
   describe("the spec's opening", () => {
-    const GRILL_IDEA = "A local app that grills me about an idea until it is decided.";
-    const notJudged = ["## Readiness before the interview", "", "Not judged for this version of the idea.", ""];
+    const GRILL_IDEA =
+      "A local app that grills me about an idea until it is decided.";
+    const notJudged = [
+      "## Readiness before the interview",
+      "",
+      "Not judged for this version of the idea.",
+      "",
+    ];
 
     function withSpec(specMarkdown: string): string {
-      return intentFile({ idea: GRILL_IDEA, specMarkdown, readiness: null, scoutReport: null });
+      return intentFile({
+        idea: GRILL_IDEA,
+        specMarkdown,
+        readiness: null,
+        scoutReport: null,
+      });
     }
 
     it("opens with the Problem Statement and the Solution, then the labelled idea", () => {
       expect(
-        withSpec("## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace."),
+        withSpec(
+          "## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.",
+        ),
       ).toBe(
         [
           "# Intent: Grill Room",
@@ -884,7 +1029,11 @@ describe("planExport: intent.md", () => {
     });
 
     it("opens with the Problem Statement alone when the spec has no Solution", () => {
-      expect(withSpec("## Problem Statement\n\nA settled idea.\n\n## User Stories\n\n1. U.")).toBe(
+      expect(
+        withSpec(
+          "## Problem Statement\n\nA settled idea.\n\n## User Stories\n\n1. U.",
+        ),
+      ).toBe(
         [
           "# Intent: Grill Room",
           "",
@@ -902,7 +1051,9 @@ describe("planExport: intent.md", () => {
     });
 
     it("opens with the Solution alone when the spec has no Problem Statement", () => {
-      expect(withSpec("## Solution\n\nA workspace.\n\n## User Stories\n\n1. U.")).toBe(
+      expect(
+        withSpec("## Solution\n\nA workspace.\n\n## User Stories\n\n1. U."),
+      ).toBe(
         [
           "# Intent: Grill Room",
           "",
@@ -934,7 +1085,11 @@ describe("planExport: intent.md", () => {
     });
 
     it("puts the Problem Statement first even when the spec has the Solution first", () => {
-      expect(withSpec("## Solution\n\nA workspace.\n\n## Problem Statement\n\nA settled idea.")).toBe(
+      expect(
+        withSpec(
+          "## Solution\n\nA workspace.\n\n## Problem Statement\n\nA settled idea.",
+        ),
+      ).toBe(
         [
           "# Intent: Grill Room",
           "",
@@ -958,23 +1113,82 @@ describe("planExport: intent.md", () => {
 });
 
 describe("extractSpecSection", () => {
-  const cases: { name: string; spec: string[] | string; ps: string | null; sol: string | null }[] = [
+  const cases: {
+    name: string;
+    spec: string[] | string;
+    ps: string | null;
+    sol: string | null;
+  }[] = [
     {
       name: "both sections, each ended by the next level-2 heading",
-      spec: ["## Problem Statement", "", "P.", "", "## Solution", "", "S.", "", "## User Stories", "", "1. U."],
+      spec: [
+        "## Problem Statement",
+        "",
+        "P.",
+        "",
+        "## Solution",
+        "",
+        "S.",
+        "",
+        "## User Stories",
+        "",
+        "1. U.",
+      ],
       ps: "P.",
       sol: "S.",
     },
-    { name: "a heading in the wrong case", spec: ["## problem statement", "", "P."], ps: null, sol: null },
-    { name: "surrounding spaces around the heading", spec: ["   ## Problem Statement   ", "P."], ps: "P.", sol: null },
-    { name: "a heading with a trailing colon", spec: ["## Problem Statement:", "P."], ps: null, sol: null },
-    { name: "no space after ##", spec: ["##Problem Statement", "P."], ps: null, sol: null },
-    { name: "two spaces inside the name", spec: ["## Problem  Statement", "P."], ps: null, sol: null },
-    { name: "a level-3 heading", spec: ["### Problem Statement", "P."], ps: null, sol: null },
-    { name: "a level-1 heading", spec: ["# Problem Statement", "P."], ps: null, sol: null },
+    {
+      name: "a heading in the wrong case",
+      spec: ["## problem statement", "", "P."],
+      ps: null,
+      sol: null,
+    },
+    {
+      name: "surrounding spaces around the heading",
+      spec: ["   ## Problem Statement   ", "P."],
+      ps: "P.",
+      sol: null,
+    },
+    {
+      name: "a heading with a trailing colon",
+      spec: ["## Problem Statement:", "P."],
+      ps: null,
+      sol: null,
+    },
+    {
+      name: "no space after ##",
+      spec: ["##Problem Statement", "P."],
+      ps: null,
+      sol: null,
+    },
+    {
+      name: "two spaces inside the name",
+      spec: ["## Problem  Statement", "P."],
+      ps: null,
+      sol: null,
+    },
+    {
+      name: "a level-3 heading",
+      spec: ["### Problem Statement", "P."],
+      ps: null,
+      sol: null,
+    },
+    {
+      name: "a level-1 heading",
+      spec: ["# Problem Statement", "P."],
+      ps: null,
+      sol: null,
+    },
     {
       name: "a level-3 heading inside the section does not end it",
-      spec: ["## Problem Statement", "P.", "### Detail", "D.", "## Solution", "S."],
+      spec: [
+        "## Problem Statement",
+        "P.",
+        "### Detail",
+        "D.",
+        "## Solution",
+        "S.",
+      ],
       ps: "P.\n### Detail\nD.",
       sol: "S.",
     },
@@ -992,7 +1206,12 @@ describe("extractSpecSection", () => {
     },
     {
       name: "the first heading wins",
-      spec: ["## Problem Statement", "First.", "## Problem Statement", "Second."],
+      spec: [
+        "## Problem Statement",
+        "First.",
+        "## Problem Statement",
+        "Second.",
+      ],
       ps: "First.",
       sol: null,
     },
@@ -1027,13 +1246,17 @@ describe("extractSpecSection", () => {
 });
 
 describe("the export manifest", () => {
-  const sha = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+  const sha = (text: string) =>
+    createHash("sha256").update(text, "utf8").digest("hex");
 
   function planned(relativePath: string, content: string, kept = false) {
     return { relativePath, content, kept };
   }
 
-  const durableRoot = { root: "durable", otherRootFolder: ".grill-room/a" } as const;
+  const durableRoot = {
+    root: "durable",
+    otherRootFolder: ".grill-room/a",
+  } as const;
 
   it("records the session, revision 1, its root, the other root's folder, both commits and a hash per written file, with no timestamps", () => {
     const manifest = buildExportManifest({
@@ -1042,7 +1265,10 @@ describe("the export manifest", () => {
       previous: null,
       scoutCommit: "abc123",
       headCommit: "def456",
-      planned: [planned("spec.md", "# Spec\n"), planned("intent.md", "# Intent\n")],
+      planned: [
+        planned("spec.md", "# Spec\n"),
+        planned("intent.md", "# Intent\n"),
+      ],
       keptRemovals: [],
     });
 
@@ -1105,7 +1331,9 @@ describe("the export manifest", () => {
       keptRemovals: [],
     };
 
-    const v1 = parseExportManifest(JSON.stringify({ version: 1, files: ["spec.md"] }));
+    const v1 = parseExportManifest(
+      JSON.stringify({ version: 1, files: ["spec.md"] }),
+    );
     expect(v1?.revision).toBe(0);
     expect(buildExportManifest({ ...base, previous: v1 }).revision).toBe(1);
 
@@ -1118,7 +1346,9 @@ describe("the export manifest", () => {
       ...base,
       previous: parseExportManifest(renderExportManifest(second)),
     });
-    expect([first.revision, second.revision, third.revision]).toEqual([1, 2, 3]);
+    expect([first.revision, second.revision, third.revision]).toEqual([
+      1, 2, 3,
+    ]);
   });
 
   it("hashes content with CRLF normalised to LF", () => {
@@ -1165,7 +1395,9 @@ describe("the export manifest", () => {
   });
 
   it("parses all three versions and refuses anything malformed", () => {
-    expect(parseExportManifest(JSON.stringify({ version: 1, files: ["a.md"] }))).toEqual({
+    expect(
+      parseExportManifest(JSON.stringify({ version: 1, files: ["a.md"] })),
+    ).toEqual({
       version: 1,
       sessionId: null,
       revision: 0,
@@ -1204,14 +1436,20 @@ describe("the export manifest", () => {
       JSON.stringify({ version: 3, files: [] }),
       JSON.stringify({ ...v2, version: 4 }),
       JSON.stringify({ ...v3, version: 4 }),
-      JSON.stringify({ ...v2, files: [{ path: "a.md", sha256: "not-a-hash" }] }),
+      JSON.stringify({
+        ...v2,
+        files: [{ path: "a.md", sha256: "not-a-hash" }],
+      }),
       JSON.stringify({ ...v2, files: ["a.md"] }),
       JSON.stringify({ ...v2, revision: 0 }),
       JSON.stringify({ ...v2, sessionId: 7 }),
       JSON.stringify({ ...v3, root: "elsewhere" }),
       JSON.stringify({ ...v3, root: undefined }),
       JSON.stringify({ ...v3, otherRootFolder: 7 }),
-      JSON.stringify({ ...v3, files: [{ path: "a.md", sha256: "not-a-hash" }] }),
+      JSON.stringify({
+        ...v3,
+        files: [{ path: "a.md", sha256: "not-a-hash" }],
+      }),
     ]) {
       expect(parseExportManifest(malformed)).toBeNull();
     }
@@ -1287,8 +1525,12 @@ describe("planExport: an own answer restated", () => {
     await acceptRestatement.run({ decisionId: "d-provider" });
     const files = await exportedFiles(session.id);
 
-    const decisions = files.find((file) => file.relativePath === "decisions.md")!;
-    expect(decisions.content).toContain("Which payment provider handles payouts?");
+    const decisions = files.find(
+      (file) => file.relativePath === "decisions.md",
+    )!;
+    expect(decisions.content).toContain(
+      "Which payment provider handles payouts?",
+    );
     expect(decisions.content).toContain("Stripe.");
     expect(decisions.content).not.toContain("Stirpe");
     for (const file of files) {
@@ -1324,12 +1566,18 @@ describe("planExport: intent.md after a not-ready verdict the owner grilled past
     ].join("\n");
   }
 
-  const SENTENCE = "The owner started the interview although readiness judged the idea not ready.";
+  const SENTENCE =
+    "The owner started the interview although readiness judged the idea not ready.";
 
   it("a not-ready verdict the owner grilled past lists what readiness found missing", () => {
     const row1 = intentFile({
-      readiness: readinessJudgment(IDEA, { verdict: "not-ready", missing: ["Something else"] }),
-      readinessOverride: { missing: ["*Who* pays ", "A single buildable thing", "*Who* pays "] },
+      readiness: readinessJudgment(IDEA, {
+        verdict: "not-ready",
+        missing: ["Something else"],
+      }),
+      readinessOverride: {
+        missing: ["*Who* pays ", "A single buildable thing", "*Who* pays "],
+      },
     });
     expect(row1).toBe(
       expectedIntent([
@@ -1375,11 +1623,19 @@ describe("planExport: intent.md after a not-ready verdict the owner grilled past
 
   it("a grilled-past verdict with nothing missing prints the sentence without a list", () => {
     const content = intentFile({
-      readiness: readinessJudgment(IDEA, { verdict: "not-ready", missing: ["Something else"] }),
+      readiness: readinessJudgment(IDEA, {
+        verdict: "not-ready",
+        missing: ["Something else"],
+      }),
       readinessOverride: { missing: [] },
     });
     expect(content).toBe(
-      expectedIntent(["", SENTENCE, "", "decisions.md and spec.md hold what the interview settled."]),
+      expectedIntent([
+        "",
+        SENTENCE,
+        "",
+        "decisions.md and spec.md hold what the interview settled.",
+      ]),
     );
   });
 
@@ -1388,7 +1644,9 @@ describe("planExport: intent.md after a not-ready verdict the owner grilled past
       readiness: readinessJudgment(IDEA, { verdict: "ready" }),
       readinessOverride: { missing: ["Who pays"] },
     });
-    const without = intentFile({ readiness: readinessJudgment(IDEA, { verdict: "ready" }) });
+    const without = intentFile({
+      readiness: readinessJudgment(IDEA, { verdict: "ready" }),
+    });
     expect(withOverride).toBe(without);
     expect(withOverride).not.toContain(SENTENCE);
   });
@@ -1401,15 +1659,27 @@ describe("planExport: intent.md after a not-ready verdict the owner grilled past
     ].join("\n");
     const override = { missing: ["Who pays"] };
 
-    const nullReadiness = intentFile({ readiness: null, readinessOverride: override });
+    const nullReadiness = intentFile({
+      readiness: null,
+      readinessOverride: override,
+    });
     expect(nullReadiness).toBe(
-      ["# Intent: Grill Room", "", "## The original idea, before the interview", "", IDEA, "", fallback, ""].join(
-        "\n",
-      ),
+      [
+        "# Intent: Grill Room",
+        "",
+        "## The original idea, before the interview",
+        "",
+        IDEA,
+        "",
+        fallback,
+        "",
+      ].join("\n"),
     );
 
     const otherIdea = intentFile({
-      readiness: readinessJudgment("An earlier version of the idea.", { verdict: "not-ready" }),
+      readiness: readinessJudgment("An earlier version of the idea.", {
+        verdict: "not-ready",
+      }),
       readinessOverride: override,
     });
     expect(otherIdea).toBe(nullReadiness);
@@ -1417,7 +1687,8 @@ describe("planExport: intent.md after a not-ready verdict the owner grilled past
 });
 
 describe("planExport: a gate's ticket file", () => {
-  const ACCOUNT = "A live account on the payment platform, with API keys issued.";
+  const ACCOUNT =
+    "A live account on the payment platform, with API keys issued.";
 
   function ticketFiles() {
     return planExport({
@@ -1426,7 +1697,13 @@ describe("planExport: a gate's ticket file", () => {
       idea: "An idea.",
       specMarkdown: "## Problem\n\nA spec.",
       tickets: [
-        { number: 1, slug: "build-the-workspace", title: "Build the workspace", body: "Build it.", blockedBy: [] },
+        {
+          number: 1,
+          slug: "build-the-workspace",
+          title: "Build the workspace",
+          body: "Build it.",
+          blockedBy: [],
+        },
         {
           number: 2,
           slug: "payment-account",
@@ -1436,7 +1713,15 @@ describe("planExport: a gate's ticket file", () => {
           kind: "gate",
           waitsFor: ACCOUNT,
         },
-        { number: 3, slug: "store-on-disk", title: "Store on disk", body: "Store it.", blockedBy: [2, 1], kind: "build", waitsFor: null },
+        {
+          number: 3,
+          slug: "store-on-disk",
+          title: "Store on disk",
+          body: "Store it.",
+          blockedBy: [2, 1],
+          kind: "build",
+          waitsFor: null,
+        },
       ],
       decisions: [],
       readiness: null,
@@ -1446,22 +1731,35 @@ describe("planExport: a gate's ticket file", () => {
   }
 
   it("gives a gate a ready-for-human status and a Wait for line", () => {
-    expect(ticketFiles().find((file) => file.relativePath === "issues/02-payment-account.md")?.content).toBe(
+    expect(
+      ticketFiles().find(
+        (file) => file.relativePath === "issues/02-payment-account.md",
+      )?.content,
+    ).toBe(
       `# 02 Payment account is live\n\nStatus: ready-for-human\nBlocked by: 01\nWait for: ${ACCOUNT}\n\nThe owner opens the account; it is in place once API keys are issued.`,
     );
   });
 
   it("leaves a build ticket's file as it was", () => {
-    expect(ticketFiles().map((file) => [file.relativePath, file.content])).toEqual([
-      ["issues/01-build-the-workspace.md", "# 01 Build the workspace\n\nStatus: ready-for-agent\nBlocked by: none\n\nBuild it."],
+    expect(
+      ticketFiles().map((file) => [file.relativePath, file.content]),
+    ).toEqual([
+      [
+        "issues/01-build-the-workspace.md",
+        "# 01 Build the workspace\n\nStatus: ready-for-agent\nBlocked by: none\n\nBuild it.",
+      ],
       expect.anything(),
-      ["issues/03-store-on-disk.md", "# 03 Store on disk\n\nStatus: ready-for-agent\nBlocked by: 01, 02\n\nStore it."],
+      [
+        "issues/03-store-on-disk.md",
+        "# 03 Store on disk\n\nStatus: ready-for-agent\nBlocked by: 01, 02\n\nStore it.",
+      ],
     ]);
   });
 });
 
 describe("planExport: a ticket's Implements line", () => {
-  const ACCOUNT = "A live account on the payment platform, with API keys issued.";
+  const ACCOUNT =
+    "A live account on the payment platform, with API keys issued.";
 
   function fileFor(ticket: {
     kind?: "build" | "gate";
@@ -1488,12 +1786,18 @@ describe("planExport: a ticket's Implements line", () => {
       readiness: null,
       readinessOverride: null,
       scoutReport: null,
-    }).files.find((file) => file.relativePath === "issues/01-build-the-workspace.md")!.content;
+    }).files.find(
+      (file) => file.relativePath === "issues/01-build-the-workspace.md",
+    )!.content;
   }
 
   it.each([
     ["one story", [3], "Implements: user story 3"],
-    ["several stories, as ranges", [5, 2, 3], "Implements: user stories 2-3, 5"],
+    [
+      "several stories, as ranges",
+      [5, 2, 3],
+      "Implements: user stories 2-3, 5",
+    ],
   ])("writes %s after Blocked by", (_, implementsList, line) => {
     expect(fileFor({ implements: implementsList })).toBe(
       `# 01 Build the workspace\n\nStatus: ready-for-agent\nBlocked by: none\n${line}\n\nBuild it.`,
@@ -1511,19 +1815,30 @@ describe("planExport: a ticket's Implements line", () => {
     ["null", null],
     ["absent", undefined],
   ] as const)("writes no line when implements is %s", (_, implementsList) => {
-    expect(fileFor(implementsList === undefined ? {} : { implements: implementsList })).toBe(
+    expect(
+      fileFor(
+        implementsList === undefined ? {} : { implements: implementsList },
+      ),
+    ).toBe(
       "# 01 Build the workspace\n\nStatus: ready-for-agent\nBlocked by: none\n\nBuild it.",
     );
   });
 });
 
 describe("planExport: decisions.md ADR marks", () => {
-  type Convention = NonNullable<ScoutReportWithStaleness["facts"]["adrConvention"]>;
+  type Convention = NonNullable<
+    ScoutReportWithStaleness["facts"]["adrConvention"]
+  >;
 
   function convention(folder: string, prefix: string): Convention {
     return {
       folder,
-      numbering: { prefix, width: 3, nextNumber: `${prefix}013`, example: `${prefix}012-x.md` },
+      numbering: {
+        prefix,
+        width: 3,
+        nextNumber: `${prefix}013`,
+        example: `${prefix}012-x.md`,
+      },
       template: null,
     };
   }
@@ -1534,7 +1849,9 @@ describe("planExport: decisions.md ADR marks", () => {
     withScoutReport = true,
   ): string | undefined {
     const report = scoutReportFixture();
-    const scoutReport = withScoutReport ? { ...report, facts: { ...report.facts, adrConvention } } : null;
+    const scoutReport = withScoutReport
+      ? { ...report, facts: { ...report.facts, adrConvention } }
+      : null;
     const plan = planExport({
       history: {},
       sessionTitle: "Grill Room",
@@ -1546,7 +1863,8 @@ describe("planExport: decisions.md ADR marks", () => {
       readinessOverride: null,
       scoutReport,
     });
-    return plan.files.find((file) => file.relativePath === "decisions.md")?.content;
+    return plan.files.find((file) => file.relativePath === "decisions.md")
+      ?.content;
   }
 
   function entryOf(content: string | undefined, key: string): string {
@@ -1556,20 +1874,35 @@ describe("planExport: decisions.md ADR marks", () => {
     return end === -1 ? rest.trimEnd() : rest.slice(0, end);
   }
 
-  function reopened(key: string, citation: string, overrides: Partial<DecisionView> = {}) {
+  function reopened(
+    key: string,
+    citation: string,
+    overrides: Partial<DecisionView> = {},
+  ) {
     return decision(key, {
       introducedBy: "repo",
-      repo: { source: "recorded", citation, statement: `Statement of ${key}`, scoutReportId: "report-1" },
+      repo: {
+        source: "recorded",
+        citation,
+        statement: `Statement of ${key}`,
+        scoutReportId: "report-1",
+      },
       ...overrides,
     });
   }
 
   function replacedByE(): Partial<DecisionView> {
-    return { replacedBy: { id: "id-e", key: "e", title: "Title of e", reason: "r" } };
+    return {
+      replacedBy: { id: "id-e", key: "e", title: "Title of e", reason: "r" },
+    };
   }
 
   function flaggedE(overrides: Partial<DecisionView> = {}) {
-    return decision("e", { adrWorthy: true, consequences: "Commits us.", ...overrides });
+    return decision("e", {
+      adrWorthy: true,
+      consequences: "Commits us.",
+      ...overrides,
+    });
   }
 
   function eText(...adrLines: string[]): string {
@@ -1593,18 +1926,78 @@ describe("planExport: decisions.md ADR marks", () => {
     convention: Convention | null;
     amends: string | null;
   }[] = [
-    { name: "a numbered ADR", citations: ["docs/adr/NMON-012-read-model.md:4"], convention: NMON, amends: "NMON-012 (docs/adr/NMON-012-read-model.md)" },
-    { name: "a citation without a line", citations: ["CLAUDE.md"], convention: NMON, amends: "CLAUDE.md" },
-    { name: "an empty citation", citations: [""], convention: NMON, amends: null },
-    { name: "a dated name", citations: ["docs/adr/2024-01-05-x.md:1"], convention: BARE, amends: "docs/adr/2024-01-05-x.md" },
-    { name: "a template name", citations: ["docs/adr/0000-template.md:1"], convention: BARE, amends: "docs/adr/0000-template.md" },
-    { name: "a prefix whose case differs", citations: ["docs/adr/nmon-012-x.md:1"], convention: NMON, amends: "docs/adr/nmon-012-x.md" },
-    { name: "a line range", citations: ["docs/adr/0007-queue.md:1-9"], convention: BARE, amends: "0007 (docs/adr/0007-queue.md)" },
-    { name: "no convention", citations: ["docs/adr/NMON-012-read-model.md:4"], convention: null, amends: "docs/adr/NMON-012-read-model.md" },
-    { name: "a path outside the folder", citations: ["CLAUDE.md:12"], convention: NMON, amends: "CLAUDE.md" },
-    { name: "a matching name in another folder", citations: ["docs/adr/old/NMON-012-x.md:4"], convention: NMON, amends: "docs/adr/old/NMON-012-x.md" },
-    { name: "a name that does not match", citations: ["docs/adr/notes.md:3"], convention: NMON, amends: "docs/adr/notes.md" },
-    { name: "a different prefix", citations: ["docs/adr/0007-queue.md:2"], convention: NMON, amends: "docs/adr/0007-queue.md" },
+    {
+      name: "a numbered ADR",
+      citations: ["docs/adr/NMON-012-read-model.md:4"],
+      convention: NMON,
+      amends: "NMON-012 (docs/adr/NMON-012-read-model.md)",
+    },
+    {
+      name: "a citation without a line",
+      citations: ["CLAUDE.md"],
+      convention: NMON,
+      amends: "CLAUDE.md",
+    },
+    {
+      name: "an empty citation",
+      citations: [""],
+      convention: NMON,
+      amends: null,
+    },
+    {
+      name: "a dated name",
+      citations: ["docs/adr/2024-01-05-x.md:1"],
+      convention: BARE,
+      amends: "docs/adr/2024-01-05-x.md",
+    },
+    {
+      name: "a template name",
+      citations: ["docs/adr/0000-template.md:1"],
+      convention: BARE,
+      amends: "docs/adr/0000-template.md",
+    },
+    {
+      name: "a prefix whose case differs",
+      citations: ["docs/adr/nmon-012-x.md:1"],
+      convention: NMON,
+      amends: "docs/adr/nmon-012-x.md",
+    },
+    {
+      name: "a line range",
+      citations: ["docs/adr/0007-queue.md:1-9"],
+      convention: BARE,
+      amends: "0007 (docs/adr/0007-queue.md)",
+    },
+    {
+      name: "no convention",
+      citations: ["docs/adr/NMON-012-read-model.md:4"],
+      convention: null,
+      amends: "docs/adr/NMON-012-read-model.md",
+    },
+    {
+      name: "a path outside the folder",
+      citations: ["CLAUDE.md:12"],
+      convention: NMON,
+      amends: "CLAUDE.md",
+    },
+    {
+      name: "a matching name in another folder",
+      citations: ["docs/adr/old/NMON-012-x.md:4"],
+      convention: NMON,
+      amends: "docs/adr/old/NMON-012-x.md",
+    },
+    {
+      name: "a name that does not match",
+      citations: ["docs/adr/notes.md:3"],
+      convention: NMON,
+      amends: "docs/adr/notes.md",
+    },
+    {
+      name: "a different prefix",
+      citations: ["docs/adr/0007-queue.md:2"],
+      convention: NMON,
+      amends: "docs/adr/0007-queue.md",
+    },
     {
       name: "two replaced decisions in tree order",
       citations: ["docs/adr/NMON-012-a.md:4", ".claude/rules/x.md:3"],
@@ -1636,21 +2029,30 @@ describe("planExport: decisions.md ADR marks", () => {
     }
 
     it("flagged, replacing nothing: no Amends line", () => {
-      expect(entryOf(render([flaggedE()], NMON), "e")).toBe(eText("- **ADR-worthy:** yes", CONS));
+      expect(entryOf(render([flaggedE()], NMON), "e")).toBe(
+        eText("- **ADR-worthy:** yes", CONS),
+      );
     });
 
     it("flagged, replacing a decision that is not a repo decision: no Amends line", () => {
       const other = decision("o", replacedByE());
-      expect(entryOf(render([other, flaggedE()], NMON), "e")).toBe(eText("- **ADR-worthy:** yes", CONS));
+      expect(entryOf(render([other, flaggedE()], NMON), "e")).toBe(
+        eText("- **ADR-worthy:** yes", CONS),
+      );
     });
 
     it("unflagged, replacing a repo decision: no ADR fields", () => {
       const r = reopened("r1", "docs/adr/NMON-012-a.md:4", replacedByE());
-      expect(entryOf(render([r, flaggedE({ adrWorthy: false })], NMON), "e")).toBe(eText());
+      expect(
+        entryOf(render([r, flaggedE({ adrWorthy: false })], NMON), "e"),
+      ).toBe(eText());
     });
 
     it("a flagged reopened repo decision amends its own citation", () => {
-      const own = reopened("e", "docs/adr/NMON-003-x.md:2", { adrWorthy: true, consequences: "Commits us." });
+      const own = reopened("e", "docs/adr/NMON-003-x.md:2", {
+        adrWorthy: true,
+        consequences: "Commits us.",
+      });
       expect(entryOf(render([own], NMON), "e")).toBe(
         [
           '<a id="e"></a>',
@@ -1687,7 +2089,11 @@ describe("planExport: decisions.md ADR marks", () => {
         ].join("\n"),
       );
       expect(entryOf(content, "e")).toBe(
-        eText("- **ADR-worthy:** yes", "- **Amends:** NMON-003 (docs/adr/NMON-003-x.md)", CONS),
+        eText(
+          "- **ADR-worthy:** yes",
+          "- **Amends:** NMON-003 (docs/adr/NMON-003-x.md)",
+          CONS,
+        ),
       );
     });
   });
@@ -1717,8 +2123,14 @@ describe("planExport: decisions.md ADR marks", () => {
   });
 
   it("decisions.md: an unflagged entry renders as before, whatever its consequences hold", () => {
-    const withText = render([decision("e", { adrWorthy: false, consequences: "X." })], NMON);
-    const without = render([decision("e", { adrWorthy: false, consequences: null })], NMON);
+    const withText = render(
+      [decision("e", { adrWorthy: false, consequences: "X." })],
+      NMON,
+    );
+    const without = render(
+      [decision("e", { adrWorthy: false, consequences: null })],
+      NMON,
+    );
     expect(withText).toBe(without);
     expect(withText).not.toContain("ADR-worthy");
   });
@@ -1729,7 +2141,10 @@ describe("planExport: decisions.md ADR marks", () => {
       adrWorthy: true,
       consequences: "  Commits us to X.\n\nRules out Y.  ",
     };
-    const content = render([decision("storage"), kept, keptRepo("zplain", "a.md:1")], NMON)!;
+    const content = render(
+      [decision("storage"), kept, keptRepo("zplain", "a.md:1")],
+      NMON,
+    )!;
     expect(content.slice(content.indexOf("## Built under"))).toBe(
       [
         "## Built under",
@@ -1742,12 +2157,20 @@ describe("planExport: decisions.md ADR marks", () => {
         "",
       ].join("\n"),
     );
-    const alone = { ...keptRepo("queue-choice", "docs/decisions.md:12"), adrWorthy: true, consequences: "X." };
+    const alone = {
+      ...keptRepo("queue-choice", "docs/decisions.md:12"),
+      adrWorthy: true,
+      consequences: "X.",
+    };
     expect(render([alone], NMON)).toBeUndefined();
   });
 
   it("planExport passes the scout report's ADR convention to decisions.md", () => {
-    const r = reopened("r1", "docs/adr/NMON-012-read-model.md:4", replacedByE());
+    const r = reopened(
+      "r1",
+      "docs/adr/NMON-012-read-model.md:4",
+      replacedByE(),
+    );
     const decisions = [r, flaggedE()];
     expect(entryOf(render(decisions, NMON), "e")).toContain(
       "- **Amends:** NMON-012 (docs/adr/NMON-012-read-model.md)\n",
@@ -1784,11 +2207,18 @@ describe("planExport: a ticket's Implements decisions line", () => {
       readiness: null,
       readinessOverride: null,
       scoutReport: null,
-    }).files.find((file) => file.relativePath === "issues/01-build-the-workspace.md")!.content;
+    }).files.find(
+      (file) => file.relativePath === "issues/01-build-the-workspace.md",
+    )!.content;
   }
 
   it("writes keys after the Implements line", () => {
-    expect(fileFor({ implements: [2, 3], implementsDecisions: ["storage-engine", "api-shape"] })).toBe(
+    expect(
+      fileFor({
+        implements: [2, 3],
+        implementsDecisions: ["storage-engine", "api-shape"],
+      }),
+    ).toBe(
       "# 01 Build the workspace\n\nStatus: ready-for-agent\nBlocked by: none\nImplements: user stories 2-3\nImplements decisions: `storage-engine`, `api-shape`\n\nBuild it.",
     );
   });
@@ -1809,19 +2239,32 @@ describe("planExport: a ticket's Implements decisions line", () => {
   });
 
   it("writes no line for a gate", () => {
-    expect(fileFor({ kind: "gate", waitsFor: "An account.", implementsDecisions: ["api-shape"] })).toBe(
+    expect(
+      fileFor({
+        kind: "gate",
+        waitsFor: "An account.",
+        implementsDecisions: ["api-shape"],
+      }),
+    ).toBe(
       "# 01 Build the workspace\n\nStatus: ready-for-human\nBlocked by: none\nWait for: An account.\n\nBuild it.",
     );
   });
 });
 
 describe("planExport: adr-suggestions", () => {
-  type Convention = NonNullable<ScoutReportWithStaleness["facts"]["adrConvention"]>;
+  type Convention = NonNullable<
+    ScoutReportWithStaleness["facts"]["adrConvention"]
+  >;
   type Ticket = Parameters<typeof planExport>[0]["tickets"][number];
 
   const NMON: Convention = {
     folder: "docs/adr",
-    numbering: { prefix: "NMON-", width: 3, nextNumber: "NMON-013", example: "NMON-012-x.md" },
+    numbering: {
+      prefix: "NMON-",
+      width: 3,
+      nextNumber: "NMON-013",
+      example: "NMON-012-x.md",
+    },
     template: null,
   };
 
@@ -1831,12 +2274,30 @@ describe("planExport: adr-suggestions", () => {
     { label: "Postgres", rationale: "" },
   ];
 
-  function flagged(key: string, overrides: Partial<DecisionView> = {}): DecisionView {
-    return decision(key, { adrWorthy: true, consequences: `Consequences of ${key}.`, ...overrides });
+  function flagged(
+    key: string,
+    overrides: Partial<DecisionView> = {},
+  ): DecisionView {
+    return decision(key, {
+      adrWorthy: true,
+      consequences: `Consequences of ${key}.`,
+      ...overrides,
+    });
   }
 
-  function ticket(number: number, implementsDecisions: readonly string[] | null, title = `Ticket ${number}`): Ticket {
-    return { number, slug: `ticket-${number}`, title, body: "Body.", blockedBy: [], implementsDecisions };
+  function ticket(
+    number: number,
+    implementsDecisions: readonly string[] | null,
+    title = `Ticket ${number}`,
+  ): Ticket {
+    return {
+      number,
+      slug: `ticket-${number}`,
+      title,
+      body: "Body.",
+      blockedBy: [],
+      implementsDecisions,
+    };
   }
 
   function history(
@@ -1873,18 +2334,28 @@ describe("planExport: adr-suggestions", () => {
       readiness: null,
       readinessOverride: null,
       scoutReport: options.convention
-        ? { ...report, facts: { ...report.facts, adrConvention: options.convention } }
+        ? {
+            ...report,
+            facts: { ...report.facts, adrConvention: options.convention },
+          }
         : null,
       history: options.history ?? {},
     });
   }
 
-  function suggestion(result: ReturnType<typeof plan>, key: string): string | undefined {
-    return result.files.find((file) => file.relativePath === `adr-suggestions/${key}.md`)?.content;
+  function suggestion(
+    result: ReturnType<typeof plan>,
+    key: string,
+  ): string | undefined {
+    return result.files.find(
+      (file) => file.relativePath === `adr-suggestions/${key}.md`,
+    )?.content;
   }
 
   function suggestionPaths(result: ReturnType<typeof plan>): string[] {
-    return result.files.map((file) => file.relativePath).filter((file) => file.startsWith("adr-suggestions/"));
+    return result.files
+      .map((file) => file.relativePath)
+      .filter((file) => file.startsWith("adr-suggestions/"));
   }
 
   const HEADER =
@@ -1910,7 +2381,8 @@ describe("planExport: adr-suggestions", () => {
       `## Consequences\n\n${parts.consequences}`,
       `## Tickets\n\n${parts.tickets}`,
     ];
-    if (parts.amends !== undefined) sections.push(`## Amends\n\n${parts.amends}`);
+    if (parts.amends !== undefined)
+      sections.push(`## Amends\n\n${parts.amends}`);
     return `${sections.join("\n\n")}\n`;
   }
 
@@ -1928,7 +2400,12 @@ describe("planExport: adr-suggestions", () => {
       ticket(4, ["storage-engine", "other"]),
     ];
     const result = plan(
-      [flagged("storage-engine", { questionTitle: "Storage\nengine", questionBody: "  Which store?\n\nSecond line.  " })],
+      [
+        flagged("storage-engine", {
+          questionTitle: "Storage\nengine",
+          questionBody: "  Which store?\n\nSecond line.  ",
+        }),
+      ],
       { tickets },
     );
     expect(suggestion(result, "storage-engine")).toBe(
@@ -1967,9 +2444,12 @@ describe("planExport: adr-suggestions", () => {
   });
 
   it("flagged, no ticket lists it: written with the none-yet body, and warned", () => {
-    const result = plan([flagged("storage-engine", { questionBody: "", consequences: "  " })], {
-      tickets: [ticket(1, ["other"])],
-    });
+    const result = plan(
+      [flagged("storage-engine", { questionBody: "", consequences: "  " })],
+      {
+        tickets: [ticket(1, ["other"])],
+      },
+    );
     expect(suggestion(result, "storage-engine")).toBe(
       [
         "# Title of storage-engine",
@@ -2008,7 +2488,12 @@ describe("planExport: adr-suggestions", () => {
 
   it("flagged but replaced by an unflagged decision: no suggestion for either", () => {
     const replaced = flagged("storage-engine", {
-      replacedBy: { id: "id-storage-v2", key: "storage-v2", title: "T", reason: "Moved." },
+      replacedBy: {
+        id: "id-storage-v2",
+        key: "storage-v2",
+        title: "T",
+        reason: "Moved.",
+      },
     });
     const result = plan([replaced, decision("storage-v2")]);
     expect(suggestionPaths(result)).toEqual([]);
@@ -2021,13 +2506,17 @@ describe("planExport: adr-suggestions", () => {
       adrWorthy: true,
       consequences: "Binds us.",
     };
-    const result = plan([decision("entry"), kept], { convention: NMON, tickets: [ticket(1, ["kept"])] });
+    const result = plan([decision("entry"), kept], {
+      convention: NMON,
+      tickets: [ticket(1, ["kept"])],
+    });
     expect(suggestion(result, "kept")).toBe(
       expectedFile({
         title: "Title of kept",
         key: "kept",
         context: "The question behind kept, which never reaches decisions.md.",
-        decision: "Statement of kept\nRecorded in the repo at docs/adr/NMON-003-x.md:2.",
+        decision:
+          "Statement of kept\nRecorded in the repo at docs/adr/NMON-003-x.md:2.",
         alternatives: "None recorded.",
         consequences: "Binds us.",
         tickets: "- [01 Ticket 1](../issues/01-ticket-1.md)",
@@ -2065,7 +2554,12 @@ describe("planExport: adr-suggestions", () => {
 
   it("an own answer matching no choice lists every choice, then each earlier real answer once", () => {
     const result = plan(
-      [flagged("k", { choices: THREE, answer: { text: "SQLite", kind: "own-answer" } })],
+      [
+        flagged("k", {
+          choices: THREE,
+          answer: { text: "SQLite", kind: "own-answer" },
+        }),
+      ],
       {
         history: {
           "id-k": [
@@ -2085,7 +2579,8 @@ describe("planExport: adr-suggestions", () => {
         key: "k",
         context: "The question behind k, which never reaches decisions.md.",
         decision: "SQLite",
-        alternatives: "- MySQL: Familiar.\n- Sqlite3: One file, no server.\n- Postgres:\n- Previously answered: Postgres\n- Previously answered: MySQL",
+        alternatives:
+          "- MySQL: Familiar.\n- Sqlite3: One file, no server.\n- Postgres:\n- Previously answered: Postgres\n- Previously answered: MySQL",
         consequences: "Consequences of k.",
         tickets: "None yet: no ticket lists this decision.",
       }),
@@ -2093,11 +2588,17 @@ describe("planExport: adr-suggestions", () => {
   });
 
   it("an earlier answer with operator notes is left out, even when the notes are empty", () => {
-    const result = plan([flagged("k", { answer: { text: "Current", kind: "own-answer" } })], {
-      history: {
-        "id-k": [history("Mongo", "own-answer", ""), history("Postgres", "own-answer", null)],
+    const result = plan(
+      [flagged("k", { answer: { text: "Current", kind: "own-answer" } })],
+      {
+        history: {
+          "id-k": [
+            history("Mongo", "own-answer", ""),
+            history("Postgres", "own-answer", null),
+          ],
+        },
       },
-    });
+    );
     expect(suggestion(result, "k")).toBe(
       expectedFile({
         title: "Title of k",
@@ -2112,7 +2613,12 @@ describe("planExport: adr-suggestions", () => {
   });
 
   it("an own answer equal to a choice's label excludes only that choice", () => {
-    const result = plan([flagged("k", { choices: THREE, answer: { text: "Postgres", kind: "own-answer" } })]);
+    const result = plan([
+      flagged("k", {
+        choices: THREE,
+        answer: { text: "Postgres", kind: "own-answer" },
+      }),
+    ]);
     expect(suggestion(result, "k")).toBe(
       expectedFile({
         title: "Title of k",
@@ -2129,7 +2635,12 @@ describe("planExport: adr-suggestions", () => {
   it("a flagged entry that amends a repo decision gets an Amends section", () => {
     const repo = decision("old", {
       introducedBy: "repo",
-      repo: { source: "recorded", citation: "docs/adr/NMON-003-x.md:2", statement: "Old.", scoutReportId: "r" },
+      repo: {
+        source: "recorded",
+        citation: "docs/adr/NMON-003-x.md:2",
+        statement: "Old.",
+        scoutReportId: "r",
+      },
       replacedBy: { id: "id-e", key: "e", title: "T", reason: "Moved." },
     });
     const result = plan([repo, flagged("e")], { convention: NMON });
@@ -2145,7 +2656,9 @@ describe("planExport: adr-suggestions", () => {
         amends: "NMON-003 (docs/adr/NMON-003-x.md)",
       }),
     );
-    expect(result.adrSuggestionsWithoutTickets).toEqual([{ key: "e", title: "Title of e" }]);
+    expect(result.adrSuggestionsWithoutTickets).toEqual([
+      { key: "e", title: "Title of e" },
+    ]);
   });
 
   it("a multi-line question title is one line, a multi-line answer keeps its line breaks", () => {
@@ -2166,29 +2679,45 @@ describe("planExport: adr-suggestions", () => {
         tickets: "None yet: no ticket lists this decision.",
       }),
     );
-    expect(result.adrSuggestionsWithoutTickets).toEqual([{ key: "k", title: "Two line title" }]);
+    expect(result.adrSuggestionsWithoutTickets).toEqual([
+      { key: "k", title: "Two line title" },
+    ]);
   });
 
   it("Amends targets come in the order decisions.md renders them, not creation order", () => {
     const repoDecision = (key: string, citation: string) =>
       decision(key, {
         introducedBy: "repo",
-        repo: { source: "recorded", citation, statement: "Old.", scoutReportId: "r" },
+        repo: {
+          source: "recorded",
+          citation,
+          statement: "Old.",
+          scoutReportId: "r",
+        },
         replacedBy: { id: "id-e", key: "e", title: "T", reason: "Moved." },
       });
     const result = plan(
-      [repoDecision("zeta", "docs/adr/NMON-001-a.md:1"), repoDecision("alpha", "docs/adr/NMON-002-b.md:1"), flagged("e")],
+      [
+        repoDecision("zeta", "docs/adr/NMON-001-a.md:1"),
+        repoDecision("alpha", "docs/adr/NMON-002-b.md:1"),
+        flagged("e"),
+      ],
       { convention: NMON },
     );
     const amends = /^- \*\*Amends:\*\* (.*)$/m.exec(
-      result.files.find((file) => file.relativePath === "decisions.md")!.content,
+      result.files.find((file) => file.relativePath === "decisions.md")!
+        .content,
     )?.[1];
-    expect(amends).toBe("NMON-002 (docs/adr/NMON-002-b.md), NMON-001 (docs/adr/NMON-001-a.md)");
+    expect(amends).toBe(
+      "NMON-002 (docs/adr/NMON-002-b.md), NMON-001 (docs/adr/NMON-001-a.md)",
+    );
     expect(suggestion(result, "e")).toContain(`## Amends\n\n${amends}\n`);
   });
 
   it("files come after the issues, in key order, and the warning is in key order", () => {
-    const result = plan([flagged("b"), flagged("a"), decision("c")], { tickets: [ticket(1, null)] });
+    const result = plan([flagged("b"), flagged("a"), decision("c")], {
+      tickets: [ticket(1, null)],
+    });
     expect(result.files.map((file) => file.relativePath)).toEqual([
       "spec.md",
       "intent.md",
@@ -2197,12 +2726,17 @@ describe("planExport: adr-suggestions", () => {
       "adr-suggestions/a.md",
       "adr-suggestions/b.md",
     ]);
-    expect(result.adrSuggestionsWithoutTickets.map((entry) => entry.key)).toEqual(["a", "b"]);
+    expect(
+      result.adrSuggestionsWithoutTickets.map((entry) => entry.key),
+    ).toEqual(["a", "b"]);
   });
 
   it("no tickets at all: written with an empty Tickets list, and every one warned", () => {
     const result = plan([flagged("a"), flagged("b")]);
-    expect(suggestionPaths(result)).toEqual(["adr-suggestions/a.md", "adr-suggestions/b.md"]);
+    expect(suggestionPaths(result)).toEqual([
+      "adr-suggestions/a.md",
+      "adr-suggestions/b.md",
+    ]);
     expect(result.adrSuggestionsWithoutTickets).toEqual([
       { key: "a", title: "Title of a" },
       { key: "b", title: "Title of b" },
@@ -2230,14 +2764,24 @@ describe("planExport: a decision gets a suggestion exactly when decisions.md mar
       decision("flagged-entry", worthy),
       decision("flagged-replaced", {
         ...worthy,
-        replacedBy: { id: "id-flagged-entry", key: "flagged-entry", title: "T", reason: "Moved." },
+        replacedBy: {
+          id: "id-flagged-entry",
+          key: "flagged-entry",
+          title: "T",
+          reason: "Moved.",
+        },
       }),
       decision("unflagged"),
       { ...keptRepo("kept-flagged", "docs/adr/x.md:1"), ...worthy },
       {
         ...keptRepo("kept-flagged-replaced", "docs/adr/y.md:1"),
         ...worthy,
-        replacedBy: { id: "id-unflagged", key: "unflagged", title: "T", reason: "Moved." },
+        replacedBy: {
+          id: "id-unflagged",
+          key: "unflagged",
+          title: "T",
+          reason: "Moved.",
+        },
       },
       keptRepo("kept-unflagged", "docs/adr/z.md:1"),
       outOfScope("scoped-out", "Not now.", worthy),
@@ -2265,20 +2809,38 @@ describe("planExport: a decision gets a suggestion exactly when decisions.md mar
 
   it("the suggestion keys equal the keys decisions.md marks", () => {
     const plan = planExport(input(mixedTree()));
-    const rendered = plan.files.find((file) => file.relativePath === "decisions.md")!.content;
+    const rendered = plan.files.find(
+      (file) => file.relativePath === "decisions.md",
+    )!.content;
     const suggested = plan.files
       .map((file) => file.relativePath)
       .filter((file) => file.startsWith("adr-suggestions/"))
       .map((file) => file.slice("adr-suggestions/".length, -".md".length))
       .sort();
-    expect(suggested).toEqual(["flagged-entry", "kept-flagged", "kept-flagged-replaced"]);
+    expect(suggested).toEqual([
+      "flagged-entry",
+      "kept-flagged",
+      "kept-flagged-replaced",
+    ]);
     expect(suggested).toEqual(keysMarkedInDecisionsFile(rendered));
   });
 
   it("with no decisions.md written, nothing is suggested", () => {
-    const only = [{ ...keptRepo("kept-flagged", "docs/adr/x.md:1"), adrWorthy: true, consequences: "C." }];
+    const only = [
+      {
+        ...keptRepo("kept-flagged", "docs/adr/x.md:1"),
+        adrWorthy: true,
+        consequences: "C.",
+      },
+    ];
     const plan = planExport(input(only));
-    expect(plan.files.some((file) => file.relativePath === "decisions.md")).toBe(false);
-    expect(plan.files.some((file) => file.relativePath.startsWith("adr-suggestions/"))).toBe(false);
+    expect(
+      plan.files.some((file) => file.relativePath === "decisions.md"),
+    ).toBe(false);
+    expect(
+      plan.files.some((file) =>
+        file.relativePath.startsWith("adr-suggestions/"),
+      ),
+    ).toBe(false);
   });
 });

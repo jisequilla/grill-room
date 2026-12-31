@@ -3,9 +3,12 @@ import { randomUUID } from "node:crypto";
 import { defineAction, fail } from "@agent-native/core/action";
 import { z } from "zod";
 
-import { getDb, schema } from "../server/db/index.js";
-import { SESSION_ANSWERING_MODES, SESSION_MODELS } from "../server/db/schema.js";
 import { resolveOwnerId } from "../server/current-owner.js";
+import { getDb, schema } from "../server/db/index.js";
+import {
+  SESSION_ANSWERING_MODES,
+  SESSION_MODELS,
+} from "../server/db/schema.js";
 import { getProject } from "../server/projects.js";
 import { DEFAULT_DEPTH, DEPTHS } from "../shared/session-constants.js";
 import getDefaultModel from "./get-default-model.js";

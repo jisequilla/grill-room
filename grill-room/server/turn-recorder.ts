@@ -11,13 +11,14 @@
  * records the same way: name the kind and the model, pass the recorder's
  * `observer` to the port and the recorder itself to `askUntilAccepted`.
  */
+
+import type { AttemptKind } from "./db/schema.js";
 import type {
   CliMetrics,
   ModelCallEnd,
   ModelCallObserver,
   ModelCallOutcome,
 } from "./interviewer/index.js";
-import type { AttemptKind } from "./db/schema.js";
 import {
   addRun,
   completeAttempt,

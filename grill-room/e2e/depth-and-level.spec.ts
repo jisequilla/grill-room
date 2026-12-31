@@ -39,7 +39,9 @@ async function readSession(
 async function readProfileLevel(
   request: APIRequestContext,
 ): Promise<string | null> {
-  const response = await request.get("/_agent-native/actions/get-owner-profile");
+  const response = await request.get(
+    "/_agent-native/actions/get-owner-profile",
+  );
   expect(response.ok()).toBeTruthy();
   return (await response.json()).technicalLevel;
 }
@@ -54,14 +56,18 @@ async function countSessions(request: APIRequestContext): Promise<number> {
 async function openAndFill(page: Page, title: string): Promise<void> {
   await page.goto("/");
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Idea").fill("A small tool to try the setup step.");
 }
 
 async function next(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByRole("heading", { name: SETUP_HEADING })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: SETUP_HEADING }),
+  ).toBeVisible();
 }
 
 async function sessionIdFromUrl(page: Page): Promise<string> {
@@ -83,7 +89,9 @@ test("creates a session through the setup step", async ({ page, request }) => {
   await page.getByTestId("setup-depth-full-spec").click();
   await page.getByTestId("setup-level-builder").click();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
   await next(page);
   await on(page, "setup-depth-full-spec");
   await on(page, "setup-level-builder");
@@ -97,7 +105,9 @@ test("creates a session through the setup step", async ({ page, request }) => {
   // the open state on the dialog itself is what proves nothing closed.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveAttribute("data-state", "open");
-  await expect(page.getByRole("heading", { name: SETUP_HEADING })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: SETUP_HEADING }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const id = await sessionIdFromUrl(page);
@@ -173,7 +183,9 @@ test("cancel leaves the profile and reopening resets", async ({
   expect(await readProfileLevel(request)).toBe("builder");
 
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
   await next(page);
   await on(page, "setup-depth-first-working-version");
   await on(page, "setup-level-builder");
@@ -199,7 +211,9 @@ test("a failed level save still opens the session", async ({
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await page.waitForTimeout(1000);
-  await expect(page.getByRole("heading", { name: SETUP_HEADING })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: SETUP_HEADING }),
+  ).toBeVisible();
   expect(page.url()).toBe(before);
 
   await sessionIdFromUrl(page);

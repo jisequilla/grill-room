@@ -13,7 +13,9 @@ async function expectDraftRestored(page: Page, docsFolder: string) {
   await expect(page.getByLabel("Title")).toHaveValue("Draft e2e");
   await expect(page.getByLabel("Idea")).toHaveValue(IDEA);
   await expect(page.locator("#session-model")).toHaveText("Opus");
-  await expect(page.getByRole("radio", { name: "One at a time" })).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "One at a time" }),
+  ).toBeChecked();
   await expect(page.getByLabel(/docs folder/i)).toHaveValue(docsFolder);
 }
 

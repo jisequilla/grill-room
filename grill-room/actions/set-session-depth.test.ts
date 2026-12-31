@@ -65,15 +65,17 @@ async function insertUsers(): Promise<void> {
 async function insertSession(ownerId: string): Promise<string> {
   const id = randomUUID();
   const now = new Date().toISOString();
-  await getDb().insert(schema.sessions).values({
-    id,
-    title: `Session ${id.slice(0, 4)}`,
-    idea: "An idea",
-    ownerId,
-    state: "interviewing",
-    createdAt: now,
-    updatedAt: now,
-  });
+  await getDb()
+    .insert(schema.sessions)
+    .values({
+      id,
+      title: `Session ${id.slice(0, 4)}`,
+      idea: "An idea",
+      ownerId,
+      state: "interviewing",
+      createdAt: now,
+      updatedAt: now,
+    });
   return id;
 }
 
@@ -116,7 +118,10 @@ async function sessionWith(columns: SessionColumns = {}) {
 function judgedAt(depth: Depth): string {
   return storeReadiness(
     IDEA,
-    anAssessReadinessResult({ verdict: "not-ready", missing: ["An objective"] }),
+    anAssessReadinessResult({
+      verdict: "not-ready",
+      missing: ["An objective"],
+    }),
     "2026-10-31T09:00:00.000Z",
     null,
     depth,
@@ -161,7 +166,10 @@ describe("set-session-depth before the interview starts", () => {
       { kind: "assess-readiness", result: anAssessReadinessResult() },
     ]);
 
-    const result = await setSessionDepth.run({ sessionId: id, depth: "proof-of-concept" });
+    const result = await setSessionDepth.run({
+      sessionId: id,
+      depth: "proof-of-concept",
+    });
 
     const after = await row(id);
     expect(after.depth).toBe("proof-of-concept");
@@ -177,7 +185,10 @@ describe("set-session-depth before the interview starts", () => {
 
   it("D2: a re-judge that fails keeps the new depth and the cleared override", async () => {
     const stored = judgedAt("first-working-version");
-    const id = await sessionWith({ readinessJson: stored, readinessOverrideJson: OVERRIDE });
+    const id = await sessionWith({
+      readinessJson: stored,
+      readinessOverrideJson: OVERRIDE,
+    });
     scriptInterviewer([rateLimitedTurn("assess-readiness")]);
 
     await expect(
@@ -204,12 +215,18 @@ describe("set-session-depth before the interview starts", () => {
 
   it("D4: the same depth runs no re-judge and keeps the override", async () => {
     const stored = judgedAt("first-working-version");
-    const id = await sessionWith({ readinessJson: stored, readinessOverrideJson: OVERRIDE });
+    const id = await sessionWith({
+      readinessJson: stored,
+      readinessOverrideJson: OVERRIDE,
+    });
     const interviewer = scriptInterviewer([
       { kind: "assess-readiness", result: anAssessReadinessResult() },
     ]);
 
-    await setSessionDepth.run({ sessionId: id, depth: "first-working-version" });
+    await setSessionDepth.run({
+      sessionId: id,
+      depth: "first-working-version",
+    });
 
     const after = await row(id);
     expect(interviewer.requests).toHaveLength(0);
@@ -241,7 +258,10 @@ describe("set-session-depth before the interview starts", () => {
     });
     const interviewer = scriptInterviewer([]);
 
-    await setSessionDepth.run({ sessionId: id, depth: "first-working-version" });
+    await setSessionDepth.run({
+      sessionId: id,
+      depth: "first-working-version",
+    });
 
     const after = await row(id);
     expect(after.pendingDepth).toBeNull();
@@ -264,9 +284,15 @@ describe("set-session-depth before the interview starts", () => {
   });
 
   it("Q2: queuing the current depth while a turn works clears the queue", async () => {
-    const id = await sessionWith({ turnStatus: "working", pendingDepth: "proof-of-concept" });
+    const id = await sessionWith({
+      turnStatus: "working",
+      pendingDepth: "proof-of-concept",
+    });
 
-    await setSessionDepth.run({ sessionId: id, depth: "first-working-version" });
+    await setSessionDepth.run({
+      sessionId: id,
+      depth: "first-working-version",
+    });
 
     const after = await row(id);
     expect(after.pendingDepth).toBeNull();
@@ -290,7 +316,10 @@ describe("set-session-depth after the interview starts", () => {
   });
 
   it("R2: a done proposal is withdrawn and the next round opens", async () => {
-    const id = await sessionWith({ state: "done-proposed", doneSummary: "All settled." });
+    const id = await sessionWith({
+      state: "done-proposed",
+      doneSummary: "All settled.",
+    });
     await addSubmittedRound(id);
 
     await setSessionDepth.run({ sessionId: id, depth: "full-spec" });
@@ -333,18 +362,21 @@ describe("set-session-depth after the interview starts", () => {
     await addSubmittedRound(id);
     const specAt = "2026-10-31T09:00:00.000Z";
     const ticketsAt = "2026-10-31T10:00:00.000Z";
-    const markdown = "## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.";
-    await getDb().insert(schema.specs).values({
-      id: randomUUID(),
-      sessionId: id,
-      markdown,
-      current: true,
-      ticketsGeneratedAt: ticketsAt,
-      consistencyCheckedFor: ticketsAt,
-      consistencySpecSha256: hashExportContent(markdown),
-      createdAt: specAt,
-      updatedAt: specAt,
-    });
+    const markdown =
+      "## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.";
+    await getDb()
+      .insert(schema.specs)
+      .values({
+        id: randomUUID(),
+        sessionId: id,
+        markdown,
+        current: true,
+        ticketsGeneratedAt: ticketsAt,
+        consistencyCheckedFor: ticketsAt,
+        consistencySpecSha256: hashExportContent(markdown),
+        createdAt: specAt,
+        updatedAt: specAt,
+      });
     expect(cardsCurrent(await spec(id))).toBe(true);
     const interviewer = scriptInterviewer([]);
 
@@ -357,7 +389,11 @@ describe("set-session-depth after the interview starts", () => {
     expect(ticketsAreCurrent(after)).toBe(false);
     expect(cardsCurrent(after)).toBe(false);
     expect(cardsAskable(after)).toBe(true);
-    for (const kind of ["synthesize-spec", "break-into-tickets", "check-consistency"]) {
+    for (const kind of [
+      "synthesize-spec",
+      "break-into-tickets",
+      "check-consistency",
+    ]) {
       expect(requestsOf(interviewer.requests, kind)).toHaveLength(0);
     }
   });
@@ -384,7 +420,11 @@ describe("set-session-depth after the interview starts", () => {
   });
 
   it("R5: refused while a turn works, writing nothing", async () => {
-    const id = await sessionWith({ state: "done-proposed", doneSummary: "All settled.", turnStatus: "working" });
+    const id = await sessionWith({
+      state: "done-proposed",
+      doneSummary: "All settled.",
+      turnStatus: "working",
+    });
     await addSubmittedRound(id);
     const before = await row(id);
 
@@ -393,17 +433,25 @@ describe("set-session-depth after the interview starts", () => {
     ).rejects.toMatchObject({
       errorCode: "turn-in-progress",
       statusCode: 409,
-      message: expect.stringMatching(/Wait for the turn to finish before changing its depth/),
+      message: expect.stringMatching(
+        /Wait for the turn to finish before changing its depth/,
+      ),
     });
 
     expect(await row(id)).toEqual(before);
   });
 
   it("R6: the same depth keeps a done proposal", async () => {
-    const id = await sessionWith({ state: "done-proposed", doneSummary: "All settled." });
+    const id = await sessionWith({
+      state: "done-proposed",
+      doneSummary: "All settled.",
+    });
     await addSubmittedRound(id);
 
-    await setSessionDepth.run({ sessionId: id, depth: "first-working-version" });
+    await setSessionDepth.run({
+      sessionId: id,
+      depth: "first-working-version",
+    });
 
     const after = await row(id);
     expect(after.state).toBe("done-proposed");
@@ -470,7 +518,9 @@ describe("set-session-depth with login on", () => {
     const before = await row(anaSession);
 
     await expect(
-      as(BEN.email, async () => setSessionDepth.run({ sessionId: anaSession, depth: "full-spec" })),
+      as(BEN.email, async () =>
+        setSessionDepth.run({ sessionId: anaSession, depth: "full-spec" }),
+      ),
     ).rejects.toMatchObject({
       statusCode: 404,
       message: `Session not found: ${anaSession}`,

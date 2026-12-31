@@ -14,7 +14,9 @@ async function storedOverride(
     `/_agent-native/actions/get-session?id=${encodeURIComponent(sessionId)}`,
   );
   expect(response.ok()).toBe(true);
-  const session = (await response.json()) as { readinessOverrideJson: string | null };
+  const session = (await response.json()) as {
+    readinessOverrideJson: string | null;
+  };
   return session.readinessOverrideJson === null
     ? null
     : (JSON.parse(session.readinessOverrideJson) as { missing: string[] });
@@ -46,7 +48,10 @@ async function aNotReadySession(
  * not-ready judgment and then the canned interview, so each test drives its
  * own session, as `readiness.spec.ts` drives two.
  */
-test("a not-ready idea can be edited or grilled as is", async ({ page, request }) => {
+test("a not-ready idea can be edited or grilled as is", async ({
+  page,
+  request,
+}) => {
   const sessionId = await aNotReadySession(page, request, "Repo comparison");
 
   const ways = page.getByTestId("readiness-ways");
@@ -65,7 +70,9 @@ test("a not-ready idea can be edited or grilled as is", async ({ page, request }
   await ways.getByRole("button", { name: "Grill it as is" }).click();
   await expect(page.getByTestId("round-card").first()).toBeVisible();
 
-  expect(await storedOverride(request, sessionId)).toMatchObject({ missing: [MISSING] });
+  expect(await storedOverride(request, sessionId)).toMatchObject({
+    missing: [MISSING],
+  });
   await expect(page.getByTestId("readiness-ways")).toHaveCount(0);
 });
 
@@ -73,10 +80,16 @@ test("Start the interview past a not-ready verdict records it too", async ({
   page,
   request,
 }) => {
-  const sessionId = await aNotReadySession(page, request, "Repo comparison, started");
+  const sessionId = await aNotReadySession(
+    page,
+    request,
+    "Repo comparison, started",
+  );
 
   await page.getByRole("button", { name: "Start the interview" }).click();
   await expect(page.getByTestId("round-card").first()).toBeVisible();
 
-  expect(await storedOverride(request, sessionId)).toMatchObject({ missing: [MISSING] });
+  expect(await storedOverride(request, sessionId)).toMatchObject({
+    missing: [MISSING],
+  });
 });

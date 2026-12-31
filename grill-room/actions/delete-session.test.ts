@@ -102,7 +102,10 @@ describe("delete-session", () => {
     await deleteSession.run({ id: session.id });
 
     expect(
-      await db.select().from(schema.decisions).where(eq(schema.decisions.sessionId, session.id)),
+      await db
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.sessionId, session.id)),
     ).toEqual([]);
     expect(
       await db
@@ -111,7 +114,10 @@ describe("delete-session", () => {
         .where(eq(schema.decisionHistory.decisionId, decision!.id)),
     ).toEqual([]);
     expect(
-      await db.select().from(schema.rounds).where(eq(schema.rounds.sessionId, session.id)),
+      await db
+        .select()
+        .from(schema.rounds)
+        .where(eq(schema.rounds.sessionId, session.id)),
     ).toEqual([]);
     expect(
       await db
@@ -120,10 +126,16 @@ describe("delete-session", () => {
         .where(eq(schema.roundDecisions.roundId, round!.id)),
     ).toEqual([]);
     expect(
-      await db.select().from(schema.specs).where(eq(schema.specs.sessionId, session.id)),
+      await db
+        .select()
+        .from(schema.specs)
+        .where(eq(schema.specs.sessionId, session.id)),
     ).toEqual([]);
     expect(
-      await db.select().from(schema.tickets).where(eq(schema.tickets.sessionId, session.id)),
+      await db
+        .select()
+        .from(schema.tickets)
+        .where(eq(schema.tickets.sessionId, session.id)),
     ).toEqual([]);
     expect(
       await db

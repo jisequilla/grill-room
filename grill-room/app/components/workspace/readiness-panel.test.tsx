@@ -2,14 +2,14 @@ import { AgentNativeI18nProvider } from "@agent-native/core/client/i18n";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { i18nCatalog } from "@/i18n";
-import enUS from "@/i18n/en-US";
 import {
   ReadinessPanel,
   ScoutReportPanel,
   type Readiness,
   type ScoutReport,
 } from "@/components/workspace/readiness-panel";
+import { i18nCatalog } from "@/i18n";
+import enUS from "@/i18n/en-US";
 
 function judged(result: Partial<Readiness["result"]> = {}): Readiness {
   return {
@@ -71,7 +71,11 @@ describe("ReadinessPanel and the depth a judgment was made for", () => {
   /** Renders with the app's English messages, as the page does. */
   function renderWithCopy(readiness: Readiness) {
     return renderToStaticMarkup(
-      <AgentNativeI18nProvider catalog={i18nCatalog} initialLocale="en-US" persistPreference={false}>
+      <AgentNativeI18nProvider
+        catalog={i18nCatalog}
+        initialLocale="en-US"
+        persistPreference={false}
+      >
         <ReadinessPanel
           readiness={readiness}
           working={false}
@@ -99,7 +103,9 @@ describe("ReadinessPanel and the depth a judgment was made for", () => {
   });
 
   it("U2: no label for a judgment with a depth, or for no judgment", () => {
-    expect(render({ ...judged(), depth: "proof-of-concept" })).not.toContain(BEFORE_DEPTH);
+    expect(render({ ...judged(), depth: "proof-of-concept" })).not.toContain(
+      BEFORE_DEPTH,
+    );
     expect(render(null)).not.toContain(BEFORE_DEPTH);
   });
 });
@@ -118,7 +124,9 @@ describe("ReadinessPanel", () => {
   it("renders every field of a judgment", () => {
     const html = render(judged());
 
-    expect(section(html, "readiness-verdict")).toContain('data-verdict="ready"');
+    expect(section(html, "readiness-verdict")).toContain(
+      'data-verdict="ready"',
+    );
     expect(section(html, "readiness-objective")).toContain(
       "A training-plan PWA for one runner",
     );
@@ -215,7 +223,9 @@ describe("ReadinessPanel", () => {
 
     expect(html).toContain('data-testid="readiness-panel"');
     expect(html).toContain('data-testid="readiness-verdict"');
-    expect(section(html, "readiness-verdict")).toContain('data-verdict="ready"');
+    expect(section(html, "readiness-verdict")).toContain(
+      'data-verdict="ready"',
+    );
     expect(html).not.toContain('data-testid="readiness-assess"');
     expect(html).not.toContain('data-testid="readiness-reassess"');
   });
@@ -313,7 +323,8 @@ function scoutReport(overrides: Partial<ScoutReport> = {}): ScoutReport {
         {
           key: "no-message-broker",
           title: "No message broker",
-          statement: "Ingest runs on a Postgres-backed queue, not a message broker.",
+          statement:
+            "Ingest runs on a Postgres-backed queue, not a message broker.",
           source: "recorded",
           citation: "docs/adr/0003-queue.md:5-9",
           reason: "An alert on ingest lag reads the queue this decision chose.",
@@ -395,7 +406,9 @@ describe("ScoutReportPanel", () => {
     expect(html).toContain('data-testid="scout-decisions"');
     expect(html).toContain("No message broker");
     expect(html).toContain("docs/adr/0003-queue.md:5-9");
-    expect(html).toContain("An alert on ingest lag reads the queue this decision chose.");
+    expect(html).toContain(
+      "An alert on ingest lag reads the queue this decision chose.",
+    );
     expect(html).toContain("The repo already documents agent conventions");
     expect(html).toContain("CLAUDE.md:1");
 
@@ -474,7 +487,8 @@ describe("ScoutReportPanel", () => {
     // carries its own of, so this reads from the decisions list to the end
     // of the markup instead of trying to isolate just that container.
     const decisions = html.slice(html.indexOf('data-testid="scout-decisions"'));
-    const keepButtons = decisions.match(/data-testid="scout-decision-keep"/g) ?? [];
+    const keepButtons =
+      decisions.match(/data-testid="scout-decision-keep"/g) ?? [];
     expect(keepButtons.length).toBeGreaterThan(0);
     // Every button inside the decisions list carries `disabled`.
     for (const button of decisions.split("<button").slice(1)) {

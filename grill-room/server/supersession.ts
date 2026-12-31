@@ -47,6 +47,11 @@ import {
 } from "./proposal.js";
 import { deriveTreeStates, treeFacts, type DecisionRow } from "./tree.js";
 import {
+  startTurnRecorder,
+  TURN_SUCCEEDED,
+  type AttemptRecorder,
+} from "./turn-recorder.js";
+import {
   askUntilAccepted,
   decisionSnapshots,
   projectContextFor,
@@ -55,11 +60,6 @@ import {
   runTurn,
   TurnRejected,
 } from "./turn.js";
-import {
-  startTurnRecorder,
-  TURN_SUCCEEDED,
-  type AttemptRecorder,
-} from "./turn-recorder.js";
 
 /** A session, as a supersession turn needs it. */
 type SupersessionSession = typeof schema.sessions.$inferSelect;
@@ -217,7 +217,9 @@ function deferralRejectionReasons(
   result: FindSupersededResult,
 ): string[][] {
   const deferrable = new Set(check.deferrableKeys);
-  const replaced = new Set(result.replacements.map((entry) => entry.replacedKey));
+  const replaced = new Set(
+    result.replacements.map((entry) => entry.replacedKey),
+  );
   const seen = new Set<string>();
 
   return result.deferrals.map((entry) => {
@@ -256,7 +258,9 @@ function restatementRejectionReasons(
 ): string[][] {
   const restatable = new Set(check.restatableKeys);
   const deferred = new Set(result.deferrals.map((entry) => entry.key));
-  const replaced = new Set(result.replacements.map((entry) => entry.replacedKey));
+  const replaced = new Set(
+    result.replacements.map((entry) => entry.replacedKey),
+  );
   const seen = new Set<string>();
 
   return result.restatements.map((entry) => {

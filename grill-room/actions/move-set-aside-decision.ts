@@ -5,7 +5,11 @@ import { z } from "zod";
 import { moveSetAside } from "../server/answer-change.js";
 import { getDb, schema } from "../server/db/index.js";
 import { DECISION_DISPOSITION_TARGETS } from "../server/db/schema.js";
-import { deriveTreeStates, describeDecisions, treeFacts } from "../server/tree.js";
+import {
+  deriveTreeStates,
+  describeDecisions,
+  treeFacts,
+} from "../server/tree.js";
 import { failIfTurnInProgress } from "../server/turn.js";
 
 export default defineAction({
@@ -15,7 +19,9 @@ export default defineAction({
     decisionId: z.string().min(1).describe("Decision id"),
     target: z
       .enum(DECISION_DISPOSITION_TARGETS)
-      .describe("The target to move to: out-of-scope, open-question or builders-call"),
+      .describe(
+        "The target to move to: out-of-scope, open-question or builders-call",
+      ),
   }),
   run: async ({ decisionId, target }) => {
     const db = getDb();

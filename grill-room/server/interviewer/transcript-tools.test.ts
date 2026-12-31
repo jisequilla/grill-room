@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 
@@ -31,7 +38,9 @@ let configDir: string;
 let cwd: string;
 
 beforeEach(async () => {
-  root = await realpath(await mkdtemp(path.join(tmpdir(), "transcript-tools-")));
+  root = await realpath(
+    await mkdtemp(path.join(tmpdir(), "transcript-tools-")),
+  );
   configDir = path.join(root, "config");
   cwd = path.join(root, "work dir.project");
   await mkdir(cwd, { recursive: true });
@@ -112,7 +121,12 @@ describe("where a transcript lives", () => {
 
   it("files it under the config directory's projects folder, by session id", () => {
     expect(transcriptPath({ configDir, cwd, sessionId: SESSION_ID })).toBe(
-      path.join(configDir, "projects", projectFolderName(cwd), `${SESSION_ID}.jsonl`),
+      path.join(
+        configDir,
+        "projects",
+        projectFolderName(cwd),
+        `${SESSION_ID}.jsonl`,
+      ),
     );
   });
 
@@ -122,7 +136,9 @@ describe("where a transcript lives", () => {
     const resolved = claudeConfigDir(process.env);
 
     expect(resolved.startsWith(`${realHome}${path.sep}`)).toBe(false);
-    expect(path.basename(path.dirname(resolved))).toMatch(/^grill-room-test-home-/);
+    expect(path.basename(path.dirname(resolved))).toMatch(
+      /^grill-room-test-home-/,
+    );
     expect(resolved.startsWith(tmpdir())).toBe(true);
   });
 

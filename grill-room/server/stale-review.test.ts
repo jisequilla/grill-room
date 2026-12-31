@@ -9,6 +9,10 @@ import getTurn from "../actions/get-turn.js";
 import reopenDecision from "../actions/reopen-decision.js";
 import saveDraftAnswer from "../actions/save-draft-answer.js";
 import submitRound from "../actions/submit-round.js";
+import {
+  DEFAULT_TECHNICAL_LEVEL,
+  LOCAL_OWNER_ID,
+} from "../shared/session-constants.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import {
   resetInterviewer,
@@ -16,7 +20,6 @@ import {
   type ReviewStaleResult,
   type ScriptedTurn,
 } from "./interviewer/index.js";
-import { DEFAULT_TECHNICAL_LEVEL, LOCAL_OWNER_ID } from "../shared/session-constants.js";
 import { setTechnicalLevel } from "./owner-profiles.js";
 import { runDueStaleReviews } from "./stale-review.js";
 import { findLatestTurn } from "./turn-records.js";
@@ -48,7 +51,9 @@ vi.mock("./db/index.js", async (importOriginal) => {
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -69,26 +74,47 @@ vi.mock("./db/index.js", async (importOriginal) => {
         : `${handle} ${prop} ${name(table)}`,
     );
   };
-  const failing = <Handle extends object>(handle: Handle, kind: "db" | "tx"): Handle =>
+  const failing = <Handle extends object>(
+    handle: Handle,
+    kind: "db" | "tx",
+  ): Handle =>
     new Proxy(handle, {
       get(target, prop) {
-        if (prop === "insert" || prop === "select" || prop === "update" || prop === "delete") {
+        if (
+          prop === "insert" ||
+          prop === "select" ||
+          prop === "update" ||
+          prop === "delete"
+        ) {
           return (...args: unknown[]) => {
             record(kind, prop, args[0]);
-            if (prop === "update" && kind === "tx" && args[0] === original.schema.decisions) {
+            if (
+              prop === "update" &&
+              kind === "tx" &&
+              args[0] === original.schema.decisions
+            ) {
               harness.decisionsUpdates += 1;
               if (harness.decisionsUpdates === harness.failDecisionsUpdateAt) {
                 throw new Error("decisions update failed");
               }
             }
-            return (target as Record<typeof prop, (...a: unknown[]) => unknown>)[prop](...args);
+            return (
+              target as Record<typeof prop, (...a: unknown[]) => unknown>
+            )[prop](...args);
           };
         }
         if (prop === "transaction") {
-          return (callback: (tx: object) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: object) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             record(kind, "transaction");
             harness.decisionsUpdates = 0;
-            return (Reflect.get(target, prop) as (...args: unknown[]) => Promise<unknown>).call(
+            return (
+              Reflect.get(target, prop) as (
+                ...args: unknown[]
+              ) => Promise<unknown>
+            ).call(
               target,
               async (tx: object) => {
                 const result = await callback(failing(tx, "tx"));
@@ -253,7 +279,9 @@ async function reopenShapeAndReAskStorage(
     answerKind: "own-answer",
     answer: "A page, after all",
   });
-  const error = await Promise.resolve(submitRound.run({ id: open.round!.id })).then(
+  const error = await Promise.resolve(
+    submitRound.run({ id: open.round!.id }),
+  ).then(
     () => null,
     (failure: Error) => failure,
   );
@@ -293,9 +321,13 @@ describe("a stale review that re-asks a decision", () => {
     const session = await aChainWithPendingProposals();
     await setTechnicalLevel(LOCAL_OWNER_ID, "technical-not-building");
 
-    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [[{}]]);
+    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
+      [{}],
+    ]);
 
-    const review = interviewer.requests.find((request) => request.kind === "review-stale");
+    const review = interviewer.requests.find(
+      (request) => request.kind === "review-stale",
+    );
     expect(review).toBeDefined();
     expect(review!.context.technicalLevel).toBe("technical-not-building");
     expect(review!.context.depth).toBeUndefined();
@@ -305,9 +337,13 @@ describe("a stale review that re-asks a decision", () => {
     const session = await aChainWithPendingProposals();
     await setTechnicalLevel(LOCAL_OWNER_ID, null);
 
-    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [[{}]]);
+    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
+      [{}],
+    ]);
 
-    const review = interviewer.requests.find((request) => request.kind === "review-stale");
+    const review = interviewer.requests.find(
+      (request) => request.kind === "review-stale",
+    );
     expect(review!.context.technicalLevel).toBe(DEFAULT_TECHNICAL_LEVEL);
     expect(DEFAULT_TECHNICAL_LEVEL).toBe("not-technical");
   });
@@ -321,9 +357,13 @@ describe("a stale review that re-asks a decision", () => {
     await setTechnicalLevel("u-ana", "technical-not-building");
     await setTechnicalLevel(LOCAL_OWNER_ID, "builder");
 
-    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [[{}]]);
+    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
+      [{}],
+    ]);
 
-    const review = interviewer.requests.find((request) => request.kind === "review-stale");
+    const review = interviewer.requests.find(
+      (request) => request.kind === "review-stale",
+    );
     expect(review!.context.technicalLevel).toBe("technical-not-building");
   });
 
@@ -465,19 +505,30 @@ describe("a stale re-ask without a give-up line", () => {
   };
 
   function reviewRequests(interviewer: { requests: { kind: string }[] }) {
-    return interviewer.requests.filter((request) => request.kind === "review-stale");
+    return interviewer.requests.filter(
+      (request) => request.kind === "review-stale",
+    );
   }
 
   function reasonOf(request: unknown) {
     return (request as { rejectionReason: string | null }).rejectionReason;
   }
 
-  async function seedStorage(values: Partial<typeof schema.decisions.$inferInsert>) {
-    await getDb().update(schema.decisions).set(values).where(eq(schema.decisions.id, "d-storage"));
+  async function seedStorage(
+    values: Partial<typeof schema.decisions.$inferInsert>,
+  ) {
+    await getDb()
+      .update(schema.decisions)
+      .set(values)
+      .where(eq(schema.decisions.id, "d-storage"));
   }
 
   /** Another settled dependent of shape, beside storage. */
-  async function aDependent(sessionId: string, key: string, values: Partial<typeof schema.decisions.$inferInsert> = {}) {
+  async function aDependent(
+    sessionId: string,
+    key: string,
+    values: Partial<typeof schema.decisions.$inferInsert> = {},
+  ) {
     await insertDecision(sessionId, {
       ...values,
       id: `d-${key}`,
@@ -496,7 +547,10 @@ describe("a stale re-ask without a give-up line", () => {
   }
 
   async function reviewAttempts(sessionId: string) {
-    const latest = await findLatestTurn({ sessionId, turnKind: "review-stale" });
+    const latest = await findLatestTurn({
+      sessionId,
+      turnKind: "review-stale",
+    });
     const turn = await getTurn.run({ turnId: latest!.id });
     return turn.runs[0]!.attempts;
   }
@@ -527,14 +581,20 @@ describe("a stale re-ask without a give-up line", () => {
     ]);
 
     const attempts = await reviewAttempts(session.id);
-    expect(attempts.map((attempt) => attempt.kind)).toEqual(["tree-rule-refusal", "success"]);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual([
+      "tree-rule-refusal",
+      "success",
+    ]);
     expect(attempts[0]!.reason).toBe(R("storage"));
     expect(attempts[1]!.reason).toBeNull();
   });
 
   it("row 15b: a recommended choice with blank text still needs the line", async () => {
     const session = await aChainWithPendingProposals();
-    const choiceOnly = (giveUp: string | null) => ({ ...onDisk(giveUp), recommendedAnswer: "" });
+    const choiceOnly = (giveUp: string | null) => ({
+      ...onDisk(giveUp),
+      recommendedAnswer: "",
+    });
 
     const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
       [choiceOnly(null)],
@@ -553,24 +613,31 @@ describe("a stale re-ask without a give-up line", () => {
   it("row 16: the last attempt applies the re-ask, marked, and the turn goes on", async () => {
     const session = await aChainWithPendingProposals();
 
-    const { interviewer, error } = await reopenShapeAndReAskStorage(session.id, [
-      [onDisk(null)],
-      [onDisk(null)],
-      [onDisk(null)],
-    ]);
+    const { interviewer, error } = await reopenShapeAndReAskStorage(
+      session.id,
+      [[onDisk(null)], [onDisk(null)], [onDisk(null)]],
+    );
 
     expect(error).toBeNull();
     const requests = reviewRequests(interviewer);
     expect(requests).toHaveLength(3);
-    expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([R("storage"), R("storage")]);
+    expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([
+      R("storage"),
+      R("storage"),
+    ]);
     expect(await readDecision("d-storage")).toMatchObject({
       answerKind: null,
       questionTitle: "Where does a page keep its data?",
     });
-    expect(await storedGiveUp("d-storage")).toEqual({ giveUp: null, costNotStated: true });
+    expect(await storedGiveUp("d-storage")).toEqual({
+      giveUp: null,
+      costNotStated: true,
+    });
     expect((await getSession.run({ id: session.id })).turnErrorCode).toBeNull();
     const kinds = interviewer.requests.map((request) => request.kind);
-    expect(kinds.slice(kinds.lastIndexOf("review-stale") + 1)).toContain("propose-round");
+    expect(kinds.slice(kinds.lastIndexOf("review-stale") + 1)).toContain(
+      "propose-round",
+    );
     const attempts = await reviewAttempts(session.id);
     expect(attempts[2]!.kind).toBe("success");
     expect(attempts[2]!.reason).toBe(
@@ -627,7 +694,11 @@ describe("a stale re-ask without a give-up line", () => {
       recommendedAnswer: row?.recommendedAnswer,
       giveUp: row?.giveUp,
       costNotStated: row?.costNotStated,
-    }).toEqual({ recommendedAnswer: "In memory.", giveUp: null, costNotStated: true });
+    }).toEqual({
+      recommendedAnswer: "In memory.",
+      giveUp: null,
+      costNotStated: true,
+    });
   });
 
   it("row 18c: an empty recommendation replaces the stored one, so no line is needed", async () => {
@@ -640,18 +711,29 @@ describe("a stale re-ask without a give-up line", () => {
     ]);
 
     expect(reviewRequests(interviewer)).toHaveLength(1);
-    expect(await storedGiveUp("d-storage")).toEqual({ giveUp: null, costNotStated: false });
+    expect(await storedGiveUp("d-storage")).toEqual({
+      giveUp: null,
+      costNotStated: false,
+    });
   });
 
   it("row 18d: reasons and the note follow the reviews' order", async () => {
     const session = await aChainWithPendingProposals();
     await aDependent(session.id, "sync");
     const both = (): Partial<StorageReview>[] => [
-      { ...onDisk(null), decisionKey: "sync", title: "How does a page stay current?" },
+      {
+        ...onDisk(null),
+        decisionKey: "sync",
+        title: "How does a page stay current?",
+      },
       onDisk(null),
     ];
 
-    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [both(), both(), both()]);
+    const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
+      both(),
+      both(),
+      both(),
+    ]);
 
     const requests = reviewRequests(interviewer);
     expect(requests).toHaveLength(3);
@@ -660,7 +742,10 @@ describe("a stale re-ask without a give-up line", () => {
     expect(attempts[2]!.reason).toBe(
       'Accepted after the last retry, with no give-up line on "sync", "storage".',
     );
-    expect([await storedGiveUp("d-sync"), await storedGiveUp("d-storage")]).toEqual([
+    expect([
+      await storedGiveUp("d-sync"),
+      await storedGiveUp("d-storage"),
+    ]).toEqual([
       { giveUp: null, costNotStated: true },
       { giveUp: null, costNotStated: true },
     ]);
@@ -683,7 +768,10 @@ describe("a stale re-ask without a give-up line", () => {
 
     expect(reviewRequests(interviewer)).toHaveLength(1);
     const row = await readDecision("d-storage");
-    expect({ answerKind: row?.answerKind, settled: row?.settledAt != null }).toEqual({
+    expect({
+      answerKind: row?.answerKind,
+      settled: row?.settledAt != null,
+    }).toEqual({
       answerKind: "own-answer",
       settled: true,
     });
@@ -751,7 +839,9 @@ describe("a stale re-ask without a give-up line", () => {
 
     await runDueStaleReviews(session.id);
 
-    const requests = reviewRequests(interviewer) as unknown as { reopenedDecisionKey: string }[];
+    const requests = reviewRequests(interviewer) as unknown as {
+      reopenedDecisionKey: string;
+    }[];
     expect(requests.map((request) => request.reopenedDecisionKey)).toEqual([
       "shape",
       "shape",
@@ -759,7 +849,10 @@ describe("a stale re-ask without a give-up line", () => {
       "region",
       "region",
     ]);
-    expect([await storedGiveUp("storage"), await storedGiveUp("hosting")]).toEqual([
+    expect([
+      await storedGiveUp("storage"),
+      await storedGiveUp("hosting"),
+    ]).toEqual([
       { giveUp: "Gives up: sync across machines.", costNotStated: false },
       { giveUp: null, costNotStated: true },
     ]);
@@ -769,10 +862,19 @@ describe("a stale re-ask without a give-up line", () => {
     const session = await aChainWithPendingProposals();
     const broken = (): Partial<StorageReview>[] => [
       onDisk(null),
-      { ...allNull, decisionKey: "no-such-key", verdict: "reconfirm", reason: "Holds." },
+      {
+        ...allNull,
+        decisionKey: "no-such-key",
+        verdict: "reconfirm",
+        reason: "Holds.",
+      },
     ];
 
-    const { error } = await reopenShapeAndReAskStorage(session.id, [broken(), broken(), broken()]);
+    const { error } = await reopenShapeAndReAskStorage(session.id, [
+      broken(),
+      broken(),
+      broken(),
+    ]);
 
     expect(error).toBeInstanceOf(Error);
     const stored = await getSession.run({ id: session.id });
@@ -800,7 +902,9 @@ describe("a stale re-ask without a give-up line", () => {
       broken(),
     ]);
 
-    expect(reasonOf(reviewRequests(interviewer)[1])).toBe(NOT_STALE("no-such-key"));
+    expect(reasonOf(reviewRequests(interviewer)[1])).toBe(
+      NOT_STALE("no-such-key"),
+    );
     const stored = await getSession.run({ id: session.id });
     expect(stored.turnErrorCode).toBe("invalid-review");
     expect(stored.turnErrorMessage).toBe(
@@ -810,7 +914,11 @@ describe("a stale re-ask without a give-up line", () => {
 
   it("row 19e: a re-ask of an existing decision that is not stale gets no give-up reason", async () => {
     const session = await aChainWithPendingProposals();
-    const reconfirm: Partial<StorageReview> = { ...allNull, verdict: "reconfirm", reason: "Holds." };
+    const reconfirm: Partial<StorageReview> = {
+      ...allNull,
+      verdict: "reconfirm",
+      reason: "Holds.",
+    };
 
     const { interviewer } = await reopenShapeAndReAskStorage(session.id, [
       [reconfirm, { ...onDisk(null), decisionKey: "shape" }],
@@ -829,7 +937,9 @@ describe("a stale re-ask without a give-up line", () => {
     const shapes: Partial<StorageReview>[] = [
       { ...allNull, verdict: "reconfirm", reason: "Disk either way." },
       {
-        ...onDisk("Gives up nothing: it beats every alternative on every count."),
+        ...onDisk(
+          "Gives up nothing: it beats every alternative on every count.",
+        ),
         decisionKey: "sync",
         title: "How does a page stay current?",
       },
@@ -847,8 +957,18 @@ describe("a stale re-ask without a give-up line", () => {
       shapes,
       [
         { ...allNull, verdict: "reconfirm", reason: "A fallback attempt." },
-        { ...allNull, decisionKey: "sync", verdict: "reconfirm", reason: "A fallback attempt." },
-        { ...allNull, decisionKey: "cache", verdict: "reconfirm", reason: "A fallback attempt." },
+        {
+          ...allNull,
+          decisionKey: "sync",
+          verdict: "reconfirm",
+          reason: "A fallback attempt.",
+        },
+        {
+          ...allNull,
+          decisionKey: "cache",
+          verdict: "reconfirm",
+          reason: "A fallback attempt.",
+        },
       ],
     ]);
 
@@ -948,7 +1068,12 @@ describe("applying a stale review through Answer change", () => {
   }
 
   function review(
-    ...verdicts: { key: string; verdict: "reconfirm" | "re-ask"; reason: string; title?: string }[]
+    ...verdicts: {
+      key: string;
+      verdict: "reconfirm" | "re-ask";
+      reason: string;
+      title?: string;
+    }[]
   ): ScriptedTurn {
     return {
       kind: "review-stale",
@@ -985,7 +1110,12 @@ describe("applying a stale review through Answer change", () => {
   it("row 11: a re-ask unsettles first, so history keeps the old question, and withdraws the claims naming it", async () => {
     const session = await aSessionWithStale([{ id: "s", answer: "On disk" }]);
     scriptInterviewer([
-      review({ key: "s", verdict: "re-ask", reason: "r", title: "The new question s" }),
+      review({
+        key: "s",
+        verdict: "re-ask",
+        reason: "r",
+        title: "The new question s",
+      }),
     ]);
 
     await runDueStaleReviews(session.id);
@@ -998,7 +1128,11 @@ describe("applying a stale review through Answer change", () => {
       questionTitle: "The new question s",
     });
     expect(await historyOf("s")).toMatchObject([
-      { questionTitle: "The old question s", answer: "On disk", interviewerReason: "r" },
+      {
+        questionTitle: "The old question s",
+        answer: "On disk",
+        interviewerReason: "r",
+      },
     ]);
     expect(await readDecision("z")).toMatchObject({ replacedById: null });
     expect(await readDecision("y")).toMatchObject({
@@ -1012,7 +1146,12 @@ describe("applying a stale review through Answer change", () => {
   it("row 11b: a re-ask with a blank reason records no reason", async () => {
     const session = await aSessionWithStale([{ id: "s", answer: "On disk" }]);
     scriptInterviewer([
-      review({ key: "s", verdict: "re-ask", reason: "  ", title: "The new question s" }),
+      review({
+        key: "s",
+        verdict: "re-ask",
+        reason: "  ",
+        title: "The new question s",
+      }),
     ]);
 
     await runDueStaleReviews(session.id);
@@ -1022,7 +1161,9 @@ describe("applying a stale review through Answer change", () => {
 
   it("row 12: a reconfirm settles again at the review's stamp, keeping the claims and the spec", async () => {
     const session = await aSessionWithStale([{ id: "s", answer: "A" }]);
-    scriptInterviewer([review({ key: "s", verdict: "reconfirm", reason: "still holds" })]);
+    scriptInterviewer([
+      review({ key: "s", verdict: "reconfirm", reason: "still holds" }),
+    ]);
 
     await runDueStaleReviews(session.id);
 
@@ -1033,7 +1174,11 @@ describe("applying a stale review through Answer change", () => {
       reopenedAt: null,
     });
     expect(await historyOf("s")).toMatchObject([
-      { answer: "A", answerKind: "own-answer", interviewerReason: "still holds" },
+      {
+        answer: "A",
+        answerKind: "own-answer",
+        interviewerReason: "still holds",
+      },
     ]);
     expect(await readDecision("y")).toMatchObject({
       supersededById: "s",
@@ -1045,7 +1190,9 @@ describe("applying a stale review through Answer change", () => {
 
   it("row 12b: a reconfirm with a blank reason records no reason", async () => {
     const session = await aSessionWithStale([{ id: "s", answer: "A" }]);
-    scriptInterviewer([review({ key: "s", verdict: "reconfirm", reason: "  " })]);
+    scriptInterviewer([
+      review({ key: "s", verdict: "reconfirm", reason: "  " }),
+    ]);
 
     await runDueStaleReviews(session.id);
 
@@ -1059,8 +1206,18 @@ describe("applying a stale review through Answer change", () => {
     ]);
     scriptInterviewer([
       review(
-        { key: "s1", verdict: "re-ask", reason: "r1", title: "The new question s1" },
-        { key: "s2", verdict: "re-ask", reason: "r2", title: "The new question s2" },
+        {
+          key: "s1",
+          verdict: "re-ask",
+          reason: "r1",
+          title: "The new question s1",
+        },
+        {
+          key: "s2",
+          verdict: "re-ask",
+          reason: "r2",
+          title: "The new question s2",
+        },
       ),
     ]);
     const before = [await readDecision("s1"), await readDecision("s2")];
@@ -1068,10 +1225,14 @@ describe("applying a stale review through Answer change", () => {
     // Each re-ask makes three `decisions` updates in unsettle, then its
     // question update: the eighth is the second re-ask's question.
     harness.failDecisionsUpdateAt = 8;
-    await expect(runDueStaleReviews(session.id)).rejects.toThrow("decisions update failed");
+    await expect(runDueStaleReviews(session.id)).rejects.toThrow(
+      "decisions update failed",
+    );
     harness.failDecisionsUpdateAt = 0;
 
-    expect([await readDecision("s1"), await readDecision("s2")]).toEqual(before);
+    expect([await readDecision("s1"), await readDecision("s2")]).toEqual(
+      before,
+    );
     expect(await historyOf("s1")).toEqual([]);
     expect(await historyOf("s2")).toEqual([]);
   });
@@ -1083,7 +1244,12 @@ describe("applying a stale review through Answer change", () => {
     ]);
     scriptInterviewer([
       review(
-        { key: "s1", verdict: "re-ask", reason: "r1", title: "The new question s1" },
+        {
+          key: "s1",
+          verdict: "re-ask",
+          reason: "r1",
+          title: "The new question s1",
+        },
         { key: "s2", verdict: "reconfirm", reason: "still holds" },
       ),
     ]);

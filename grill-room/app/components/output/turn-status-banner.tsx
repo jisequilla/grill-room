@@ -1,15 +1,14 @@
 import { useT } from "@agent-native/core/client/i18n";
+import type { SessionTurnStatus } from "@shared/session-constants";
 import { IconAlertTriangle } from "@tabler/icons-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import {
   HEADLINE_KEY_BY_CODE,
   HINT_KEY_BY_CODE,
 } from "@/components/workspace/turn-panels";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Spinner } from "@/components/ui/spinner";
 import { useElapsed } from "@/lib/use-elapsed";
-
-import type { SessionTurnStatus } from "@shared/session-constants";
 
 /**
  * The session's stored turn status, shown once above every output section

@@ -90,7 +90,10 @@ function parseJsonRows(text: string): BatchParseResult {
       record.decision,
       record.title,
       record.key,
-    ].find((value): value is string => typeof value === "string" && value.trim() !== "");
+    ].find(
+      (value): value is string =>
+        typeof value === "string" && value.trim() !== "",
+    );
     const answer = [record.answer, record.newAnswer].find(
       (value): value is string => typeof value === "string",
     );
@@ -98,7 +101,9 @@ function parseJsonRows(text: string): BatchParseResult {
     rows.push({ decision: decision.trim(), answer: answer.trim() });
   }
 
-  return rows.length > 0 ? { rows, error: null } : { rows: [], error: "no-rows" };
+  return rows.length > 0
+    ? { rows, error: null }
+    : { rows: [], error: "no-rows" };
 }
 
 /**
@@ -128,7 +133,9 @@ export function parseBatchInput(text: string): BatchParseResult {
     rows.push({ decision, answer });
   }
 
-  return rows.length > 0 ? { rows, error: null } : { rows: [], error: "no-rows" };
+  return rows.length > 0
+    ? { rows, error: null }
+    : { rows: [], error: "no-rows" };
 }
 
 /** Match each row against the tree, leaving the ones that cannot be matched visible. */

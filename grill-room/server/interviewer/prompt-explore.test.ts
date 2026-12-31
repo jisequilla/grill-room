@@ -66,7 +66,8 @@ const S2b =
   "This decision has no choices: `choices` has one entry for each of the two or three answers the conversation weighed, your recommendation among them, each with its `pros` and its `cons`.";
 const S3 =
   "The recommendation changed during this exploration: `recommendationChange` says why, in one or two sentences.";
-const S3b = "The recommendation did not change: `recommendationChange` is null.";
+const S3b =
+  "The recommendation did not change: `recommendationChange` is null.";
 
 const C1_TO_C10 = [C1, C2, C3, C4, C5, C6, C7, C8, C9, C10];
 
@@ -79,7 +80,10 @@ const before: RecommendationBefore = {
 };
 
 const P3_MESSAGES: ExplorationMessage[] = [
-  { author: "interviewer", text: "SQLite is simpler; Postgres takes many writers." },
+  {
+    author: "interviewer",
+    text: "SQLite is simpler; Postgres takes many writers.",
+  },
   { author: "owner", text: "Why not Postgres?" },
 ];
 const P4_MESSAGES: ExplorationMessage[] = [
@@ -128,13 +132,21 @@ function summary(
   );
 }
 
-function expectSentences(prompt: string, present: string[], absent: string[] = []) {
-  for (const sentence of present) expect(flat(prompt)).toContain(flat(sentence));
-  for (const sentence of absent) expect(flat(prompt)).not.toContain(flat(sentence));
+function expectSentences(
+  prompt: string,
+  present: string[],
+  absent: string[] = [],
+) {
+  for (const sentence of present)
+    expect(flat(prompt)).toContain(flat(sentence));
+  for (const sentence of absent)
+    expect(flat(prompt)).not.toContain(flat(sentence));
 }
 
 function expectInOrder(prompt: string, sentences: string[]) {
-  const positions = sentences.map((sentence) => flat(prompt).indexOf(flat(sentence)));
+  const positions = sentences.map((sentence) =>
+    flat(prompt).indexOf(flat(sentence)),
+  );
   for (const position of positions) expect(position).toBeGreaterThanOrEqual(0);
   for (let i = 1; i < positions.length; i++) {
     expect(positions[i]).toBeGreaterThan(positions[i - 1]!);
@@ -148,7 +160,11 @@ function taskToEnd(prompt: string): string {
 
 /** The task section as the prompt renders it: the heading, a blank line, one bullet per sentence. */
 function taskSection(heading: string, sentences: string[]): string {
-  return [`## Your task: ${heading}`, "", ...sentences.map((sentence) => `- ${sentence}`)].join("\n");
+  return [
+    `## Your task: ${heading}`,
+    "",
+    ...sentences.map((sentence) => `- ${sentence}`),
+  ].join("\n");
 }
 
 function beforeLine(prompt: string): string | undefined {
@@ -176,9 +192,11 @@ describe("the explore prompts", () => {
   it("P1: an opening with choices compares them, after the tree and the decision", () => {
     const prompt = P1();
     expect(prompt.startsWith(`${EXPLORE_DECISION_OPENING_LINE}\n`)).toBe(true);
-    expect(prompt.startsWith(`${EXPLORE_DECISION_OPENING_LINE}\n\n## The session\n\n`)).toBe(
-      true,
-    );
+    expect(
+      prompt.startsWith(
+        `${EXPLORE_DECISION_OPENING_LINE}\n\n## The session\n\n`,
+      ),
+    ).toBe(true);
     expectSentences(prompt, [O1, H, ...C1_TO_C10], [O2, R1, S1]);
     expect(prompt).toContain(
       "  answer: none yet\n\n## The decision being explored\n\n- [storage] (frontier",
@@ -203,12 +221,18 @@ describe("the explore prompts", () => {
   });
 
   it("P2b: the no-choices branch follows the choices, not the recommended index", () => {
-    expectSentences(explore({ ...withChoices, recommendedChoice: null }), [O1], [O2]);
+    expectSentences(
+      explore({ ...withChoices, recommendedChoice: null }),
+      [O1],
+      [O2],
+    );
   });
 
   it("P3: a reply carries the reply rules and none of the opening ones", () => {
     expectSentences(P3(), [R1, ...C1_TO_C10], [O1, O2, H, S1]);
-    expect(taskToEnd(P3())).toBe(taskSection("reply to the owner", [R1, ...C1_TO_C10]));
+    expect(taskToEnd(P3())).toBe(
+      taskSection("reply to the owner", [R1, ...C1_TO_C10]),
+    );
   });
 
   it("P3a: a reply on a decision with no choices does not ask for an opening", () => {
@@ -318,24 +342,41 @@ describe("the explore prompts", () => {
   );
 
   it.each([
-    ["adrWorthy", "costly to reverse yes; costly for the owner no; close call no; pure taste no"],
-    ["ownerCostly", "costly to reverse no; costly for the owner yes; close call no; pure taste no"],
-    ["closeCall", "costly to reverse no; costly for the owner no; close call yes; pure taste no"],
-    ["pureTaste", "costly to reverse no; costly for the owner no; close call no; pure taste yes"],
-  ] as const)("P6a: %s true shows yes in its own place only", (judgment, rest) => {
-    const decision: ExploredDecision = {
-      ...withChoices,
-      adrWorthy: false,
-      ownerCostly: false,
-      closeCall: false,
-      pureTaste: false,
-      [judgment]: true,
-    };
-    expect(explore(decision)).toContain(`  judgments: ${rest}`);
-  });
+    [
+      "adrWorthy",
+      "costly to reverse yes; costly for the owner no; close call no; pure taste no",
+    ],
+    [
+      "ownerCostly",
+      "costly to reverse no; costly for the owner yes; close call no; pure taste no",
+    ],
+    [
+      "closeCall",
+      "costly to reverse no; costly for the owner no; close call yes; pure taste no",
+    ],
+    [
+      "pureTaste",
+      "costly to reverse no; costly for the owner no; close call no; pure taste yes",
+    ],
+  ] as const)(
+    "P6a: %s true shows yes in its own place only",
+    (judgment, rest) => {
+      const decision: ExploredDecision = {
+        ...withChoices,
+        adrWorthy: false,
+        ownerCostly: false,
+        closeCall: false,
+        pureTaste: false,
+        [judgment]: true,
+      };
+      expect(explore(decision)).toContain(`  judgments: ${rest}`);
+    },
+  );
 
   it("P7: the earlier recommendation is shown with its label", () => {
-    expect(explore({ ...withChoices, previousRecommendation: before })).toContain(P7_LINE);
+    expect(
+      explore({ ...withChoices, previousRecommendation: before }),
+    ).toContain(P7_LINE);
   });
 
   it("P7d: an earlier recommendation of the first choice is shown with its label", () => {
@@ -353,7 +394,10 @@ describe("the explore prompts", () => {
     expect(
       explore({
         ...withChoices,
-        previousRecommendation: { ...before, giveUp: "Gives up: one writer at a time." },
+        previousRecommendation: {
+          ...before,
+          giveUp: "Gives up: one writer at a time.",
+        },
       }),
     ).toContain(
       "  recommendation before this exploration: Postgres — Postgres scales. (gave up: Gives up: one writer at a time.)",
@@ -394,8 +438,12 @@ describe("the explore prompts", () => {
       rejectionReason: "Choice 5 does not exist.",
       previousResult: explorationReplies.addedChoice(),
     });
-    expect(prompt).toContain("Your previous answer, exactly as the app received it:");
-    expect(prompt).toContain(JSON.stringify(explorationReplies.addedChoice(), null, 2));
+    expect(prompt).toContain(
+      "Your previous answer, exactly as the app received it:",
+    );
+    expect(prompt).toContain(
+      JSON.stringify(explorationReplies.addedChoice(), null, 2),
+    );
   });
 
   it("P5s: the summary's decision section has the same extra lines", () => {
@@ -404,7 +452,9 @@ describe("the explore prompts", () => {
   });
 
   it("P7s: the summary shows the earlier recommendation", () => {
-    expect(summary({ ...withChoices, previousRecommendation: before })).toContain(P7_LINE);
+    expect(
+      summary({ ...withChoices, previousRecommendation: before }),
+    ).toContain(P7_LINE);
   });
 
   it("P8s: a retried summary carries the rejection", () => {
@@ -418,12 +468,15 @@ describe("the explore prompts", () => {
       rejectionReason: "Choice 5 does not exist.",
       previousResult: explorationSummary(),
     });
-    expect(prompt).toContain("Your previous answer, exactly as the app received it:");
+    expect(prompt).toContain(
+      "Your previous answer, exactly as the app received it:",
+    );
     expect(prompt).toContain(JSON.stringify(explorationSummary(), null, 2));
   });
 
   it("P8b: the task's last line is followed directly by the retry section", () => {
-    const retry = /null\.\n\n## Your previous answer was rejected\n\nChoice 5 does not exist\./;
+    const retry =
+      /null\.\n\n## Your previous answer was rejected\n\nChoice 5 does not exist\./;
     expect(P8()).toMatch(retry);
     expect(P8s()).toMatch(retry);
   });
@@ -436,9 +489,13 @@ describe("the explore prompts", () => {
 
   it("P8d: C10 ends the task, after C9n", () => {
     const prompt = P8({ ...withChoices, ownerCostly: null });
-    expect(prompt).toMatch(/is null\.\n\n## Your previous answer was rejected\n/);
+    expect(prompt).toMatch(
+      /is null\.\n\n## Your previous answer was rejected\n/,
+    );
     expect(flat(prompt).indexOf(flat(C9n))).toBeGreaterThanOrEqual(0);
-    expect(flat(prompt).indexOf(flat(C9n))).toBeLessThan(flat(prompt).indexOf(flat(C10)));
+    expect(flat(prompt).indexOf(flat(C9n))).toBeLessThan(
+      flat(prompt).indexOf(flat(C10)),
+    );
   });
 
   it("P8e: S3 ends the summary's task", () => {
@@ -450,20 +507,28 @@ describe("the explore prompts", () => {
   it("P9: the summary of an unchanged recommendation", () => {
     const prompt = P9();
     expect(prompt.startsWith(`${EXPLORE_SUMMARY_OPENING_LINE}\n`)).toBe(true);
-    expect(prompt.startsWith(`${EXPLORE_SUMMARY_OPENING_LINE}\n\n## The session\n\n`)).toBe(
-      true,
-    );
+    expect(
+      prompt.startsWith(
+        `${EXPLORE_SUMMARY_OPENING_LINE}\n\n## The session\n\n`,
+      ),
+    ).toBe(true);
     expectSentences(prompt, [S1, S2, S3b], [S2b, S3, C1, C9]);
     expect(prompt).toContain(P4_CONVERSATION);
     expect(prompt).toContain(
       "  answer: none yet\n\n## The decision being explored\n\n- [storage] (frontier",
     );
     expect(prompt.endsWith(S3b)).toBe(true);
-    expect(taskToEnd(prompt)).toBe(taskSection("summarise the exploration", [S1, S2, S3b]));
+    expect(taskToEnd(prompt)).toBe(
+      taskSection("summarise the exploration", [S1, S2, S3b]),
+    );
   });
 
   it("P9a: the summary of a changed recommendation", () => {
-    expectSentences(summary({ ...withChoices, previousRecommendation: before }), [S2, S3], [S2b, S3b]);
+    expectSentences(
+      summary({ ...withChoices, previousRecommendation: before }),
+      [S2, S3],
+      [S2b, S3b],
+    );
   });
 
   it("P10: the summary of a decision with no choices", () => {
@@ -479,11 +544,17 @@ describe("the explore prompts", () => {
   });
 
   it("P10b: the summary's no-choices branch follows the choices, not the recommended index", () => {
-    expectSentences(summary({ ...withChoices, recommendedChoice: null }), [S2], [S2b]);
+    expectSentences(
+      summary({ ...withChoices, recommendedChoice: null }),
+      [S2],
+      [S2b],
+    );
   });
 
   it("P10c: one blank line after the task heading", () => {
-    expect(P1()).toMatch(/## Your task: open the exploration\n\n(- )?Open with a comparison/);
+    expect(P1()).toMatch(
+      /## Your task: open the exploration\n\n(- )?Open with a comparison/,
+    );
     expect(P9()).toMatch(
       /## Your task: summarise the exploration\n\n(- )?Summarise the whole conversation/,
     );
@@ -493,7 +564,11 @@ describe("the explore prompts", () => {
     expectInOrder(P1(), [O1, H, C1, C2, C3, C4, C5, C6, C7, C8, C9, C10]);
     expectInOrder(P3(), [R1, C1, C2, C3, C4, C5, C6, C7, C8, C9, C10]);
     expectInOrder(P9(), [S1, S2, S3b]);
-    expectInOrder(summary({ ...noChoices, previousRecommendation: before }), [S1, S2b, S3]);
+    expectInOrder(summary({ ...noChoices, previousRecommendation: before }), [
+      S1,
+      S2b,
+      S3,
+    ]);
   });
 
   it("P11: a summary with no messages says so", () => {
@@ -539,7 +614,9 @@ describe("the explore prompts", () => {
     );
     expect(
       buildPrompt(
-        aProposeRoundRequest({ context: aContext({ answeringMode: "one-at-a-time" }) }),
+        aProposeRoundRequest({
+          context: aContext({ answeringMode: "one-at-a-time" }),
+        }),
       ),
     ).toContain(
       "Answering mode: one question at a time — propose at most one decision with `ask` true",
@@ -551,7 +628,10 @@ describe("the explore prompts", () => {
 });
 
 /** Every key of every `properties` object, at any depth of a JSON Schema. */
-function propertyNames(schema: unknown, names = new Set<string>()): Set<string> {
+function propertyNames(
+  schema: unknown,
+  names = new Set<string>(),
+): Set<string> {
   if (Array.isArray(schema)) {
     for (const item of schema) propertyNames(item, names);
   } else if (schema && typeof schema === "object") {
@@ -579,7 +659,10 @@ describe("the explore seam", () => {
       // X8: every part at once.
       {
         ...explorationReplies.opening(),
-        addedChoice: { label: "A JSON file", rationale: "Simplest; no queries." },
+        addedChoice: {
+          label: "A JSON file",
+          rationale: "Simplest; no queries.",
+        },
         revisedRecommendation: {
           recommendedChoice: 2,
           recommendedAnswer: "The JSON file is enough here.",
@@ -593,7 +676,9 @@ describe("the explore seam", () => {
           levelReason: "Costly for the owner and a close call.",
         },
         preparedAnswer: { choice: 1, text: "Postgres" },
-        pushBackSuggestion: { reason: "Storage is decided by the hosting card." },
+        pushBackSuggestion: {
+          reason: "Storage is decided by the hosting card.",
+        },
         offeredDecision: { title: "Who backs up the data?", body: "" },
       },
       // A recommendation of none of the choices, giving up nothing.
@@ -602,7 +687,8 @@ describe("the explore seam", () => {
         revisedRecommendation: {
           recommendedChoice: null,
           recommendedAnswer: "Keep the sessions in memory.",
-          giveUp: "Gives up nothing: it beats every alternative on every count.",
+          giveUp:
+            "Gives up nothing: it beats every alternative on every count.",
           changeReason: "Nothing needs to survive a restart.",
         },
       },
@@ -619,7 +705,10 @@ describe("the explore seam", () => {
       // An answer in the owner's own words.
       {
         ...explorationReplies.opening(),
-        preparedAnswer: { choice: null, text: "A file now, Postgres if a second writer appears." },
+        preparedAnswer: {
+          choice: null,
+          text: "A file now, Postgres if a second writer appears.",
+        },
       },
     ];
     for (const reply of [...scripted, ...unscripted]) {
@@ -644,11 +733,13 @@ describe("the explore seam", () => {
 
     const decideNames = [...propertyNames(jsonSchemaFor("explore-decision"))];
     for (const sentence of [C2, C4, C5, C6, C7, C8, C9, C9n, C10]) {
-      for (const name of backticked(sentence)) expect(decideNames).toContain(name);
+      for (const name of backticked(sentence))
+        expect(decideNames).toContain(name);
     }
     const summaryNames = [...propertyNames(jsonSchemaFor("explore-summary"))];
     for (const sentence of [S2, S2b, S3, S3b]) {
-      for (const name of backticked(sentence)) expect(summaryNames).toContain(name);
+      for (const name of backticked(sentence))
+        expect(summaryNames).toContain(name);
     }
   });
 });

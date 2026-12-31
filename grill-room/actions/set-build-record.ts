@@ -9,34 +9,48 @@ import { TICKET_STATUSES } from "../server/db/schema.js";
 
 export default defineAction({
   description:
-    'Create or edit a ticket\'s build record, so the outcome of building it is kept with the ticket. Identify the ticket either by `ticketId`, or by the pair `sessionId` + `ticketNumber` (what an orchestrating agent knows from the exported ticket file name) — refuses when neither or both forms are given, or when the ticket does not exist. Upserts the ticket\'s single build record: on edit, every field is replaced except `createdAt`. `model` is free text and required (builds may use models the app does not know). Optionally pass `ticketStatus` to update the ticket\'s status in the same call. Returns the record together with its ticket\'s number, slug, title and status.',
+    "Create or edit a ticket's build record, so the outcome of building it is kept with the ticket. Identify the ticket either by `ticketId`, or by the pair `sessionId` + `ticketNumber` (what an orchestrating agent knows from the exported ticket file name) — refuses when neither or both forms are given, or when the ticket does not exist. Upserts the ticket's single build record: on edit, every field is replaced except `createdAt`. `model` is free text and required (builds may use models the app does not know). Optionally pass `ticketStatus` to update the ticket's status in the same call. Returns the record together with its ticket's number, slug, title and status.",
   schema: z.object({
-    ticketId: z.string().min(1).optional().describe("Ticket id. Alternative to sessionId + ticketNumber."),
+    ticketId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Ticket id. Alternative to sessionId + ticketNumber."),
     sessionId: z
       .string()
       .min(1)
       .optional()
-      .describe("Session id. Used with ticketNumber as an alternative to ticketId."),
-    ticketNumber: z
-      .coerce.number()
+      .describe(
+        "Session id. Used with ticketNumber as an alternative to ticketId.",
+      ),
+    ticketNumber: z.coerce
+      .number()
       .int()
       .optional()
-      .describe("Ticket number within the session. Used with sessionId as an alternative to ticketId."),
+      .describe(
+        "Ticket number within the session. Used with sessionId as an alternative to ticketId.",
+      ),
     model: z
       .string()
       .min(1)
-      .describe("The model that built the ticket, free text (e.g. \"sonnet\", \"claude-opus-4-1\"). Required, trimmed, non-empty."),
+      .describe(
+        'The model that built the ticket, free text (e.g. "sonnet", "claude-opus-4-1"). Required, trimmed, non-empty.',
+      ),
     firstAttemptPassed: z
       .boolean()
       .describe("Whether the first attempt passed verification."),
     escalated: z
       .boolean()
       .default(false)
-      .describe("Whether the build was escalated to a stronger model. Defaults to false."),
+      .describe(
+        "Whether the build was escalated to a stronger model. Defaults to false.",
+      ),
     promptMissing: z
       .string()
       .default("")
-      .describe("What the delegation prompt was missing, if anything. Defaults to empty."),
+      .describe(
+        "What the delegation prompt was missing, if anything. Defaults to empty.",
+      ),
     notes: z.string().default("").describe("Free notes. Defaults to empty."),
     ticketStatus: z
       .enum(TICKET_STATUSES)
@@ -59,7 +73,8 @@ export default defineAction({
     const db = getDb();
 
     const hasTicketId = ticketId !== undefined;
-    const hasSessionPair = sessionId !== undefined && ticketNumber !== undefined;
+    const hasSessionPair =
+      sessionId !== undefined && ticketNumber !== undefined;
 
     if (hasTicketId === hasSessionPair) {
       fail(
@@ -74,7 +89,11 @@ export default defineAction({
     }
 
     const [ticket] = hasTicketId
-      ? await db.select().from(schema.tickets).where(eq(schema.tickets.id, ticketId!)).limit(1)
+      ? await db
+          .select()
+          .from(schema.tickets)
+          .where(eq(schema.tickets.id, ticketId!))
+          .limit(1)
       : await db
           .select()
           .from(schema.tickets)

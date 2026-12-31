@@ -148,7 +148,9 @@ test("editing a restatement and saving records the edited statement", async ({
   await row.getByTestId("restatement-save").click();
 
   await expect(
-    page.getByTestId("done-proposed-panel").getByTestId("restatement-proposals"),
+    page
+      .getByTestId("done-proposed-panel")
+      .getByTestId("restatement-proposals"),
   ).toHaveCount(0);
   expect(await readProvider(request, sessionId)).toMatchObject({
     answer: { kind: "own-answer", text: "Stripe, on the standard plan." },

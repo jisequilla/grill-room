@@ -3,15 +3,14 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
-import { toast } from "sonner";
-
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ANSWERING_MODE_LABEL_KEY } from "@/lib/session-labels";
-
 import {
   SESSION_ANSWERING_MODES,
   type SessionAnsweringMode,
 } from "@shared/session-constants";
+import { toast } from "sonner";
+
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ANSWERING_MODE_LABEL_KEY } from "@/lib/session-labels";
 
 /**
  * Switch a session's answering mode, ignoring a pick of the mode it already

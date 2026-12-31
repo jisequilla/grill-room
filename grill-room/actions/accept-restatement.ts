@@ -60,7 +60,8 @@ export default defineAction({
       statement,
     });
 
-    if (!updated) fail("Failed to accept the restatement.", { statusCode: 500 });
+    if (!updated)
+      fail("Failed to accept the restatement.", { statusCode: 500 });
 
     return describeDecisions([updated])[0];
   },

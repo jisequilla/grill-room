@@ -9,16 +9,12 @@ import { cn } from "@/lib/utils";
  * because they are what the session still owes.
  */
 const CLASS_BY_STATE: Record<DecisionState, string> = {
-  settled:
-    "border-settled/25 bg-settled/10 text-settled",
-  frontier:
-    "border-frontier/30 bg-frontier/10 text-frontier",
+  settled: "border-settled/25 bg-settled/10 text-settled",
+  frontier: "border-frontier/30 bg-frontier/10 text-frontier",
   blocked: "border-border bg-muted text-muted-foreground",
-  stale:
-    "border-owed/30 bg-owed/15 text-owed",
+  stale: "border-owed/30 bg-owed/15 text-owed",
   withdrawn: "border-border bg-transparent text-muted-foreground/70",
-  unplaced:
-    "border-unplaced/25 bg-unplaced/10 text-unplaced",
+  unplaced: "border-unplaced/25 bg-unplaced/10 text-unplaced",
 };
 
 export function DecisionStateBadge({

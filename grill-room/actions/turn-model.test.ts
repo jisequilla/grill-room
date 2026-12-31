@@ -1,7 +1,10 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { resetInterviewer, scriptInterviewer } from "../server/interviewer/index.js";
+import {
+  resetInterviewer,
+  scriptInterviewer,
+} from "../server/interviewer/index.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import createSession from "./create-session.js";
 import requestNextRound from "./request-next-round.js";
@@ -46,7 +49,10 @@ describe("turn launch reads the session's current model", () => {
               body: "The first thing to settle.",
               choices: [
                 { label: "A single page", rationale: "Cheapest to build." },
-                { label: "A workspace", rationale: "More layout to get right." },
+                {
+                  label: "A workspace",
+                  rationale: "More layout to get right.",
+                },
               ],
               recommendedChoice: 1,
               recommendedAnswer: "A workspace",

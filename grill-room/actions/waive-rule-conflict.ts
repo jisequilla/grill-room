@@ -7,7 +7,10 @@ import { z } from "zod";
 
 import { currentBriefGrounding } from "../server/brief-grounding.js";
 import { getDb, schema } from "../server/db/index.js";
-import { handoffGroundingOf, loadRuleConflictLists } from "../server/export-bundle.js";
+import {
+  handoffGroundingOf,
+  loadRuleConflictLists,
+} from "../server/export-bundle.js";
 import {
   citationPath,
   getHandoffRow,
@@ -32,7 +35,10 @@ export default defineAction({
   schema: z.object({
     sessionId: z.string().min(1).describe("Session id"),
     ticket: z.number().int().describe("The ticket number of the conflict"),
-    citation: z.string().min(1).describe("The conflict's citation, as `preview-export` lists it"),
+    citation: z
+      .string()
+      .min(1)
+      .describe("The conflict's citation, as `preview-export` lists it"),
     missingFiles: z
       .array(z.string().min(1))
       .min(1)
@@ -53,10 +59,13 @@ export default defineAction({
     if (!session) fail(`Session not found: ${sessionId}`, { statusCode: 404 });
 
     if (!(await getHandoffRow(sessionId))) {
-      fail("This session has no handoff, so it has no rule conflicts to accept. Generate the handoff first.", {
-        errorCode: "handoff-missing",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no handoff, so it has no rule conflicts to accept. Generate the handoff first.",
+        {
+          errorCode: "handoff-missing",
+          statusCode: 409,
+        },
+      );
     }
 
     const loaded = await loadHandoffSource(sessionId);
@@ -67,19 +76,26 @@ export default defineAction({
       });
     }
 
-    const grounding = handoffGroundingOf(await currentBriefGrounding(sessionId));
+    const grounding = handoffGroundingOf(
+      await currentBriefGrounding(sessionId),
+    );
     const conflict = partitionRuleConflicts(loaded.source, grounding).open.find(
       (candidate) =>
         candidate.ticket === ticket &&
         candidate.citation === citation &&
         sameFiles(candidate.missingFiles, missingFiles),
     );
-    const ticketRow = loaded.source.tickets.find((candidate) => candidate.number === ticket);
+    const ticketRow = loaded.source.tickets.find(
+      (candidate) => candidate.number === ticket,
+    );
     if (!conflict || !ticketRow) {
-      fail("No open rule conflict matches that ticket, citation and missing files.", {
-        errorCode: "no-such-conflict",
-        statusCode: 409,
-      });
+      fail(
+        "No open rule conflict matches that ticket, citation and missing files.",
+        {
+          errorCode: "no-such-conflict",
+          statusCode: 409,
+        },
+      );
     }
 
     const waiverId = randomUUID();

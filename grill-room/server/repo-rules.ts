@@ -42,7 +42,8 @@ function readGlobs(text: string): string[] | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    return null;
   const value = (parsed as Record<string, unknown>).paths;
   const globs =
     typeof value === "string"
@@ -76,7 +77,9 @@ function ruleFileNames(realRoot: string): string[] {
     }
   };
   walk(realRules, "");
-  return found.sort().map((name) => path.relative(realRoot, path.join(realRules, name)));
+  return found
+    .sort()
+    .map((name) => path.relative(realRoot, path.join(realRules, name)));
 }
 
 export function collectRuleSources(root: string): RuleSource[] {
@@ -104,7 +107,10 @@ export function collectRuleSources(root: string): RuleSource[] {
 export function rulesForFiles(
   sources: RuleSource[],
   files: string[],
-): { globMatched: { path: string; files: string[] }[]; unconditional: string[] } {
+): {
+  globMatched: { path: string; files: string[] }[];
+  unconditional: string[];
+} {
   const globMatched: { path: string; files: string[] }[] = [];
   const unconditional: string[] = [];
   for (const source of sources) {
@@ -116,7 +122,8 @@ export function rulesForFiles(
     const matched = files.filter((file) =>
       globs.some((glob) => picomatch.isMatch(file, glob, { dot: true })),
     );
-    if (matched.length > 0) globMatched.push({ path: source.path, files: matched });
+    if (matched.length > 0)
+      globMatched.push({ path: source.path, files: matched });
   }
   return { globMatched, unconditional };
 }

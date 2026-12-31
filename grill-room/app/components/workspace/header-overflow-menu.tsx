@@ -1,4 +1,8 @@
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  SESSION_ANSWERING_MODES,
+  type SessionAnsweringMode,
+} from "@shared/session-constants";
 import { IconDots, IconPlus, IconStack2 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 
@@ -17,11 +21,6 @@ import { AddDecisionDialog } from "@/components/workspace/add-decision-dialog";
 import { useSetAnsweringMode } from "@/components/workspace/answering-mode-switch";
 import { ApplyBatchDialog } from "@/components/workspace/batch/apply-batch-dialog";
 import { ANSWERING_MODE_LABEL_KEY } from "@/lib/session-labels";
-
-import {
-  SESSION_ANSWERING_MODES,
-  type SessionAnsweringMode,
-} from "@shared/session-constants";
 
 type MenuDialog = "batch" | "add";
 

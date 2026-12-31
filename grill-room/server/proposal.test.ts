@@ -36,7 +36,9 @@ vi.mock("./db/index.js", async (importOriginal) => {
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -51,13 +53,22 @@ vi.mock("./db/index.js", async (importOriginal) => {
   const recordingTx = (tx: object) =>
     new Proxy(tx, {
       get(inner, prop) {
-        if (typeof prop !== "string" || !QUERIES.has(prop)) return bind(inner, prop);
+        if (typeof prop !== "string" || !QUERIES.has(prop))
+          return bind(inner, prop);
         return (...args: unknown[]) => {
-          spy.inside.push(prop === "select" ? "select" : `${prop} ${name(args[0])}`);
-          if (spy.failSpecUpdate && prop === "update" && args[0] === original.schema.specs) {
+          spy.inside.push(
+            prop === "select" ? "select" : `${prop} ${name(args[0])}`,
+          );
+          if (
+            spy.failSpecUpdate &&
+            prop === "update" &&
+            args[0] === original.schema.specs
+          ) {
             throw new Error("spec update failed");
           }
-          return (Reflect.get(inner, prop) as (...a: unknown[]) => unknown).apply(inner, args);
+          return (
+            Reflect.get(inner, prop) as (...a: unknown[]) => unknown
+          ).apply(inner, args);
         };
       },
     });
@@ -67,15 +78,18 @@ vi.mock("./db/index.js", async (importOriginal) => {
     return new Proxy(db, {
       get(target, prop) {
         if (prop === "transaction") {
-          return (callback: (tx: unknown) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: unknown) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             spy.transactions += 1;
-            return (target.transaction as (...args: unknown[]) => Promise<unknown>)(
-              (tx: object) => callback(recordingTx(tx)),
-              ...rest,
-            );
+            return (
+              target.transaction as (...args: unknown[]) => Promise<unknown>
+            )((tx: object) => callback(recordingTx(tx)), ...rest);
           };
         }
-        if (typeof prop === "string" && QUERIES.has(prop)) spy.outside.push(prop);
+        if (typeof prop === "string" && QUERIES.has(prop))
+          spy.outside.push(prop);
         return bind(target, prop);
       },
     });
@@ -98,7 +112,11 @@ const Y = "decision-y";
 
 type DecisionInsert = typeof schema.decisions.$inferInsert;
 
-function decision(id: string, createdAt: string, overrides: Partial<DecisionInsert>): DecisionInsert {
+function decision(
+  id: string,
+  createdAt: string,
+  overrides: Partial<DecisionInsert>,
+): DecisionInsert {
   return {
     id,
     sessionId: SESSION,
@@ -118,7 +136,9 @@ function decision(id: string, createdAt: string, overrides: Partial<DecisionInse
  * Each override replaces that decision's columns; `extra` adds decisions.
  */
 async function fixture(
-  overrides: Partial<Record<"s" | "l" | "v" | "w", Partial<DecisionInsert>>> = {},
+  overrides: Partial<
+    Record<"s" | "l" | "v" | "w", Partial<DecisionInsert>>
+  > = {},
   extra: DecisionInsert[] = [],
 ) {
   const db = getDb();
@@ -170,12 +190,22 @@ function remembered(...entries: Dismissal[]): string {
   return JSON.stringify(entries);
 }
 
-const DEFERRAL_DISMISSAL: Dismissal = { kind: "deferral", reason: "earlier", dismissedAt: T0 };
+const DEFERRAL_DISMISSAL: Dismissal = {
+  kind: "deferral",
+  reason: "earlier",
+  dismissedAt: T0,
+};
 
-const PENDING_DEFERRAL = { deferralReason: "later", proposalKind: "deferral" } as const;
+const PENDING_DEFERRAL = {
+  deferralReason: "later",
+  proposalKind: "deferral",
+} as const;
 
 async function row(id: string) {
-  const [found] = await getDb().select().from(schema.decisions).where(eq(schema.decisions.id, id));
+  const [found] = await getDb()
+    .select()
+    .from(schema.decisions)
+    .where(eq(schema.decisions.id, id));
   return found!;
 }
 
@@ -188,7 +218,10 @@ async function sessionRows() {
 }
 
 async function historyOf(id: string) {
-  return getDb().select().from(schema.decisionHistory).where(eq(schema.decisionHistory.decisionId, id));
+  return getDb()
+    .select()
+    .from(schema.decisionHistory)
+    .where(eq(schema.decisionHistory.decisionId, id));
 }
 
 async function specCurrent() {
@@ -200,7 +233,10 @@ async function specCurrent() {
 async function everything() {
   const db = getDb();
   return {
-    decisions: await db.select().from(schema.decisions).orderBy(schema.decisions.id),
+    decisions: await db
+      .select()
+      .from(schema.decisions)
+      .orderBy(schema.decisions.id),
     history: await db.select().from(schema.decisionHistory),
     specs: await db.select().from(schema.specs),
     sessions: await db.select().from(schema.sessions),
@@ -231,7 +267,11 @@ describe("proposal", () => {
   it("row 1: propose stores an answered-by on a loose end with its kind", async () => {
     await fixture();
 
-    const result = await propose(L, { kind: "answered-by", byId: V, answer: "B", reason: "r" }, { now: NOW });
+    const result = await propose(
+      L,
+      { kind: "answered-by", byId: V, answer: "B", reason: "r" },
+      { now: NOW },
+    );
 
     expect(result).toEqual({ stored: true, row: await row(L) });
     expect(await row(L)).toMatchObject({
@@ -246,7 +286,11 @@ describe("proposal", () => {
   it("row 2: propose stores a replacement on a settled decision with its kind", async () => {
     await fixture();
 
-    const result = await propose(S, { kind: "replacement", byId: V, reason: "r" }, { now: NOW });
+    const result = await propose(
+      S,
+      { kind: "replacement", byId: V, reason: "r" },
+      { now: NOW },
+    );
 
     expect(result.stored).toBe(true);
     expect(await row(S)).toMatchObject({
@@ -261,10 +305,18 @@ describe("proposal", () => {
   it("row 3: propose stores a deferral on a settled own answer with its kind", async () => {
     await fixture();
 
-    const result = await propose(S, { kind: "deferral", reason: "later" }, { now: NOW });
+    const result = await propose(
+      S,
+      { kind: "deferral", reason: "later" },
+      { now: NOW },
+    );
 
     expect(result.stored).toBe(true);
-    expect(await row(S)).toMatchObject({ proposalKind: "deferral", deferralReason: "later", updatedAt: NOW });
+    expect(await row(S)).toMatchObject({
+      proposalKind: "deferral",
+      deferralReason: "later",
+      updatedAt: NOW,
+    });
   });
 
   it("row 4: propose stores a restatement on a settled own answer with its kind", async () => {
@@ -302,29 +354,52 @@ describe("proposal", () => {
 
   it("row 6: a loose end holding an answered-by is not overwritten by another", async () => {
     await fixture({
-      l: { supersededById: V, supersessionAnswer: "B", supersessionReason: "r", proposalKind: "answered-by" },
+      l: {
+        supersededById: V,
+        supersessionAnswer: "B",
+        supersessionReason: "r",
+        proposalKind: "answered-by",
+      },
     });
 
-    const result = await propose(L, { kind: "answered-by", byId: W, answer: "C", reason: "s" }, { now: NOW });
+    const result = await propose(
+      L,
+      { kind: "answered-by", byId: W, answer: "C", reason: "s" },
+      { now: NOW },
+    );
 
     expect(result).toEqual({ stored: false, skip: "already-pending" });
-    expect(await row(L)).toMatchObject({ supersededById: V, supersessionAnswer: "B", supersessionReason: "r" });
+    expect(await row(L)).toMatchObject({
+      supersededById: V,
+      supersessionAnswer: "B",
+      supersessionReason: "r",
+    });
   });
 
   it("row 7: an accepted recommendation is not eligible for a deferral", async () => {
     await fixture({ s: { answerKind: "accepted-recommendation" } });
     const before = await row(S);
 
-    const result = await propose(S, { kind: "deferral", reason: "later" }, { now: NOW });
+    const result = await propose(
+      S,
+      { kind: "deferral", reason: "later" },
+      { now: NOW },
+    );
 
     expect(result).toEqual({ stored: false, skip: "not-eligible" });
     expect(await row(S)).toEqual(before);
   });
 
   it("row 8: a remembered deferral dismissal skips a deferral, not a restatement", async () => {
-    await fixture({ s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) } });
+    await fixture({
+      s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) },
+    });
 
-    const first = await propose(S, { kind: "deferral", reason: "later" }, { now: NOW });
+    const first = await propose(
+      S,
+      { kind: "deferral", reason: "later" },
+      { now: NOW },
+    );
     const second = await propose(
       S,
       { kind: "restatement", text: "A clean", notes: "n", reason: "r" },
@@ -338,34 +413,74 @@ describe("proposal", () => {
 
   it("row 9: a remembered replacement dismissal skips its own target only", async () => {
     await fixture({
-      s: { dismissedProposalsJson: remembered({ kind: "replacement", targetId: V, reason: "r", dismissedAt: T0 }) },
+      s: {
+        dismissedProposalsJson: remembered({
+          kind: "replacement",
+          targetId: V,
+          reason: "r",
+          dismissedAt: T0,
+        }),
+      },
     });
 
-    const first = await propose(S, { kind: "replacement", byId: V, reason: "r" }, { now: NOW });
-    const second = await propose(S, { kind: "replacement", byId: W, reason: "r2" }, { now: NOW });
+    const first = await propose(
+      S,
+      { kind: "replacement", byId: V, reason: "r" },
+      { now: NOW },
+    );
+    const second = await propose(
+      S,
+      { kind: "replacement", byId: W, reason: "r2" },
+      { now: NOW },
+    );
 
     expect(first).toEqual({ stored: false, skip: "dismissed" });
     expect(second.stored).toBe(true);
-    expect(await row(S)).toMatchObject({ proposalKind: "replacement", supersededById: W });
+    expect(await row(S)).toMatchObject({
+      proposalKind: "replacement",
+      supersededById: W,
+    });
   });
 
   it("row 9a: a remembered answered-by dismissal names its own target only", async () => {
     await fixture({
-      l: { dismissedProposalsJson: remembered({ kind: "answered-by", targetId: V, reason: "r", dismissedAt: T0 }) },
+      l: {
+        dismissedProposalsJson: remembered({
+          kind: "answered-by",
+          targetId: V,
+          reason: "r",
+          dismissedAt: T0,
+        }),
+      },
     });
 
-    const result = await propose(L, { kind: "answered-by", byId: W, answer: "C", reason: "s" }, { now: NOW });
+    const result = await propose(
+      L,
+      { kind: "answered-by", byId: W, answer: "C", reason: "s" },
+      { now: NOW },
+    );
 
     expect(result.stored).toBe(true);
-    expect(await row(L)).toMatchObject({ proposalKind: "answered-by", supersededById: W });
+    expect(await row(L)).toMatchObject({
+      proposalKind: "answered-by",
+      supersededById: W,
+    });
   });
 
   it("row 9b: dismissed is checked before eligibility", async () => {
     await fixture({
-      s: { replacedById: W, replacedReason: "r", dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) },
+      s: {
+        replacedById: W,
+        replacedReason: "r",
+        dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL),
+      },
     });
 
-    const result = await propose(S, { kind: "deferral", reason: "later" }, { now: NOW });
+    const result = await propose(
+      S,
+      { kind: "deferral", reason: "later" },
+      { now: NOW },
+    );
 
     expect(result).toEqual({ stored: false, skip: "dismissed" });
   });
@@ -373,7 +488,12 @@ describe("proposal", () => {
   it("row 10: eligibility for a deferral and a restatement leaves out a pending row and a dismissed kind", async () => {
     await fixture({
       s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) },
-      v: { restatementText: "V clean", restatementNotes: "", restatementReason: "r", proposalKind: "restatement" },
+      v: {
+        restatementText: "V clean",
+        restatementNotes: "",
+        restatementReason: "r",
+        proposalKind: "restatement",
+      },
     });
     const rows = await sessionRows();
 
@@ -384,7 +504,10 @@ describe("proposal", () => {
   it("row 10b: eligibility for a deferral and a restatement leaves out a row whose stored kind has no payload", async () => {
     await fixture();
     await propose(S, { kind: "deferral", reason: null }, { now: NOW });
-    expect(await row(S)).toMatchObject({ proposalKind: "deferral", deferralReason: null });
+    expect(await row(S)).toMatchObject({
+      proposalKind: "deferral",
+      deferralReason: null,
+    });
     const rows = await sessionRows();
 
     expect(eligibleFor("deferral", rows).map((r) => r.id)).toEqual([V, W]);
@@ -393,7 +516,12 @@ describe("proposal", () => {
 
   it("row 11: eligibility for an answered-by leaves out a loose end holding one", async () => {
     await fixture({
-      l: { supersededById: V, supersessionAnswer: "B", supersessionReason: "r", proposalKind: "answered-by" },
+      l: {
+        supersededById: V,
+        supersessionAnswer: "B",
+        supersessionReason: "r",
+        proposalKind: "answered-by",
+      },
     });
     const rows = await sessionRows();
 
@@ -402,7 +530,11 @@ describe("proposal", () => {
 
   it("row 12: eligibility for a replacement leaves out a decision holding one", async () => {
     await fixture({
-      s: { supersededById: V, supersessionReason: "r", proposalKind: "replacement" },
+      s: {
+        supersededById: V,
+        supersessionReason: "r",
+        proposalKind: "replacement",
+      },
     });
     const rows = await sessionRows();
 
@@ -411,7 +543,12 @@ describe("proposal", () => {
 
   it("row 13: accepting an answered-by settles the loose end through Answer change", async () => {
     await fixture({
-      l: { supersededById: V, supersessionAnswer: "B", supersessionReason: "r", proposalKind: "answered-by" },
+      l: {
+        supersededById: V,
+        supersessionAnswer: "B",
+        supersessionReason: "r",
+        proposalKind: "answered-by",
+      },
     });
 
     const written = await accept(L, { now: NOW });
@@ -425,7 +562,12 @@ describe("proposal", () => {
       ...NO_PROPOSAL,
     });
     expect(await historyOf(L)).toMatchObject([
-      { answer: "dunno", answerKind: "unknown", interviewerReason: "r", recordedAt: NOW },
+      {
+        answer: "dunno",
+        answerKind: "unknown",
+        interviewerReason: "r",
+        recordedAt: NOW,
+      },
     ]);
   });
 
@@ -478,7 +620,12 @@ describe("proposal", () => {
     await fixture({
       s: {
         ...PENDING_DEFERRAL,
-        dismissedProposalsJson: remembered({ kind: "restatement", reason: "r", dismissedAt: T0, text: "A." }),
+        dismissedProposalsJson: remembered({
+          kind: "restatement",
+          reason: "r",
+          dismissedAt: T0,
+          text: "A.",
+        }),
       },
     });
 
@@ -516,7 +663,13 @@ describe("proposal", () => {
       dismissedProposalsJson: null,
     });
     expect(await historyOf(S)).toMatchObject([
-      { answer: "A", answerKind: "own-answer", interviewerReason: "r", operatorNotes: "n", recordedAt: NOW },
+      {
+        answer: "A",
+        answerKind: "own-answer",
+        interviewerReason: "r",
+        operatorNotes: "n",
+        recordedAt: NOW,
+      },
     ]);
   });
 
@@ -532,7 +685,9 @@ describe("proposal", () => {
 
     await accept(S, { now: NOW });
 
-    expect(await historyOf(S)).toMatchObject([{ answer: "A", operatorNotes: "" }]);
+    expect(await historyOf(S)).toMatchObject([
+      { answer: "A", operatorNotes: "" },
+    ]);
   });
 
   it("row 17: accept and dismiss with nothing pending return null and write nothing", async () => {
@@ -551,8 +706,14 @@ describe("proposal", () => {
     const written = await dismiss(S, { now: T3 });
 
     expect(written).toEqual(await row(S));
-    expect(written).toMatchObject({ ...NO_PROPOSAL, currentAnswer: "A", updatedAt: T3 });
-    expect(dismissals(written!)).toEqual([{ kind: "deferral", reason: "later", dismissedAt: T3 }]);
+    expect(written).toMatchObject({
+      ...NO_PROPOSAL,
+      currentAnswer: "A",
+      updatedAt: T3,
+    });
+    expect(dismissals(written!)).toEqual([
+      { kind: "deferral", reason: "later", dismissedAt: T3 },
+    ]);
     expect(written!.dismissedProposalsJson).toBe(
       JSON.stringify([{ kind: "deferral", reason: "later", dismissedAt: T3 }]),
     );
@@ -562,13 +723,20 @@ describe("proposal", () => {
 
   it("row 19: dismissing an answered-by remembers its target", async () => {
     await fixture({
-      l: { supersededById: V, supersessionAnswer: "B", supersessionReason: "r", proposalKind: "answered-by" },
+      l: {
+        supersededById: V,
+        supersessionAnswer: "B",
+        supersessionReason: "r",
+        proposalKind: "answered-by",
+      },
     });
 
     const written = await dismiss(L, { now: NOW });
 
     expect(written).toMatchObject(NO_PROPOSAL);
-    expect(dismissals(written!)).toEqual([{ kind: "answered-by", targetId: V, reason: "r", dismissedAt: NOW }]);
+    expect(dismissals(written!)).toEqual([
+      { kind: "answered-by", targetId: V, reason: "r", dismissedAt: NOW },
+    ]);
   });
 
   it("row 20: dismissing a restatement appends it after the earlier dismissals, with its text", async () => {
@@ -590,7 +758,12 @@ describe("proposal", () => {
     ]);
   });
 
-  const REPLACEMENT_BY_W: Dismissal = { kind: "replacement", targetId: W, reason: "w", dismissedAt: T0 };
+  const REPLACEMENT_BY_W: Dismissal = {
+    kind: "replacement",
+    targetId: W,
+    reason: "w",
+    dismissedAt: T0,
+  };
 
   it("row 21: forgetDismissal removes the matching kind and target, changing nothing else", async () => {
     await fixture({
@@ -604,7 +777,11 @@ describe("proposal", () => {
     });
     const before = await row(S);
 
-    const written = await forgetDismissal(S, { kind: "replacement", targetId: V }, { now: NOW });
+    const written = await forgetDismissal(
+      S,
+      { kind: "replacement", targetId: V },
+      { now: NOW },
+    );
 
     expect(written).toEqual({
       ...before,
@@ -624,23 +801,35 @@ describe("proposal", () => {
     await fixture({ s: { dismissedProposalsJson: remembered(...entries) } });
     const before = await row(S);
 
-    const written = await forgetDismissal(S, { kind: "answered-by" }, { now: NOW });
+    const written = await forgetDismissal(
+      S,
+      { kind: "answered-by" },
+      { now: NOW },
+    );
 
     expect(written).toEqual(before);
     expect(await row(S)).toEqual(before);
   });
 
   it("row 22: forgetting the last dismissal writes null", async () => {
-    await fixture({ s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) } });
+    await fixture({
+      s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) },
+    });
 
-    const written = await forgetDismissal(S, { kind: "deferral" }, { now: NOW });
+    const written = await forgetDismissal(
+      S,
+      { kind: "deferral" },
+      { now: NOW },
+    );
 
     expect(written.dismissedProposalsJson).toBeNull();
     expect((await row(S)).dismissedProposalsJson).toBeNull();
   });
 
   it("row 23: unsettling forgets the decision's dismissals", async () => {
-    await fixture({ s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) } });
+    await fixture({
+      s: { dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL) },
+    });
 
     await unsettle(S, { now: NOW });
 
@@ -661,82 +850,110 @@ describe("proposal", () => {
 
     await unsettle(S, { now: NOW });
 
-    expect(await row(Y)).toMatchObject({ supersededById: null, proposalKind: null });
+    expect(await row(Y)).toMatchObject({
+      supersededById: null,
+      proposalKind: null,
+    });
   });
 
   it("row 25: every transition throws for an unknown id", async () => {
     await fixture();
 
-    await expect(propose("missing", { kind: "deferral", reason: "r" }, { now: NOW })).rejects.toThrow(
+    await expect(
+      propose("missing", { kind: "deferral", reason: "r" }, { now: NOW }),
+    ).rejects.toThrow("Decision not found: missing");
+    await expect(accept("missing", { now: NOW })).rejects.toThrow(
       "Decision not found: missing",
     );
-    await expect(accept("missing", { now: NOW })).rejects.toThrow("Decision not found: missing");
-    await expect(dismiss("missing", { now: NOW })).rejects.toThrow("Decision not found: missing");
-    await expect(forgetDismissal("missing", { kind: "deferral" }, { now: NOW })).rejects.toThrow(
+    await expect(dismiss("missing", { now: NOW })).rejects.toThrow(
       "Decision not found: missing",
     );
+    await expect(
+      forgetDismissal("missing", { kind: "deferral" }, { now: NOW }),
+    ).rejects.toThrow("Decision not found: missing");
   });
 
   it("routing: with a caller's handle, every query goes through it", async () => {
-    const answeredBy = { supersededById: V, supersessionAnswer: "B", supersessionReason: "r", proposalKind: "answered-by" } as const;
-    await fixture(
-      { l: answeredBy },
-      [
-        decision("decision-r", "2026-01-01T00:00:00.006Z", {
-          currentAnswer: "R",
-          answerKind: "own-answer",
-          settledAt: T1,
-          supersededById: V,
-          supersessionReason: "r",
-          proposalKind: "replacement",
-        }),
-        decision("decision-d", "2026-01-01T00:00:00.007Z", {
-          currentAnswer: "D",
-          answerKind: "own-answer",
-          settledAt: T1,
-          ...PENDING_DEFERRAL,
-        }),
-        decision("decision-t", "2026-01-01T00:00:00.008Z", {
-          currentAnswer: "T",
-          answerKind: "own-answer",
-          settledAt: T1,
-          restatementText: "T clean",
-          restatementNotes: "",
-          restatementReason: "r",
-          proposalKind: "restatement",
-        }),
-        decision("decision-x", "2026-01-01T00:00:00.009Z", {
-          currentAnswer: "X",
-          answerKind: "own-answer",
-          settledAt: T1,
-          ...PENDING_DEFERRAL,
-          dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL),
-        }),
-      ],
-    );
+    const answeredBy = {
+      supersededById: V,
+      supersessionAnswer: "B",
+      supersessionReason: "r",
+      proposalKind: "answered-by",
+    } as const;
+    await fixture({ l: answeredBy }, [
+      decision("decision-r", "2026-01-01T00:00:00.006Z", {
+        currentAnswer: "R",
+        answerKind: "own-answer",
+        settledAt: T1,
+        supersededById: V,
+        supersessionReason: "r",
+        proposalKind: "replacement",
+      }),
+      decision("decision-d", "2026-01-01T00:00:00.007Z", {
+        currentAnswer: "D",
+        answerKind: "own-answer",
+        settledAt: T1,
+        ...PENDING_DEFERRAL,
+      }),
+      decision("decision-t", "2026-01-01T00:00:00.008Z", {
+        currentAnswer: "T",
+        answerKind: "own-answer",
+        settledAt: T1,
+        restatementText: "T clean",
+        restatementNotes: "",
+        restatementReason: "r",
+        proposalKind: "restatement",
+      }),
+      decision("decision-x", "2026-01-01T00:00:00.009Z", {
+        currentAnswer: "X",
+        answerKind: "own-answer",
+        settledAt: T1,
+        ...PENDING_DEFERRAL,
+        dismissedProposalsJson: remembered(DEFERRAL_DISMISSAL),
+      }),
+    ]);
 
     spy.active = true;
-    const through = (fn: (db: Parameters<typeof propose>[2]["db"]) => Promise<unknown>) =>
-      getDb().transaction((tx) => fn(tx) as Promise<unknown>);
+    const through = (
+      fn: (db: Parameters<typeof propose>[2]["db"]) => Promise<unknown>,
+    ) => getDb().transaction((tx) => fn(tx) as Promise<unknown>);
 
-    await through((db) => propose(S, { kind: "deferral", reason: "later" }, { now: NOW, db }));
+    await through((db) =>
+      propose(S, { kind: "deferral", reason: "later" }, { now: NOW, db }),
+    );
     await through((db) => accept(L, { now: NOW, db }));
     await through((db) => accept("decision-r", { now: NOW, db }));
     await through((db) => accept("decision-d", { now: NOW, db }));
     await through((db) => accept("decision-t", { now: NOW, db }));
     await through((db) => dismiss("decision-x", { now: NOW, db }));
-    await through((db) => forgetDismissal("decision-x", { kind: "deferral" }, { now: NOW, db }));
+    await through((db) =>
+      forgetDismissal("decision-x", { kind: "deferral" }, { now: NOW, db }),
+    );
     spy.active = false;
 
     expect(spy.outside).toEqual([]);
     expect(spy.inside).toContain("update specs");
-    expect(spy.inside.filter((query) => query === "update decisions").length).toBeGreaterThanOrEqual(7);
-    expect(await row("decision-r")).toMatchObject({ replacedById: V, proposalKind: null });
-    expect(await row("decision-x")).toMatchObject({ dismissedProposalsJson: null, proposalKind: null });
+    expect(
+      spy.inside.filter((query) => query === "update decisions").length,
+    ).toBeGreaterThanOrEqual(7);
+    expect(await row("decision-r")).toMatchObject({
+      replacedById: V,
+      proposalKind: null,
+    });
+    expect(await row("decision-x")).toMatchObject({
+      dismissedProposalsJson: null,
+      proposalKind: null,
+    });
   });
 
   it("atomicity: without a handle, a failing spec update rolls a replacement accept back", async () => {
-    await fixture({ s: { supersededById: V, supersessionReason: "r", proposalKind: "replacement" } });
+    await fixture({
+      s: {
+        supersededById: V,
+        supersessionReason: "r",
+        proposalKind: "replacement",
+      },
+    });
     const before = await everything();
     spy.active = true;
     spy.failSpecUpdate = true;

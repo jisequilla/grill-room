@@ -323,7 +323,9 @@ export const decisions = table(
      * choice. Rows written before choices carried a rationale hold `[]`, which
      * is why the two arrays are read as a zip rather than required to match.
      */
-    choiceRationalesJson: text("choice_rationales_json").notNull().default("[]"),
+    choiceRationalesJson: text("choice_rationales_json")
+      .notNull()
+      .default("[]"),
     recommendedAnswer: text("recommended_answer"),
     /**
      * Index into the choices of the one the recommendation picks. Null when the
@@ -596,7 +598,9 @@ export const decisionExplorations = table(
     roundId: text("round_id").references(() => rounds.id, {
       onDelete: "set null",
     }),
-    state: text("state", { enum: EXPLORATION_STATES }).notNull().default("open"),
+    state: text("state", { enum: EXPLORATION_STATES })
+      .notNull()
+      .default("open"),
     /** The exploration's own summary; the decision's current summary is that of its exploration that is not archived. */
     summary: text("summary"),
     createdAt: text("created_at").notNull(),
@@ -692,7 +696,11 @@ export const specs = table("gr_specs", {
  * Whether the owner still has to answer a reopen card, dismissed it, or asked
  * it in the interview as a decision (`decisionId`).
  */
-export const CONSISTENCY_FINDING_STATUSES = ["open", "dismissed", "asked"] as const;
+export const CONSISTENCY_FINDING_STATUSES = [
+  "open",
+  "dismissed",
+  "asked",
+] as const;
 export type ConsistencyFindingStatus =
   (typeof CONSISTENCY_FINDING_STATUSES)[number];
 
@@ -756,7 +764,9 @@ export const ruleWaivers = table(
     createdAt: text("created_at").notNull(),
   },
   (ruleWaiversTable) => ({
-    sessionIdx: index("gr_idx_rule_waivers_session").on(ruleWaiversTable.sessionId),
+    sessionIdx: index("gr_idx_rule_waivers_session").on(
+      ruleWaiversTable.sessionId,
+    ),
   }),
 );
 

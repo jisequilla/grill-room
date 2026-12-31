@@ -57,7 +57,9 @@ function git(root: string, args: string[]): void {
 }
 
 function lines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /** A repo holding every file `aScoutProjectResult()` cites, at the lengths it cites. */
@@ -89,9 +91,12 @@ async function aSessionWithProject(
   return { root, project, session };
 }
 
-function scoutRequests(requests: readonly { kind: string }[]): ScoutProjectRequest[] {
+function scoutRequests(
+  requests: readonly { kind: string }[],
+): ScoutProjectRequest[] {
   return requests.filter(
-    (request): request is ScoutProjectRequest => request.kind === "scout-project",
+    (request): request is ScoutProjectRequest =>
+      request.kind === "scout-project",
   );
 }
 
@@ -146,11 +151,16 @@ describe("scout-project", () => {
 
   it("records the turn on sonnet for a session on another model", async () => {
     const { session } = await aSessionWithProject(undefined, "fable");
-    scriptInterviewer([{ kind: "scout-project", result: aScoutProjectResult() }]);
+    scriptInterviewer([
+      { kind: "scout-project", result: aScoutProjectResult() },
+    ]);
 
     const scouted = await scoutProject.run({ sessionId: session.id });
 
-    const latest = await findLatestTurn({ sessionId: session.id, turnKind: "scout-project" });
+    const latest = await findLatestTurn({
+      sessionId: session.id,
+      turnKind: "scout-project",
+    });
     expect(latest).not.toBeNull();
     const turn = await getTurn.run({ turnId: latest!.id });
     expect(turn).toMatchObject({
@@ -165,7 +175,12 @@ describe("scout-project", () => {
 
   it("strips credentials from remote URLs before storing them or sending them to the scout", async () => {
     const root = aFixtureRepo();
-    git(root, ["remote", "add", "origin", "https://user:secret@example.invalid/x.git"]);
+    git(root, [
+      "remote",
+      "add",
+      "origin",
+      "https://user:secret@example.invalid/x.git",
+    ]);
     const { session } = await aSessionWithProject(root);
     const interviewer = scriptInterviewer([
       { kind: "scout-project", result: aScoutProjectResult() },
@@ -194,7 +209,11 @@ describe("scout-project", () => {
     const { session } = await aSessionWithProject();
     const refused = aScoutProjectResult({
       currentState: [
-        { status: "gap", summary: "No alerting yet.", citations: ["src/alerts.ts:1"] },
+        {
+          status: "gap",
+          summary: "No alerting yet.",
+          citations: ["src/alerts.ts:1"],
+        },
       ],
     });
     const interviewer = scriptInterviewer([
@@ -206,8 +225,13 @@ describe("scout-project", () => {
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(2);
-    expect(requests[0]).toMatchObject({ rejectionReason: null, previousResult: null });
-    expect(requests[1]!.rejectionReason).toMatch(/src\/alerts\.ts, which does not exist/);
+    expect(requests[0]).toMatchObject({
+      rejectionReason: null,
+      previousResult: null,
+    });
+    expect(requests[1]!.rejectionReason).toMatch(
+      /src\/alerts\.ts, which does not exist/,
+    );
     expect(requests[1]!.previousResult).toEqual(refused);
     const { report } = await getScoutReport.run({ sessionId: session.id });
     expect(report!.result).toEqual(aScoutProjectResult());
@@ -227,9 +251,13 @@ describe("scout-project", () => {
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(2);
-    expect(requests[1]!.rejectionReason).toMatch(/src\/missing\.ts, which does not exist/);
+    expect(requests[1]!.rejectionReason).toMatch(
+      /src\/missing\.ts, which does not exist/,
+    );
     const shown = requests[1]!.previousResult!;
-    expect(shown.currentState[0]!.citations).toEqual(["src/ingest/metrics.ts:12-30"]);
+    expect(shown.currentState[0]!.citations).toEqual([
+      "src/ingest/metrics.ts:12-30",
+    ]);
     expect(shown.proposedDecisions[0]!.citation).toBe("src/missing.ts:1");
   });
 
@@ -238,15 +266,23 @@ describe("scout-project", () => {
     const raw = aScoutProjectResult();
     raw.proposedDecisions[0]!.citation = "docs/adr/0003-queue.md:5-10";
     raw.currentState[0]!.citations = ["src/ingest/metrics.ts:12-40"];
-    const interviewer = scriptInterviewer([{ kind: "scout-project", result: raw }]);
+    const interviewer = scriptInterviewer([
+      { kind: "scout-project", result: raw },
+    ]);
 
     await scoutProject.run({ sessionId: session.id });
 
     expect(scoutRequests(interviewer.requests)).toHaveLength(1);
     const { report } = await getScoutReport.run({ sessionId: session.id });
-    expect(report!.result.proposedDecisions[0]!.citation).toBe("docs/adr/0003-queue.md:5-9");
-    expect(report!.result.currentState[0]!.citations).toEqual(["src/ingest/metrics.ts:12-30"]);
-    expect(raw.proposedDecisions[0]!.citation).toBe("docs/adr/0003-queue.md:5-10");
+    expect(report!.result.proposedDecisions[0]!.citation).toBe(
+      "docs/adr/0003-queue.md:5-9",
+    );
+    expect(report!.result.currentState[0]!.citations).toEqual([
+      "src/ingest/metrics.ts:12-30",
+    ]);
+    expect(raw.proposedDecisions[0]!.citation).toBe(
+      "docs/adr/0003-queue.md:5-10",
+    );
   });
 
   it("stores a leading-slash citation as repo-relative", async () => {
@@ -258,7 +294,9 @@ describe("scout-project", () => {
     await scoutProject.run({ sessionId: session.id });
 
     const { report } = await getScoutReport.run({ sessionId: session.id });
-    expect(report!.result.currentState[0]!.citations).toEqual(["src/ingest/metrics.ts:1"]);
+    expect(report!.result.currentState[0]!.citations).toEqual([
+      "src/ingest/metrics.ts:1",
+    ]);
   });
 
   it("refuses a citation that starts past the file's end and asks again", async () => {
@@ -274,8 +312,12 @@ describe("scout-project", () => {
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(2);
-    expect(requests[1]!.rejectionReason).toMatch(/cites line 12, but docs\/adr\/0003-queue\.md has 9 lines/);
-    expect((await getScoutReport.run({ sessionId: session.id })).report).not.toBeNull();
+    expect(requests[1]!.rejectionReason).toMatch(
+      /cites line 12, but docs\/adr\/0003-queue\.md has 9 lines/,
+    );
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report,
+    ).not.toBeNull();
   });
 
   it("refuses a reused proposal key and asks again", async () => {
@@ -284,7 +326,9 @@ describe("scout-project", () => {
     const interviewer = scriptInterviewer([
       {
         kind: "scout-project",
-        result: aScoutProjectResult({ proposedDecisions: [decision!, decision!] }),
+        result: aScoutProjectResult({
+          proposedDecisions: [decision!, decision!],
+        }),
       },
       { kind: "scout-project", result: aScoutProjectResult() },
     ]);
@@ -316,8 +360,10 @@ describe("scout-project", () => {
       files: {
         "CLAUDE.md": "# Agent instructions\n",
         "docs/adr/003-rfc7807-problem-details.md":
-          Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
-        ".scratch/simpler-api-error-responses/decisions.md": decisionsMdLines.join("\n") + "\n",
+          Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
+        ".scratch/simpler-api-error-responses/decisions.md":
+          decisionsMdLines.join("\n") + "\n",
       },
     });
     const project = await registerProject.run({
@@ -348,7 +394,8 @@ describe("scout-project", () => {
             "We will use RFC 7807 Problem Details for all error responses, extended with HATEOAS links for recovery navigation.",
           source: "recorded",
           citation: "docs/adr/003-rfc7807-problem-details.md:19",
-          reason: "Extending flat errors elsewhere needs its own scoped override.",
+          reason:
+            "Extending flat errors elsewhere needs its own scoped override.",
         },
       ],
     });
@@ -378,7 +425,9 @@ describe("scout-project", () => {
     expect(requests[0]!.facts.decisionFiles).toEqual([
       ".scratch/simpler-api-error-responses/decisions.md",
     ]);
-    expect(requests[1]!.rejectionReason).toMatch(/rfc7807-problem-details-for-all-errors/);
+    expect(requests[1]!.rejectionReason).toMatch(
+      /rfc7807-problem-details-for-all-errors/,
+    );
     expect(requests[1]!.rejectionReason).toMatch(
       /\.scratch\/simpler-api-error-responses\/decisions\.md/,
     );
@@ -406,8 +455,10 @@ describe("scout-project", () => {
     const root = repos.create({
       files: {
         "docs/adr/003-rfc7807-problem-details.md":
-          Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
-        ".scratch/simpler-api-error-responses/decisions.md": decisionsMdLines.join("\n") + "\n",
+          Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
+        ".scratch/simpler-api-error-responses/decisions.md":
+          decisionsMdLines.join("\n") + "\n",
       },
     });
     const project = await registerProject.run({
@@ -453,7 +504,9 @@ describe("scout-project", () => {
   it("stops the turn with invalid-scout-report after three refusals, storing nothing", async () => {
     const { session } = await aSessionWithProject();
     const bad = aScoutProjectResult({
-      currentState: [{ status: "gap", summary: "Nothing.", citations: ["nowhere.ts:1"] }],
+      currentState: [
+        { status: "gap", summary: "Nothing.", citations: ["nowhere.ts:1"] },
+      ],
     });
     const interviewer = scriptInterviewer([
       { kind: "scout-project", result: bad },
@@ -461,7 +514,9 @@ describe("scout-project", () => {
       { kind: "scout-project", result: bad },
     ]);
 
-    await expect(scoutProject.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      scoutProject.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "invalid-scout-report",
     });
 
@@ -470,9 +525,14 @@ describe("scout-project", () => {
       turnStatus: "failed",
       turnErrorCode: "invalid-scout-report",
     });
-    expect((await getScoutReport.run({ sessionId: session.id })).report).toBeNull();
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report,
+    ).toBeNull();
 
-    const latest = await findLatestTurn({ sessionId: session.id, turnKind: "scout-project" });
+    const latest = await findLatestTurn({
+      sessionId: session.id,
+      turnKind: "scout-project",
+    });
     const turn = await getTurn.run({ turnId: latest!.id });
     expect(turn.outcome).toBe("invalid-scout-report");
     expect(turn.runs[0]!.attempts).toHaveLength(3);
@@ -480,22 +540,30 @@ describe("scout-project", () => {
 
   it("goes stale after a new commit in the project", async () => {
     const { root, session } = await aSessionWithProject();
-    scriptInterviewer([{ kind: "scout-project", result: aScoutProjectResult() }]);
+    scriptInterviewer([
+      { kind: "scout-project", result: aScoutProjectResult() },
+    ]);
     await scoutProject.run({ sessionId: session.id });
 
     // Uncommitted changes do not move HEAD.
     writeFileSync(path.join(root, "notes.md"), "draft\n");
-    expect((await getScoutReport.run({ sessionId: session.id })).report!.stale).toBe(false);
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report!.stale,
+    ).toBe(false);
 
     git(root, ["add", "-A"]);
     git(root, ["commit", "-q", "-m", "Add notes"]);
 
-    expect((await getScoutReport.run({ sessionId: session.id })).report!.stale).toBe(true);
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report!.stale,
+    ).toBe(true);
   });
 
   it("goes stale after the idea is edited", async () => {
     const { session } = await aSessionWithProject();
-    scriptInterviewer([{ kind: "scout-project", result: aScoutProjectResult() }]);
+    scriptInterviewer([
+      { kind: "scout-project", result: aScoutProjectResult() },
+    ]);
     await scoutProject.run({ sessionId: session.id });
 
     await updateSessionIdea.run({
@@ -503,17 +571,23 @@ describe("scout-project", () => {
       idea: "Page the on-call engineer when ingest lag passes five minutes.",
     });
 
-    expect((await getScoutReport.run({ sessionId: session.id })).report!.stale).toBe(true);
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report!.stale,
+    ).toBe(true);
   });
 
   it("goes stale once the project root is no longer a git repository", async () => {
     const { root, session } = await aSessionWithProject();
-    scriptInterviewer([{ kind: "scout-project", result: aScoutProjectResult() }]);
+    scriptInterviewer([
+      { kind: "scout-project", result: aScoutProjectResult() },
+    ]);
     await scoutProject.run({ sessionId: session.id });
 
     rmSync(path.join(root, ".git"), { recursive: true, force: true });
 
-    expect((await getScoutReport.run({ sessionId: session.id })).report!.stale).toBe(true);
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report!.stale,
+    ).toBe(true);
   });
 
   it("tells a re-run the previous decisions and refuses one that leaves any out", async () => {
@@ -524,7 +598,9 @@ describe("scout-project", () => {
       {
         kind: "scout-project",
         result: aScoutProjectResult({
-          previousDecisions: [{ key: "no-message-broker", change: "unchanged", statement: null }],
+          previousDecisions: [
+            { key: "no-message-broker", change: "unchanged", statement: null },
+          ],
         }),
       },
     ]);
@@ -538,19 +614,22 @@ describe("scout-project", () => {
       {
         key: "no-message-broker",
         title: "No message broker",
-        statement: "Ingest runs on a Postgres-backed queue, not a message broker.",
+        statement:
+          "Ingest runs on a Postgres-backed queue, not a message broker.",
         source: "recorded",
         citation: "docs/adr/0003-queue.md:5-9",
         disposition: "proposed",
       },
     ]);
-    expect(requests[2]!.rejectionReason).toMatch(/previousDecisions is missing "no-message-broker"/);
+    expect(requests[2]!.rejectionReason).toMatch(
+      /previousDecisions is missing "no-message-broker"/,
+    );
 
     // The re-run replaces the report.
     expect(second.report!.id).not.toBe(first.report!.id);
-    expect((await getScoutReport.run({ sessionId: session.id })).report!.id).toBe(
-      second.report!.id,
-    );
+    expect(
+      (await getScoutReport.run({ sessionId: session.id })).report!.id,
+    ).toBe(second.report!.id);
     expect(await getDb().select().from(schema.scoutReports)).toHaveLength(1);
   });
 
@@ -561,7 +640,11 @@ describe("scout-project", () => {
       result: aScoutProjectResult({
         proposedDecisions: [],
         previousDecisions: [
-          { key: "no-message-broker", change: "unchanged" as const, statement: null },
+          {
+            key: "no-message-broker",
+            change: "unchanged" as const,
+            statement: null,
+          },
         ],
       }),
     };
@@ -572,7 +655,10 @@ describe("scout-project", () => {
     ]);
 
     await scoutProject.run({ sessionId: session.id });
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
     await scoutProject.run({ sessionId: session.id }); // first re-run: report row #1 replaced
     await scoutProject.run({ sessionId: session.id }); // second re-run: report row #2 replaced
 
@@ -581,7 +667,8 @@ describe("scout-project", () => {
     const kept = {
       key: "no-message-broker",
       title: "No message broker",
-      statement: "Ingest runs on a Postgres-backed queue, not a message broker.",
+      statement:
+        "Ingest runs on a Postgres-backed queue, not a message broker.",
       source: "recorded",
       citation: "docs/adr/0003-queue.md:5-9",
       disposition: "kept",
@@ -608,14 +695,19 @@ describe("scout-project", () => {
     ]);
 
     await scoutProject.run({ sessionId: session.id });
-    await dropRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await dropRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
 
     await scoutProject.run({ sessionId: session.id });
 
     // Reported unchanged and re-proposed under the same key: the drop is not
     // forgotten just because the report row was replaced.
     const read = await getScoutReport.run({ sessionId: session.id });
-    expect(read.report!.dispositions).toEqual({ "no-message-broker": "dropped" });
+    expect(read.report!.dispositions).toEqual({
+      "no-message-broker": "dropped",
+    });
     expect(read.report!.result.proposedDecisions.map((d) => d.key)).toEqual([
       "no-message-broker",
     ]);
@@ -637,7 +729,8 @@ describe("scout-project", () => {
               statement: BROKER_STATEMENT,
               source: "recorded",
               citation: "docs/adr/0003-queue.md:5-9",
-              reason: "An alert on ingest lag reads the queue this decision chose.",
+              reason:
+                "An alert on ingest lag reads the queue this decision chose.",
             },
             {
               key: "postgres-only",
@@ -665,7 +758,10 @@ describe("scout-project", () => {
     ]);
 
     await scoutProject.run({ sessionId: session.id });
-    await dropRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await dropRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
     // "postgres-only" is left undecided.
 
     await scoutProject.run({ sessionId: session.id });
@@ -725,7 +821,8 @@ describe("scout-project", () => {
               statement: BROKER_STATEMENT,
               source: "recorded",
               citation: "docs/adr/0003-queue.md:5-9",
-              reason: "An alert on ingest lag reads the queue this decision chose.",
+              reason:
+                "An alert on ingest lag reads the queue this decision chose.",
             },
             {
               key: "postgres-only",
@@ -738,7 +835,8 @@ describe("scout-project", () => {
             {
               key: "docs-in-claude-md",
               title: "Agent instructions live in CLAUDE.md",
-              statement: "Agent instructions for this repo are kept in CLAUDE.md.",
+              statement:
+                "Agent instructions for this repo are kept in CLAUDE.md.",
               source: "recorded",
               citation: "CLAUDE.md:1",
               reason: "The scout itself reads that file for conventions.",
@@ -749,9 +847,15 @@ describe("scout-project", () => {
     ]);
     await scoutProject.run({ sessionId: session.id });
 
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
     await keepRepoDecision.run({ sessionId: session.id, key: "postgres-only" });
-    await keepRepoDecision.run({ sessionId: session.id, key: "docs-in-claude-md" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "docs-in-claude-md",
+    });
 
     // Rounds exist before the re-run: an interviewer-proposed decision depends
     // on two of the kept decisions and is settled.
@@ -905,7 +1009,9 @@ describe("scout-project", () => {
       ]);
       await scoutProject.run({ sessionId: exportedSession.id });
       const [exportedRequest] = scoutRequests(exportedInterviewer.requests);
-      expect(exportedRequest!.facts.decisionFiles).toEqual(["docs/decisions.md"]);
+      expect(exportedRequest!.facts.decisionFiles).toEqual([
+        "docs/decisions.md",
+      ]);
 
       const otherInterviewer = scriptInterviewer([
         { kind: "scout-project", result: aScoutProjectResult() },
@@ -929,7 +1035,9 @@ describe("scout-project", () => {
       });
       const interviewer = scriptInterviewer([]);
 
-      await expect(scoutProject.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        scoutProject.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "no-project",
       });
       expect(interviewer.requests).toHaveLength(0);
@@ -940,11 +1048,18 @@ describe("scout-project", () => {
       rmSync(path.join(root, ".git"), { recursive: true, force: true });
       const interviewer = scriptInterviewer([]);
 
-      await expect(scoutProject.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        scoutProject.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "not-a-repo",
       });
       expect(interviewer.requests).toHaveLength(0);
-      expect(await findLatestTurn({ sessionId: session.id, turnKind: "scout-project" })).toBeNull();
+      expect(
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "scout-project",
+        }),
+      ).toBeNull();
     });
 
     it("refuses a session that is not interviewing", async () => {
@@ -955,7 +1070,9 @@ describe("scout-project", () => {
         .where(eq(schema.sessions.id, session.id));
       const interviewer = scriptInterviewer([]);
 
-      await expect(scoutProject.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        scoutProject.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "wrong-session-state",
       });
       expect(interviewer.requests).toHaveLength(0);
@@ -969,7 +1086,9 @@ describe("scout-project", () => {
         .where(eq(schema.sessions.id, session.id));
       const interviewer = scriptInterviewer([]);
 
-      await expect(scoutProject.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        scoutProject.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "turn-working",
       });
       expect(interviewer.requests).toHaveLength(0);

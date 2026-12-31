@@ -134,9 +134,7 @@ export function resetInterviewer(): void {
  * expect(interviewer.requests[0]).toMatchObject({ kind: "propose-round" });
  * ```
  */
-export function scriptInterviewer(
-  turns: ScriptedTurn[] = [],
-): FakeInterviewer {
+export function scriptInterviewer(turns: ScriptedTurn[] = []): FakeInterviewer {
   const fake = createFakeInterviewer(turns);
   setInterviewer(fake);
   return fake;

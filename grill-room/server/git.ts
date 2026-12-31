@@ -57,7 +57,9 @@ function isAllowedGrepInvocation(args: string[]): boolean {
  * of stdout — a write this helper must not allow to slip through.
  */
 function isDisallowedLogInvocation(args: string[]): boolean {
-  return args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="));
+  return args
+    .slice(1)
+    .some((arg) => arg === "--output" || arg.startsWith("--output="));
 }
 
 /** Variables that would point git at a different repository than the one named. */
@@ -104,12 +106,16 @@ export function runGit(repo: string, args: string[]): Promise<GitResult> {
   const subcommand = args[0];
   if (!subcommand || !READ_ONLY_SUBCOMMANDS.has(subcommand)) {
     return Promise.reject(
-      new Error(`Refusing to run git ${subcommand ?? ""}: only read-only subcommands are allowed.`),
+      new Error(
+        `Refusing to run git ${subcommand ?? ""}: only read-only subcommands are allowed.`,
+      ),
     );
   }
   if (subcommand === "remote" && !isAllowedRemoteInvocation(args)) {
     return Promise.reject(
-      new Error(`Refusing to run git remote ${args.slice(1).join(" ")}: only "remote -v" is allowed.`),
+      new Error(
+        `Refusing to run git remote ${args.slice(1).join(" ")}: only "remote -v" is allowed.`,
+      ),
     );
   }
   if (subcommand === "grep" && !isAllowedGrepInvocation(args)) {
@@ -121,7 +127,9 @@ export function runGit(repo: string, args: string[]): Promise<GitResult> {
   }
   if (subcommand === "log" && isDisallowedLogInvocation(args)) {
     return Promise.reject(
-      new Error(`Refusing to run git log ${args.slice(1).join(" ")}: "--output" writes to a file.`),
+      new Error(
+        `Refusing to run git log ${args.slice(1).join(" ")}: "--output" writes to a file.`,
+      ),
     );
   }
 

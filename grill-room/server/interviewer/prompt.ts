@@ -1,4 +1,3 @@
-import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import {
   LEAVE_IT_TO_THE_BUILDER,
   MAX_TICKETS_IN_FLIGHT,
@@ -6,6 +5,7 @@ import {
   type Depth,
   type TechnicalLevel,
 } from "../../shared/session-constants.js";
+import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import { numberRanges } from "../tickets.js";
 import { interviewerInstructions, loadSpecTemplate } from "./instructions.js";
 import {
@@ -182,7 +182,9 @@ function renderDecision(decision: DecisionSnapshot): string {
     lines.push("  choices:");
     for (const [index, choice] of decision.choices.entries()) {
       const recommended =
-        index === decision.recommendedChoice ? " (you recommended this one)" : "";
+        index === decision.recommendedChoice
+          ? " (you recommended this one)"
+          : "";
       lines.push(
         `    ${index}. ${choice.label}${recommended}${
           choice.rationale ? ` — ${choice.rationale}` : ""
@@ -289,7 +291,9 @@ function renderContext(
         ]
       : []),
     ...(context.docsFolder
-      ? [`Docs folder (your working directory, read only): ${context.docsFolder}`]
+      ? [
+          `Docs folder (your working directory, read only): ${context.docsFolder}`,
+        ]
       : []),
     "",
     "The idea being grilled, in the user's words:",
@@ -333,7 +337,10 @@ function renderRetry(rejectionReason: string | null): string {
  * as a command quoting ``` itself, can close the block early.
  */
 function fenced(text: string, language: string): string[] {
-  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const longestRun = Math.max(
+    0,
+    ...(text.match(/`+/g) ?? []).map((run) => run.length),
+  );
   const fence = "`".repeat(Math.max(3, longestRun + 1));
   return [`${fence}${language}`, text, fence];
 }
@@ -466,7 +473,9 @@ function renderTask(
         "its decision: treat it as an open prerequisite and react to it, rather",
         "than moving past it.",
         ...pitchSections([
-          request.context.depth ? DEPTH_SECTIONS[request.context.depth] : undefined,
+          request.context.depth
+            ? DEPTH_SECTIONS[request.context.depth]
+            : undefined,
           request.context.technicalLevel
             ? LEVEL_SECTIONS[request.context.technicalLevel]
             : undefined,
@@ -558,12 +567,12 @@ function renderTask(
         "",
         "Each decision above was settled with the user's own words. Return one entry in",
         "`deferrals` for each whose answer does not decide the question but postpones it",
-        "until something else is known: \"wait until…\", \"decide later\", \"TBD\", \"once X",
-        "is settled\", \"depends on Y\" with no choice made. Name the decision in `key` and",
+        'until something else is known: "wait until…", "decide later", "TBD", "once X',
+        'is settled", "depends on Y" with no choice made. Name the decision in `key` and',
         "say in `reason` what the answer waits on.",
         "",
         "An answer that decides and names a condition for revisiting it is not a deferral:",
-        "\"48 h hold; revisit after launch\" decides 48 h. Be conservative: an empty list is",
+        '"48 h hold; revisit after launch" decides 48 h. Be conservative: an empty list is',
         "the right answer when every own answer decides its question.",
       ];
       const restatementSection = [
@@ -583,7 +592,7 @@ function renderTask(
         "",
         "`statement` is the decision in the owner's words, with typos fixed, nothing",
         "added and the meaning unchanged. `operatorNotes` is the text you removed,",
-        "verbatim, or `\"\"` when you only fixed typos. Say in `reason` what you removed",
+        'verbatim, or `""` when you only fixed typos. Say in `reason` what you removed',
         "or fixed.",
         "",
         "Be conservative: an answer that is already a clean decision gets no entry,",
@@ -653,7 +662,9 @@ function renderTask(
         "Further rules for this app:",
         "",
         `- The \`## Summary\` section holds ${SUMMARY_MIN_BULLETS} to ${SUMMARY_MAX_BULLETS} top-level \`- \` bullets, in plain words a non-technical owner can read: who can do what, the platform, the payment or money model if there is one, and what is out of scope. No headings, no nested bullets, no file paths and no code inside it.`,
-        ...(request.context.depth ? [DEPTH_SUMMARY_RULES[request.context.depth]] : []),
+        ...(request.context.depth
+          ? [DEPTH_SUMMARY_RULES[request.context.depth]]
+          : []),
         "- There is no codebase to explore and no test seams to negotiate. Base",
         "  the spec only on the decisions above.",
         "- The user stories list must be extremely extensive.",
@@ -701,12 +712,12 @@ function renderTask(
         "service, a signed agreement, terms reviewed by a lawyer, or a condition the",
         "spec sets before later work may start, such as a first part being used",
         "before a second part is built. Make each such prerequisite a gate: a ticket",
-        "with `kind` \"gate\", a one-line `waitsFor` naming exactly what it waits for,",
+        'with `kind` "gate", a one-line `waitsFor` naming exactly what it waits for,',
         "and a body saying who provides it and how to tell it is in place. A gate has",
         "no builder and changes no files. List it in the `blockedBy` of every ticket",
         "that cannot start or go live without it; a gate that waits for built work",
         "lists those tickets in its own `blockedBy`. Every other ticket has `kind`",
-        "\"build\" and `waitsFor` null. Never make ordinary work a gate: anything an",
+        '"build" and `waitsFor` null. Never make ordinary work a gate: anything an',
         "agent can build, configure or test in the repository is a build ticket.",
         "Every gate must be in the `blockedBy` of at least one other ticket: a gate",
         "that holds back no ticket is refused.",
@@ -724,7 +735,7 @@ function renderTask(
         "acceptance needs to exist already: a table, a field, a job, a file, an",
         "endpoint, a stored or derived value. Give each its source in `from`: the",
         "number of the ticket that produces it, which must be in this ticket's",
-        "`blockedBy` or upstream of it; \"repo\" when it exists in the repository",
+        '`blockedBy` or upstream of it; "repo" when it exists in the repository',
         "today, with `item` its path relative to the repository root for a file the",
         "tracked-file list shows, or its name as the code spells it for anything",
         "else, such as a table; or null when no ticket and nothing in the repository",
@@ -739,7 +750,10 @@ function renderTask(
         ...(request.trackedFiles
           ? [
               "",
-              ...renderTrackedFiles(request.trackedFiles.files, request.trackedFiles.omitted),
+              ...renderTrackedFiles(
+                request.trackedFiles.files,
+                request.trackedFiles.omitted,
+              ),
               "",
               "When a ticket creates, edits or reshapes something whose path or symbol you",
               "know from this list or from the project section above, name it in the",
@@ -994,7 +1008,10 @@ function buildReadinessPrompt(request: AssessReadinessRequest): string {
     "  naming one gap the user could fill by editing the idea. Empty when the",
     "  verdict is `ready` and nothing is missing. Name gaps only; do not",
     "  rewrite the idea.",
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1014,7 +1031,10 @@ function renderSharpeningAnswer(
   kind: SharpeningAnswerKind,
   text: string,
 ): string[] {
-  return [title, kind === "unknown" ? "Answer: I don't know" : `Answer: ${text}`];
+  return [
+    title,
+    kind === "unknown" ? "Answer: I don't know" : `Answer: ${text}`,
+  ];
 }
 
 function renderSharpeningRound(round: SharpeningRoundForPrompt): string[] {
@@ -1066,7 +1086,11 @@ function renderSharpeningState(
     `Missing now: ${readiness.missing.join("; ")}`,
     "",
     ...(request.rounds.length > 0
-      ? ["## Earlier rounds", "", ...request.rounds.flatMap(renderSharpeningRound)]
+      ? [
+          "## Earlier rounds",
+          "",
+          ...request.rounds.flatMap(renderSharpeningRound),
+        ]
       : []),
   ];
 }
@@ -1155,7 +1179,10 @@ function buildSharpenCardsPrompt(request: SharpenCardsRequest): string {
     "what it costs. `recommendedChoice` is the index of the choice you",
     "recommend, or null when you recommend none of them, and",
     "`recommendedAnswer` is the reasoning behind the recommendation.",
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1193,7 +1220,10 @@ function buildSharpenRewritePrompt(request: SharpenRewriteRequest): string {
     "  idea uses its answer. A card answered `I don't know` gets no entry.",
     `Name each of these keys exactly once in uses: ${settlingKeys.join(", ")}.`,
     "- `note`: one line for the owner on what changed.",
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1362,7 +1392,10 @@ function buildScoutPrompt(request: ScoutProjectRequest): string {
     "",
     "When the project has nothing relevant to the idea, say so with empty",
     "lists rather than stretching an unrelated item to fit.",
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1413,12 +1446,18 @@ export function renderHandoffFactPack(pack: HandoffFactPack): string[] {
       ? pack.namedDocs.flatMap((doc) => {
           const [first, ...others] = doc.paths;
           const heading =
-            others.length > 0 ? `### ${first} (also ${others.join(", ")})` : `### ${first}`;
+            others.length > 0
+              ? `### ${first} (also ${others.join(", ")})`
+              : `### ${first}`;
           return [
             heading,
             "",
-            ...doc.lines.map((line, index) => `${String(index + 1).padStart(6)}\t${line}`),
-            ...(doc.cutLines.length > 0 ? [renderCutLinesNote(doc.cutLines)] : []),
+            ...doc.lines.map(
+              (line, index) => `${String(index + 1).padStart(6)}\t${line}`,
+            ),
+            ...(doc.cutLines.length > 0
+              ? [renderCutLinesNote(doc.cutLines)]
+              : []),
             ...(doc.truncated
               ? [
                   `(truncated after line ${doc.lines.length}: line ${doc.lines.length} is not this file's last line; open it for the rest)`,
@@ -1534,7 +1573,9 @@ function buildHandoffScoutPrompt(request: HandoffScoutRequest): string {
     "  allows it, the later ticket may instead create a test file of its own",
     "  beside the blocker's: Go, for example, allows several `_test.go` files",
     "  in one package.",
-    `- \`reach\`: at most ${MAX_HANDOFF_SCOUT_REACH} symbols, each `+"`{ symbol }`"+`. Declare a symbol when the ticket`,
+    `- \`reach\`: at most ${MAX_HANDOFF_SCOUT_REACH} symbols, each ` +
+      "`{ symbol }`" +
+      `. Declare a symbol when the ticket`,
     "  renames, removes or reshapes something that already exists in the",
     "  repository and whose uses must change with it: a field, a function, a",
     "  type, a column. Every file `git grep` finds for it becomes the ticket's",
@@ -1551,9 +1592,9 @@ function buildHandoffScoutPrompt(request: HandoffScoutRequest): string {
     "  the code shows contradicts the ticket, the spec, or what a blocker is",
     "  scoped to provide, cite the whole type or declaration involved and",
     "  state what it holds, then name the consequence for this ticket as a",
-    "  positive claim about that range — for example, \"the cited response",
+    '  positive claim about that range — for example, "the cited response',
     "  type declares only text/csv, so this ticket needs the blocker to",
-    "  declare a 404.\" A statement about a whole file or component cites",
+    '  declare a 404." A statement about a whole file or component cites',
     "  the full range it describes, or it is split into facts that each",
     "  carry their own citation. A fact never says a field matches, holds or",
     "  maps to a column or field the spec asks for unless the cited code",
@@ -1675,8 +1716,8 @@ function buildHandoffScoutPrompt(request: HandoffScoutRequest): string {
     "  a test file. This fact may cite a config, recipe, or existing",
     "  test file the ticket does not change, an exception to facts",
     "  being about the code the ticket touches.",
-    "  When no runner exists yet, the facts say \"HEAD commit: (no commits",
-    "  yet)\" or no runner config, recipe or test file exists, and you",
+    '  When no runner exists yet, the facts say "HEAD commit: (no commits',
+    '  yet)" or no runner config, recipe or test file exists, and you',
     "  ground the ticket by what it is. A ticket that creates the runner",
     "  config or recipe itself and whose body names a test command it",
     "  makes pass is proved by that command: `testPath` null and `command`",
@@ -1734,7 +1775,10 @@ function buildHandoffScoutPrompt(request: HandoffScoutRequest): string {
     "edit, a test that is not among its ticket's files to change, a proof",
     "by a file the ticket edits that is not a test by its name, and a check",
     "or command that names a path from the repository root after a `cd`.",
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1839,7 +1883,10 @@ function buildConsistencyPrompt(request: CheckConsistencyRequest): string {
     ...request.tickets.flatMap(renderConsistencyTicket),
     "",
     ...consistencyTaskSection(request.context.depth),
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1925,7 +1972,9 @@ function exploreDecisionTask(request: ExploreDecisionRequest): string[] {
     "`text` is always your message to the owner; every other part you do not use is null.",
   ];
   return [
-    opening ? "## Your task: open the exploration" : "## Your task: reply to the owner",
+    opening
+      ? "## Your task: open the exploration"
+      : "## Your task: reply to the owner",
     "",
     ...rules.map((rule) => `- ${rule}`),
   ];
@@ -1964,7 +2013,10 @@ function buildExploreDecisionPrompt(request: ExploreDecisionRequest): string {
       ? renderExplorationMessages(request.messages)
       : []),
     ...exploreDecisionTask(request),
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1980,7 +2032,10 @@ function buildExploreSummaryPrompt(request: ExploreSummaryRequest): string {
     ...renderExploredDecision(request.decision),
     ...renderExplorationMessages(request.messages),
     ...exploreSummaryTask(request),
-    renderRetryWithPreviousResult(request.rejectionReason, request.previousResult),
+    renderRetryWithPreviousResult(
+      request.rejectionReason,
+      request.previousResult,
+    ),
   ]
     .join("\n")
     .trimEnd();
@@ -1998,12 +2053,16 @@ export function buildPrompt(
 ): string {
   if (request.kind === "assess-readiness") return buildReadinessPrompt(request);
   if (request.kind === "sharpen-cards") return buildSharpenCardsPrompt(request);
-  if (request.kind === "sharpen-rewrite") return buildSharpenRewritePrompt(request);
+  if (request.kind === "sharpen-rewrite")
+    return buildSharpenRewritePrompt(request);
   if (request.kind === "scout-project") return buildScoutPrompt(request);
   if (request.kind === "handoff-scout") return buildHandoffScoutPrompt(request);
-  if (request.kind === "check-consistency") return buildConsistencyPrompt(request);
-  if (request.kind === "explore-decision") return buildExploreDecisionPrompt(request);
-  if (request.kind === "explore-summary") return buildExploreSummaryPrompt(request);
+  if (request.kind === "check-consistency")
+    return buildConsistencyPrompt(request);
+  if (request.kind === "explore-decision")
+    return buildExploreDecisionPrompt(request);
+  if (request.kind === "explore-summary")
+    return buildExploreSummaryPrompt(request);
 
   const preamble = primed
     ? [

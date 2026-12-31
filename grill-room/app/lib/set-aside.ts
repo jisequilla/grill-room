@@ -10,7 +10,10 @@ export function moveTargets(
   return DECISION_DISPOSITION_TARGETS.filter((target) => target !== current);
 }
 
-export const SET_ASIDE_KIND_LABEL_KEY: Record<DecisionDispositionTarget, string> = {
+export const SET_ASIDE_KIND_LABEL_KEY: Record<
+  DecisionDispositionTarget,
+  string
+> = {
   "out-of-scope": "workspace.setAsideKindOutOfScope",
   "open-question": "workspace.setAsideKindOpenQuestion",
   "builders-call": "workspace.setAsideKindBuildersCall",

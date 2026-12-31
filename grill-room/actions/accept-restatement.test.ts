@@ -160,10 +160,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -175,7 +172,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -246,7 +245,9 @@ describe("accept-restatement", () => {
   });
 
   it("replaces the answer with the statement, keeping kind, settledAt and settledById, and clears the proposal", async () => {
-    const session = await aPendingRestatement({ settledById: "d-provider-origin" });
+    const session = await aPendingRestatement({
+      settledById: "d-provider-origin",
+    });
 
     const view = await acceptRestatement.run({ decisionId: "d-provider" });
 
@@ -460,7 +461,10 @@ describe("accept-restatement: the answer change rule", () => {
   );
 
   it("gr-wim.3 row 10: refuses a stale restatement text with no stored kind, with no-restatement", async () => {
-    await anAnswerChangeFixture({ proposalKind: null, restatementText: "A clean" });
+    await anAnswerChangeFixture({
+      proposalKind: null,
+      restatementText: "A clean",
+    });
 
     await expect(
       acceptRestatement.run({ decisionId: "d-x" }),
@@ -539,7 +543,9 @@ describe("accept-restatement: the other rows that point at it", () => {
 
     await reopenDecision.run({ decisionId: "d-provider" });
 
-    expect(await readDecision("d-window")).toMatchObject({ supersededById: null });
+    expect(await readDecision("d-window")).toMatchObject({
+      supersededById: null,
+    });
     expect(await readDecision("d-old")).toMatchObject({
       replacedById: null,
       replacedReason: null,
@@ -699,7 +705,9 @@ describe("accept-restatement: what reaches the interviewer", () => {
 
     const prompt = await nextPromptAfterAccepting(session.id);
 
-    expect(prompt).toContain("answer (own-answer): Postgres with a read replica");
+    expect(prompt).toContain(
+      "answer (own-answer): Postgres with a read replica",
+    );
     expect(prompt).not.toContain("Postgress");
     expect(prompt).not.toContain("replca");
   });

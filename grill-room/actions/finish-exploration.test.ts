@@ -35,7 +35,10 @@ const summary: ScriptedTurn = {
   result: explorationSummary(),
 };
 const summaryFails = rateLimitedTurn("explore-summary");
-const earlierSummary = { choices: [], recommendationChange: "An earlier view." };
+const earlierSummary = {
+  choices: [],
+  recommendationChange: "An earlier view.",
+};
 
 const conversation: [["interviewer", string], ["owner", string]] = [
   ["interviewer", "Compared."],
@@ -86,11 +89,17 @@ describe("finish-exploration", () => {
 
   it("refuses an unknown decision", async () => {
     const { interviewer } = await twoCards();
-    await expectRefusal(() => finish("missing"), interviewer, ...REFUSALS.unknown);
+    await expectRefusal(
+      () => finish("missing"),
+      interviewer,
+      ...REFUSALS.unknown,
+    );
   });
 
   it("F1: asks once for a summary of the whole conversation, stores it and is done", async () => {
-    const { storage, id, view, interviewer } = await anOpenExploration([summary]);
+    const { storage, id, view, interviewer } = await anOpenExploration([
+      summary,
+    ]);
 
     expect(await finishExploration.run({ decisionId: storage })).toEqual(
       view("done", explorationSummary()),
@@ -134,7 +143,9 @@ describe("finish-exploration", () => {
   });
 
   it("F3: refuses with no open exploration, while a turn works, and on a failed session", async () => {
-    const { sessionId, storage, tone, interviewer } = await anOpenExploration([]);
+    const { sessionId, storage, tone, interviewer } = await anOpenExploration(
+      [],
+    );
 
     await setSession(sessionId, WORKING);
     for (const withoutSummary of [false, true]) {
@@ -181,7 +192,9 @@ describe("finish-exploration", () => {
   );
 
   it("F5: ends without a summary when the exploration last changed the moment the summary failed", async () => {
-    const { sessionId, storage, id, view } = await anOpenExploration([summaryFails]);
+    const { sessionId, storage, id, view } = await anOpenExploration([
+      summaryFails,
+    ]);
     await expectFailure(finish(storage), ...RATE_LIMITED);
     const failed = await findLatestCompletedTurn(sessionId);
     await getDb()
@@ -228,7 +241,10 @@ describe("finish-exploration", () => {
       { kind: "explore-decision", result: explorationReplies.plain() },
     ]);
     await expectFailure(finish(storage), ...RATE_LIMITED);
-    await sendExplorationMessage.run({ decisionId: storage, text: "One more." });
+    await sendExplorationMessage.run({
+      decisionId: storage,
+      text: "One more.",
+    });
 
     await expectRefusal(
       () => finish(storage, true),
@@ -252,7 +268,9 @@ describe("finish-exploration", () => {
     await getDb()
       .update(schema.decisionExplorations)
       .set({
-        updatedAt: new Date(Date.parse(failed!.completedAt!) + 1000).toISOString(),
+        updatedAt: new Date(
+          Date.parse(failed!.completedAt!) + 1000,
+        ).toISOString(),
       })
       .where(eq(schema.decisionExplorations.id, other));
 

@@ -5,14 +5,18 @@ import { ReadinessBadge } from "@/components/sessions/readiness-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
+import {
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
 
 type RoundResult = AgentNativeActionRegistry["get-current-round"]["result"];
 
 /** A stored readiness judgment of the session's current idea. */
 export type Readiness = NonNullable<RoundResult["readiness"]>;
 
-type GetScoutReportResult = AgentNativeActionRegistry["get-scout-report"]["result"];
+type GetScoutReportResult =
+  AgentNativeActionRegistry["get-scout-report"]["result"];
 
 /** A session's stored scout report, with its staleness. */
 export type ScoutReport = NonNullable<GetScoutReportResult["report"]>;
@@ -102,9 +106,14 @@ export function ReadinessPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h4 className="text-sm font-medium">{t("workspace.readinessTitle")}</h4>
+          <h4 className="text-sm font-medium">
+            {t("workspace.readinessTitle")}
+          </h4>
           {result ? (
-            <ReadinessBadge verdict={result.verdict} testId="readiness-verdict" />
+            <ReadinessBadge
+              verdict={result.verdict}
+              testId="readiness-verdict"
+            />
           ) : null}
           {readiness && !readiness.depth ? (
             <span
@@ -140,7 +149,10 @@ export function ReadinessPanel({
 
       {result ? (
         <dl className="flex flex-col gap-4">
-          <Section label={t("workspace.readinessObjective")} testId="readiness-objective">
+          <Section
+            label={t("workspace.readinessObjective")}
+            testId="readiness-objective"
+          >
             {result.objective ?? (
               <span className="text-muted-foreground">
                 {t("workspace.readinessNoObjective")}
@@ -157,7 +169,10 @@ export function ReadinessPanel({
             ) : null}
           </Section>
 
-          <Section label={t("workspace.readinessEvidence")} testId="readiness-evidence">
+          <Section
+            label={t("workspace.readinessEvidence")}
+            testId="readiness-evidence"
+          >
             {result.evidence.length > 0 ? (
               <ul className="flex list-disc flex-col gap-1 pl-5">
                 {result.evidence.map((item, index) => (
@@ -210,7 +225,10 @@ export function ReadinessPanel({
           </Section>
 
           {result.missing.length > 0 ? (
-            <Section label={t("workspace.readinessMissing")} testId="readiness-missing">
+            <Section
+              label={t("workspace.readinessMissing")}
+              testId="readiness-missing"
+            >
               <ul className="flex list-disc flex-col gap-1 pl-5">
                 {result.missing.map((item, index) => (
                   <li key={index}>{item}</li>
@@ -265,11 +283,12 @@ const SOURCE_LABEL_KEY: Record<ScoutProposedDecision["source"], string> = {
   inferred: "workspace.scoutSourceInferred",
 };
 
-const STATE_STATUS_LABEL_KEY: Record<ScoutCurrentStateItem["status"], string> = {
-  built: "workspace.scoutStateBuilt",
-  partial: "workspace.scoutStatePartial",
-  gap: "workspace.scoutStateGap",
-};
+const STATE_STATUS_LABEL_KEY: Record<ScoutCurrentStateItem["status"], string> =
+  {
+    built: "workspace.scoutStateBuilt",
+    partial: "workspace.scoutStatePartial",
+    gap: "workspace.scoutStateGap",
+  };
 
 const STATE_STATUS_ORDER = ["built", "partial", "gap"] as const;
 
@@ -282,7 +301,10 @@ function ScoutFactsSection({ facts }: { facts: ScoutFacts }) {
       className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-3"
       data-testid="scout-facts"
     >
-      <Section label={t("workspace.scoutFactsCommit")} testId="scout-fact-commit">
+      <Section
+        label={t("workspace.scoutFactsCommit")}
+        testId="scout-fact-commit"
+      >
         {facts.headCommit ? (
           <>
             <span className="font-mono">{facts.headCommit.slice(0, 12)}</span>
@@ -297,11 +319,16 @@ function ScoutFactsSection({ facts }: { facts: ScoutFacts }) {
       <Section label={t("workspace.scoutFactsDirty")} testId="scout-fact-dirty">
         {t(facts.dirty ? "workspace.scoutFactsYes" : "workspace.scoutFactsNo")}
       </Section>
-      <Section label={t("workspace.scoutFactsRemotes")} testId="scout-fact-remotes">
+      <Section
+        label={t("workspace.scoutFactsRemotes")}
+        testId="scout-fact-remotes"
+      >
         {remoteNames.length > 0 ? (
           remoteNames.join(", ")
         ) : (
-          <span className="text-muted-foreground">{t("workspace.scoutFactsNone")}</span>
+          <span className="text-muted-foreground">
+            {t("workspace.scoutFactsNone")}
+          </span>
         )}
       </Section>
       <Section
@@ -319,25 +346,38 @@ function ScoutFactsSection({ facts }: { facts: ScoutFacts }) {
         testId="scout-fact-decisions-folder"
       >
         {facts.decisionsFolder ?? (
-          <span className="text-muted-foreground">{t("workspace.scoutFactsNone")}</span>
+          <span className="text-muted-foreground">
+            {t("workspace.scoutFactsNone")}
+          </span>
         )}
       </Section>
       <Section
         label={t("workspace.scoutFactsRulesFolder")}
         testId="scout-fact-rules-folder"
       >
-        {t(facts.hasRulesFolder ? "workspace.scoutFactsYes" : "workspace.scoutFactsNo")}
+        {t(
+          facts.hasRulesFolder
+            ? "workspace.scoutFactsYes"
+            : "workspace.scoutFactsNo",
+        )}
       </Section>
     </dl>
   );
 }
 
-function ScoutCurrentState({ items }: { items: readonly ScoutCurrentStateItem[] }) {
+function ScoutCurrentState({
+  items,
+}: {
+  items: readonly ScoutCurrentStateItem[];
+}) {
   const t = useT();
 
   if (items.length === 0) {
     return (
-      <span className="text-muted-foreground" data-testid="scout-current-state-empty">
+      <span
+        className="text-muted-foreground"
+        data-testid="scout-current-state-empty"
+      >
         {t("workspace.scoutCurrentStateEmpty")}
       </span>
     );
@@ -349,7 +389,11 @@ function ScoutCurrentState({ items }: { items: readonly ScoutCurrentStateItem[] 
         const group = items.filter((item) => item.status === status);
         if (group.length === 0) return null;
         return (
-          <div key={status} data-testid="scout-current-state-group" data-status={status}>
+          <div
+            key={status}
+            data-testid="scout-current-state-group"
+            data-status={status}
+          >
             <p className="pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {t(STATE_STATUS_LABEL_KEY[status])}
             </p>
@@ -543,7 +587,9 @@ export function ScoutReportPanel({
                   <ScoutDecisionRow
                     key={proposal.key}
                     proposal={proposal}
-                    disposition={report.dispositions[proposal.key] ?? "undecided"}
+                    disposition={
+                      report.dispositions[proposal.key] ?? "undecided"
+                    }
                     busy={busy}
                     onKeep={() => onKeep(proposal.key)}
                     onDrop={() => onDrop(proposal.key)}
@@ -567,7 +613,9 @@ export function ScoutReportPanel({
           </p>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">{t("workspace.scoutDescription")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("workspace.scoutDescription")}
+        </p>
       )}
     </div>
   );

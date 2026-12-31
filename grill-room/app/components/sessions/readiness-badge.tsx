@@ -29,9 +29,7 @@ export function ReadinessBadge({
       data-verdict={verdict}
       className={cn(
         "shrink-0 gap-1",
-        ready
-          ? "border-settled/40 text-settled"
-          : "border-owed/40 text-owed",
+        ready ? "border-settled/40 text-settled" : "border-owed/40 text-owed",
         className,
       )}
     >

@@ -53,7 +53,9 @@ function RestatementProposal({
   if (decision.restatementText == null) return null;
 
   const statement = decision.restatementText;
-  const notes = decision.restatementNotes?.trim() ? decision.restatementNotes : null;
+  const notes = decision.restatementNotes?.trim()
+    ? decision.restatementNotes
+    : null;
   const fieldId = `restatement-${decision.id}`;
 
   return (

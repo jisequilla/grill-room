@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { inputGapPhrase, ticketGapLines, ticketHashLabel, type InputGapLike } from "./input-gaps.js";
+import {
+  inputGapPhrase,
+  ticketGapLines,
+  ticketHashLabel,
+  type InputGapLike,
+} from "./input-gaps.js";
 
 const padded = (n: number) => String(n).padStart(2, "0");
 const hashed = (n: number) => `#${n}`;
@@ -87,8 +92,14 @@ describe("ticketGapLines", () => {
 
   it("writes the item with JSON.stringify", () => {
     expect(
-      ticketGapLines([{ ticket: 2, item: 'say "hi"', from: null, reason: "no-source" }], 2, hashed),
-    ).toEqual([`${JSON.stringify('say "hi"')} — no ticket or repository file provides it.`]);
+      ticketGapLines(
+        [{ ticket: 2, item: 'say "hi"', from: null, reason: "no-source" }],
+        2,
+        hashed,
+      ),
+    ).toEqual([
+      `${JSON.stringify('say "hi"')} — no ticket or repository file provides it.`,
+    ]);
   });
 });
 
@@ -102,7 +113,10 @@ describe("ticketHashLabel", () => {
 
   it("gives a not-upstream gap its full sentence on the page", () => {
     expect(
-      inputGapPhrase({ ticket: 3, from: 4, reason: "not-upstream" }, ticketHashLabel),
+      inputGapPhrase(
+        { ticket: 3, from: 4, reason: "not-upstream" },
+        ticketHashLabel,
+      ),
     ).toBe("ticket #4 produces it but is not upstream through Blocked by.");
   });
 });

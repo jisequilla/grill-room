@@ -144,7 +144,8 @@ function RecentSessions() {
               className={({ isActive }) =>
                 cn(
                   "flex h-8 w-full items-center gap-2 rounded-lg px-3 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                  isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
+                  isActive &&
+                    "bg-sidebar-accent text-sidebar-accent-foreground",
                 )
               }
             >
@@ -152,9 +153,7 @@ function RecentSessions() {
                 aria-hidden="true"
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  session.state === "done-proposed"
-                    ? "bg-owed"
-                    : "bg-frontier",
+                  session.state === "done-proposed" ? "bg-owed" : "bg-frontier",
                 )}
               />
               <span className="min-w-0 flex-1 truncate">{session.title}</span>
@@ -274,7 +273,12 @@ export function Sidebar({
         </NavLink>
       ) : null}
 
-      <div className={cn("shrink-0", collapsed ? "flex justify-center py-1" : "px-2 pb-2 pt-1")}>
+      <div
+        className={cn(
+          "shrink-0",
+          collapsed ? "flex justify-center py-1" : "px-2 pb-2 pt-1",
+        )}
+      >
         {collapsed ? (
           <Tooltip>
             <TooltipTrigger asChild>
