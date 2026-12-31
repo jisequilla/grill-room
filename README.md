@@ -67,15 +67,15 @@ points at the running one instead; `just status`, `just open`, `just stop` and
 `just restart` find that server wherever it listens. `just dev-fake` runs the
 UI against a fake interviewer, without calling the CLI.
 
-`just setup` is the one step for a fresh clone: it installs the dependencies and
-turns on the commit hook. The hook refuses a commit that stages a path under
-`local/`, or a staged file under `grill-room/` that is not formatted or has a
-lint finding. Lint reads generated types, so run `pnpm typecheck` in
-`grill-room/` once before you commit code. In Claude Code, a second hook formats
-and lints each file as soon as an agent edits it. That one needs `jq`, and
-it does not see edits made by shell commands: those are caught only at the
-commit. A branch from before the app was reformatted has to merge `main` first,
-or its commits are refused.
+`just setup` sets up a fresh clone: it installs the dependencies and turns on
+the commit hook. Before your first commit of code, also run `pnpm typecheck` in
+`grill-room/`: it writes the generated types that lint reads. The hook refuses
+a commit that stages a path under `local/`, or a staged file under
+`grill-room/` that is not formatted or has a lint finding. In Claude Code, a
+second hook formats and lints each file as soon as an agent edits it. That one
+needs `jq`, and it does not see edits made by shell commands: those are caught
+only at the commit. A branch from before the app was reformatted has to merge
+`main` first, or its commits are refused.
 
 `just test` runs the suite at the action boundary without opening a browser or
 calling the CLI; `just e2e` walks a session through the real UI against a fake

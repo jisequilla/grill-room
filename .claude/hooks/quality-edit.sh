@@ -23,7 +23,8 @@ while [ -L "$file" ]; do
   esac
 done
 [ -f "$file" ] || exit 0
-folder=$(cd "$(dirname "$file")" && pwd -P) || exit 0
+# Not the pwd of bash: on a disk that ignores case, it keeps the capitals it was given.
+folder=$(cd "$(dirname "$file")" && /bin/pwd -P) || exit 0
 file=$folder/$(basename "$file")
 root=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || exit 0
 app=$root/grill-room

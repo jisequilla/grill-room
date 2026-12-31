@@ -146,6 +146,103 @@ describe("a commit", () => {
     expect(output).toMatch(/git add -p grill-room\/a\.ts$/m);
   });
 
+  it("does not name git add -p for a file whose name matches another as a pattern", () => {
+    const checkout = checkouts.create();
+    checkout.stage({
+      "grill-room/[id].ts": UNFORMATTED,
+      "grill-room/i.ts": CLEAN,
+    });
+    checkout.write("grill-room/i.ts", UNFORMATTED);
+
+    const { code, output } = checkout.commit();
+
+    expect(code).toBe(1);
+    expect(listedUnder(NOT_FORMATTED, output)).toEqual(["\\[id\\].ts"]);
+    expect(output).not.toContain("git add -p");
+  });
+
+  it("starts the formatter once for several badly formatted files", () => {
+    const checkout = checkouts.create();
+    checkout.remove("grill-room/node_modules");
+    checkout.stubTool(
+      "oxfmt",
+      `echo started >>"${checkout.root}/starts"\nexec "${repoPath("grill-room/node_modules/.bin/oxfmt")}" "$@"`,
+    );
+    checkout.stubTool("oxlint", "exit 0");
+    checkout.stage({
+      "grill-room/!a.ts": UNFORMATTED,
+      "grill-room/clean.ts": CLEAN,
+      "grill-room/server/b.ts": UNFORMATTED,
+      "grill-room/server/c d.ts": UNFORMATTED,
+    });
+
+    const { code, output } = checkout.commit();
+
+    expect(code).toBe(1);
+    expect(listedUnder(NOT_FORMATTED, output)).toEqual([
+      "./\\!a.ts",
+      "server/b.ts",
+      "server/c\\ d.ts",
+    ]);
+    expect(checkout.read("starts")).toBe("started\n");
+  });
+
+  it.each([
+    ["a line break", "x\ny.ts", ["x", "y.ts"], "$'x\\ny.ts'"],
+    ["a backslash", "x\\y.ts", ["x/y.ts"], "x\\\\y.ts"],
+  ])(
+    "does not blame clean files for a bad one with %s in its name",
+    (_, bad, clean, shown) => {
+      const checkout = checkouts.create();
+      checkout.stage(
+        Object.fromEntries([
+          [`grill-room/${bad}`, UNFORMATTED],
+          ...clean.map((name) => [`grill-room/${name}`, CLEAN]),
+        ]) as Record<string, string>,
+      );
+
+      const { code, output } = checkout.commit();
+
+      expect(code).toBe(1);
+      expect(listedUnder(NOT_FORMATTED, output)).toEqual([shown]);
+    },
+  );
+
+  it.each(["oxfmt", "oxlint"] as const)(
+    "is refused when %s fails without a word",
+    (tool) => {
+      const checkout = checkouts.create();
+      checkout.remove("grill-room/node_modules");
+      checkout.stubTool("oxfmt", "exit 0");
+      checkout.stubTool("oxlint", "exit 0");
+      checkout.stubTool(tool, "exit 3");
+      checkout.stage({ "grill-room/a.ts": CLEAN });
+
+      const { code, output } = checkout.commit();
+
+      expect(code).toBe(1);
+      expect(output).toContain(NOT_CHECKED);
+      expect(output).toContain(`${tool} exited with code 3`);
+    },
+  );
+
+  it("reads the checkout's generated types", () => {
+    const checkout = checkouts.create();
+    checkout.write(
+      "grill-room/.generated/action-types.d.ts",
+      "export type Answer = { text: string };\n",
+    );
+    checkout.stage({
+      "grill-room/server/a.ts":
+        'import type { Answer } from "../.generated/action-types";\n\nexport type Reply = Answer | string;\n',
+    });
+
+    expect(checkout.commit()).toEqual({
+      code: 0,
+      output: expect.not.stringContaining("no-redundant-type-constituents"),
+    });
+  });
+
   it("refuses an ignored promise that only the staged called file returns", () => {
     const checkout = checkouts.create();
     checkout.stage({

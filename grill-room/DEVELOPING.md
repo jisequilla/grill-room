@@ -66,17 +66,17 @@ When `x.test.ts` exists, name a second test file `x.view.test.tsx`, not `x.test.
 
 ## Hooks
 
-`just setup`, from the repo root, is the one step for a fresh clone. It runs `pnpm install`, then `scripts/setup-hooks.sh`, which points `core.hooksPath` at the main checkout's `.beads/hooks`. Every worktree of the clone then runs the main checkout's commit hook, on its own staged files and with its own tools and configuration.
+`just setup`, from the repo root, sets up a fresh clone. It runs `pnpm install`, then `scripts/setup-hooks.sh`, which points `core.hooksPath` at the main checkout's `.beads/hooks`. Every worktree of the clone then runs the main checkout's commit hook, on its own staged files and with its own tools and configuration.
 
 | Hook                                                                   | When it runs                                                          | What it does                                                                                                                                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/check-staged.sh`, called by `.beads/hooks/pre-commit`         | At each commit that stages files under `grill-room/`                  | Checks the format and lint of those files as they are staged, not as they are on disk. Refuses the commit when a check fails, and names the fix. Changes no file and stages nothing |
 | `.claude/hooks/quality-edit.sh`, registered in `.claude/settings.json` | After each Edit or Write by Claude Code on a file under `grill-room/` | Formats the file, then lints it and reports the findings to the agent. It never fixes a finding. Needs `jq`                                                                         |
 
-- **A new worktree** needs `pnpm install --frozen-lockfile` and `pnpm typecheck` before its first commit of code. The hook names the one that is missing.
+- **Before the first commit of code**, a fresh clone also needs `pnpm typecheck`, and a new worktree needs `pnpm install --frozen-lockfile` and `pnpm typecheck`. The hook names the one that is missing.
 - **Edits made by shell commands**, such as `sed` or a script, do not start the edit hook. They are caught only at the commit.
 - **A partly staged file** is checked in its staged version. Stage the fix with `git add -p`, so that the unfinished part stays out.
-- **A merge that stopped for conflicts** is checked only for files that differ from both parents. A merge without conflicts runs no commit hook, and CI checks it.
+- **A merge that stopped for conflicts** is checked only for files that differ from both parents. A merge without conflicts runs no commit hook, and neither does `git rebase --continue`, also when a conflict was resolved by hand. CI checks both.
 - **A branch from before the reformat** has to merge `main` first. Until then, the commit hook refuses every file it commits that is not formatted.
 
 ## Testing

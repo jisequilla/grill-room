@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -65,6 +66,37 @@ describe("an edited file", () => {
     });
     expect(checkout.read("grill-room/server/$id.ts")).toBe(FORMATTED);
   });
+
+  it("is formatted by the app's configuration, not by its folder's own", () => {
+    const checkout = checkouts.create();
+    checkout.write("grill-room/sub/.oxfmtrc.json", '{ "singleQuote": true }\n');
+    checkout.write("grill-room/sub/a.ts", UNFORMATTED);
+
+    expect(runHook(checkout, "grill-room/sub/a.ts")).toMatchObject(SILENT);
+    expect(checkout.read("grill-room/sub/a.ts")).toBe(FORMATTED);
+  });
+
+  it.each(["--write.ts", "!a.ts"])("%s is read as a file name", (file) => {
+    const checkout = checkouts.create();
+    checkout.write(`grill-room/${file}`, UNFORMATTED + FINDING);
+
+    const { code, output } = runHook(checkout, `grill-room/${file}`);
+
+    expect(checkout.read(`grill-room/${file}`)).toBe(FORMATTED + FINDING);
+    expect(code).toBe(2);
+    expect(output).toContain(`${file}:3:9: Variable 'unused'`);
+  });
+
+  it.skipIf(!existsSync(repoPath("GRILL-ROOM")))(
+    "is formatted when its path has other capitals than the disk",
+    () => {
+      const checkout = checkouts.create();
+      checkout.write("grill-room/server/a.ts", UNFORMATTED);
+
+      expect(runHook(checkout, "GRILL-ROOM/Server/a.ts")).toMatchObject(SILENT);
+      expect(checkout.read("grill-room/server/a.ts")).toBe(FORMATTED);
+    },
+  );
 
   it("is stable afterwards when the formatter needs three passes", () => {
     const checkout = checkouts.create();

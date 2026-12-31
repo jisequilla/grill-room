@@ -119,7 +119,32 @@ fi
 list_unformatted() {
   run_tool node_modules/.bin/oxfmt -c .oxfmtrc.json --list-different --no-error-on-unmatched-pattern -- "$@"
 }
-tool_output() { cat "$tmp/err" "$tmp/out"; }
+# What the tool printed, or its exit code when it printed nothing.
+tool_output() {
+  if [ -s "$tmp/err" ] || [ -s "$tmp/out" ]; then
+    cat "$tmp/err" "$tmp/out"
+  else
+    echo "$1 exited with code $2 and printed nothing."
+  fi
+}
+
+# Fills `unformatted` from the list that oxfmt printed for all files. Fails when
+# the list cannot be matched to the files with certainty: a line break splits a
+# name in two, and oxfmt prints a backslash as a slash.
+read_unformatted() {
+  local file
+  [ -s "$tmp/out" ] && [ ! -s "$tmp/err" ] || return 1
+  for file in "${files[@]}"; do
+    case "$file" in *$'\n'* | *\\*) return 1 ;; esac
+  done
+  printf '%s\n' "${files[@]#./}" | LC_ALL=C sort >"$tmp/names" || return 1
+  LC_ALL=C awk 1 "$tmp/out" | LC_ALL=C sort >"$tmp/listed" || return 1
+  [ -z "$(LC_ALL=C comm -13 "$tmp/names" "$tmp/listed")" ] || return 1
+  while IFS= read -r file; do
+    case "$file" in '!'*) file=./$file ;; esac
+    unformatted+=("$file")
+  done <"$tmp/listed"
+}
 
 errors=
 unformatted=()
@@ -127,8 +152,10 @@ refused=()
 parsed=("${files[@]}")
 list_unformatted "${files[@]}"
 code=$?
-if [ $code -ne 0 ]; then
-  errors=$(tool_output)
+if [ $code -eq 1 ] && read_unformatted; then
+  refused=("${unformatted[@]}")
+elif [ $code -ne 0 ]; then
+  errors=$(tool_output oxfmt $code)
   # One file at a time, to tell a badly formatted file from one that does not
   # parse. oxfmt exits 2 for the second, and 1 when it cannot start at all.
   if [ $code -eq 2 ] || [ ! -s "$tmp/err" ]; then
@@ -144,7 +171,7 @@ if [ $code -ne 0 ]; then
         unformatted+=("$file")
         refused+=("$file")
       else
-        file_errors+=$(tool_output)$'\n'
+        file_errors+=$(tool_output oxfmt $code)$'\n'
         refused+=("$file")
       fi
     done
@@ -158,8 +185,12 @@ for file in "${parsed[@]}"; do
 done
 
 findings=
-if [ ${#lintable[@]} -gt 0 ] &&
-  ! run_tool node_modules/.bin/oxlint --type-aware --format=unix --no-error-on-unmatched-pattern -- "${lintable[@]}"; then
+code=0
+if [ ${#lintable[@]} -gt 0 ]; then
+  run_tool node_modules/.bin/oxlint --type-aware --format=unix --no-error-on-unmatched-pattern -- "${lintable[@]}"
+  code=$?
+fi
+if [ $code -ne 0 ]; then
   # oxlint exits 1 for findings and for its own failures. Only findings are counted.
   if tail -n 1 "$tmp/out" | grep -Eq '^[0-9]+ problems?$'; then
     findings=$(cat "$tmp/out")
@@ -167,7 +198,7 @@ if [ ${#lintable[@]} -gt 0 ] &&
       case $'\n'$findings in *$'\n'"${file#./}:"*) refused+=("$file") ;; esac
     done
   else
-    errors+=${errors:+$'\n'}$(tool_output)
+    errors+=${errors:+$'\n'}$(tool_output oxlint $code)
   fi
 fi
 
