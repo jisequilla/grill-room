@@ -39,13 +39,13 @@ The `lint` step: its `package.json` script, its `justfile` recipe, `run_step lin
 2. The wave script runs and reports the format step, and fails when it fails: proved by `scripts/test-verify-wave.sh`.
 3. The reviewer checks out commit 1, runs `pnpm fmt`, and gets a tree identical to commit 2 (`git diff --exit-code`).
 4. The full checks pass on the final commit, including `just e2e` and `just e2e-demo`. The demo matters because its fixture files are reformatted.
-5. `docs/adr/0003-formatter-and-wider-lint.md` records the owner's decision, against the lint spike's recommendation, and the reason.
+5. `docs/adr/0004-formatter-and-wider-lint.md` records the owner's decision, against the lint spike's recommendation, and the reason.
 
 ## Files
 
 - `grill-room/package.json`, `justfile`, `scripts/verify-wave.sh`, `scripts/test-verify-wave.sh`, `.github/workflows/checks.yml`
 - `.claude/templates/delegation/ticket.md`, `.claude/rules/worktrees.md`
-- `grill-room/scripts/format.ts` (new, if `pnpm fmt` needs a script), `grill-room/server/interviewer/scenarios.test.ts` (comments only), `grill-room/scripts/format-config.test.ts` (new), `docs/adr/0003-formatter-and-wider-lint.md` (new), `.git-blame-ignore-revs` (new)
+- `grill-room/scripts/format.ts` (new, if `pnpm fmt` needs a script), `grill-room/server/interviewer/scenarios.test.ts` (comments only), `grill-room/scripts/format-config.test.ts` (new), `docs/adr/0004-formatter-and-wider-lint.md` (new), `.git-blame-ignore-revs` (new)
 - `grill-room/DEVELOPING.md`: the commands, and the `git blame` setup step
 - Commit 2 only: every file `pnpm fmt` changes
 
