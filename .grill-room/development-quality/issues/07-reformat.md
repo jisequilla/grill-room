@@ -2,11 +2,11 @@
 
 Status: draft
 Route: hand loop, no mutation run
-Blocked by: PR #310 merged (02 and PR #309 are), and no other pull request open that touches `grill-room/`
+Blocked by: 08 and 09 merged, and no other pull request open that touches `grill-room/`
 
 ## Intent
 
-The formatter is installed and configured but never run: 358 of 572 files differ from its output. One pass is not always enough: with oxfmt 0.56.0, `server/export-bundle.ts`, `server/answer-change.test.ts` and `server/turn-records.test.ts` need two, and `server/interviewer/scenarios.test.ts` needs five, which join and reorder its comments (found in the review of PR #314). This ticket formats everything once, then adds the check to every place we verify work, so that it cannot drift again.
+The formatter is installed and configured but never run: 365 of 580 files differ from its output on `main` at 380aa20. One pass is not always enough: with oxfmt 0.56.0, `server/export-bundle.ts`, `server/answer-change.test.ts` and `server/turn-records.test.ts` need two, and `server/interviewer/scenarios.test.ts` needs five, which join and reorder its comments (found in the review of PR #314). This ticket formats everything once, then adds the check to every place we verify work, so that it cannot drift again.
 
 ## Behaviour
 
