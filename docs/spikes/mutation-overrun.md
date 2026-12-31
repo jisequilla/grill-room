@@ -194,9 +194,28 @@ On #249 every mutant reloads, because Stryker has no coverage data there. gr-qpo
 2. The second pass, with the related tests.
 3. The unclaimed mutants, with the changed tests, in the time left.
 
-- **Why it works.** No unclaimed mutant can run before a claimed one, whatever Stryker sorts. On the four PRs with a completed first pass, no unclaimed mutant lies inside a claimed span.
-- **What it costs.** One more start and initial run of the changed tests: under 1 s to 20 s for the initial run on those four PRs, plus about 3 s to start. *Inferred*, not run: about 541 s in total on #306 and 555 s on #287, which leaves #287 only 10 s of margin. If time runs out, only unclaimed mutants or unconfirmed results are missing.
-- **What a test can pin.** The first command's `--mutate` holds only claimed spans, and the unclaimed ones come in the last command. That needs no knowledge of Stryker's internals. The plugin then only writes results.
+**Rules it needs:**
+- **Take claimed results only from commands 1 and 2, and discard any that command 3 returns.** Stryker mutates everything inside a span, so an unclaimed block brings the claimed mutants inside it along. On #287 the block at `actions/synthesize-spec.ts:84-99` contains 49 of the 65 claimed mutants, and on #309 the block at `server/exploration-effects.ts:102-136` contains 23. The 49 include the two at line 95 that the second pass corrects to Killed. Command 3 would report them as Survived again, which would make two false blockers.
+- **Leave an unclaimed mutant that contains claimed ones out of command 3, and list it as not judged.** That is one mutant on #287 and one on #309. Including it repeats all the claimed mutants inside it.
+- **Fall back to the related tests when command 1 finds no test.** With `--testFiles`, Vitest still keeps only the tests that import a mutated file. If no changed test imports any claimed file, Stryker stops with `No tests were executed`, and every claimed mutant loses its result. Splitting the run makes this more likely, because each command mutates fewer files. This is read from the source (`3-dry-run-executor.js`, `vitest-test-runner.js`, and `filterTestsBySource` in Vitest), not run.
+  - **How to recognise it:** Stryker fails with that message in its log. The plugin can tell without reading the log: `onDryRunCompleted` arrives with an empty test list just before the failure. Today's `dryRunFailureFrom` does not know this message.
+  - **What to do:** run command 1 again with the related tests. Its results then need no second pass.
+  - **For command 3,** the same failure costs only unclaimed mutants. List them as not judged. An initial run of the related tests takes 140 to 165 s on these PRs, too long for the time left on most of them.
+
+**What command 3 would finish.** *Inferred* from the saved times on a quiet machine; the three-command version was not run. The extra start and initial run take about 4 to 23 s.
+
+| PR | Total for all three commands | Command 3 finishes |
+|---|---|---|
+| #301 | about 198 s | all 49 unclaimed mutants |
+| #309 | about 310 s, or 323 s with the enclosing block | all 25, or 24 with the block left out |
+| #306 | about 541 s | all 89, with about 24 s to spare |
+| #287 | about 560 s without the enclosing block | 15 of 16, with only about 5 s to spare, so probably not all |
+| #287 | **about 730 s with it**, over the budget | only part: about 70 s are left for 234 s of work |
+| #249 | does not apply | nothing, because command 1 already overruns |
+
+- **Why it works.** Command 3 starts only after the claimed mutants have been judged, whatever Stryker sorts. One exception is possible: an unclaimed mutant inside a claimed block that ends after its Evidence range runs in command 1. None of the four PRs with a completed first pass has one.
+- **What a stopped run lacks.** If command 1 finishes, only confirmations and unclaimed mutants are missing. Under enough load command 1 itself can be stopped, and then claimed results are missing too. At a load of about 35 the prototype's first pass lacked 9.
+- **What a test can pin.** The first command's `--mutate` holds only claimed spans, the unclaimed ones come in the last command, and a claimed result from the last command is never used. That needs no knowledge of Stryker's internals. The plugin then only writes results.
 
 If the ticket keeps one command instead, a test can pin only the four-group order above, and the ticket must accept the gap for hybrid mutants.
 
@@ -242,7 +261,7 @@ One commit per run was replayed on a quiet machine, with the Evidence ranges of 
 
 ## For the later ticket
 
-- **Run the claimed mutants in their own command**, as described under "The order Stryker keeps".
+- **Run the claimed mutants in their own command**, as described under "The order Stryker keeps". Discard the last command's results for claimed mutants, and fall back to the related tests when the first command finds none.
 - **Do not report survivors without coverage data.** On gr-ejh, keeping partial results would hand the reviewer 34 false blockers. In that case Stryker's plan has no `coveredBy` for any mutant. Treat those mutants as having no verdict.
 - **The workflow must show a stopped run's results.** `ticket-build-review-loop.js` treats `overrun` as a skipped gate, and its result schema has no field for the mutants without a verdict or the unconfirmed ones.
 - **Keep the cap at 500.** With results kept, the clock is the real limit.
@@ -254,6 +273,7 @@ One commit per run was replayed on a quiet machine, with the Evidence ranges of 
 - Changed tests together with four workers.
 - The second pass under load on any PR but #306.
 - Claimed mutants in their own command with the changed tests, then the second pass, then the rest.
+- A command that finds no test to run.
 - A run stopped while hybrid mutants are waiting.
 - Three Stryker runs at once. The load here was the vitest suite in a loop.
 
