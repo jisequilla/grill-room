@@ -7,7 +7,7 @@ Blocked by: 13 merged
 
 ## Intent
 
-`pnpm typecheck` skips the 40 files of browser tests and four configuration files, so a type error there shows only when the test runs. `grill-room/DEVELOPING.md` still describes the framework's template: a chat page the app does not have, folders that do not exist, and one browser test where there are 37 spec files. Spec user stories 37 and 38.
+`pnpm typecheck` skips the 39 files of browser tests and four configuration files, so a type error there shows only when the test runs. `grill-room/DEVELOPING.md` still describes the framework's template: a chat page the app does not have, folders that do not exist, and one browser test where there are 37 spec files. Spec user stories 37 and 38.
 
 ## Behaviour
 
@@ -24,21 +24,55 @@ Every tracked `.ts` and `.tsx` file under `grill-room/` is in the program, excep
 
 ### The guide
 
+"Testing", from its heading to the next one, becomes this text, word for word:
+
+````markdown
+## Testing
+
+`pnpm test` runs the unit and action tests with vitest. It never opens a browser and never calls the real Claude CLI. Most behaviour is tested here, at the action boundary.
+
+`just e2e`, from the repo root, runs the browser tests in `e2e/` with Playwright. They cover what a user sees and does, and `e2e/smoke.spec.ts` walks one whole session. `just e2e-demo` checks the recorded demo alone. `pnpm test:e2e` runs both.
+
+Playwright starts its own dev server (the `webServer` in `playwright.config.ts`) and never reuses a running one. The port is `5240`, or `E2E_PORT` when it is set; `just e2e` picks a free one, so two worktrees can run it at the same time. Three values are forced, whatever your shell has:
+
+- `GRILL_ROOM_INTERVIEWER=fake`: the scripted interviewer in `server/interviewer/fake.ts` answers instead of the real `claude` CLI. The configuration refuses to start without it.
+- `AUTH_DISABLED=true`: no login.
+- `DATABASE_URL=pglite:<a fresh temp directory>`: an empty database for the run, never `data/pglite`.
+
+All browser tests share that server. The fake interviewer keeps one queue of turns per session, so a new test creates its own session with `createSession` from `e2e/support.ts`, and never uses another test's. When it needs other turns than the default scenario's, it calls `chooseScenario` before the session's first turn. There is one worker and there are no retries, because a retry would find a queue that is already partly used.
+
+A failed test leaves a screenshot and a trace in `e2e/artifacts/`, and the report is in `playwright-report/`. Both are ignored by git. In CI they are uploaded with the failed job.
+
+CI (`.github/workflows/checks.yml`) runs the format check, the typecheck, lint, the unit and action tests and the browser tests on every pull request.
+
+`pnpm test:mutate` runs mutation tests on the lines a branch changes: it breaks each line on purpose and reports the breaks that no test notices.
+````
+
 | Where | Today | After |
 |---|---|---|
-| "Testing", browser tests | one test, one file, "extend the existing test's one session" | many spec files share one server; each test creates its own session and chooses its own scenario first, with the helpers of `e2e/support.ts`; one worker and no retries, with the reason |
-| "Testing", port paragraph | stands between "two things forced" and their list | after the list |
-| "Testing", failures | screenshots only | screenshots and traces in `e2e/artifacts/`, and CI uploads them |
-| "Commands" | `pnpm test:e2e` is the smoke test | `just e2e` runs the browser tests, `just e2e-demo` the recorded demo alone; `pnpm test:e2e` runs both |
-| "Commands" | nothing on CI or mutation tests | one line each: CI runs the format check, typecheck, lint, tests and browser tests on every pull request (`.github/workflows/checks.yml`); `pnpm test:mutate` runs mutation tests on the changed lines |
-| "Directory Structure" | `_index.tsx` is the chat page; `server/lib/` and `server/routes/api/` exist | `_index.tsx` is the list of sessions; only folders that exist, with `server/interviewer/`, `server/db/`, `e2e/`, `test/` and `scripts/` added |
+| "Commands" | `**Browser smoke test:** pnpm test:e2e (Playwright — see below)` | `**Browser tests:** just e2e, from the repo root (Playwright — see "Testing")`, with the command in backticks as today |
+| "Commands" | no line for mutation tests | `**Mutation tests:** pnpm test:mutate (the lines this branch changes)`, after "Lint", with the command in backticks |
+| "Directory Structure", the tree | `_index.tsx` is `/ (chat page)` | `/ (list of sessions)` |
+| "Directory Structure", the tree | names `server/lib/` and `server/routes/api/`, which do not exist | both lines go. `server/interviewer/`, `server/db/`, `e2e/`, `test/` and `scripts/` are added, each with a comment of a few words. `data/pglite/` stays |
 | "Chat-First Shape", with its two subsections | describes AgentKit components that nothing in the app imports | removed |
-| "Extensions" | points to `.agents/skills/extensions/SKILL.md`, which does not exist | the pointer is removed, and the rest stays |
-| Examples that import `sendToAgentChat` and `agentChat` | the app uses neither | removed, with their two rows in the import table |
+| "Extensions", last sentence | points to `.agents/skills/extensions/SKILL.md`, which does not exist | the sentence is removed, and the rest of the section stays |
+| The two examples with `sendToAgentChat` and `agentChat` | the app uses neither | each example and the bold line above it are removed, and so are their two rows in the import table |
 
-Everything else in the guide stays word for word, "Lint", "Git blame" and "The docs folder" included.
+Everything else in the guide stays word for word.
 
-A path that a sentence tells the reader to create, such as `server/routes/api/` in "Adding a Route-Only Endpoint", is not a claim that it exists. The test keeps a short list of such paths, each with its reason.
+### What the guide's path test accepts
+
+The test reads the text in single backticks outside code blocks, and the names in the tree of "Directory Structure". A text is a path when its first part is a tracked file or folder of `grill-room/` or of the repository root, or `..`, and it holds no space, `*`, `<` or `$`.
+
+| Path in the guide | Result |
+|---|---|
+| `server/interviewer/fake.ts` | accepted: tracked, from `grill-room/` |
+| `.github/workflows/checks.yml`, `.git-blame-ignore-revs` | accepted: tracked, from the repository root |
+| `../docs/spikes/claude-code-harness.md` | accepted: tracked, relative to `grill-room/` |
+| `e2e/artifacts/`, `data/pglite` | accepted on a fresh checkout too: `git check-ignore` says that git ignores it, so it is made at run time |
+| `server/routes/api/` in "Adding a Route-Only Endpoint" | accepted: in the test's short list of paths the reader is told to create, each with its reason |
+| `server/lib/` in the tree | reported |
+| `.agents/skills/extensions/SKILL.md` | reported |
 
 ## Pattern to copy
 
@@ -48,9 +82,11 @@ A path that a sentence tells the reader to create, such as `server/routes/api/` 
 ## Acceptance
 
 1. The typecheck covers the files: `grill-room/scripts/typecheck-config.test.ts` › "every tracked source file is typechecked". It compares the whole list of tracked files that the compiler does not read (`tsc -p tsconfig.json --listFilesOnly`) with `[]`, after leaving out the two folders named above. Reverting `tsconfig.json` makes it fail. The PR body shows the three planted rows of the table, each run once by hand with its output.
-2. The guide's commands exist: `grill-room/scripts/developing-guide.test.ts` › "every command in the guide exists". Each `pnpm <name>` is a script in `package.json` or a tool in `node_modules/.bin`, or `pnpm install`, `pnpm exec` or `pnpm action`; each `just <name>` is a recipe in the `justfile`. The test compares the list of unknown commands with `[]`. Planted bug: rename `just e2e-demo` to `just e2e-recorded` in the guide.
-3. The guide's paths exist: the same file › "every path in the guide exists". It takes the text in single backticks that starts with a folder or file of `grill-room/`, or with `../`, and leaves out patterns with `*`, `<` or `$` and the short list. The whole list of missing paths equals `[]`. On today's guide it fails and names `.agents/skills/extensions/SKILL.md`.
-4. The guide names nothing the app does not have: the same file › "the guide describes no chat page". None of `AgentKit`, `sendToAgentChat`, `agentChat` and `Chat-First` is in the text. It fails on today's guide.
+2. The guide's commands exist: `grill-room/scripts/developing-guide.test.ts` › "every command in the guide exists". Each `pnpm <name>` is a script in `package.json` or a tool in `node_modules/.bin`, or `pnpm install`, `pnpm exec` or `pnpm action`; each `just <name>` is a recipe in the `justfile`. The list of unknown commands equals `[]`. Planted bug: rename `just e2e-demo` to `just e2e-recorded` in the guide.
+3. The guide's paths exist: the same file › "every path in the guide exists". The whole list of reported paths equals `[]`. On today's guide it fails, and names `server/lib/` and `.agents/skills/extensions/SKILL.md`. Its function that decides on one path has one case per row of the table above.
+4. The guide names nothing the app does not have: the same file › "the guide describes no chat page". None of `AgentKit`, `sendToAgentChat`, `agentChat`, `Chat-First` and `chat page` is in the text. It fails on today's guide.
+5. The commands that matter are there: the same file › "the guide names the checks". `just check`, `just e2e`, `just e2e-demo`, `pnpm test:mutate` and `.github/workflows/checks.yml` are each in the guide. It fails on today's guide.
+6. The rest of the text has no test. The reviewer compares it with this ticket: the "Testing" section word for word, each row of the table, and no other change in the diff.
 
 ## Files
 
