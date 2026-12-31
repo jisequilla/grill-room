@@ -2389,7 +2389,7 @@ describe("find-superseded", () => {
       id: string,
       set: Partial<typeof schema.decisions.$inferInsert>,
     ) {
-      const original = interviewer.findSuperseded;
+      const original = interviewer.findSuperseded.bind(interviewer);
       interviewer.findSuperseded = async (request, observer) => {
         interviewer.findSuperseded = original;
         await getDb()

@@ -1245,7 +1245,7 @@ function localMergeLifecycle(
   const closeStep =
     source.project.trackerKind === "beads"
       ? `Close the ticket's bead with a comment naming the merge commit${review ? " and the reviewer's verdict" : ""}.`
-      : `Set the ticket's \`Status:\` line in this file to \`done (merged)\`${review ? " (the ticket's \`## Review\` section already carries the reviewer's verdict)" : ""}.`;
+      : `Set the ticket's \`Status:\` line in this file to \`done (merged)\`${review ? " (the ticket's `## Review` section already carries the reviewer's verdict)" : ""}.`;
 
   const mainSessionSteps = review
     ? [

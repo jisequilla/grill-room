@@ -93,7 +93,7 @@ async function findUserId(email: string): Promise<string | null> {
     sql: 'SELECT id FROM "user" WHERE LOWER(email) = LOWER(?) LIMIT 1',
     args: [email],
   });
-  const row = rows[0] as { id?: unknown } | undefined;
+  const row = rows[0] as { id: string } | undefined;
   return row?.id == null ? null : String(row.id);
 }
 
