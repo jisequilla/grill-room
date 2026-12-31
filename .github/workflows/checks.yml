@@ -46,7 +46,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.shard == 2 && 1 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +73,7 @@ jobs:
       # On Linux, the trace files written there slow every test more than the last.
       # --global-timeout (10 minutes, in ms) is below the step limit, so a hung shard
       # still writes its report and the upload below runs.
-      - run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }}/4 --global-timeout=300000 --reporter=list,html --output=test-results
+      - run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }}/4 --global-timeout=600000 --reporter=list,html --output=test-results
         timeout-minutes: 12
         env:
           PLAYWRIGHT_HTML_OPEN: never
