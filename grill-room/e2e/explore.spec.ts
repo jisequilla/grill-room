@@ -691,23 +691,27 @@ test.describe("at 1280 wide", () => {
     const at = await openRound(page, request, "explore-panel");
     await at.storage.getByTestId("explore").click();
     await expect(at.messages).toContainText(OPENING);
+    const asked = readings(page, "get-exploration", holdsQuestion);
     const working = readings(page, "get-current-round", isWorking);
     await at.box.fill(QUESTION);
     await at.send.click();
-    await working;
+    const oldConversation = (await (await asked).json()) as Json;
+    const oldRound = (await (await working).json()) as Json;
 
-    // Every poll of the conversation is as old as the first, until the round
-    // has said that the turn is over. Readings made after that are kept
-    // waiting until they are released.
+    // The page is told that the turn still runs until the old conversation has
+    // been seen, however long the reload takes. After that the round is the
+    // real one, and once it says that the turn is over, every reading of the
+    // conversation is kept waiting until it is released.
+    let seen = false;
     let over = false;
     let held = () => {};
     const holding = new Promise<void>((resolve) => (held = resolve));
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
-    let first: Json | undefined;
     await page.route(
       "**/_agent-native/actions/get-current-round*",
       async (route) => {
+        if (!seen) return route.fulfill({ json: oldRound });
         const response = await route.fetch();
         const json = await response.json();
         over ||= !isWorking(json);
@@ -717,19 +721,17 @@ test.describe("at 1280 wide", () => {
     await page.route(
       "**/_agent-native/actions/get-exploration*",
       async (route) => {
-        if (over) {
-          held();
-          await released;
-          return route.continue();
-        }
-        first ??= (await (await route.fetch()).json()) as Json;
-        await route.fulfill({ json: first });
+        if (!over) return route.fulfill({ json: oldConversation });
+        held();
+        await released;
+        await route.continue();
       },
     );
     await page.reload();
     await at.marker.getByRole("button", { name: "Continue" }).click();
     await expect(at.owners).toHaveText(`You${QUESTION}`);
     expect(await at.waiting.isVisible()).toBe(true);
+    seen = true;
 
     // The turn is over and the last reading is not in yet: still waiting, with
     // nothing said about a reply that did not come.
