@@ -11,6 +11,7 @@ import {
   DEPTH_SPEC_SENTENCES,
 } from "../server/interviewer/prompt.js";
 import { aSynthesizeSpecRequest } from "../server/interviewer/test-fixtures.js";
+import type { SynthesizeSpecRequest } from "../server/interviewer/types.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import breakIntoTickets from "./break-into-tickets.js";
@@ -491,6 +492,91 @@ describe("synthesize-spec", () => {
     expect(request.openQuestions).toEqual([
       "Which auth provider? — Depends on the platform.",
     ]);
+  });
+
+  it("a withdrawn set-aside decision is in neither the out-of-scope nor the open-questions list", async () => {
+    const session = await aSession();
+    await confirm(session.id);
+    const earlier = new Date().toISOString();
+    await insertDecision(session.id, {
+      id: "d-scope-reopened",
+      key: "scope-reopened-key",
+      questionTitle: "Offline mode?",
+      answerKind: "dispositioned",
+      dispositionTarget: "out-of-scope",
+      currentAnswer: "Later.",
+      reopenedAt: earlier,
+    });
+    await insertDecision(session.id, {
+      id: "d-scope-withdrawn",
+      key: "scope-withdrawn-key",
+      questionTitle: "Plugins?",
+      answerKind: "dispositioned",
+      dispositionTarget: "out-of-scope",
+      currentAnswer: "Never.",
+      withdrawnAt: earlier,
+    });
+    await insertDecision(session.id, {
+      id: "d-open-reopened",
+      key: "open-reopened-key",
+      questionTitle: "Which auth provider?",
+      answerKind: "dispositioned",
+      dispositionTarget: "open-question",
+      currentAnswer: "Depends on the platform.",
+      reopenedAt: earlier,
+    });
+    await insertDecision(session.id, {
+      id: "d-open-withdrawn",
+      key: "open-withdrawn-key",
+      questionTitle: "Which host?",
+      answerKind: "dispositioned",
+      dispositionTarget: "open-question",
+      currentAnswer: "Ask later.",
+      withdrawnAt: earlier,
+    });
+    const interviewer = scriptInterviewer([specTurn(goodSpecMarkdown())]);
+
+    await synthesizeSpec.run({ sessionId: session.id });
+
+    const { outOfScope, openQuestions } = interviewer
+      .requests[0] as SynthesizeSpecRequest;
+    expect({ outOfScope, openQuestions }).toEqual({
+      outOfScope: ["Offline mode? — Later."],
+      openQuestions: ["Which auth provider? — Depends on the platform."],
+    });
+  });
+
+  it("still sends a live decision's dependency on a withdrawn one", async () => {
+    const session = await aSession();
+    await confirm(session.id);
+    await insertDecision(session.id, {
+      id: "d-gone",
+      key: "gone-key",
+      questionTitle: "Plugins?",
+      answerKind: "dispositioned",
+      dispositionTarget: "out-of-scope",
+      currentAnswer: "Never.",
+      withdrawnAt: new Date().toISOString(),
+    });
+    await insertDecision(session.id, {
+      id: "d-live",
+      key: "live-key",
+      questionTitle: "Where does the data live?",
+      answerKind: "own-answer",
+      currentAnswer: "In SQL.",
+      dependsOnJson: JSON.stringify(["d-gone"]),
+    });
+    const interviewer = scriptInterviewer([specTurn(goodSpecMarkdown())]);
+
+    await synthesizeSpec.run({ sessionId: session.id });
+
+    const request = interviewer.requests[0] as SynthesizeSpecRequest;
+    expect(
+      request.context.decisions.map(({ key, dependsOn }) => ({
+        key,
+        dependsOn,
+      })),
+    ).toEqual([{ key: "live-key", dependsOn: ["gone-key"] }]);
   });
 
   it("rejects a spec missing a required heading and stores the corrected retry", async () => {
