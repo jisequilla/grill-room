@@ -3,7 +3,7 @@
 Status: draft
 Bead: gr-fmj3
 Route: workflow, two lenses (it changes the interviewer's error codes)
-Blocked by: 08 merged
+Blocked by: 07 and 08 merged
 
 ## Intent
 
@@ -101,7 +101,7 @@ The five sets move, unchanged but for the new code, to one new module, `grill-ro
 
 ## Verify
 
-From `grill-room/`: `pnpm test`, `pnpm typecheck` and `pnpm lint`, each exit 0 with no findings. If `pnpm fmt:check` exists by then, it passes too. From the repository root: `just e2e`.
+From `grill-room/`: `pnpm fmt:check`, `pnpm test`, `pnpm typecheck` and `pnpm lint`, each exit 0 with no findings. From the repository root: `just e2e`.
 
 ## Out of scope
 
