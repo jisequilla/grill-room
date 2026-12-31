@@ -28,20 +28,10 @@ import {
   type Turn,
 } from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode } from "@/lib/decisions";
+import { SPEC_SILENT_ERROR_CODES } from "@/lib/silent-error-codes";
 
 /** A turn takes a minute or more; the default 60 s client timeout cancels one about to succeed. */
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
-
-/** Failures the shared turn status banner above already reports; toasting them too would say it twice. */
-const SILENT_ERROR_CODES = new Set([
-  "turn-in-progress",
-  "cli-missing",
-  "not-logged-in",
-  "rate-limited",
-  "malformed-output",
-  "invalid-spec",
-  "failed",
-]);
 
 export function SpecSection({
   sessionId,
@@ -83,7 +73,7 @@ export function SpecSection({
   const synthesize = useActionMutation("synthesize-spec", {
     timeoutMs: TURN_TIMEOUT_MS,
     onError: (error: unknown) => {
-      if (SILENT_ERROR_CODES.has(actionErrorCode(error) ?? "")) return;
+      if (SPEC_SILENT_ERROR_CODES.has(actionErrorCode(error) ?? "")) return;
       toast.error(actionErrorMessage(error) ?? t("output.writeSpecFailed"));
     },
     onSettled,

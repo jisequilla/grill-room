@@ -49,6 +49,7 @@ import {
   type SessionState,
   type TreeDecision,
 } from "@/lib/decisions";
+import { SESSION_SILENT_ERROR_CODES } from "@/lib/silent-error-codes";
 
 export function meta() {
   return [{ title: APP_TITLE }];
@@ -80,25 +81,6 @@ const PANEL_HEADING_KEY: Record<SessionState, string> = {
   "done-proposed": "workspace.doneHeading",
   confirmed: "workspace.confirmedHeading",
 };
-
-/**
- * Failures the session's stored turn status already reports on screen. Toasting
- * them as well would say the same thing twice, in a place the user cannot act
- * on. `turn-in-progress` and `turn-working` are not failures at all: a turn is
- * simply already running, and the next poll shows it.
- */
-const SILENT_ERROR_CODES = new Set([
-  "turn-in-progress",
-  "turn-working",
-  "cli-missing",
-  "not-logged-in",
-  "rate-limited",
-  "malformed-output",
-  "invalid-proposal",
-  "invalid-review",
-  "invalid-readiness",
-  "failed",
-]);
 
 /**
  * Refusals of a readiness judgment that only mean the page is out of date: a
@@ -176,7 +158,7 @@ export default function SessionWorkspaceRoute() {
   function reportTurnError(fallbackKey: string) {
     return (error: unknown) => {
       refresh();
-      if (SILENT_ERROR_CODES.has(actionErrorCode(error) ?? "")) return;
+      if (SESSION_SILENT_ERROR_CODES.has(actionErrorCode(error) ?? "")) return;
       toast.error(actionErrorMessage(error) ?? t(fallbackKey));
     };
   }
@@ -203,7 +185,10 @@ export default function SessionWorkspaceRoute() {
     onError: (error: unknown) => {
       refresh();
       const code = actionErrorCode(error) ?? "";
-      if (SILENT_ERROR_CODES.has(code) || STALE_READINESS_CODES.has(code))
+      if (
+        SESSION_SILENT_ERROR_CODES.has(code) ||
+        STALE_READINESS_CODES.has(code)
+      )
         return;
       toast.error(
         actionErrorMessage(error) ?? t("workspace.readinessAssessFailed"),
@@ -222,7 +207,8 @@ export default function SessionWorkspaceRoute() {
     return (error: unknown) => {
       refresh();
       const code = actionErrorCode(error) ?? "";
-      if (SILENT_ERROR_CODES.has(code) || STALE_SCOUT_CODES.has(code)) return;
+      if (SESSION_SILENT_ERROR_CODES.has(code) || STALE_SCOUT_CODES.has(code))
+        return;
       toast.error(actionErrorMessage(error) ?? t(fallbackKey));
     };
   }

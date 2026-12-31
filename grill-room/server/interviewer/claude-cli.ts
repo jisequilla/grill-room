@@ -46,6 +46,8 @@ export interface CliInvocation {
   args: string[];
   cwd: string;
   env: NodeJS.ProcessEnv;
+  /** How long the command may run before the runner stops it. */
+  limitMs: number;
 }
 
 /** What a finished invocation produced. A runner reports failures here, not by throwing. */
@@ -55,6 +57,8 @@ export interface CliOutcome {
   exitCode: number | null;
   /** Set when the process could not be started at all. */
   spawnError?: NodeJS.ErrnoException;
+  /** Set when the command was still running at its limit, so the runner stopped it. */
+  timedOut?: true;
 }
 
 /**
@@ -80,7 +84,16 @@ export interface ClaudeCliOptions {
    * reading the command line's own transcript file.
    */
   readToolCalls?: ToolCallReader;
+  /** Replaces the time limit of every request kind. Only tests set it. */
+  callLimitMs?: number;
 }
+
+/** About twice the longest successful call on record: 280 s, and 860 s for a handoff scout. */
+const CALL_LIMIT_MS = 10 * 60 * 1000;
+const HANDOFF_SCOUT_LIMIT_MS = 30 * 60 * 1000;
+
+/** How long a command has to end after `SIGTERM` before it is killed. */
+const KILL_GRACE_MS = 5_000;
 
 /**
  * Environment markers Claude Code sets for its own session. A nested launch
@@ -98,6 +111,11 @@ const LOGGED_OUT_PATTERN =
   /not logged in|please run \/login|\/login|invalid api key|authentication_error|unauthoriz|credentials/i;
 const MISSING_CLI_PATTERN = /command not found|not found: claude|enoent/i;
 
+/**
+ * Runs the command and waits for its output to close, for at most `limitMs`.
+ * At the limit it asks the command to end and reports `timedOut` at once; a
+ * command that does not end is killed {@link KILL_GRACE_MS} later.
+ */
 function defaultRunner(invocation: CliInvocation): Promise<CliOutcome> {
   return new Promise((resolve) => {
     const child = spawn(invocation.command, invocation.args, {
@@ -115,10 +133,23 @@ function defaultRunner(invocation: CliInvocation): Promise<CliOutcome> {
       stderr += chunk.toString("utf8");
     });
 
+    let killTimer: NodeJS.Timeout | undefined;
+    const limitTimer = setTimeout(() => {
+      // False when the command has already exited and only its output is still
+      // open: there is nothing left to kill.
+      if (child.kill("SIGTERM")) {
+        killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+      }
+      resolve({ stdout, stderr, exitCode: null, timedOut: true });
+    }, invocation.limitMs);
+
     child.on("error", (error: NodeJS.ErrnoException) => {
+      clearTimeout(limitTimer);
       resolve({ stdout, stderr, exitCode: null, spawnError: error });
     });
+    child.on("exit", () => clearTimeout(killTimer));
     child.on("close", (exitCode) => {
+      clearTimeout(limitTimer);
       resolve({ stdout, stderr, exitCode });
     });
   });
@@ -300,6 +331,13 @@ async function recordTurn(
   await appendFile(file, `${JSON.stringify({ kind, result })}\n`, "utf8");
 }
 
+/** A time limit as the user reads it: seconds under a minute, minutes from there. */
+function formatLimit(limitMs: number): string {
+  if (limitMs < 60_000) return `${limitMs / 1000} seconds`;
+  const minutes = limitMs / 60_000;
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
 /**
  * Turns a failed invocation into the most specific error code it supports,
  * carrying the call's metrics when it produced a parseable result.
@@ -307,10 +345,21 @@ async function recordTurn(
 function classifyFailure(
   outcome: CliOutcome,
   summary: string,
+  limitMs: number,
   metrics?: CliMetrics,
 ): InterviewerError {
   const detail = `${outcome.stderr}\n${outcome.stdout}`.trim();
   const extras = metrics ? { metrics } : {};
+
+  // First, so nothing a stopped command printed can pass for another failure.
+  if (outcome.timedOut) {
+    return new InterviewerError(
+      "timed-out",
+      `The interviewer did not answer within ${formatLimit(limitMs)}, so the call was stopped.`,
+      detail,
+      extras,
+    );
+  }
 
   if (outcome.spawnError?.code === "ENOENT") {
     return new InterviewerError(
@@ -464,6 +513,11 @@ export function createClaudeCliInterviewer(
     // the directory `--restricted` confines the file tools to.
     const childCwd = readableFolder(request) ?? cwd;
     const childEnv = childEnvironment(sourceEnv);
+    const limitMs =
+      options.callLimitMs ??
+      (request.kind === "handoff-scout"
+        ? HANDOFF_SCOUT_LIMIT_MS
+        : CALL_LIMIT_MS);
     // Taken immediately before the child starts: a resumed conversation's
     // transcript holds every earlier turn, and only this attempt's lines count.
     const attemptStartedAt = new Date();
@@ -472,16 +526,18 @@ export function createClaudeCliInterviewer(
       args: buildCliArgs(request, { prompt, resume }),
       cwd: childCwd,
       env: childEnv,
+      limitMs,
     });
 
-    if (outcome.spawnError || outcome.exitCode !== 0) {
+    if (outcome.timedOut || outcome.spawnError || outcome.exitCode !== 0) {
       // The command line prints its full result and exits 1 whenever the
       // result is an error (`error_max_turns`, `error_during_execution`, …),
       // so a failed process can still say what the call cost.
       throw classifyFailure(
         outcome,
         `The interviewer turn failed (exit code ${outcome.exitCode ?? "none"}).`,
-        outcome.spawnError
+        limitMs,
+        outcome.timedOut || outcome.spawnError
           ? undefined
           : measure(parsedOrNull(outcome.stdout), {
               cwd: childCwd,
@@ -514,6 +570,7 @@ export function createClaudeCliInterviewer(
       throw classifyFailure(
         outcome,
         "The interviewer reported an error for this turn.",
+        limitMs,
         metrics,
       );
     }
@@ -596,9 +653,10 @@ export function createClaudeCliInterviewer(
       // A conversation that cannot be resumed must never lose the interview:
       // start a fresh one, primed with the full decision history. Only a plain
       // turn failure is retried — a missing CLI, a missing login or a rate
-      // limit would fail identically, and malformed output is the model's
-      // answer rather than a lost conversation. The observer hears the failed
-      // resume as a call of its own, so the extra call is never hidden.
+      // limit would fail identically, a timed-out call has already used its
+      // whole limit, and malformed output is the model's answer rather than a
+      // lost conversation. The observer hears the failed resume as a call of
+      // its own, so the extra call is never hidden.
       if (isLostConversation(error)) {
         return call(2, "primed-after-resume", () =>
           attempt(request, { resume: null, primed: true }),
@@ -700,7 +758,7 @@ export function createClaudeCliInterviewer(
   };
 }
 
-/** A plain turn failure on resume: the conversation is lost, not the CLI, login or quota. */
+/** A plain turn failure on resume: the conversation is lost, not the CLI, login, quota or time limit. */
 function isLostConversation(error: unknown): boolean {
   return error instanceof InterviewerError && error.code === "failed";
 }

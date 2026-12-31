@@ -641,6 +641,22 @@ describe("named scenarios for every request kind", () => {
     expect(interviewer.remainingFor(session.id)).toBe(0);
   }, 15_000);
 
+  it("timed-out-then-retry scripts a time limit that stops the turn, then a manual retry that succeeds", async () => {
+    const session = await aSession();
+    const interviewer = useScenario(session.id, "timed-out-then-retry");
+
+    await expect(
+      requestNextRound.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({ errorCode: "timed-out" });
+    expect(interviewer.remainingFor(session.id)).toBe(1);
+
+    // The manual retry: a second, separate call to the same action.
+    const opened = await requestNextRound.run({ sessionId: session.id });
+
+    expect(opened.round?.decisions.map((card) => card.key)).toEqual(["shape"]);
+    expect(interviewer.remainingFor(session.id)).toBe(0);
+  });
+
   it("scout-project scripts one scout-project request, citing files the fixture project holds", async () => {
     const root = repos.create({
       files: {

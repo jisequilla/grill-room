@@ -412,6 +412,9 @@ const messages = {
     errorRateLimited: "Your Claude usage limit was hit.",
     errorRateLimitedHint:
       "Nothing is broken and nothing was lost. Try again once the limit resets.",
+    errorTimedOut: "The interviewer took too long to answer.",
+    errorTimedOutHint:
+      "Nothing was lost. Try again, and if it keeps happening, check that the claude command works in a terminal.",
     errorCliMissing: "The Claude Code command line was not found.",
     errorCliMissingHint:
       "Install it and make sure `claude` is on this machine's PATH, then try again.",

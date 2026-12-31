@@ -628,7 +628,8 @@ export interface InterviewerTurn<Result> {
  *   interviewer error. The port rejects the method with `rate-limited`.
  * - `resume-fallback`: resuming the conversation failed, so the port starts a
  *   fresh, primed one. Another call always follows within the same method call.
- * - `error`: anything else. The port rejects the method with this code.
+ * - `error`: anything else, a call stopped at its time limit (`timed-out`)
+ *   included. The port rejects the method with this code.
  */
 export type ModelCallOutcome =
   | { kind: "success"; rawOutput: string }

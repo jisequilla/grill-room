@@ -21,20 +21,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { actionErrorCode } from "@/lib/decisions";
+import { GENERATE_ALL_SILENT_ERROR_CODES } from "@/lib/silent-error-codes";
 
 /** A turn takes a minute or more; the default 60 s client timeout cancels one about to succeed. */
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
-
-/** Failures the shared turn status banner above already reports; toasting them too would say it twice. */
-const SILENT_ERROR_CODES = new Set([
-  "turn-in-progress",
-  "cli-missing",
-  "not-logged-in",
-  "rate-limited",
-  "malformed-output",
-  "invalid-tickets",
-  "failed",
-]);
 
 function scrollToExportPreview() {
   document
@@ -111,7 +101,7 @@ export function GenerateAllAction({
       setBlockedMessage(t("output.generateAllBuildRecordsBlocked"));
       return;
     }
-    if (SILENT_ERROR_CODES.has(code ?? "")) return;
+    if (GENERATE_ALL_SILENT_ERROR_CODES.has(code ?? "")) return;
     toast.error(actionErrorMessage(error) ?? t(fallbackKey));
   }
 

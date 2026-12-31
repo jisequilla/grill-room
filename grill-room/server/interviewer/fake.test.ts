@@ -153,6 +153,7 @@ describe("the scripted fake interviewer", () => {
       "cli-missing",
       "not-logged-in",
       "rate-limited",
+      "timed-out",
       "failed",
     ] as const) {
       const interviewer = createFakeInterviewer([

@@ -20,20 +20,10 @@ import {
   type Turn,
 } from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode } from "@/lib/decisions";
+import { GROUND_BRIEFS_SILENT_ERROR_CODES } from "@/lib/silent-error-codes";
 
 /** A turn takes a minute or more; the default 60 s client timeout cancels one about to succeed. */
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
-
-/** Failures the shared turn status banner above already reports; showing them again here would say it twice. */
-const SILENT_ERROR_CODES = new Set([
-  "turn-in-progress",
-  "cli-missing",
-  "not-logged-in",
-  "rate-limited",
-  "malformed-output",
-  "invalid-brief-grounding",
-  "failed",
-]);
 
 /** A commit's first 7 characters, or null for a repository with no commits yet. */
 export function shortSha(commit: string | null): string | null {
@@ -144,7 +134,8 @@ export function GroundBriefsControl({
     timeoutMs: TURN_TIMEOUT_MS,
     onSuccess: () => setRefusal(null),
     onError: (error: unknown) => {
-      if (SILENT_ERROR_CODES.has(actionErrorCode(error) ?? "")) return;
+      if (GROUND_BRIEFS_SILENT_ERROR_CODES.has(actionErrorCode(error) ?? ""))
+        return;
       setRefusal(actionErrorMessage(error) ?? t("output.groundBriefsFailed"));
     },
     // Success already invalidates every `["action"]` query on its own
