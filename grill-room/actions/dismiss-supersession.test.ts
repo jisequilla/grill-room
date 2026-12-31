@@ -1,6 +1,11 @@
 import { eq } from "@agent-native/core/db/schema";
 import { describe, expect, it } from "vitest";
 
+import {
+  NOW_STAMP,
+  expectTurnLockRefusal,
+  readSpec,
+} from "../test/answer-change.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import createSession from "./create-session.js";
 import dismissSupersession from "./dismiss-supersession.js";
@@ -60,8 +65,6 @@ function readDecision(id: string) {
     .limit(1)
     .then((rows) => rows[0]);
 }
-
-const NOW_STAMP = "2026-09-01T00:00:00.000Z";
 
 async function insertDecision(
   sessionId: string,
@@ -175,30 +178,6 @@ async function pointLooseEndAtV() {
       supersessionReason: "r",
     })
     .where(eq(schema.decisions.id, "d-y"));
-}
-
-async function readSpec() {
-  const [spec] = await getDb().select().from(schema.specs);
-  return spec!;
-}
-
-/** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(run: () => unknown, message: string) {
-  const decisionsBefore = await getDb().select().from(schema.decisions);
-  const specBefore = await readSpec();
-
-  const refusal = Promise.resolve(run());
-
-  await expect(refusal).rejects.toMatchObject({
-    errorCode: "turn-in-progress",
-    statusCode: 409,
-  });
-  await expect(refusal).rejects.toThrow(message);
-  expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(
-    decisionsBefore,
-  );
-  expect(await readSpec()).toEqual(specBefore);
 }
 
 async function dismissalsOf(id: string) {

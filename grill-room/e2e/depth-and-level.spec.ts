@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { answerOwnText, chooseScenario, createSession } from "./support";
@@ -167,6 +167,96 @@ test("skip keeps the defaults and the profile", async ({ page, request }) => {
   const row = await readSession(request, id);
   expect(row.depth).toBe("first-working-version");
   expect(row.technicalLevel).toBe("builder");
+});
+
+/** The setup step's two sending buttons, found by their text, spinner or not. */
+function setupButtons(page: Page) {
+  const buttons = page.getByRole("dialog").locator("button");
+  return {
+    skip: buttons.filter({ hasText: "Skip" }),
+    create: buttons.filter({ hasText: /Create|Creating…/ }),
+  };
+}
+
+async function expectButton(
+  button: Locator,
+  {
+    spinner,
+    text,
+    disabled,
+  }: { spinner: boolean; text: string; disabled: boolean },
+): Promise<void> {
+  await expect(button.getByRole("status")).toHaveCount(spinner ? 1 : 0);
+  // The spinner holds a style element, whose text only innerText leaves out.
+  await expect(button).toHaveText(text, { useInnerText: true });
+  await expect(button).toBeEnabled({ enabled: !disabled });
+}
+
+test.describe("the spinner is on the button that was clicked", () => {
+  const cases = [
+    {
+      clicked: "skip",
+      skip: { spinner: true, text: "Skip", disabled: true },
+      create: { spinner: false, text: "Create", disabled: true },
+    },
+    {
+      clicked: "create",
+      skip: { spinner: false, text: "Skip", disabled: true },
+      create: { spinner: true, text: "Creating…", disabled: true },
+    },
+  ] as const;
+
+  for (const { clicked, skip, create } of cases) {
+    test(`while ${clicked} is pending`, async ({ page, request }) => {
+      await setLevel(request, "builder");
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      await page.route(
+        "**/_agent-native/actions/create-session",
+        async (route) => {
+          await released;
+          await route.continue();
+        },
+      );
+      await openAndFill(page, `Setup spinner ${clicked}`);
+      await next(page);
+      const buttons = setupButtons(page);
+
+      await buttons[clicked].click();
+
+      await expectButton(buttons.skip, skip);
+      await expectButton(buttons.create, create);
+      release();
+      await sessionIdFromUrl(page);
+    });
+  }
+
+  test("after a refused create", async ({ page, request }) => {
+    await setLevel(request, "builder");
+    await page.route("**/_agent-native/actions/create-session", (route) =>
+      route.fulfill({ status: 400, json: { error: "Refused for the test." } }),
+    );
+    await openAndFill(page, "Setup spinner refused");
+    await next(page);
+    const buttons = setupButtons(page);
+
+    await buttons.create.click();
+    await expect(
+      page.getByRole("heading", { name: "New session" }),
+    ).toBeVisible();
+    await next(page);
+
+    await expectButton(buttons.skip, {
+      spinner: false,
+      text: "Skip",
+      disabled: false,
+    });
+    await expectButton(buttons.create, {
+      spinner: false,
+      text: "Create",
+      disabled: false,
+    });
+  });
 });
 
 test("cancel leaves the profile and reopening resets", async ({

@@ -262,6 +262,17 @@ describe("rangesFromCoverage", () => {
         },
         ["server/q.ts:4-4", "app/c.ts:2-2"],
       ],
+      [
+        "lines hit out of order",
+        {
+          [`${root}/server/a.ts`]: coverageFor([
+            [11, 11, 1],
+            [9, 9, 1],
+            [10, 10, 1],
+          ]),
+        },
+        ["server/a.ts:9-11"],
+      ],
     ];
     expect(
       cases.map(([name, coverage]) => [
