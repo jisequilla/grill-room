@@ -20,6 +20,7 @@ Read `gh pr diff {{pr}}`, and `gh pr view {{pr}} --comments` for the body and an
 - **PR body.** Flag claims the diff does not support.
 - **Mutation survivors.** Judge them as described under "Judging survivors".
 - **Names.** Check new functions, and existing ones whose name, return type or side effects change, against docs/agents/naming.md. A name that misleads about what the function returns, changes or can fail with is a should-fix. A name that is only unattractive is a nit.
+- **Typed results.** `docs/agents/typed-results.md` applies to new and rewritten code. A result whose failure is dropped is a `blocker`: a bare `await` or call of a function that returns `{ ok: false, … }`, or a result that is read without checking `ok`. New code that throws a failure its caller must tell apart is a `should-fix`, unless nobody uses the function's success value.
 
 ## Your scratch worktree
 
