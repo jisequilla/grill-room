@@ -47,11 +47,11 @@ const C4 =
 const C5 =
   "When the conversation shows that the question itself is wrong, say so and set `pushBackSuggestion` with the reason; the owner pushes back on the card.";
 const C6 =
-  "`addedChoice` is one new option with its own `rationale`, appended after the existing choices. You cannot remove, reword or reorder an existing choice.";
+  "`addedChoice` is one new option with its own `rationale`, appended after the existing choices. Its `label` differs from every existing one. You cannot remove, reword or reorder an existing choice.";
 const C7 =
   "Set `revisedRecommendation` only when the conversation changed your recommendation. Its `recommendedChoice` indexes the choices as they stand after `addedChoice` is appended, or is null when the recommendation is none of them; `recommendedAnswer` is the new reasoning, and `changeReason` says why it changed.";
 const C8 =
-  "A revised recommendation names in `giveUp` what it gives up against the best alternative, or, when it beats every alternative on every count, says plainly that it gives up nothing; `giveUp` is null only when you can state neither.";
+  "A revised recommendation names in `giveUp` what it gives up against the best alternative, or, when it beats every alternative on every count, says plainly that it gives up nothing; a revised recommendation with no `giveUp` is refused and asked again.";
 const C9 =
   "Set `revisedJudgments` only when the conversation showed that the stakes, the closeness or the taste differ from the judgments above. It carries all three: `ownerCostly` is true when a wrong pick would cost the owner money, users or trust; `closeCall` is true when reasonable people could pick differently among the choices; `pureTaste` is true when the question is a matter of preference you cannot judge: naming, wording, look. Its `levelReason` is one new line saying whether stakes or closeness drove the level. Do not report a level; the app derives it.";
 const C9n =

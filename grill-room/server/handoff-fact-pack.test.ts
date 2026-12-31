@@ -67,7 +67,7 @@ describe("collectHandoffFactPack: tracked files", () => {
     expect(pack.trackedFiles).toHaveLength(MAX_FACT_PACK_FILES);
     expect(pack.trackedFilesOmitted).toBe(200);
     expect(pack.trackedFiles).toEqual([...pack.trackedFiles].sort());
-  });
+  }, 30000);
 
   it("leaves out the excluded folder's 5 files and counts omitted after that", async () => {
     const files: Record<string, string> = {};
@@ -81,7 +81,7 @@ describe("collectHandoffFactPack: tracked files", () => {
     expect(pack.trackedFiles).toHaveLength(MAX_FACT_PACK_FILES);
     expect(pack.trackedFiles.some((file) => file.startsWith(".grill-room/out/"))).toBe(false);
     expect(pack.trackedFilesOmitted).toBe(4);
-  });
+  }, 30000);
 
   it("leaves out every tracked file under either excluded folder, decisions.md included, and keeps one outside both", async () => {
     const root = repos.create({
@@ -370,7 +370,7 @@ describe("collectHandoffFactPack: byte budget", () => {
     expect(pack.trackedFiles).toEqual([...pack.trackedFiles].sort());
     expect(pack.trackedFilesOmitted).toBe(listable - pack.trackedFiles.length);
     expect(pack.trackedFilesOmitted).toBeGreaterThan(1000);
-  });
+  }, 30000);
 
   it("counts paths dropped by the byte budget as omitted for a list under 3,000 paths", async () => {
     const files: Record<string, string> = {};
@@ -382,7 +382,7 @@ describe("collectHandoffFactPack: byte budget", () => {
     expect(pack.trackedFiles.length).toBeLessThan(1501);
     expect(pack.trackedFilesOmitted).toBe(1501 - pack.trackedFiles.length);
     expect(pack.trackedFilesOmitted).toBeGreaterThan(0);
-  });
+  }, 30000);
 
   it("renders the worst case the caps allow in under 250,000 bytes", async () => {
     const wide = (tag: string) =>
@@ -408,5 +408,34 @@ describe("collectHandoffFactPack: byte budget", () => {
     const rendered = renderHandoffFactPack(pack).join("\n");
     expect(bytes(rendered)).toBeLessThan(250_000);
     expect(bytes(rendered)).toBeGreaterThan(100_000);
+  }, 30000);
+});
+
+function readTimeout(blockLines: string[]): number | null {
+  const inline = blockLines[blockLines.length - 1].match(/^\s*\},\s*(\d+)\);$/);
+  return inline ? Number(inline[1]) : null;
+}
+
+describe("handoff-fact-pack.test.ts: timeouts", () => {
+  it("every test that builds a thousand files or more has a timeout", () => {
+    const source = fs.readFileSync(new URL(import.meta.url), "utf8").split("\n");
+    const offenders: string[] = [];
+    let looked = 0;
+    source.forEach((line, start) => {
+      const opening = line.match(/^(\s*)it\(/);
+      if (!opening) return;
+      let end = start + 1;
+      while (!(source[end].startsWith(opening[1]) && /^[})]/.test(source[end].slice(opening[1].length)))) end++;
+      const block = source.slice(start, end + 1);
+      const text = block.join("\n");
+      const name = (text.match(/"([^"]+)"/) ?? [])[1] ?? "";
+      if (name === "every test that builds a thousand files or more has a timeout") return;
+      if (!/index < \d{4}/.test(text)) return;
+      looked++;
+      const timeout = readTimeout(block);
+      if (timeout === null || timeout < 30000) offenders.push(`${name}: ${timeout ?? "none"} < 30000`);
+    });
+    expect(offenders).toEqual([]);
+    expect(looked).toBe(5);
   });
 });
