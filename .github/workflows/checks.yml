@@ -88,6 +88,7 @@ jobs:
       # Last, and with no `if:`, so it runs only when every step above succeeded.
       - name: Record that this shard passed
         id: passed
+        if: always()
         run: echo "shard_${{ matrix.shard }}=passed" >> "$GITHUB_OUTPUT"
 
   # The one check a ruleset needs to name. GitHub counts a skipped required check

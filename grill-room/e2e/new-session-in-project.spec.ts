@@ -45,6 +45,8 @@ test.describe("new session in a project", () => {
     page,
     request,
   }) => {
+    await page.goto("/");
+    await expect(page.getByText("This text is not on the page")).toBeVisible();
     const suffix = `${Date.now()}`;
     const nameX = `Project X ${suffix}`;
     const nameY = `Project Y ${suffix}`;
