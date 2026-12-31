@@ -443,6 +443,14 @@ describe("the tools do not start when nothing is to be checked", () => {
     expect(started(checkout)).toEqual([]);
   });
 
+  it("and need not be installed", () => {
+    const checkout = createStubbed();
+    checkout.remove("grill-room/node_modules");
+    checkout.stage({ "docs/a.ts": UNFORMATTED });
+
+    expect(checkout.commit()).toMatchObject({ code: 0 });
+  });
+
   it("for a commit with only a deletion", () => {
     const checkout = createStubbed();
     checkout.git("rm", "-q", "grill-room/old.ts");
