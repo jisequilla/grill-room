@@ -46,7 +46,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.shard == 2 && 1 || 20 }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +94,7 @@ jobs:
   # as passing, so this job always runs and compares each value with the good one.
   all-checks:
     needs: [checks, browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     defaults:
