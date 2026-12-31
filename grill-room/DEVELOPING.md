@@ -19,7 +19,8 @@ This guide is for development-mode agents editing this app's source code. For ap
 - **Format:** `pnpm fmt` (oxfmt over every supported file in `grill-room/`, repeated until nothing changes; `pnpm fmt <dir>` for one folder)
 - **Format check:** `pnpm fmt:check` (changes nothing, and names each file that is not formatted; `pnpm fmt:check <dir>` for one folder)
 - **Lint:** `pnpm lint` (oxlint, type-aware — see "Lint")
-- **Browser smoke test:** `pnpm test:e2e` (Playwright — see below)
+- **Mutation tests:** `pnpm test:mutate` (the committed lines this branch changes — see "Testing")
+- **Browser tests:** `just e2e`, from the repo root (Playwright — see "Testing")
 - **Both:** `pnpm test:all`
 - **Everything before a merge:** `just check`, from the repo root (format check, typecheck, lint, unit/action tests, browser tests)
 
@@ -81,45 +82,23 @@ When `x.test.ts` exists, name a second test file `x.view.test.tsx`, not `x.test.
 
 ## Testing
 
-Everything except one thing is tested at the action boundary with vitest —
-`pnpm test`, which never opens a browser and never calls the real Claude CLI.
+`pnpm test` runs the unit and action tests with vitest. It never opens a browser and never calls the real Claude CLI. Most behaviour is tested here, at the action boundary.
 
-The one exception is `e2e/smoke.spec.ts`, a single Playwright test that walks
-a full grilling session through the real UI: create a session, answer a round
-(accepting a recommendation and using one steering move), submit it, resolve
-the loose end that leaves, confirm, write the spec, and break it into
-tickets. Run it with `pnpm test:e2e`.
+`just e2e`, from the repo root, runs the browser tests in `e2e/` with Playwright. They cover what a user sees and does, and `e2e/smoke.spec.ts` walks one whole session. `just e2e-demo` checks the recorded demo alone. `pnpm test:e2e` runs both.
 
-It starts its own dev server (`playwright.config.ts`'s `webServer`) rather
-than reusing anything already running, with two things forced regardless of
-your shell's environment:
+Playwright starts its own dev server (the `webServer` in `playwright.config.ts`) and never reuses a running one. The port is `5240`, or `E2E_PORT` when it is set; `just e2e` picks a free one, so two worktrees can run it at the same time. Three values are forced, whatever your shell has:
 
-The port defaults to `5240` but is overridable via `E2E_PORT`; `just e2e`
-(run from the repo root) picks a free one automatically so two worktrees can
-run it at the same time without colliding.
+- `GRILL_ROOM_INTERVIEWER=fake`: the scripted interviewer in `server/interviewer/fake.ts` answers instead of the real `claude` CLI. The configuration refuses to start without it.
+- `AUTH_DISABLED=true`: no login.
+- `DATABASE_URL=pglite:<a fresh temp directory>`: an empty database for the run, never `data/pglite`.
 
-- `GRILL_ROOM_INTERVIEWER=fake` — the scripted interviewer
-  (`server/interviewer/fake.ts`) serves a fixed, canned interview
-  (`cannedInterviewTurns()`) instead of calling the real `claude` CLI. The
-  config asserts this before it will even start the server.
-- `DATABASE_URL=pglite:<a fresh temp directory>` — a brand-new, empty
-  database for the run, never `grill-room/data/pglite`.
+All browser tests share that server. The fake interviewer keeps one queue of turns per session, so a new test creates its own session with `createSession` from `e2e/support.ts`, and never uses another test's. When it needs other turns than the default scenario's, it calls `chooseScenario` before the session's first turn. There is one worker, because nothing has shown a need for more, and there are no retries.
 
-**The fake interviewer's turn queue lives once per server process, not once
-per session** — it is a plain in-memory queue, consumed in order by whichever
-session asks next. That is why this suite is one test file, one test, one
-Playwright worker, no retries: a second test, a retry, or a second session in
-the same run would ask the interviewer for a turn that was already handed to
-someone else and get a "next queued turn is X but the request was Y" error.
-If you need another end-to-end scenario, either script its own turns onto a
-second `webServer` (a second config, a different port) or extend the existing
-test's one session rather than starting a second one.
+A failed test leaves a screenshot and a trace in `e2e/artifacts/`, and the report is in `playwright-report/`. Git ignores both. In CI, the failed job uploads the screenshots, the traces and the report.
 
-The suite runs headless Chromium at a pinned `@playwright/test` version
-whose bundled Chromium build matches what was already cached on this
-machine (`~/Library/Caches/ms-playwright`), so it never triggers a browser
-download. Screenshots on failure and the HTML report are written to
-`e2e/artifacts/` and `playwright-report/`, both gitignored.
+CI (`.github/workflows/checks.yml`) runs the format check, the typecheck, lint, the unit and action tests and the browser tests on every pull request into `main`.
+
+`pnpm test:mutate` runs mutation tests on the committed source lines that a branch changes against `origin/main`: it makes small deliberate breaks in them, and reports the ones that no test notices.
 
 ## The docs folder, and what the CLI actually enforces
 
@@ -162,23 +141,27 @@ app/                   # React frontend
   entry.client.tsx     # Client hydration entry
   routes.ts            # Route config — flatRoutes()
   routes/              # File-based page routes (auto-discovered)
-    _index.tsx         # / (chat page)
+    _index.tsx         # / (list of sessions)
   components/          # UI components
   hooks/               # React hooks
   lib/                 # Utilities (cn, etc)
 
 server/                # Nitro API server
   routes/
-    api/               # Route-only endpoints (uploads, webhooks, OAuth, streaming)
     [...page].get.ts   # SSR catch-all (delegates to React Router)
   plugins/             # Server plugins (startup logic)
-  lib/                 # Shared server modules
+  interviewer/         # Real and fake interviewer
+  db/                  # Schema and migrations
 
 shared/                # Isomorphic code (imported by both client & server)
 
 actions/               # Shared app operations (defineAction; UI uses action hooks)
   run.ts               # Script dispatcher
   *.ts                 # Individual actions (pnpm action <name>)
+
+e2e/                   # Playwright browser tests
+test/                  # Test helpers and tests
+scripts/               # Repo tooling and its tests
 
 data/pglite/           # Local PGlite data directory
 
@@ -189,80 +172,6 @@ react-router.config.ts # React Router framework config
 ## Framework Basics
 
 **SSR-first framework, CSR-by-default content:** This app uses React Router v8 framework mode with `ssr: true`. But virtually every route renders only an SSR shell (loading spinner + meta tags). Normal app data fetching happens on the client via action hooks. Server-side data fetching is the exception — only used for public pages that need SEO/OG tags.
-
-## Chat-First Shape
-
-Agent-Native is the application framework and execution platform. AgentKit is
-its agent interaction and experience layer. Toolkit supplies the semantic
-composer, design-system primitives, and workspace UI used around the
-conversation.
-
-The `/` route is the app's primary AgentKit surface. Its default integration is:
-
-- `createAgentNativeAgentKitTransport()` from
-  `@agent-native/core/client/agent-chat` for the production Agent-Native
-  runtime.
-- `AgentKitRoot` for one managed controller and thread context.
-- `AgentKitChat` for the reference transcript, composer, queue, approvals,
-  activities, and suggestions.
-- `CoreComposerRuntimeProvider` for Agent-Native composer capabilities.
-
-The surrounding Core app shell owns the full-height canvas, global navigation,
-durable thread routing, and route-level chrome. `AgentKitChat` owns the
-conversation column. Pass route controls through its `toolbar` prop. Use
-`slots` and `registry` on `AgentKitRoot` for presentation overrides without
-forking conversation state.
-
-This template is also the canonical AgentKit reference surface. Develop and
-verify shared chat UX here first, then use domain apps such as Dispatch as
-consumer smoke tests. Queue behavior can be exercised by submitting follow-ups
-while a run is active. The shared composer remains mounted throughout these
-states. The route does not provide fallback suggestions: contextual next
-actions appear only when the agent injects them through AgentKit's structured
-`suggestions` input.
-
-For a headless app that later needs UI, this template is the intended landing
-zone: bring the existing actions over, keep their names stable, and let the chat
-call them before adding extra screens. For a custom agent backend, keep the app
-shell and implement `AgentTransport`, or adapt an existing Core
-`AgentChatRuntime` with `createAgentKitProtocolAdapter()` from
-`@agent-native/core/client/chat`.
-
-### Package and scaffold path
-
-The Chat template depends on `@agent-native/core`,
-`@agent-native/agentkit`, and `@agent-native/toolkit` through workspace
-specifiers in this repository. The CLI resolves them for the generated shape:
-
-- A normal standalone scaffold receives published package ranges.
-- A local framework-development scaffold packages the local Core, AgentKit,
-  and Toolkit implementations. Missing compiled package exports are built
-  before the tarballs are created.
-- A workspacified Chat app inherits a concrete package version already pinned
-  by the workspace root. Otherwise it uses the compatible range supplied by
-  the running CLI.
-
-Do not replace these dependencies with direct `dist` paths or deep source
-imports. Install the generated manifest as written.
-
-### Migrate an older Core chat surface
-
-Migrate the presentation boundary while keeping application contracts stable:
-
-1. Keep actions, application-state keys, thread routes, auth, access checks,
-   and the Core agent runtime.
-2. Create one `createAgentNativeAgentKitTransport()` and pass it to
-   `AgentKitRoot` or `AgentChat`.
-3. Replace the old Core transcript component. Move visual overrides to AgentKit
-   slots and kind registries, and move commands to `useAgentKitControl()`.
-4. Remove the old controller, queue, approval store, and stream subscription.
-   One conversation must have one behavioral owner.
-
-Widgets invoke stable action ids through the transport. Map them to the same
-`defineAction` surface used by the app and agent. Smart objects and client
-effects request host navigation or context changes. They do not bypass action
-validation, application-state helpers, request context, or ownable-data access
-checks.
 
 ## Adding a Page
 
@@ -331,30 +240,10 @@ export default defineNitroPlugin(async (nitroApp) => {
 | `readAppState`, `writeAppState`              | Read/write application state (from `@agent-native/core/application-state`) |
 | `readSetting`, `writeSetting`                | Read/write settings (from `@agent-native/core/settings`)                   |
 | `defineEventHandler`, `readBody`, `getQuery` | H3 route handler utilities (re-exported)                                   |
-| `sendToAgentChat`                            | Send messages to agent from UI (client-side)                               |
-| `agentChat`                                  | Send messages to agent from scripts (server-side)                          |
 
 ## Adding an Action
 
 Create `actions/<verb>-<resource>.ts` with `defineAction`. Run with `pnpm action <name> --id value`; React callers should use `useActionQuery` for GET actions and `useActionMutation` for mutating actions, not a matching `/api/*` wrapper.
-
-**Sending to agent chat from UI:**
-
-```ts
-import { sendToAgentChat } from "@agent-native/core/client";
-sendToAgentChat({
-  message: "Generate something",
-  context: "...",
-  submit: true,
-});
-```
-
-**Sending to agent chat from scripts:**
-
-```ts
-import { agentChat } from "@agent-native/core";
-agentChat.submit("Generate something");
-```
 
 ## Database & Environment Variables
 
@@ -388,5 +277,3 @@ The framework provides **Extensions** — mini sandboxed Alpine.js apps that run
 - **Styling**: Extensions inherit the main app's Tailwind v4 theme automatically
 - **Sharing**: Private by default, shareable with org or specific users (same model as other ownable resources)
 - **Security**: Iframe sandbox + CSP + SSRF protection on the proxy
-
-See the `extensions` skill in `.agents/skills/extensions/SKILL.md` for full implementation details.
