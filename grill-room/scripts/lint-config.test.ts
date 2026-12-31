@@ -180,7 +180,7 @@ const LINT_CASES: LintCase[] = [
     code: "an effect that sets state at once",
     file: "app/components/panel.tsx",
     source: STATE_SET_AT_ONCE,
-    rule: null,
+    rule: "react(set-state-in-effect)",
   },
   {
     code: "an unused import",
@@ -230,19 +230,22 @@ const MENTIONS_DISABLE = /(?:es|ox)lint-disable/;
 const EXCEPTION =
   /^ oxlint-disable-next-line [a-z][a-z-]*(?:\/[a-z][a-z-]*)? -- \S/;
 
-/** The comments that switch lint off in any form but the allowed one, as `file:line`. */
-const badExceptions = (file: string, source: string): string[] => {
+/** The comments that switch lint off, in any form. */
+const lintComments = (file: string, source: string) => {
   const { comments, errors } = parseSync(file, source);
   if (errors.length > 0) throw new Error(`${file} does not parse`);
-  return comments
-    .filter(({ value }) => MENTIONS_DISABLE.test(value))
+  return comments.filter(({ value }) => MENTIONS_DISABLE.test(value));
+};
+
+/** The comments that switch lint off in any form but the allowed one, as `file:line`. */
+const badExceptions = (file: string, source: string): string[] =>
+  lintComments(file, source)
     .filter(({ type, value, start }) => {
       const lineStart = source.lastIndexOf("\n", start - 1) + 1;
       const onItsOwnLine = source.slice(lineStart, start).trim() === "";
       return !(type === "Line" && onItsOwnLine && EXCEPTION.test(value));
     })
     .map(({ start }) => `${file}:${source.slice(0, start).split("\n").length}`);
-};
 
 const COMMENT_CASES: Array<{ form: string; source: string; allowed: boolean }> =
   [
@@ -314,7 +317,6 @@ describe("oxlint adoption", () => {
         "typescript/no-unnecessary-type-parameters": "error",
         "typescript/no-floating-promises": "error",
         "react/exhaustive-deps": "off",
-        "react/set-state-in-effect": "off",
       },
       overrides: [
         {
@@ -373,6 +375,19 @@ describe("oxlint adoption", () => {
       ).toEqual([]);
     }, 30_000);
   });
+
+  it("no file turns off set-state-in-effect", () => {
+    const files = trackedSources();
+    expect(files).toContain("app/components/output/build-record-form.tsx");
+    expect(
+      files.filter((file) =>
+        lintComments(
+          file,
+          readFileSync(repoPath("grill-room", file), "utf8"),
+        ).some(({ value }) => value.includes("set-state-in-effect")),
+      ),
+    ).toEqual([]);
+  }, 30_000);
 
   it("no file is hidden from the typecheck", () => {
     const files = new Set(trackedSources());

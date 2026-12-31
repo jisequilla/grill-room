@@ -87,8 +87,45 @@ test("the sidebar carries the mark, New session, Projects, Recent and footer lin
   ).toBeVisible();
 });
 
+test("the sidebar stays collapsed or expanded after a reload", async ({
+  page,
+}) => {
+  const aside = page.locator("aside");
+  const stored = () =>
+    page.evaluate(() =>
+      window.localStorage.getItem("grill-room.sidebar.collapsed"),
+    );
+
+  await page.goto("/");
+  await aside.getByRole("button", { name: "Collapse Sidebar" }).click();
+  await expect(aside).toHaveAttribute("data-collapsed", "true");
+  expect(await stored()).toBe("1");
+  await page.reload();
+  await expect(aside).toHaveAttribute("data-collapsed", "true");
+
+  await aside.getByRole("button", { name: "Expand Sidebar" }).click();
+  await expect(aside).toHaveAttribute("data-collapsed", "false");
+  expect(await stored()).toBe("0");
+  await page.reload();
+  await expect(aside).toHaveAttribute("data-collapsed", "false");
+});
+
 test.describe("at 390 px", () => {
   test.use({ viewport: PHONE });
+
+  test("the browser's back button closes the menu", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByTestId("settings-projects-link").click();
+    await page.waitForURL(/\/projects$/);
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const sheet = page.getByRole("dialog", { name: "Navigation" });
+    await expect(sheet).toBeVisible();
+
+    await page.goBack();
+    await page.waitForURL(/\/settings$/);
+    await expect(page.getByTestId("settings-projects-link")).toBeVisible();
+    await expect(sheet).toBeHidden();
+  });
 
   test("New session in the sheet closes it, opens the dialog and leaves the page clickable", async ({
     page,
