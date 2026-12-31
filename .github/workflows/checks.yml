@@ -94,7 +94,7 @@ jobs:
   # as passing, so this job always runs and compares each value with the good one.
   all-checks:
     needs: [checks, browser]
-    if: ${{ !cancelled() }}
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     defaults:
