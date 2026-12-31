@@ -14,7 +14,7 @@ import {
   type ProjectTrackerKind,
   type ProjectVisibility,
 } from "@shared/session-constants";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -135,6 +135,37 @@ export function ProjectFormDialog({
   const [detecting, setDetecting] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
 
+  const [previous, setPrevious] = useState({ open: false, project });
+  if (previous.open !== open || previous.project !== project) {
+    setPrevious({ open, project });
+    if (open) {
+      setRoot(project?.rootPath ?? "");
+      setResolvedRoot(project?.rootPath ?? null);
+      setName(project?.name ?? "");
+      setNamePlaceholder(project?.name ?? "");
+      setVerifyCommand(project?.verifyCommand ?? "");
+      setVerifySuggested(false);
+      setWorkingExportFolder(project?.workingExportFolder ?? "");
+      setWorkingExportFolderSuggested(false);
+      setDurableExportFolder(project?.durableExportFolder ?? "");
+      setSlugPattern(project?.slugPattern ?? DEFAULT_PROJECT_SLUG_PATTERN);
+      setSlugPatternSuggested(false);
+      setTrackerKind(
+        (project?.trackerKind as ProjectTrackerKind) ?? "markdown",
+      );
+      setBuildRecordLogging(project?.buildRecordLogging ?? false);
+      setVisibility((project?.visibility as ProjectVisibility) ?? "tracked");
+      setVisibilitySeeded(false);
+      const seeded = seedDeliverySettings(project);
+      setDeliveryRecipe(seeded.deliveryRecipe);
+      setAdversarialReview(seeded.adversarialReview);
+      setPreflightStep(seeded.preflightStep);
+      setMaxTicketsInFlight(String(seeded.maxTicketsInFlight));
+      setTrackerDiagnostic(project?.trackerDiagnostic ?? null);
+      setErrors({});
+    }
+  }
+
   // Whether the operator has set these by hand; a detection never overwrites that.
   const verifyTouched = useRef(false);
   const visibilityTouched = useRef(false);
@@ -142,30 +173,10 @@ export function ProjectFormDialog({
   const slugPatternTouched = useRef(false);
   const detection = useRef(0);
 
-  useEffect(() => {
+  // Refs cannot be written while rendering, so they follow in the same commit,
+  // before a detection that ends in between can read the old ones.
+  useLayoutEffect(() => {
     if (!open) return;
-    setRoot(project?.rootPath ?? "");
-    setResolvedRoot(project?.rootPath ?? null);
-    setName(project?.name ?? "");
-    setNamePlaceholder(project?.name ?? "");
-    setVerifyCommand(project?.verifyCommand ?? "");
-    setVerifySuggested(false);
-    setWorkingExportFolder(project?.workingExportFolder ?? "");
-    setWorkingExportFolderSuggested(false);
-    setDurableExportFolder(project?.durableExportFolder ?? "");
-    setSlugPattern(project?.slugPattern ?? DEFAULT_PROJECT_SLUG_PATTERN);
-    setSlugPatternSuggested(false);
-    setTrackerKind((project?.trackerKind as ProjectTrackerKind) ?? "markdown");
-    setBuildRecordLogging(project?.buildRecordLogging ?? false);
-    setVisibility((project?.visibility as ProjectVisibility) ?? "tracked");
-    setVisibilitySeeded(false);
-    const seeded = seedDeliverySettings(project);
-    setDeliveryRecipe(seeded.deliveryRecipe);
-    setAdversarialReview(seeded.adversarialReview);
-    setPreflightStep(seeded.preflightStep);
-    setMaxTicketsInFlight(String(seeded.maxTicketsInFlight));
-    setTrackerDiagnostic(project?.trackerDiagnostic ?? null);
-    setErrors({});
     verifyTouched.current = project !== null;
     visibilityTouched.current = project !== null;
     workingExportFolderTouched.current = project !== null;

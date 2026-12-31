@@ -44,9 +44,10 @@ git config --unset blame.ignoreRevsFile
 - oxlint's correctness rules: the core ones, and those of its TypeScript, unicorn, oxc and React plugins;
 - `typescript/no-floating-promises`: a promise is awaited, returned or marked with `void`;
 - `typescript/no-unnecessary-type-parameters`: a type parameter is used more than once;
-- the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only.
+- the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only;
+- `react/set-state-in-effect`: an effect does not set state as soon as it runs. No file names this rule in an exception, but the `exhaustive-deps` exception in `create-session-dialog.tsx` hides one finding of it (see below). State that follows a prop is adjusted during rendering, as React's page "You Might Not Need an Effect" shows, and a stored value is read in the state's initial value.
 
-`react/set-state-in-effect` is off. `e2e/fixtures/` and `.agents/` are not linted.
+`e2e/fixtures/` and `.agents/` are not linted.
 
 Run `pnpm typecheck` once before `pnpm lint` in a new worktree. It writes the generated types that the type-aware rules read, and without them lint reports findings that are not real.
 
@@ -59,7 +60,7 @@ An exception is a line of its own that names one rule and gives the reason, stra
 
 For `exhaustive-deps` the reported line is the one with the dependencies, not the one with `useEffect(`. No other form is allowed: no `oxlint-disable-line`, no `/* oxlint-disable */`, no `eslint-disable`. `scripts/lint-config.test.ts` checks every tracked file.
 
-An `exhaustive-deps` exception also hides its whole component from the other React compiler rules, such as `refs` and `set-state-in-effect`. Today the one in `create-session-dialog.tsx` hides two writes to refs during rendering.
+An `exhaustive-deps` exception also hides its whole component from the other React compiler rules, such as `refs` and `set-state-in-effect`. Today the one in `create-session-dialog.tsx` hides two writes to refs during rendering, and an effect that sets state at once: `setScreen(1)`, when the dialog opens.
 
 When `x.test.ts` exists, name a second test file `x.view.test.tsx`, not `x.test.tsx`. TypeScript keeps only the `.ts` file of a pair with the same base name, so the other one is never typechecked.
 

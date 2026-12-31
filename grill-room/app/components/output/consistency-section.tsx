@@ -9,7 +9,7 @@ import {
   IconChecks,
   IconRefresh,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
@@ -422,10 +422,6 @@ export function ConsistencySection({
     { enabled: hasTickets },
   );
 
-  useEffect(() => {
-    if (asking) setChecked(new Set([asking.id]));
-  }, [asking]);
-
   const dismiss = useActionMutation("dismiss-consistency-finding", {
     onError: (error: unknown) =>
       toast.error(
@@ -472,7 +468,10 @@ export function ConsistencySection({
         dismissingId={
           dismiss.isPending ? (dismiss.variables?.findingId ?? null) : null
         }
-        onAnswer={setAsking}
+        onAnswer={(card) => {
+          setChecked(new Set([card.id]));
+          setAsking(card);
+        }}
         onDismiss={(card) => dismiss.mutate({ findingId: card.id })}
         onCheckAgain={() => check.mutate({ sessionId })}
       />

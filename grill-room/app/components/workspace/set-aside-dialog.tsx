@@ -5,7 +5,7 @@ import {
 import { useT } from "@agent-native/core/client/i18n";
 import type { DecisionDispositionTarget } from "@shared/session-constants";
 import { IconArchive } from "@tabler/icons-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -63,11 +63,14 @@ export function SetAsideDialog({
   const [target, setTarget] = useState<DecisionDispositionTarget | null>(null);
   const [note, setNote] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
-    setTarget(null);
-    setNote("");
-  }, [open]);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setTarget(null);
+      setNote("");
+    }
+  }
 
   const { mutate, isPending } = useActionMutation("disposition-decision", {
     onSuccess: () => setOpen(false),

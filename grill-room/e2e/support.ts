@@ -145,3 +145,138 @@ export async function setSessionProject(
     );
   }
 }
+
+/** Calls one of the app's mutating actions over HTTP, as an agent does. */
+export async function callAction<Result>(
+  request: APIRequestContext,
+  action: string,
+  data: Record<string, unknown>,
+): Promise<Result> {
+  const response = await request.post(`/_agent-native/actions/${action}`, {
+    data,
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `${action} failed: ${response.status()} ${await response.text()}`,
+    );
+  }
+  return response.json();
+}
+
+/**
+ * Creates a session on `scenario` and asks for its first round, over HTTP,
+ * for a test that is about a screen the interview has already reached.
+ */
+export async function createSessionWithRound(
+  request: APIRequestContext,
+  {
+    title,
+    scenario,
+    docsFolder,
+  }: { title: string; scenario: string; docsFolder?: string },
+): Promise<string> {
+  const { id } = await callAction<{ id: string }>(request, "create-session", {
+    title,
+    idea: "A tool that turns a loose idea into settled decisions.",
+    docsFolder,
+  });
+  await chooseScenario(request, id, scenario);
+  await callAction(request, "request-next-round", { sessionId: id });
+  return id;
+}
+
+/** One card's answer, in the shape `save-draft-answer` takes. */
+export interface CardAnswer {
+  answerKind: "accepted-recommendation" | "own-answer" | "unknown";
+  answer?: string;
+}
+
+/** Answers the cards of the session's open round, in order, and submits it. */
+export async function submitOpenRound(
+  request: APIRequestContext,
+  sessionId: string,
+  answers: CardAnswer[],
+): Promise<{ decisionIds: string[] }> {
+  const response = await request.get(
+    `/_agent-native/actions/get-current-round?sessionId=${encodeURIComponent(sessionId)}`,
+  );
+  const { round } = (await response.json()) as {
+    round: { id: string; decisions: { id: string }[] };
+  };
+  const decisionIds = round.decisions.map((card) => card.id);
+  expect(decisionIds).toHaveLength(answers.length);
+  for (const [index, answer] of answers.entries()) {
+    await callAction(request, "save-draft-answer", {
+      decisionId: decisionIds[index],
+      ...answer,
+    });
+  }
+  await callAction(request, "submit-round", { id: round.id });
+  return { decisionIds };
+}
+
+/**
+ * A session whose stale review has just finished, so its workspace shows the
+ * "What changed" digest above an open round: the story
+ * `reopen-stale-review.spec.ts` walks through the UI.
+ */
+export async function createReviewedSession(
+  request: APIRequestContext,
+  title: string,
+): Promise<string> {
+  const sessionId = await createSessionWithRound(request, {
+    title,
+    scenario: "reopen-stale-review",
+  });
+  const {
+    decisionIds: [root],
+  } = await submitOpenRound(request, sessionId, [
+    { answerKind: "own-answer", answer: "A workspace." },
+  ]);
+  await submitOpenRound(request, sessionId, [
+    { answerKind: "own-answer", answer: "On disk." },
+    { answerKind: "own-answer", answer: "Whatever the shape needs." },
+  ]);
+  await callAction(request, "reopen-decision", { decisionId: root });
+  await submitOpenRound(request, sessionId, [
+    { answerKind: "own-answer", answer: "A page, after all." },
+  ]);
+  return sessionId;
+}
+
+/** How many one-card rounds {@link offerWholeRounds} puts before the open one. */
+export const OFFERED_ROUNDS = 10;
+
+/**
+ * Makes every session with an open round look like ten rounds of one card came
+ * before it, answered one at a time, which is when the round notice shows.
+ * Only `list-rounds` and `get-session` are answered here; the rest is real.
+ */
+export async function offerWholeRounds(page: Page): Promise<void> {
+  await page.route("**/_agent-native/actions/get-session?**", async (route) => {
+    const response = await route.fetch();
+    const session = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({
+      response,
+      json: { ...session, answeringMode: "one-at-a-time" },
+    });
+  });
+  await page.route("**/_agent-native/actions/list-rounds?**", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as {
+      rounds: { id: string; createdAt: string; decisions: unknown[] }[];
+    };
+    const open = body.rounds[0]!;
+    const earlier = Array.from({ length: OFFERED_ROUNDS }, (_, index) => ({
+      ...open,
+      id: `${open.id}-${index}`,
+      submissionState: "submitted",
+      submittedAt: open.createdAt,
+      decisions: open.decisions.slice(0, 1),
+    }));
+    await route.fulfill({
+      response,
+      json: { ...body, rounds: [...earlier, ...body.rounds] },
+    });
+  });
+}

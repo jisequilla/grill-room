@@ -24,6 +24,15 @@ interface LayoutProps {
 
 const SIDEBAR_COLLAPSE_KEY = "grill-room.sidebar.collapsed";
 
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === "1";
+  } catch {
+    // Ignore storage access errors; the sidebar starts expanded.
+    return false;
+  }
+}
+
 /**
  * Routes whose page renders its own toolbar. Layout still wraps these with the
  * left Sidebar but skips the global Header so they don't double-stack chrome.
@@ -36,20 +45,14 @@ export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const t = useT();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] =
+    useState(readSidebarCollapsed);
 
-  useEffect(() => {
+  const [previousPathname, setPreviousPathname] = useState(location.pathname);
+  if (previousPathname !== location.pathname) {
+    setPreviousPathname(location.pathname);
     setMobileSidebarOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
-      if (stored !== null) setSidebarCollapsed(stored === "1");
-    } catch {
-      // Ignore storage access errors; the default collapsed state still works.
-    }
-  }, []);
+  }
 
   useEffect(() => {
     try {

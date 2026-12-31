@@ -253,6 +253,29 @@ test("reopen cards are dismissed, listed in the handoff and its briefs, and aske
   ]);
 });
 
+test("the ask dialog opens with only the card that was answered checked", async ({
+  page,
+  request,
+}) => {
+  await aSessionBrokenIntoTickets(page, request, "consistency-findings");
+  const dialog = page.getByTestId("consistency-ask-dialog");
+  const checked = dialog.locator('[role="checkbox"][data-state="checked"]');
+  const option = (number: number) =>
+    dialog.getByTestId(`consistency-ask-option-${number}`);
+
+  await page.getByTestId("consistency-answer-1").click();
+  await expect(option(1)).toHaveAttribute("data-state", "checked");
+  await expect(checked).toHaveCount(1);
+  await option(2).click();
+  await expect(checked).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId("consistency-answer-3").click();
+  await expect(option(3)).toHaveAttribute("data-state", "checked");
+  await expect(checked).toHaveCount(1);
+});
+
 test("a rate-limited check leaves its note beside the cards, and the handoff says the tickets were not judged", async ({
   page,
   request,

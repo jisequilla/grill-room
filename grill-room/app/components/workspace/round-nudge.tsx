@@ -6,7 +6,7 @@ import {
 import { useT } from "@agent-native/core/client/i18n";
 import type { SessionAnsweringMode } from "@shared/session-constants";
 import { IconLayoutGrid } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,15 +49,14 @@ function writeDismissedAtRoundCount(
  */
 export function RoundNudge({ sessionId }: { sessionId: string }) {
   const t = useT();
-  const [ready, setReady] = useState(false);
-  const [dismissedAtRoundCount, setDismissedAtRoundCount] = useState<
-    number | null
-  >(null);
-
-  useEffect(() => {
+  const [dismissedAtRoundCount, setDismissedAtRoundCount] = useState(() =>
+    readDismissedAtRoundCount(sessionId),
+  );
+  const [previousSessionId, setPreviousSessionId] = useState(sessionId);
+  if (previousSessionId !== sessionId) {
+    setPreviousSessionId(sessionId);
     setDismissedAtRoundCount(readDismissedAtRoundCount(sessionId));
-    setReady(true);
-  }, [sessionId]);
+  }
 
   const { data: session } = useActionQuery("get-session", { id: sessionId });
   const { data: rounds } = useActionQuery("list-rounds", { sessionId });
@@ -68,10 +67,7 @@ export function RoundNudge({ sessionId }: { sessionId: string }) {
     },
   });
 
-  // Read after mount only, so the server-rendered and first client render
-  // agree (neither has seen localStorage yet) and the notice never flashes
-  // visible before immediately hiding once a past dismissal loads.
-  if (!ready || !session || !rounds) return null;
+  if (!session || !rounds) return null;
 
   const submittedRounds = rounds.rounds
     .filter((round) => round.submissionState === "submitted")

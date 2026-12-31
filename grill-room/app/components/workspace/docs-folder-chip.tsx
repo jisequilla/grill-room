@@ -4,7 +4,7 @@ import {
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
 import { IconFolderCode } from "@tabler/icons-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -47,11 +47,14 @@ export function DocsFolderChip({
   const [folder, setFolder] = useState(docsFolder ?? "");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setFolder(docsFolder ?? "");
-    setError(null);
-  }, [open, docsFolder]);
+  const [previous, setPrevious] = useState({ open, docsFolder });
+  if (previous.open !== open || previous.docsFolder !== docsFolder) {
+    setPrevious({ open, docsFolder });
+    if (open) {
+      setFolder(docsFolder ?? "");
+      setError(null);
+    }
+  }
 
   const { mutate, isPending } = useActionMutation("set-docs-folder", {
     onSuccess: () => {
