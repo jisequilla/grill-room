@@ -1,9 +1,9 @@
 # 15: The review nits worth fixing are fixed
 
-Status: draft
+Status: ready
 Bead: gr-rib3.16
 Route: workflow, on sonnet, one lens
-Blocked by: 14 merged
+Blocked by: nothing
 
 ## Intent
 
@@ -67,7 +67,7 @@ List 3 of `.claude/templates/delegation/preflight.md` asks for a planted bug for
 
 ## Builds on
 
-Nothing. It waits for ticket 14 only so that its new files are checked by that ticket's typecheck test.
+Nothing.
 
 ## Verify
 
