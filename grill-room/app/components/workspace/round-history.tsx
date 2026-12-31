@@ -3,13 +3,13 @@ import { useT } from "@agent-native/core/client/i18n";
 import { IconChevronRight } from "@tabler/icons-react";
 import { useState } from "react";
 
-import { VerdictTag } from "@/components/workspace/review-digest";
-import { TurnAttemptLog } from "@/components/workspace/turn-attempt-log";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { VerdictTag } from "@/components/workspace/review-digest";
+import { TurnAttemptLog } from "@/components/workspace/turn-attempt-log";
 import { ANSWER_KIND_LABEL_KEY, type TreeDecision } from "@/lib/decisions";
 import { mostRecentReAskBefore } from "@/lib/review-digest";
 
@@ -68,11 +68,15 @@ function RoundSection({
             return (
               <li key={decision.id} className="border-l-2 border-muted pl-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="text-sm leading-snug">{decision.questionTitle}</p>
+                  <p className="text-sm leading-snug">
+                    {decision.questionTitle}
+                  </p>
                   {reAsk ? <VerdictTag verdict="re-ask" /> : null}
                 </div>
                 {reAsk ? (
-                  <p className="mt-0.5 text-xs text-muted-foreground">{reAsk.reason}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {reAsk.reason}
+                  </p>
                 ) : null}
                 {decision.answeredInRound ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -118,7 +122,9 @@ export function RoundHistory({
   decisions: readonly TreeDecision[];
 }) {
   const t = useT();
-  const decisionsById = new Map(decisions.map((decision) => [decision.id, decision]));
+  const decisionsById = new Map(
+    decisions.map((decision) => [decision.id, decision]),
+  );
   const submitted = rounds
     .map((round, index) => ({ round, number: index + 1 }))
     .filter((entry) => entry.round.submissionState === "submitted");

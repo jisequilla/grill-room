@@ -154,10 +154,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -169,7 +166,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -182,9 +181,9 @@ describe("dismiss-deferral", () => {
   useTestDatabase();
 
   it("throws for a decision id that does not exist", async () => {
-    await expect(dismissDeferral.run({ decisionId: "missing" })).rejects.toThrow(
-      "Decision not found: missing",
-    );
+    await expect(
+      dismissDeferral.run({ decisionId: "missing" }),
+    ).rejects.toThrow("Decision not found: missing");
   });
 
   it("refuses a decision with no deferral pending, with no-deferral", async () => {
@@ -229,7 +228,10 @@ describe("dismiss-deferral", () => {
 
     await dismissDeferral.run({ decisionId: "d-hold" });
 
-    expect(await readDecision("d-hold")).toMatchObject({ deferralReason: null, proposalKind: null });
+    expect(await readDecision("d-hold")).toMatchObject({
+      deferralReason: null,
+      proposalKind: null,
+    });
   });
 });
 
@@ -240,7 +242,10 @@ describe("dismiss-deferral: the Proposal module", () => {
     "The interviewer is working on this session. Wait for the turn to finish before dismissing a deferral.";
 
   it("gr-wim.3 row 1: clears the deferral and remembers its dismissal, recording nothing and leaving the spec current", async () => {
-    await anAnswerChangeFixture({ proposalKind: "deferral", deferralReason: "later" });
+    await anAnswerChangeFixture({
+      proposalKind: "deferral",
+      deferralReason: "later",
+    });
 
     await dismissDeferral.run({ decisionId: "d-x" });
 
@@ -322,7 +327,10 @@ describe("dismiss-deferral: the Proposal module", () => {
   );
 
   it("gr-wim.3 row 10: refuses a stale deferral reason with no stored kind, with no-deferral", async () => {
-    await anAnswerChangeFixture({ proposalKind: null, deferralReason: "later" });
+    await anAnswerChangeFixture({
+      proposalKind: null,
+      deferralReason: "later",
+    });
 
     await expect(
       dismissDeferral.run({ decisionId: "d-x" }),
@@ -330,7 +338,10 @@ describe("dismiss-deferral: the Proposal module", () => {
   });
 
   it("gr-wim.3 row 12: dismisses a pending deferral whose reason is null", async () => {
-    await anAnswerChangeFixture({ proposalKind: "deferral", deferralReason: null });
+    await anAnswerChangeFixture({
+      proposalKind: "deferral",
+      deferralReason: null,
+    });
 
     await dismissDeferral.run({ decisionId: "d-x" });
 

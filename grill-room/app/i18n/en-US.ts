@@ -51,7 +51,8 @@ const messages = {
     workingExportFolderPlaceholder: ".grill-room",
     workingExportFolderHint:
       "Tickets, handoff and briefs, deletable after the build. Relative to the repository root.",
-    workingExportFolderSuggested: "Suggested from the repository's declared tracker.",
+    workingExportFolderSuggested:
+      "Suggested from the repository's declared tracker.",
     slugPatternLabel: "Slug pattern",
     slugPatternHint:
       "The name of each session's folder. {slug} is the session slug.",
@@ -77,16 +78,21 @@ const messages = {
     deliveryRecipeLocalMerge: "Local merge",
     deliveryRecipeNoRemoteWarning:
       "This repository has no remote, so builders cannot push or open pull requests. Choose Local merge, or add a remote.",
-    deliveryRecipePullRequestHint: "Each ticket reaches main through a pull request.",
-    deliveryRecipeLocalMergeHint: "Each ticket's branch is merged into main locally, no push.",
+    deliveryRecipePullRequestHint:
+      "Each ticket reaches main through a pull request.",
+    deliveryRecipeLocalMergeHint:
+      "Each ticket's branch is merged into main locally, no push.",
     adversarialReviewLabel: "Adversarial review",
-    adversarialReviewHint: "A second agent reviews each ticket before it merges.",
+    adversarialReviewHint:
+      "A second agent reviews each ticket before it merges.",
     preflightStepLabel: "Pre-flight before launch",
-    preflightStepHint: "A read-only agent checks each ticket against the current code before it launches.",
+    preflightStepHint:
+      "A read-only agent checks each ticket against the current code before it launches.",
     maxTicketsInFlightLabel: "Tickets in flight",
     maxTicketsInFlightHint:
       "How many tickets the handoff lets run at once. Each one draws on the same rate limit and needs your attention before it merges.",
-    invalidMaxTicketsInFlight: "Tickets in flight must be a whole number from 1 to 10.",
+    invalidMaxTicketsInFlight:
+      "Tickets in flight must be a whole number from 1 to 10.",
     reviewOffMarker: "No review",
     notFound: "Project not found",
     loadFailed: "Could not load this project.",
@@ -115,11 +121,13 @@ const messages = {
     notAGitRepo: "That folder is not inside a git repository.",
     gitUnavailable: "git is not available on this machine.",
     projectExists: "This repository is already registered.",
-    workingExportFolderOutsideRoot: "The export folder must be inside the repository.",
+    workingExportFolderOutsideRoot:
+      "The export folder must be inside the repository.",
     workingExportFolderIsRoot:
       "The export folder must be a folder inside the repository, not its root.",
     durableExportFolderRequired: "Enter the folder durable files land in.",
-    durableExportFolderOutsideRoot: "The durable folder must be inside the repository.",
+    durableExportFolderOutsideRoot:
+      "The durable folder must be inside the repository.",
     durableExportFolderIsRoot:
       "The durable folder must be a folder inside the repository, not its root.",
     exportRootsOverlap:
@@ -563,7 +571,8 @@ const messages = {
     exploreEndWithoutSummary: "End without a summary",
     exploreMessageLabel: "Your message",
     exploreSend: "Send",
-    exploreFailed: "The request did not reach the interviewer or got no answer back.",
+    exploreFailed:
+      "The request did not reach the interviewer or got no answer back.",
     exploreReadFailed: "Could not read the conversation.",
     exploreSheetDescription:
       "Your conversation with the interviewer about this card.",
@@ -828,7 +837,8 @@ const messages = {
     consistencyCheckAgain: "Check again",
     consistencyChecking: "Checking…",
     consistencyCheckFailed: "Could not check the spec and tickets.",
-    consistencyNone: "The consistency check found nothing the spec and tickets leave open.",
+    consistencyNone:
+      "The consistency check found nothing the spec and tickets leave open.",
     consistencyNotJudged: "The consistency check has not judged these tickets.",
     consistencyOutdated: "These cards came from an earlier spec or breakdown.",
     consistencyCardNumber: "#{{number}}",
@@ -904,7 +914,8 @@ const messages = {
     groundingBriefs: "Grounding…",
     groundBriefsFailed: "Could not ground the briefs.",
     groundBriefsTurnWorking: "Wait for the running turn to finish first.",
-    groundBriefsNeedsProject: "Choose the project this session exports into first.",
+    groundBriefsNeedsProject:
+      "Choose the project this session exports into first.",
     groundBriefsNeedsHandoff: "Generate the handoff first.",
     groundBriefsHandoffStale: "The handoff is stale. Regenerate it first.",
     groundBriefsTooManyTickets:
@@ -913,8 +924,10 @@ const messages = {
       "A ticket here has more than {{max}} blockers; one grounding turn cannot cover them all.",
     groundingAbsent: "Not grounded",
     groundingCurrent: "Grounded {{at}}",
-    groundingStaleHeadMoved: "Out of date — grounded {{at}}, but the repository has moved since",
-    groundingStaleHandoffChanged: "Out of date — grounded {{at}} for an earlier version of the handoff",
+    groundingStaleHeadMoved:
+      "Out of date — grounded {{at}}, but the repository has moved since",
+    groundingStaleHandoffChanged:
+      "Out of date — grounded {{at}} for an earlier version of the handoff",
     groundingAtCommit: "at {{sha}}",
     groundingBeforeFirstCommit: "before the repository's first commit",
 
@@ -976,7 +989,8 @@ const messages = {
     exportGroundingCurrent: "current",
     exportGroundingStale: "stale",
     exportGroundingStaleHeadMoved: "the repository has moved since grounding",
-    exportGroundingStaleHandoffChanged: "the tickets or project changed since grounding",
+    exportGroundingStaleHandoffChanged:
+      "the tickets or project changed since grounding",
     exportUngroundedBrief: "Ticket {{ticket}}: {{reason}}",
     exportUngroundedReasonEdited: "hand-edited, kept as written",
     exportUngroundedReasonNoGrounding: "not grounded",
@@ -1017,7 +1031,8 @@ const messages = {
     visibilityWarningHeading: "Agents may not see these files",
     visibilityUntrackedRemedyHeading: "Run this to make it visible to agents",
     visibilityIgnoredRemedyHeading: "Cannot be committed as-is",
-    visibilityUncheckedHeading: "Could not check whether these files are ignored",
+    visibilityUncheckedHeading:
+      "Could not check whether these files are ignored",
     visibilityMismatchHeading: "Visibility flag does not match the repository",
     visibilityRecheck: "Recheck visibility",
     visibilityRechecking: "Checking…",

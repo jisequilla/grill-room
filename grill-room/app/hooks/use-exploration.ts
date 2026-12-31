@@ -329,7 +329,8 @@ export function useExploration({
         ...before,
         ...opening(decisionId),
         subject: decisionId,
-        problem: before.problem?.decisionId === decisionId ? before.problem : null,
+        problem:
+          before.problem?.decisionId === decisionId ? before.problem : null,
       }));
     },
     /** `Done exploring` on the card's marker. */

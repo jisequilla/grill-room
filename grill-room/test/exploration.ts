@@ -100,7 +100,10 @@ export async function twoCards(...turns: ScriptedTurn[]): Promise<TwoCards> {
 
 /** An interviewer that answers only once the test says how. */
 export function heldInterviewer() {
-  let settle!: { resolve: (answer: unknown) => void; reject: (error: Error) => void };
+  let settle!: {
+    resolve: (answer: unknown) => void;
+    reject: (error: Error) => void;
+  };
   const answer = new Promise<never>((resolve, reject) => {
     settle = { resolve: resolve as (answer: unknown) => void, reject };
   });
@@ -211,7 +214,10 @@ export const BATCH_RUNNING = {
 export async function everything() {
   const db = getDb();
   return {
-    sessions: await db.select().from(schema.sessions).orderBy(schema.sessions.id),
+    sessions: await db
+      .select()
+      .from(schema.sessions)
+      .orderBy(schema.sessions.id),
     rounds: await db.select().from(schema.rounds).orderBy(schema.rounds.id),
     cards: await db
       .select()
@@ -250,7 +256,8 @@ async function failureOf(action: unknown) {
     () => null,
     (error: unknown) => error as Error & Record<string, unknown>,
   );
-  if (!outcome) throw new Error("Expected the action to fail, but it succeeded.");
+  if (!outcome)
+    throw new Error("Expected the action to fail, but it succeeded.");
   return outcome;
 }
 

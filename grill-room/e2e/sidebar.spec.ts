@@ -82,7 +82,9 @@ test("the sidebar carries the mark, New session, Projects, Recent and footer lin
       expanded.getByTestId("sidebar-footer").getByRole("link", { name }),
     ).toBeVisible();
   }
-  await expect(expanded.getByRole("button", { name: "New session" })).toBeVisible();
+  await expect(
+    expanded.getByRole("button", { name: "New session" }),
+  ).toBeVisible();
 });
 
 test.describe("at 390 px", () => {

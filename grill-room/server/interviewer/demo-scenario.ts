@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import type { Scenario, ScriptedTurn } from "./fake.js";
 import { resultSchemas } from "./schemas.js";
 import type { RequestKind } from "./schemas.js";
-import type { Scenario, ScriptedTurn } from "./fake.js";
 
 /** Name the demo scenario is registered under in {@link fakeScenarios}. */
 export const DEMO_SCENARIO = "demo";
@@ -63,7 +63,9 @@ export function loadDemoScenario(): Scenario | null {
     try {
       entry = JSON.parse(line);
     } catch {
-      throw new Error(`Demo recording ${DEMO_RECORDING_PATH}, line ${lineNumber}: not valid JSON.`);
+      throw new Error(
+        `Demo recording ${DEMO_RECORDING_PATH}, line ${lineNumber}: not valid JSON.`,
+      );
     }
 
     if (

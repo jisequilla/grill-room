@@ -5,6 +5,7 @@ import {
   recommendedChoiceIndex,
   resolveRecommendedChoice,
 } from "@/lib/recommended-choice";
+
 import {
   InterviewerError,
   rateLimitedTurn,
@@ -16,17 +17,20 @@ import {
   withResumeFallback,
 } from "../server/interviewer/index.js";
 import { buildPrompt } from "../server/interviewer/prompt.js";
-import { setTechnicalLevel } from "../server/owner-profiles.js";
-import { storeReadiness } from "../server/readiness.js";
-import { DEFAULT_TECHNICAL_LEVEL, LOCAL_OWNER_ID } from "../shared/session-constants.js";
 import {
   aScoutProjectResult,
   anAssessReadinessResult,
   ideaEvidence,
   repoEvidence,
 } from "../server/interviewer/test-fixtures.js";
-import { runTurn, TurnRejected } from "../server/turn.js";
+import { setTechnicalLevel } from "../server/owner-profiles.js";
+import { storeReadiness } from "../server/readiness.js";
 import { findLatestTurn } from "../server/turn-records.js";
+import { runTurn, TurnRejected } from "../server/turn.js";
+import {
+  DEFAULT_TECHNICAL_LEVEL,
+  LOCAL_OWNER_ID,
+} from "../shared/session-constants.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import addDecision from "./add-decision.js";
@@ -79,12 +83,15 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("../server/db/index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../server/db/index.js")>();
+  const original =
+    await importOriginal<typeof import("../server/db/index.js")>();
   // `getDb()` may hand back a lazy chain-recording proxy (itself a function)
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -105,10 +112,18 @@ vi.mock("../server/db/index.js", async (importOriginal) => {
         : `${handle} ${prop} ${name(table)}`,
     );
   };
-  const failing = <Handle extends object>(handle: Handle, kind: "db" | "tx"): Handle =>
+  const failing = <Handle extends object>(
+    handle: Handle,
+    kind: "db" | "tx",
+  ): Handle =>
     new Proxy(handle, {
       get(target, prop) {
-        if (prop === "insert" || prop === "select" || prop === "update" || prop === "delete") {
+        if (
+          prop === "insert" ||
+          prop === "select" ||
+          prop === "update" ||
+          prop === "delete"
+        ) {
           return (...args: unknown[]) => {
             record(kind, prop, args[0]);
             if (
@@ -118,20 +133,33 @@ vi.mock("../server/db/index.js", async (importOriginal) => {
             ) {
               throw new Error("placing failed");
             }
-            if (prop === "update" && kind === "tx" && args[0] === original.schema.decisions) {
+            if (
+              prop === "update" &&
+              kind === "tx" &&
+              args[0] === original.schema.decisions
+            ) {
               harness.decisionsUpdates += 1;
               if (harness.decisionsUpdates === harness.failDecisionsUpdateAt) {
                 throw new Error("decisions update failed");
               }
             }
-            return (target as Record<typeof prop, (...a: unknown[]) => unknown>)[prop](...args);
+            return (
+              target as Record<typeof prop, (...a: unknown[]) => unknown>
+            )[prop](...args);
           };
         }
         if (prop === "transaction") {
-          return (callback: (tx: object) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: object) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             record(kind, "transaction");
             harness.decisionsUpdates = 0;
-            return (Reflect.get(target, prop) as (...args: unknown[]) => Promise<unknown>).call(
+            return (
+              Reflect.get(target, prop) as (
+                ...args: unknown[]
+              ) => Promise<unknown>
+            ).call(
               target,
               async (tx: object) => {
                 const result = await callback(failing(tx, "tx"));
@@ -243,7 +271,9 @@ function aSession(overrides: { answeringMode?: "one-at-a-time" } = {}) {
 const readinessRepos = useTempGitRepos();
 
 function readinessFixtureLines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /** A repo holding every file `aScoutProjectResult()` cites, at the lengths it cites. */
@@ -276,9 +306,9 @@ describe("request-next-round", () => {
   afterEach(resetInterviewer);
 
   it("throws for a session id that does not exist", async () => {
-    await expect(requestNextRound.run({ sessionId: "missing" })).rejects.toThrow(
-      "Session not found: missing",
-    );
+    await expect(
+      requestNextRound.run({ sessionId: "missing" }),
+    ).rejects.toThrow("Session not found: missing");
   });
 
   it("opens the first round from the interviewer's proposal", async () => {
@@ -390,8 +420,14 @@ describe("request-next-round", () => {
                 title: "What shape should this take?",
                 body: "The first thing to settle.",
                 choices: [
-                  { label: "A page", rationale: "One scroll, and the tree hides." },
-                  { label: "A workspace", rationale: "Three columns, more layout." },
+                  {
+                    label: "A page",
+                    rationale: "One scroll, and the tree hides.",
+                  },
+                  {
+                    label: "A workspace",
+                    rationale: "Three columns, more layout.",
+                  },
                 ],
                 recommendedChoice: 1,
                 recommendedAnswer:
@@ -453,7 +489,12 @@ describe("request-next-round", () => {
       const result = await requestNextRound.run({ sessionId: session.id });
       const card = result.round!.decisions[0]!;
 
-      expect(recommendedChoiceIndex(card.recommendedAnswer, card.choices.map((c) => c.label))).toBeNull();
+      expect(
+        recommendedChoiceIndex(
+          card.recommendedAnswer,
+          card.choices.map((c) => c.label),
+        ),
+      ).toBeNull();
       expect(resolveRecommendedChoice(card)).toBe(2);
       expect(card.recommendedChoiceLabel).toBe("Hooks + OTel");
     });
@@ -461,16 +502,18 @@ describe("request-next-round", () => {
     it("reads a row stored before rationales existed as choices with none, and no recommended index", async () => {
       const session = await aSession();
       const now = new Date().toISOString();
-      await getDb().insert(schema.decisions).values({
-        id: "decision-legacy",
-        sessionId: session.id,
-        key: "legacy",
-        questionTitle: "Where does the data live?",
-        offeredChoicesJson: JSON.stringify(["In memory", "On disk"]),
-        recommendedAnswer: "On disk, in the app's own database",
-        createdAt: now,
-        updatedAt: now,
-      });
+      await getDb()
+        .insert(schema.decisions)
+        .values({
+          id: "decision-legacy",
+          sessionId: session.id,
+          key: "legacy",
+          questionTitle: "Where does the data live?",
+          offeredChoicesJson: JSON.stringify(["In memory", "On disk"]),
+          recommendedAnswer: "On disk, in the app's own database",
+          createdAt: now,
+          updatedAt: now,
+        });
 
       const [view] = (await getTree.run({ sessionId: session.id })).decisions;
 
@@ -507,7 +550,9 @@ describe("request-next-round", () => {
       expect(interviewer.requests[1]).toMatchObject({
         rejectionReason: expect.stringContaining("not on the frontier"),
       });
-      expect(result.round?.decisions.map((card) => card.key)).toEqual(["shape"]);
+      expect(result.round?.decisions.map((card) => card.key)).toEqual([
+        "shape",
+      ]);
       const tree = await getTree.run({ sessionId: session.id });
       expect(tree.decisions.map((decision) => decision.key)).toEqual(["shape"]);
     });
@@ -611,9 +656,7 @@ describe("request-next-round", () => {
           'Decision "shape-again" asks the same question as "shape"',
         ),
       });
-      expect(interviewer.requests[1]?.rejectionReason).not.toContain(
-        "new key",
-      );
+      expect(interviewer.requests[1]?.rejectionReason).not.toContain("new key");
     });
 
     it("rejects a key collision and a title collision without ever recommending a new key", async () => {
@@ -633,7 +676,10 @@ describe("request-next-round", () => {
       const interviewer = scriptInterviewer([
         round(
           proposed({ key: "shape" }),
-          proposed({ key: "shape-again", title: "What shape should this take?" }),
+          proposed({
+            key: "shape-again",
+            title: "What shape should this take?",
+          }),
         ),
         round(proposed({ key: "tone", title: "How blunt should it be?" })),
       ]);
@@ -641,7 +687,9 @@ describe("request-next-round", () => {
       await requestNextRound.run({ sessionId: session.id });
 
       const rejectionReason = interviewer.requests[1]?.rejectionReason ?? "";
-      expect(rejectionReason).toContain('Decision "shape" is already in the tree');
+      expect(rejectionReason).toContain(
+        'Decision "shape" is already in the tree',
+      );
       expect(rejectionReason).toContain(
         'Decision "shape-again" asks the same question as "shape"',
       );
@@ -670,20 +718,18 @@ describe("request-next-round", () => {
     it("accepts a push-back replacement that reuses the pushed-back decision's own title", async () => {
       const session = await aSession();
       const now = new Date().toISOString();
-      await getDb()
-        .insert(schema.decisions)
-        .values({
-          id: "decision-shape",
-          sessionId: session.id,
-          key: "shape",
-          questionTitle: "What shape?",
-          questionBody: "The first thing to settle.",
-          currentAnswer: "Too vague.",
-          answerKind: "pushed-back",
-          dependsOnJson: "[]",
-          createdAt: now,
-          updatedAt: now,
-        });
+      await getDb().insert(schema.decisions).values({
+        id: "decision-shape",
+        sessionId: session.id,
+        key: "shape",
+        questionTitle: "What shape?",
+        questionBody: "The first thing to settle.",
+        currentAnswer: "Too vague.",
+        answerKind: "pushed-back",
+        dependsOnJson: "[]",
+        createdAt: now,
+        updatedAt: now,
+      });
       scriptInterviewer([
         {
           kind: "propose-round",
@@ -726,20 +772,18 @@ describe("request-next-round", () => {
     it("accepts a proposal that reuses the title of an already-withdrawn decision", async () => {
       const session = await aSession();
       const now = new Date().toISOString();
-      await getDb()
-        .insert(schema.decisions)
-        .values({
-          id: "decision-shape",
-          sessionId: session.id,
-          key: "shape",
-          questionTitle: "What shape should this take?",
-          currentAnswer: "Dropped.",
-          answerKind: "pushed-back",
-          dependsOnJson: "[]",
-          withdrawnAt: now,
-          createdAt: now,
-          updatedAt: now,
-        });
+      await getDb().insert(schema.decisions).values({
+        id: "decision-shape",
+        sessionId: session.id,
+        key: "shape",
+        questionTitle: "What shape should this take?",
+        currentAnswer: "Dropped.",
+        answerKind: "pushed-back",
+        dependsOnJson: "[]",
+        withdrawnAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
       scriptInterviewer([
         round(
           proposed({ key: "shape-2", title: "What shape should this take?" }),
@@ -757,10 +801,16 @@ describe("request-next-round", () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
         round(
-          proposed({ choices: ["A page", "A workspace"], recommendedChoice: 2 }),
+          proposed({
+            choices: ["A page", "A workspace"],
+            recommendedChoice: 2,
+          }),
         ),
         round(
-          proposed({ choices: ["A page", "A workspace"], recommendedChoice: 1 }),
+          proposed({
+            choices: ["A page", "A workspace"],
+            recommendedChoice: 1,
+          }),
         ),
       ]);
 
@@ -768,7 +818,7 @@ describe("request-next-round", () => {
 
       expect(interviewer.requests[1]).toMatchObject({
         rejectionReason: expect.stringContaining(
-          '`recommendedChoice` to 2, which is not one of its 2 choices',
+          "`recommendedChoice` to 2, which is not one of its 2 choices",
         ),
       });
       expect(result.round?.decisions[0]).toMatchObject({
@@ -827,7 +877,13 @@ describe("request-next-round", () => {
     /** A decision the user has already pushed back on, with its reason. */
     async function arrangePushedBackDecision(
       sessionId: string,
-      decision: { id: string; key: string; title: string; body?: string; reason: string },
+      decision: {
+        id: string;
+        key: string;
+        title: string;
+        body?: string;
+        reason: string;
+      },
     ) {
       const now = new Date().toISOString();
       await getDb()
@@ -884,7 +940,9 @@ describe("request-next-round", () => {
       });
 
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions).toMatchObject([{ key: "shape", state: "withdrawn" }]);
+      expect(tree.decisions).toMatchObject([
+        { key: "shape", state: "withdrawn" },
+      ]);
     });
 
     it("rejects a push back response that re-asks the same decision unchanged", async () => {
@@ -1000,7 +1058,10 @@ describe("request-next-round", () => {
 
     it("accepts a flagged decision with Consequences", async () => {
       const stored = await storedAfter(
-        proposed({ adrWorthy: true, consequences: "Commits us to X; rules out Y." }),
+        proposed({
+          adrWorthy: true,
+          consequences: "Commits us to X; rules out Y.",
+        }),
       );
       expect(stored).toMatchObject({
         adrWorthy: true,
@@ -1012,7 +1073,10 @@ describe("request-next-round", () => {
       const stored = await storedAfter(
         proposed({ adrWorthy: true, consequences: "  Costs X.  " }),
       );
-      expect(stored).toMatchObject({ adrWorthy: true, consequences: "Costs X." });
+      expect(stored).toMatchObject({
+        adrWorthy: true,
+        consequences: "Costs X.",
+      });
     });
 
     it("refuses a flagged decision with null Consequences", async () => {
@@ -1065,7 +1129,8 @@ describe("request-next-round", () => {
         round(proposed({ key: "good", title: "Good?" })),
       ]);
       await requestNextRound.run({ sessionId: session.id });
-      const reason = (interviewer.requests[1] as { rejectionReason: string }).rejectionReason;
+      const reason = (interviewer.requests[1] as { rejectionReason: string })
+        .rejectionReason;
       expect(reason).toContain(refusal("one"));
       expect(reason).toContain(refusal("two"));
     });
@@ -1094,14 +1159,21 @@ describe("request-next-round", () => {
       scriptInterviewer([
         round(),
         placementRound(
-          proposed({ key: added.key as string, adrWorthy: true, consequences: "Costs X." }),
+          proposed({
+            key: added.key as string,
+            adrWorthy: true,
+            consequences: "Costs X.",
+          }),
         ),
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
 
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions[0]).toMatchObject({ adrWorthy: true, consequences: "Costs X." });
+      expect(tree.decisions[0]).toMatchObject({
+        adrWorthy: true,
+        consequences: "Costs X.",
+      });
     });
 
     it("refuses a flagged placement without Consequences", async () => {
@@ -1115,7 +1187,9 @@ describe("request-next-round", () => {
       const interviewer = scriptInterviewer([
         round(),
         placementRound(proposed({ key, adrWorthy: true, consequences: null })),
-        placementRound(proposed({ key, adrWorthy: true, consequences: "Costs X." })),
+        placementRound(
+          proposed({ key, adrWorthy: true, consequences: "Costs X." }),
+        ),
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1126,7 +1200,10 @@ describe("request-next-round", () => {
         ),
       });
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions[0]).toMatchObject({ adrWorthy: true, consequences: "Costs X." });
+      expect(tree.decisions[0]).toMatchObject({
+        adrWorthy: true,
+        consequences: "Costs X.",
+      });
     });
   });
 
@@ -1196,7 +1273,9 @@ describe("request-next-round", () => {
 
     it("row 9: stores a proposal without the five fields as all null", async () => {
       expect(
-        await storedAfterProposal(proposed({ recommendedAnswer: "", giveUp: undefined })),
+        await storedAfterProposal(
+          proposed({ recommendedAnswer: "", giveUp: undefined }),
+        ),
       ).toEqual({
         giveUp: null,
         ownerCostly: null,
@@ -1246,7 +1325,9 @@ describe("request-next-round", () => {
         levelReason: "Close, but cheap to change later.",
       });
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions.find((d) => d.key === key)?.attentionLevel).toEqual("quick-look");
+      expect(tree.decisions.find((d) => d.key === key)?.attentionLevel).toEqual(
+        "quick-look",
+      );
     });
   });
 
@@ -1280,8 +1361,12 @@ describe("request-next-round", () => {
       };
     }
 
-    function proposeRequests(interviewer: ReturnType<typeof scriptInterviewer>) {
-      return interviewer.requests.filter((request) => request.kind === "propose-round");
+    function proposeRequests(
+      interviewer: ReturnType<typeof scriptInterviewer>,
+    ) {
+      return interviewer.requests.filter(
+        (request) => request.kind === "propose-round",
+      );
     }
 
     function reasonOf(request: unknown) {
@@ -1298,7 +1383,10 @@ describe("request-next-round", () => {
     }
 
     async function proposalAttempts(sessionId: string) {
-      const latest = await findLatestTurn({ sessionId, turnKind: "propose-round" });
+      const latest = await findLatestTurn({
+        sessionId,
+        turnKind: "propose-round",
+      });
       const turn = await getTurn.run({ turnId: latest!.id });
       return turn.runs[0]!.attempts;
     }
@@ -1336,14 +1424,26 @@ describe("request-next-round", () => {
         { giveUp: "Gives up: the shorter name.", costNotStated: false },
       ]);
       const opened = await getCurrentRound.run({ sessionId: session.id });
-      expect(opened.round?.decisions.map((d) => d.key)).toEqual(["storage", "budget", "naming"]);
+      expect(opened.round?.decisions.map((d) => d.key)).toEqual([
+        "storage",
+        "budget",
+        "naming",
+      ]);
     });
 
     it("row 2: a missing line is sent back, and the corrected one is stored", async () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
-        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
-        round(card("storage"), card("budget", { giveUp: "Gives up: a monthly fee." }), card("naming")),
+        round(
+          card("storage"),
+          card("budget", { giveUp: null }),
+          card("naming"),
+        ),
+        round(
+          card("storage"),
+          card("budget", { giveUp: "Gives up: a monthly fee." }),
+          card("naming"),
+        ),
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1360,8 +1460,16 @@ describe("request-next-round", () => {
     it("row 3: the last attempt is accepted, marking only the card with no line", async () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
-        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
-        round(card("storage"), card("budget", { giveUp: null }), card("naming")),
+        round(
+          card("storage"),
+          card("budget", { giveUp: null }),
+          card("naming"),
+        ),
+        round(
+          card("storage"),
+          card("budget", { giveUp: null }),
+          card("naming"),
+        ),
         round(
           card("storage", { giveUp: "Gives up: speed, third try." }),
           card("budget", { giveUp: null }),
@@ -1373,9 +1481,16 @@ describe("request-next-round", () => {
 
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(3);
-      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([R("budget"), R("budget")]);
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([
+        R("budget"),
+        R("budget"),
+      ]);
       const opened = await getCurrentRound.run({ sessionId: session.id });
-      expect(opened.round?.decisions.map((d) => d.key)).toEqual(["storage", "budget", "naming"]);
+      expect(opened.round?.decisions.map((d) => d.key)).toEqual([
+        "storage",
+        "budget",
+        "naming",
+      ]);
       expect([
         await storedGiveUp(session.id, "storage"),
         await storedGiveUp(session.id, "budget"),
@@ -1430,7 +1545,13 @@ describe("request-next-round", () => {
     it("row 6: a decision with no recommendation needs no line", async () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
-        round(card("budget", { recommendedChoice: null, recommendedAnswer: "", giveUp: null })),
+        round(
+          card("budget", {
+            recommendedChoice: null,
+            recommendedAnswer: "",
+            giveUp: null,
+          }),
+        ),
         round(card("fallback")),
       ]);
 
@@ -1446,8 +1567,16 @@ describe("request-next-round", () => {
     it("row 7: a whitespace-only recommendation still counts as one", async () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
-        round(card("budget", { recommendedChoice: null, recommendedAnswer: "   ", giveUp: null })),
-        round(card("budget", { recommendedChoice: null, recommendedAnswer: "   " })),
+        round(
+          card("budget", {
+            recommendedChoice: null,
+            recommendedAnswer: "   ",
+            giveUp: null,
+          }),
+        ),
+        round(
+          card("budget", { recommendedChoice: null, recommendedAnswer: "   " }),
+        ),
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1463,7 +1592,11 @@ describe("request-next-round", () => {
 
     it("row 8: a recommended choice alone needs the line", async () => {
       const session = await aSession();
-      const choice = { choices: ["Free", "Paid"], recommendedChoice: 1, recommendedAnswer: "" };
+      const choice = {
+        choices: ["Free", "Paid"],
+        recommendedChoice: 1,
+        recommendedAnswer: "",
+      };
       const interviewer = scriptInterviewer([
         round(card("budget", { ...choice, giveUp: null })),
         round(card("budget", choice)),
@@ -1482,7 +1615,10 @@ describe("request-next-round", () => {
 
     it("row 9: a recommended answer alone needs the line", async () => {
       const session = await aSession();
-      const answer = { recommendedChoice: null, recommendedAnswer: "Charge monthly." };
+      const answer = {
+        recommendedChoice: null,
+        recommendedAnswer: "Charge monthly.",
+      };
       const interviewer = scriptInterviewer([
         round(card("budget", { ...answer, giveUp: null })),
         round(card("budget", answer)),
@@ -1502,7 +1638,11 @@ describe("request-next-round", () => {
     it("row 10: reasons and the note follow proposal order", async () => {
       const session = await aSession();
       const gaps = () =>
-        round(card("tone", { giveUp: null }), card("storage"), card("budget", { giveUp: null }));
+        round(
+          card("tone", { giveUp: null }),
+          card("storage"),
+          card("budget", { giveUp: null }),
+        );
       const interviewer = scriptInterviewer([gaps(), gaps(), gaps()]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1534,7 +1674,11 @@ describe("request-next-round", () => {
       const interviewer = scriptInterviewer([
         round(card("storage"), card("budget", { giveUp: null })),
         round(card("storage"), card("budget", { giveUp: null })),
-        round(card("storage"), card("budget"), card("naming", { giveUp: null })),
+        round(
+          card("storage"),
+          card("budget"),
+          card("naming", { giveUp: null }),
+        ),
       ]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1566,7 +1710,9 @@ describe("request-next-round", () => {
       };
       scriptInterviewer([cycle(), cycle(), cycle()]);
 
-      const failure = await Promise.resolve(requestNextRound.run({ sessionId: session.id })).then(
+      const failure = await Promise.resolve(
+        requestNextRound.run({ sessionId: session.id }),
+      ).then(
         () => null,
         (error: Error) => error,
       );
@@ -1613,10 +1759,18 @@ describe("request-next-round", () => {
 
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(3);
-      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([R(key), R(key)]);
-      expect(await storedGiveUp(session.id, key)).toEqual({ giveUp: null, costNotStated: true });
+      expect([reasonOf(requests[1]), reasonOf(requests[2])]).toEqual([
+        R(key),
+        R(key),
+      ]);
+      expect(await storedGiveUp(session.id, key)).toEqual({
+        giveUp: null,
+        costNotStated: true,
+      });
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions.find((d) => d.key === key)?.awaitingPlacementSince).toBeNull();
+      expect(
+        tree.decisions.find((d) => d.key === key)?.awaitingPlacementSince,
+      ).toBeNull();
       const attempts = await proposalAttempts(session.id);
       expect(attempts[2]!.reason).toBe(
         `Accepted after the last retry, with no give-up line on "${key}".`,
@@ -1628,7 +1782,10 @@ describe("request-next-round", () => {
       const key = await anAddedDecision(session.id);
       expect(key < "zone").toBe(true);
       const interviewer = scriptInterviewer([
-        placing([card(key, { giveUp: null })], [card("zone", { giveUp: null })]),
+        placing(
+          [card(key, { giveUp: null })],
+          [card("zone", { giveUp: null })],
+        ),
         placing([card(key)], [card("zone")]),
       ]);
 
@@ -1637,7 +1794,10 @@ describe("request-next-round", () => {
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
       expect(reasonOf(requests[1])).toBe(`${R("zone")} ${R(key)}`);
-      expect([await storedGiveUp(session.id, "zone"), await storedGiveUp(session.id, key)]).toEqual([
+      expect([
+        await storedGiveUp(session.id, "zone"),
+        await storedGiveUp(session.id, key),
+      ]).toEqual([
         { giveUp: "Gives up: the other zone.", costNotStated: false },
         { giveUp: `Gives up: the other ${key}.`, costNotStated: false },
       ]);
@@ -1646,13 +1806,20 @@ describe("request-next-round", () => {
     it("row 14b-last: the note lists proposals before placements", async () => {
       const session = await aSession();
       const key = await anAddedDecision(session.id);
-      const gaps = () => placing([card(key, { giveUp: null })], [card("zone", { giveUp: null })]);
+      const gaps = () =>
+        placing(
+          [card(key, { giveUp: null })],
+          [card("zone", { giveUp: null })],
+        );
       const interviewer = scriptInterviewer([gaps(), gaps(), gaps()]);
 
       await requestNextRound.run({ sessionId: session.id });
 
       expect(proposeRequests(interviewer)).toHaveLength(3);
-      expect([await storedGiveUp(session.id, "zone"), await storedGiveUp(session.id, key)]).toEqual([
+      expect([
+        await storedGiveUp(session.id, "zone"),
+        await storedGiveUp(session.id, key),
+      ]).toEqual([
         { giveUp: null, costNotStated: true },
         { giveUp: null, costNotStated: true },
       ]);
@@ -1665,7 +1832,8 @@ describe("request-next-round", () => {
     it("row 14d: a key placed twice gets a reason per entry and is noted once", async () => {
       const session = await aSession();
       const key = await anAddedDecision(session.id);
-      const twice = () => placing([card(key, { giveUp: null }), card(key, { giveUp: null })]);
+      const twice = () =>
+        placing([card(key, { giveUp: null }), card(key, { giveUp: null })]);
       const interviewer = scriptInterviewer([twice(), twice(), twice()]);
 
       await requestNextRound.run({ sessionId: session.id });
@@ -1680,7 +1848,10 @@ describe("request-next-round", () => {
       expect(attempts[2]!.reason).toBe(
         `Accepted after the last retry, with no give-up line on "${key}".`,
       );
-      expect(await storedGiveUp(session.id, key)).toEqual({ giveUp: null, costNotStated: true });
+      expect(await storedGiveUp(session.id, key)).toEqual({
+        giveUp: null,
+        costNotStated: true,
+      });
     });
 
     it("row 14c: a placement that is not awaiting placement is still checked for its line", async () => {
@@ -1690,7 +1861,9 @@ describe("request-next-round", () => {
         round(),
       ]);
 
-      await Promise.resolve(requestNextRound.run({ sessionId: session.id })).catch(() => null);
+      await Promise.resolve(
+        requestNextRound.run({ sessionId: session.id }),
+      ).catch(() => null);
 
       const requests = proposeRequests(interviewer);
       expect(requests).toHaveLength(2);
@@ -1757,7 +1930,8 @@ describe("request-next-round", () => {
                 title: "Nothing?",
                 adrWorthy: true,
                 consequences: "Commits us to X.",
-                giveUp: "Gives up nothing: it beats every alternative on every count.",
+                giveUp:
+                  "Gives up nothing: it beats every alternative on every count.",
                 ownerCostly: false,
                 closeCall: true,
                 pureTaste: false,
@@ -1800,7 +1974,9 @@ describe("request-next-round", () => {
         {
           kind: "propose-round",
           result: {
-            proposedDecisions: [proposed({ key: "fallback", title: "Fallback?" })],
+            proposedDecisions: [
+              proposed({ key: "fallback", title: "Fallback?" }),
+            ],
             pushBackResponses: [],
             userDecisionPlacements: [proposed({ key: addedKey })],
             done: null,
@@ -1821,7 +1997,11 @@ describe("request-next-round", () => {
         ]),
       ).toEqual([
         ["stated", "confirm", "Gives up: one more line per card."],
-        ["nothing", "think-it-through", "Gives up nothing: it beats every alternative on every count."],
+        [
+          "nothing",
+          "think-it-through",
+          "Gives up nothing: it beats every alternative on every count.",
+        ],
         ["close", "quick-look", "Gives up: a slower first load."],
         ["taste", "your-taste", "Gives up: the other name."],
         [addedKey, "quick-look", "Gives up: offline use."],
@@ -1841,12 +2021,26 @@ describe("request-next-round", () => {
           kind: "propose-round",
           result: {
             proposedDecisions: [
-              proposed({ key: "flagged", title: "Flagged?", adrWorthy: true, consequences: "Commits us to X." }),
-              proposed({ key: "plain", title: "Plain?", adrWorthy: false, consequences: null }),
+              proposed({
+                key: "flagged",
+                title: "Flagged?",
+                adrWorthy: true,
+                consequences: "Commits us to X.",
+              }),
+              proposed({
+                key: "plain",
+                title: "Plain?",
+                adrWorthy: false,
+                consequences: null,
+              }),
             ],
             pushBackResponses: [],
             userDecisionPlacements: [
-              proposed({ key: addedKey, adrWorthy: true, consequences: "Rules out Y." }),
+              proposed({
+                key: addedKey,
+                adrWorthy: true,
+                consequences: "Rules out Y.",
+              }),
             ],
             done: null,
           },
@@ -1862,7 +2056,9 @@ describe("request-next-round", () => {
         expect(prompt).toContain("consequences");
       }
       const tree = await getTree.run({ sessionId: session.id });
-      expect(tree.decisions.map((d) => [d.key, d.adrWorthy, d.consequences])).toEqual(
+      expect(
+        tree.decisions.map((d) => [d.key, d.adrWorthy, d.consequences]),
+      ).toEqual(
         expect.arrayContaining([
           ["flagged", true, "Commits us to X."],
           ["plain", false, null],
@@ -2165,7 +2361,8 @@ describe("request-next-round", () => {
       },
     });
     expect(
-      (await getCurrentRound.run({ sessionId: session.id })).round?.decisions[0],
+      (await getCurrentRound.run({ sessionId: session.id })).round
+        ?.decisions[0],
     ).toMatchObject({ key: "storage", state: "frontier" });
   });
 
@@ -2290,9 +2487,7 @@ describe("request-next-round", () => {
       const result = await requestNextRound.run({ sessionId: session.id });
 
       expect(interviewer.requests).toHaveLength(0);
-      expect(result.round?.decisions.map((card) => card.key)).toEqual([
-        "tone",
-      ]);
+      expect(result.round?.decisions.map((card) => card.key)).toEqual(["tone"]);
       expect(result.state).toBe("interviewing");
       expect(result.doneSummary).toBeNull();
     });
@@ -2370,7 +2565,11 @@ describe("request-next-round through Answer change", () => {
       });
   }
 
-  function seedSettled(sessionId: string, id: string, extra: Partial<typeof schema.decisions.$inferInsert> = {}) {
+  function seedSettled(
+    sessionId: string,
+    id: string,
+    extra: Partial<typeof schema.decisions.$inferInsert> = {},
+  ) {
     return seedDecision(sessionId, {
       id,
       answerKind: "own-answer",
@@ -2382,18 +2581,23 @@ describe("request-next-round through Answer change", () => {
 
   async function seedCurrentSpec(sessionId: string) {
     const now = new Date().toISOString();
-    await getDb().insert(schema.specs).values({
-      id: `spec-${sessionId}`,
-      sessionId,
-      markdown: "# Grill Room\n",
-      current: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await getDb()
+      .insert(schema.specs)
+      .values({
+        id: `spec-${sessionId}`,
+        sessionId,
+        markdown: "# Grill Room\n",
+        current: true,
+        createdAt: now,
+        updatedAt: now,
+      });
   }
 
   async function readDecision(id: string) {
-    const [row] = await getDb().select().from(schema.decisions).where(eq(schema.decisions.id, id));
+    const [row] = await getDb()
+      .select()
+      .from(schema.decisions)
+      .where(eq(schema.decisions.id, id));
     return row!;
   }
 
@@ -2405,7 +2609,10 @@ describe("request-next-round through Answer change", () => {
   }
 
   async function readSession(sessionId: string) {
-    const [row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, sessionId));
+    const [row] = await getDb()
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, sessionId));
     return row!;
   }
 
@@ -2418,7 +2625,10 @@ describe("request-next-round through Answer change", () => {
   }
 
   function roundsOf(sessionId: string) {
-    return getDb().select().from(schema.rounds).where(eq(schema.rounds.sessionId, sessionId));
+    return getDb()
+      .select()
+      .from(schema.rounds)
+      .where(eq(schema.rounds.sessionId, sessionId));
   }
 
   /**
@@ -2439,7 +2649,10 @@ describe("request-next-round through Answer change", () => {
       supersessionAnswer: null,
       supersessionReason: "D replaces it.",
     });
-    await seedSettled(session.id, "z", { replacedById: "d", replacedReason: "D replaced it." });
+    await seedSettled(session.id, "z", {
+      replacedById: "d",
+      replacedReason: "D replaced it.",
+    });
     await getDb()
       .update(schema.sessions)
       .set({ state: "done-proposed", doneSummary: "Nothing left, we thought." })
@@ -2475,15 +2688,22 @@ describe("request-next-round through Answer change", () => {
       supersessionAnswer: null,
       supersessionReason: "P replaces it.",
     });
-    await seedSettled(session.id, "z", { replacedById: "p", replacedReason: "P replaced it." });
+    await seedSettled(session.id, "z", {
+      replacedById: "p",
+      replacedReason: "P replaced it.",
+    });
     return session;
   }
 
   /** A proposal of nothing but push-back responses withdrawing each key, with `explanation`. */
-  function withdrawing(keys: string[], explanation: string, extra: {
-    proposedDecisions?: ReturnType<typeof proposed>[];
-    userDecisionPlacements?: ReturnType<typeof proposed>[];
-  } = {}) {
+  function withdrawing(
+    keys: string[],
+    explanation: string,
+    extra: {
+      proposedDecisions?: ReturnType<typeof proposed>[];
+      userDecisionPlacements?: ReturnType<typeof proposed>[];
+    } = {},
+  ) {
     return {
       kind: "propose-round" as const,
       result: {
@@ -2512,7 +2732,9 @@ describe("request-next-round through Answer change", () => {
       answerKind: null,
       reopenedAt: T0,
     });
-    expect(await historyOf("d")).toMatchObject([{ answer: "later", answerKind: "deferred" }]);
+    expect(await historyOf("d")).toMatchObject([
+      { answer: "later", answerKind: "deferred" },
+    ]);
     expect(await readDecision("y")).toMatchObject({
       supersededById: null,
       supersessionAnswer: null,
@@ -2524,13 +2746,19 @@ describe("request-next-round through Answer change", () => {
 
   it("row 8b: a deferral with no text still counts as a prior answer", async () => {
     const session = await aSession();
-    await seedDecision(session.id, { id: "e", answerKind: "deferred", currentAnswer: "" });
+    await seedDecision(session.id, {
+      id: "e",
+      answerKind: "deferred",
+      currentAnswer: "",
+    });
     scriptInterviewer([round()]);
 
     const result = await requestNextRound.run({ sessionId: session.id });
 
     expect(result.round?.decisions.map((card) => card.id)).toEqual(["e"]);
-    expect(await historyOf("e")).toMatchObject([{ answer: "", answerKind: "deferred" }]);
+    expect(await historyOf("e")).toMatchObject([
+      { answer: "", answerKind: "deferred" },
+    ]);
   });
 
   it("clears pendingAsk on the cards a round opens", async () => {
@@ -2553,7 +2781,11 @@ describe("request-next-round through Answer change", () => {
     const session = await aDoneProposedSessionWithAReturningDeferral();
     scriptInterviewer([]);
     const snapshot = async () => ({
-      decisions: [await readDecision("d"), await readDecision("y"), await readDecision("z")],
+      decisions: [
+        await readDecision("d"),
+        await readDecision("y"),
+        await readDecision("z"),
+      ],
       history: await historyOf("d"),
       rounds: await roundsOf(session.id),
       session: await readSession(session.id),
@@ -2564,7 +2796,9 @@ describe("request-next-round through Answer change", () => {
     expect(before.spec).toBe(true);
 
     harness.failRoundDecisionsInsert = true;
-    await expect(requestNextRound.run({ sessionId: session.id })).rejects.toThrow("placing failed");
+    await expect(
+      requestNextRound.run({ sessionId: session.id }),
+    ).rejects.toThrow("placing failed");
     harness.failRoundDecisionsInsert = false;
 
     expect(await snapshot()).toEqual(before);
@@ -2579,7 +2813,11 @@ describe("request-next-round through Answer change", () => {
 
     const history = await historyOf("p");
     expect(history).toMatchObject([
-      { answer: "too vague", answerKind: "pushed-back", interviewerReason: "x" },
+      {
+        answer: "too vague",
+        answerKind: "pushed-back",
+        interviewerReason: "x",
+      },
     ]);
     expect(await readDecision("p")).toMatchObject({
       withdrawnAt: history[0]!.recordedAt,
@@ -2607,18 +2845,27 @@ describe("request-next-round through Answer change", () => {
 
     await requestNextRound.run({ sessionId: session.id });
 
-    expect((await readDecision("n")).withdrawnAt).toEqual(expect.stringMatching(/^\d{4}-/));
+    expect((await readDecision("n")).withdrawnAt).toEqual(
+      expect.stringMatching(/^\d{4}-/),
+    );
     expect(await historyOf("n")).toEqual([]);
   });
 
   it("row 10b: rolls the whole proposal back when a placement fails after the push back", async () => {
     const session = await anInterviewingSessionWithAPushBack();
-    const added = await addDecision.run({ sessionId: session.id, title: "Should it work offline?" });
+    const added = await addDecision.run({
+      sessionId: session.id,
+      title: "Should it work offline?",
+    });
     await seedCurrentSpec(session.id);
     scriptInterviewer([
       withdrawing(["p"], "x", {
-        proposedDecisions: [proposed({ key: "fresh", title: "A fresh question", ask: false })],
-        userDecisionPlacements: [proposed({ key: added.key as string, ask: false })],
+        proposedDecisions: [
+          proposed({ key: "fresh", title: "A fresh question", ask: false }),
+        ],
+        userDecisionPlacements: [
+          proposed({ key: added.key as string, ask: false }),
+        ],
       }),
     ]);
     const before = await readDecision("p");
@@ -2626,14 +2873,17 @@ describe("request-next-round through Answer change", () => {
     // The push back's withdraw makes three `decisions` updates: its own and
     // two claim withdrawals. The fourth is the placement's.
     harness.failDecisionsUpdateAt = 4;
-    await expect(requestNextRound.run({ sessionId: session.id })).rejects.toThrow(
-      "decisions update failed",
-    );
+    await expect(
+      requestNextRound.run({ sessionId: session.id }),
+    ).rejects.toThrow("decisions update failed");
     harness.failDecisionsUpdateAt = 0;
 
     expect(await readDecision("p")).toEqual(before);
     expect(await historyOf("p")).toEqual([]);
-    const fresh = await getDb().select().from(schema.decisions).where(eq(schema.decisions.key, "fresh"));
+    const fresh = await getDb()
+      .select()
+      .from(schema.decisions)
+      .where(eq(schema.decisions.key, "fresh"));
     expect(fresh).toEqual([]);
   });
 
@@ -2667,7 +2917,11 @@ describe("request-next-round through Answer change", () => {
     // A never-answered card opens beside the returning deferral: only the
     // deferral is unsettled.
     await seedDecision(session.id, { id: "n" });
-    await seedDecision(session.id, { id: "e", answerKind: "deferred", currentAnswer: "later" });
+    await seedDecision(session.id, {
+      id: "e",
+      answerKind: "deferred",
+      currentAnswer: "later",
+    });
     scriptInterviewer([round()]);
 
     harness.recording = true;
@@ -2703,14 +2957,19 @@ describe("request-next-round through Answer change", () => {
   it("stores a placement's dependsOn as the ids of the decisions it names", async () => {
     const session = await aSession();
     await seedSettled(session.id, "s");
-    const added = await addDecision.run({ sessionId: session.id, title: "Should it work offline?" });
+    const added = await addDecision.run({
+      sessionId: session.id,
+      title: "Should it work offline?",
+    });
     scriptInterviewer([
       {
         kind: "propose-round" as const,
         result: {
           proposedDecisions: [],
           pushBackResponses: [],
-          userDecisionPlacements: [proposed({ key: added.key as string, dependsOn: ["s"] })],
+          userDecisionPlacements: [
+            proposed({ key: added.key as string, dependsOn: ["s"] }),
+          ],
           done: null,
         },
       },
@@ -2718,15 +2977,22 @@ describe("request-next-round through Answer change", () => {
 
     await requestNextRound.run({ sessionId: session.id });
 
-    expect(JSON.parse((await readDecision(added.id as string)).dependsOnJson)).toEqual(["s"]);
+    expect(
+      JSON.parse((await readDecision(added.id as string)).dependsOnJson),
+    ).toEqual(["s"]);
   });
 
   it("runs every query of a stored proposal through one transaction's handle", async () => {
     const session = await anInterviewingSessionWithAPushBack();
-    const added = await addDecision.run({ sessionId: session.id, title: "Should it work offline?" });
+    const added = await addDecision.run({
+      sessionId: session.id,
+      title: "Should it work offline?",
+    });
     scriptInterviewer([
       withdrawing(["p"], "x", {
-        proposedDecisions: [proposed({ key: "fresh", title: "A fresh question" })],
+        proposedDecisions: [
+          proposed({ key: "fresh", title: "A fresh question" }),
+        ],
         userDecisionPlacements: [proposed({ key: added.key as string })],
       }),
     ]);
@@ -2768,12 +3034,16 @@ describe("request-next-round through Answer change", () => {
     await requestNextRound.run({ sessionId: session.id });
     harness.recording = false;
 
-    expect(harness.log.filter((entry) => entry.endsWith(" transaction"))).toEqual([
-      "db transaction",
-    ]);
+    expect(
+      harness.log.filter((entry) => entry.endsWith(" transaction")),
+    ).toEqual(["db transaction"]);
     const begin = harness.log.indexOf("db transaction");
     // An empty span, then the done scan reading the tree outside it.
-    expect(harness.log.slice(begin, begin + 3)).toEqual(["db transaction", "commit", "db select"]);
+    expect(harness.log.slice(begin, begin + 3)).toEqual([
+      "db transaction",
+      "commit",
+      "db select",
+    ]);
   });
 });
 
@@ -3026,7 +3296,9 @@ describe("idea readiness", () => {
   useTestDatabase();
   afterEach(resetInterviewer);
 
-  function judged(overrides: Parameters<typeof anAssessReadinessResult>[0] = {}) {
+  function judged(
+    overrides: Parameters<typeof anAssessReadinessResult>[0] = {},
+  ) {
     return {
       kind: "assess-readiness" as const,
       result: anAssessReadinessResult(overrides),
@@ -3047,7 +3319,9 @@ describe("idea readiness", () => {
         judged({ verdict: "not-ready", missing: ["A buildable objective"] }),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(readiness).toMatchObject({
         ideaJudged: session.idea,
@@ -3070,7 +3344,9 @@ describe("idea readiness", () => {
 
     it("leaves the interview's conversation and model untouched", async () => {
       const session = await aSession();
-      scriptInterviewer([{ ...judged(), conversationId: "judge-conversation" }]);
+      scriptInterviewer([
+        { ...judged(), conversationId: "judge-conversation" },
+      ]);
 
       await assessReadiness.run({ sessionId: session.id });
 
@@ -3116,10 +3392,16 @@ describe("idea readiness", () => {
       const session = await aSession();
       const interviewer = scriptInterviewer([
         judged({ evidence: [], objectiveIsProcess: true }),
-        judged({ evidence: [], objectiveIsProcess: true, verdict: "not-ready" }),
+        judged({
+          evidence: [],
+          objectiveIsProcess: true,
+          verdict: "not-ready",
+        }),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(readiness?.result.verdict).toBe("not-ready");
       expect(interviewer.requests[1]?.rejectionReason).toMatch(
@@ -3136,12 +3418,15 @@ describe("idea readiness", () => {
               "A local app that grills me about an idea until it is decided",
             ),
           ],
-          objective: "A local app that grills me about an idea until it is decided.",
+          objective:
+            "A local app that grills me about an idea until it is decided.",
         }),
         judged({ verdict: "not-ready" }),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(readiness?.result.verdict).toBe("not-ready");
       expect(interviewer.requests[1]?.rejectionReason).toMatch(
@@ -3159,7 +3444,9 @@ describe("idea readiness", () => {
         judged({ verdict: "not-ready" }),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(readiness?.result.verdict).toBe("not-ready");
       expect(interviewer.requests[1]?.rejectionReason).toMatch(
@@ -3178,13 +3465,13 @@ describe("idea readiness", () => {
         assessReadiness.run({ sessionId: session.id }),
       ).rejects.toMatchObject({ errorCode: "invalid-readiness" });
 
-      expect(await getCurrentRound.run({ sessionId: session.id })).toMatchObject(
-        {
-          turnStatus: "failed",
-          turnError: { code: "invalid-readiness" },
-          readiness: null,
-        },
-      );
+      expect(
+        await getCurrentRound.run({ sessionId: session.id }),
+      ).toMatchObject({
+        turnStatus: "failed",
+        turnError: { code: "invalid-readiness" },
+        readiness: null,
+      });
     });
 
     it("fails the turn when every attempt's evidence only restates the idea, storing nothing", async () => {
@@ -3199,13 +3486,13 @@ describe("idea readiness", () => {
         assessReadiness.run({ sessionId: session.id }),
       ).rejects.toMatchObject({ errorCode: "invalid-readiness" });
 
-      expect(await getCurrentRound.run({ sessionId: session.id })).toMatchObject(
-        {
-          turnStatus: "failed",
-          turnError: { code: "invalid-readiness" },
-          readiness: null,
-        },
-      );
+      expect(
+        await getCurrentRound.run({ sessionId: session.id }),
+      ).toMatchObject({
+        turnStatus: "failed",
+        turnError: { code: "invalid-readiness" },
+        readiness: null,
+      });
     });
 
     it("records an interviewer failure on the turn", async () => {
@@ -3251,9 +3538,9 @@ describe("idea readiness", () => {
         expect(turn.runs[0]!.attempts).toEqual([
           expect.objectContaining({ attemptNumber: 1, kind: "success" }),
         ]);
-        expect(
-          (await getSession.run({ id: session.id })).readinessTurnId,
-        ).toBe(turn.id);
+        expect((await getSession.run({ id: session.id })).readinessTurnId).toBe(
+          turn.id,
+        );
       });
 
       it("keeps no turn linked once retries are exhausted", async () => {
@@ -3288,7 +3575,9 @@ describe("idea readiness", () => {
         judged(),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(interviewer.requests.map((request) => request.kind)).toEqual([
         "scout-project",
@@ -3312,23 +3601,33 @@ describe("idea readiness", () => {
       expect(readiness?.scoutReportId).toBe(report!.id);
 
       expect(
-        await findLatestTurn({ sessionId: session.id, turnKind: "scout-project" }),
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "scout-project",
+        }),
       ).not.toBeNull();
       expect(
-        await findLatestTurn({ sessionId: session.id, turnKind: "assess-readiness" }),
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "assess-readiness",
+        }),
       ).not.toBeNull();
     });
 
     it("runs only the judge when a current report already exists", async () => {
       const { session } = await aSessionWithProject();
-      scriptInterviewer([{ kind: "scout-project", result: aScoutProjectResult() }]);
+      scriptInterviewer([
+        { kind: "scout-project", result: aScoutProjectResult() },
+      ]);
       await scoutProject.run({ sessionId: session.id });
       const { report: existingReport } = await getScoutReport.run({
         sessionId: session.id,
       });
 
       const interviewer = scriptInterviewer([judged()]);
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(interviewer.requests).toHaveLength(1);
       expect(interviewer.requests[0]?.kind).toBe("assess-readiness");
@@ -3353,9 +3652,10 @@ describe("idea readiness", () => {
         (request) => request.kind === "assess-readiness",
       );
       expect(judgeRequests).toHaveLength(2);
-      expect((judgeRequests[1] as { rejectionReason: string | null }).rejectionReason).toMatch(
-        /does not exist in the project/,
-      );
+      expect(
+        (judgeRequests[1] as { rejectionReason: string | null })
+          .rejectionReason,
+      ).toMatch(/does not exist in the project/);
     });
 
     it("does not flag a repo evidence item that echoes the objective, only idea items", async () => {
@@ -3363,20 +3663,22 @@ describe("idea readiness", () => {
       const interviewer = scriptInterviewer([
         { kind: "scout-project", result: aScoutProjectResult() },
         judged({
-          evidence: [
-            repoEvidence(session.idea, "docs/adr/0003-queue.md:1-2"),
-          ],
+          evidence: [repoEvidence(session.idea, "docs/adr/0003-queue.md:1-2")],
           objective: session.idea,
           objectiveIsProcess: false,
           unknowns: [],
         }),
       ]);
 
-      const { readiness } = await assessReadiness.run({ sessionId: session.id });
+      const { readiness } = await assessReadiness.run({
+        sessionId: session.id,
+      });
 
       expect(readiness?.result.verdict).toBe("ready");
       expect(
-        interviewer.requests.filter((request) => request.kind === "assess-readiness"),
+        interviewer.requests.filter(
+          (request) => request.kind === "assess-readiness",
+        ),
       ).toHaveLength(1);
     });
   });
@@ -3468,7 +3770,11 @@ describe("idea readiness", () => {
           kind: "scout-project",
           result: aScoutProjectResult({
             previousDecisions: [
-              { key: "no-message-broker", change: "unchanged", statement: null },
+              {
+                key: "no-message-broker",
+                change: "unchanged",
+                statement: null,
+              },
             ],
           }),
         },
@@ -3487,7 +3793,8 @@ describe("idea readiness", () => {
         judgedAt: "2026-01-01T00:00:00.000Z",
         result: {
           evidence: ["A fact from before evidence had a source"],
-          objective: "A local app that interviews the user until an idea is decided.",
+          objective:
+            "A local app that interviews the user until an idea is decided.",
           objectiveIsProcess: false,
           expectedOutcome: "A settled set of decisions for the idea.",
           unknowns: [],
@@ -3629,7 +3936,10 @@ describe("idea readiness", () => {
         .set({
           readinessJson: JSON.stringify({
             ideaJudged: "An earlier idea, since replaced.",
-            result: anAssessReadinessResult({ verdict: "not-ready", missing: M }),
+            result: anAssessReadinessResult({
+              verdict: "not-ready",
+              missing: M,
+            }),
             judgedAt: T0.toISOString(),
             scoutReportId: null,
           }),
@@ -3654,7 +3964,11 @@ describe("idea readiness", () => {
           kind: "scout-project",
           result: aScoutProjectResult({
             previousDecisions: [
-              { key: "no-message-broker", change: "unchanged", statement: null },
+              {
+                key: "no-message-broker",
+                change: "unchanged",
+                statement: null,
+              },
             ],
           }),
         },
@@ -3827,7 +4141,10 @@ describe("propose-round turn records", () => {
     const turn = await proposalTurn(session.id);
     expect(opened.round?.turnId).toBe(turn.id);
     expect(
-      await getLatestTurn.run({ sessionId: session.id, turnKind: "propose-round" }),
+      await getLatestTurn.run({
+        sessionId: session.id,
+        turnKind: "propose-round",
+      }),
     ).toMatchObject({ id: turn.id });
 
     await saveDraftAnswer.run({
@@ -3844,7 +4161,10 @@ describe("propose-round turn records", () => {
     const session = await aSession();
 
     expect(
-      await getLatestTurn.run({ sessionId: session.id, turnKind: "propose-round" }),
+      await getLatestTurn.run({
+        sessionId: session.id,
+        turnKind: "propose-round",
+      }),
     ).toBeNull();
   });
 
@@ -3893,7 +4213,11 @@ describe("propose-round turn records", () => {
     const card = (key: string, giveUp: string | null) =>
       proposed({ key, title: `What about ${key}?`, giveUp });
     const gap = (storageLine: string) =>
-      round(card("storage", storageLine), card("budget", null), card("naming", "Gives up: the shorter name."));
+      round(
+        card("storage", storageLine),
+        card("budget", null),
+        card("naming", "Gives up: the shorter name."),
+      );
     scriptInterviewer([
       gap("Gives up: speed."),
       gap("Gives up: speed."),
@@ -3920,7 +4244,11 @@ describe("propose-round turn records", () => {
     const card = (key: string, giveUp: string | null) =>
       proposed({ key, title: `What about ${key}?`, giveUp });
     scriptInterviewer([
-      round(card("storage", "Gives up: speed."), card("budget", null), card("naming", "Gives up: the shorter name.")),
+      round(
+        card("storage", "Gives up: speed."),
+        card("budget", null),
+        card("naming", "Gives up: the shorter name."),
+      ),
       round(
         card("storage", "Gives up: speed."),
         card("budget", "Gives up: a monthly fee."),
@@ -3931,7 +4259,10 @@ describe("propose-round turn records", () => {
     await requestNextRound.run({ sessionId: session.id });
 
     const attempts = await onlyRunAttempts(session.id);
-    expect(attempts.map((attempt) => attempt.kind)).toEqual(["tree-rule-refusal", "success"]);
+    expect(attempts.map((attempt) => attempt.kind)).toEqual([
+      "tree-rule-refusal",
+      "success",
+    ]);
     expect(attempts[1]!.reason).toBeNull();
   });
 
@@ -4391,14 +4722,21 @@ describe("request-next-round pitches the grill to depth and level", () => {
   useTestDatabase();
   afterEach(resetInterviewer);
 
-  async function sessionWith(columns: Partial<typeof schema.sessions.$inferInsert>) {
+  async function sessionWith(
+    columns: Partial<typeof schema.sessions.$inferInsert>,
+  ) {
     const session = await aSession();
-    await getDb().update(schema.sessions).set(columns).where(eq(schema.sessions.id, session.id));
+    await getDb()
+      .update(schema.sessions)
+      .set(columns)
+      .where(eq(schema.sessions.id, session.id));
     return session;
   }
 
   function contextOf(request: unknown) {
-    return (request as { context: { depth?: string; technicalLevel?: string | null } }).context;
+    return (
+      request as { context: { depth?: string; technicalLevel?: string | null } }
+    ).context;
   }
 
   it("A1: sends the session's depth and the owner's level", async () => {
@@ -4422,17 +4760,24 @@ describe("request-next-round pitches the grill to depth and level", () => {
 
     await requestNextRound.run({ sessionId: session.id });
 
-    expect(contextOf(interviewer.requests[0]).technicalLevel).toBe(DEFAULT_TECHNICAL_LEVEL);
+    expect(contextOf(interviewer.requests[0]).technicalLevel).toBe(
+      DEFAULT_TECHNICAL_LEVEL,
+    );
     expect(DEFAULT_TECHNICAL_LEVEL).toBe("not-technical");
   });
 
   it("A3: sends the depth in effect, never the pending one", async () => {
-    const session = await sessionWith({ depth: "first-working-version", pendingDepth: "full-spec" });
+    const session = await sessionWith({
+      depth: "first-working-version",
+      pendingDepth: "full-spec",
+    });
     const interviewer = scriptInterviewer([round(proposed())]);
 
     await requestNextRound.run({ sessionId: session.id });
 
-    expect(contextOf(interviewer.requests[0]).depth).toBe("first-working-version");
+    expect(contextOf(interviewer.requests[0]).depth).toBe(
+      "first-working-version",
+    );
   });
 
   it("A4: reads the level of the session's own owner", async () => {
@@ -4443,14 +4788,19 @@ describe("request-next-round pitches the grill to depth and level", () => {
 
     await requestNextRound.run({ sessionId: session.id });
 
-    expect(contextOf(interviewer.requests[0]).technicalLevel).toBe("technical-not-building");
+    expect(contextOf(interviewer.requests[0]).technicalLevel).toBe(
+      "technical-not-building",
+    );
   });
 
   it("A6: reads the level once per call, not once per attempt", async () => {
     const session = await aSession();
     await setTechnicalLevel(LOCAL_OWNER_ID, "technical-not-building");
     const fake = scriptInterviewer([
-      { kind: "propose-round" as const, result: treeRuleViolation.offFrontier() },
+      {
+        kind: "propose-round" as const,
+        result: treeRuleViolation.offFrontier(),
+      },
       round(proposed()),
     ]);
     let calls = 0;
@@ -4497,7 +4847,10 @@ describe("request-next-round settles a depth queued before the interview", () =>
         pendingDepth: "proof-of-concept",
         readinessJson: storeReadiness(
           IDEA,
-          anAssessReadinessResult({ verdict: "not-ready", missing: ["An objective"] }),
+          anAssessReadinessResult({
+            verdict: "not-ready",
+            missing: ["An objective"],
+          }),
           "2026-10-31T09:00:00.000Z",
           null,
           "first-working-version",
@@ -4532,7 +4885,9 @@ describe("request-next-round settles a depth queued before the interview", () =>
     expect(after.pendingDepth).toBeNull();
     expect(after.readinessOverrideJson).toBeNull();
     expect(
-      interviewer.requests.filter((request) => request.kind === "assess-readiness"),
+      interviewer.requests.filter(
+        (request) => request.kind === "assess-readiness",
+      ),
     ).toHaveLength(0);
   });
 
@@ -4583,16 +4938,18 @@ describe("request-next-round settles a depth queued before the interview", () =>
     const id = await queuedSession({ readinessJson: null }, "one-at-a-time");
     for (const key of ["shape", "tone"]) {
       const now = new Date().toISOString();
-      await getDb().insert(schema.decisions).values({
-        id: `decision-${key}`,
-        sessionId: id,
-        key,
-        questionTitle: `Question ${key}?`,
-        dependsOnJson: "[]",
-        pendingAsk: true,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await getDb()
+        .insert(schema.decisions)
+        .values({
+          id: `decision-${key}`,
+          sessionId: id,
+          key,
+          questionTitle: `Question ${key}?`,
+          dependsOnJson: "[]",
+          pendingAsk: true,
+          createdAt: now,
+          updatedAt: now,
+        });
     }
     const interviewer = scriptInterviewer([]);
 
@@ -4660,17 +5017,21 @@ describe("request-next-round settles a depth queued before the interview", () =>
       return turn;
     };
 
-    await expect(requestNextRound.run({ sessionId: id })).rejects.toMatchObject({
-      statusCode: 404,
-      message: `Session not found: ${id}`,
-    });
+    await expect(requestNextRound.run({ sessionId: id })).rejects.toMatchObject(
+      {
+        statusCode: 404,
+        message: `Session not found: ${id}`,
+      },
+    );
   });
 
   it("F6: a failed first turn leaves the queue and the override", async () => {
     const id = await queuedSession();
     scriptInterviewer([rateLimitedTurn("propose-round")]);
 
-    await expect(requestNextRound.run({ sessionId: id })).rejects.toThrow(/rate limited/);
+    await expect(requestNextRound.run({ sessionId: id })).rejects.toThrow(
+      /rate limited/,
+    );
 
     const after = await row(id);
     expect(after.pendingDepth).toBe("proof-of-concept");

@@ -1,7 +1,10 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { resetInterviewer, scriptInterviewer } from "../server/interviewer/index.js";
+import {
+  resetInterviewer,
+  scriptInterviewer,
+} from "../server/interviewer/index.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import createSession from "./create-session.js";
 import requestNextRound from "./request-next-round.js";

@@ -3,6 +3,13 @@ import { rmSync } from "node:fs";
 import { eq, sql } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { renderTicketFile } from "../server/export.js";
+import {
+  createFakeInterviewer,
+  longChainTurns,
+  rateLimitedTurn,
+  unproducedInputsTurns,
+} from "../server/interviewer/fake.js";
 import {
   type BreakIntoTicketsRequest,
   MAX_HANDOFF_SCOUT_TICKETS,
@@ -11,13 +18,6 @@ import {
   type ScriptedTurn,
   setInterviewer,
 } from "../server/interviewer/index.js";
-import {
-  createFakeInterviewer,
-  longChainTurns,
-  rateLimitedTurn,
-  unproducedInputsTurns,
-} from "../server/interviewer/fake.js";
-import { renderTicketFile } from "../server/export.js";
 import { buildPrompt } from "../server/interviewer/prompt.js";
 import {
   type InputGap,
@@ -26,8 +26,8 @@ import {
   unproducedReason,
   validateTicketSet,
 } from "../server/tickets.js";
-import { MAX_TURN_RETRIES } from "../server/turn.js";
 import { findLatestTurn } from "../server/turn-records.js";
+import { MAX_TURN_RETRIES } from "../server/turn.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import breakIntoTickets from "./break-into-tickets.js";
@@ -93,7 +93,9 @@ const GOOD_SPEC_MARKDOWN = [
 ].join("\n");
 
 /** A session confirmed and carrying a current spec, ready to break into tickets. */
-async function aConfirmedSessionWithSpec(markdown: string = GOOD_SPEC_MARKDOWN): Promise<string> {
+async function aConfirmedSessionWithSpec(
+  markdown: string = GOOD_SPEC_MARKDOWN,
+): Promise<string> {
   const session = await aSession();
   await confirm(session.id);
   scriptInterviewer([{ kind: "synthesize-spec", result: { markdown } }]);
@@ -169,9 +171,9 @@ describe("break-into-tickets", () => {
       .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
       .where(eq(schema.sessions.id, sessionId));
 
-    await expect(
-      breakIntoTickets.run({ sessionId }),
-    ).rejects.toThrow(/interviewer is working/);
+    await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(
+      /interviewer is working/,
+    );
   });
 
   it("refuses when no spec has been synthesized yet", async () => {
@@ -190,9 +192,9 @@ describe("break-into-tickets", () => {
       .set({ current: false })
       .where(eq(schema.specs.sessionId, sessionId));
 
-    await expect(
-      breakIntoTickets.run({ sessionId }),
-    ).rejects.toThrow(/spec is out of date/);
+    await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(
+      /spec is out of date/,
+    );
   });
 
   it("sends the spec's markdown in the request", async () => {
@@ -203,7 +205,10 @@ describe("break-into-tickets", () => {
 
     expect(interviewer.requests[0]).toMatchObject({
       kind: "break-into-tickets",
-      specMarkdown: withDepthSentence(GOOD_SPEC_MARKDOWN, "first-working-version"),
+      specMarkdown: withDepthSentence(
+        GOOD_SPEC_MARKDOWN,
+        "first-working-version",
+      ),
     });
   });
 
@@ -211,7 +216,9 @@ describe("break-into-tickets", () => {
     const sessionId = await aConfirmedSessionWithSpec();
     scriptInterviewer([twoGoodTickets]);
 
-    const { tickets, ticketsCurrent } = await breakIntoTickets.run({ sessionId });
+    const { tickets, ticketsCurrent } = await breakIntoTickets.run({
+      sessionId,
+    });
 
     expect(tickets.map((ticket) => [ticket.number, ticket.slug])).toEqual([
       [1, "build-the-workspace"],
@@ -283,7 +290,9 @@ describe("break-into-tickets", () => {
       await breakIntoTickets.run({ sessionId });
 
       expect(interviewer.requests[1]).toMatchObject({
-        rejectionReason: expect.stringContaining('"same-slug" is used by more than one'),
+        rejectionReason: expect.stringContaining(
+          '"same-slug" is used by more than one',
+        ),
       });
     });
 
@@ -297,7 +306,9 @@ describe("break-into-tickets", () => {
       await breakIntoTickets.run({ sessionId });
 
       expect(interviewer.requests[1]).toMatchObject({
-        rejectionReason: expect.stringContaining("not a ticket number in this set"),
+        rejectionReason: expect.stringContaining(
+          "not a ticket number in this set",
+        ),
       });
     });
 
@@ -370,22 +381,20 @@ describe("break-into-tickets", () => {
       scriptInterviewer([oneGoodTicket]);
       const { tickets } = await breakIntoTickets.run({ sessionId });
       const now = new Date().toISOString();
-      await getDb()
-        .insert(schema.buildRecords)
-        .values({
-          id: "build-1",
-          ticketId: tickets[0]!.id,
-          model: "sonnet",
-          firstAttemptPassed: true,
-          createdAt: now,
-          updatedAt: now,
-        });
+      await getDb().insert(schema.buildRecords).values({
+        id: "build-1",
+        ticketId: tickets[0]!.id,
+        model: "sonnet",
+        firstAttemptPassed: true,
+        createdAt: now,
+        updatedAt: now,
+      });
 
       scriptInterviewer([twoGoodTickets]);
 
-      await expect(
-        breakIntoTickets.run({ sessionId }),
-      ).rejects.toThrow(/would delete 1 build record/);
+      await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(
+        /would delete 1 build record/,
+      );
       expect((await listTickets.run({ sessionId })).tickets).toHaveLength(1);
     });
 
@@ -394,16 +403,14 @@ describe("break-into-tickets", () => {
       scriptInterviewer([oneGoodTicket]);
       const { tickets } = await breakIntoTickets.run({ sessionId });
       const now = new Date().toISOString();
-      await getDb()
-        .insert(schema.buildRecords)
-        .values({
-          id: "build-1",
-          ticketId: tickets[0]!.id,
-          model: "sonnet",
-          firstAttemptPassed: true,
-          createdAt: now,
-          updatedAt: now,
-        });
+      await getDb().insert(schema.buildRecords).values({
+        id: "build-1",
+        ticketId: tickets[0]!.id,
+        model: "sonnet",
+        firstAttemptPassed: true,
+        createdAt: now,
+        updatedAt: now,
+      });
 
       scriptInterviewer([twoGoodTickets]);
       const { tickets: replaced } = await breakIntoTickets.run({
@@ -415,9 +422,7 @@ describe("break-into-tickets", () => {
         "build-the-workspace",
         "store-on-disk",
       ]);
-      expect(
-        await getDb().select().from(schema.buildRecords),
-      ).toEqual([]);
+      expect(await getDb().select().from(schema.buildRecords)).toEqual([]);
     });
   });
 
@@ -445,9 +450,9 @@ describe("break-into-tickets", () => {
       expect(turn.runs[0]!.attempts).toEqual([
         expect.objectContaining({ attemptNumber: 1, kind: "success" }),
       ]);
-      expect(
-        (await getSpec.run({ sessionId })).spec?.ticketsTurnId,
-      ).toBe(turn.id);
+      expect((await getSpec.run({ sessionId })).spec?.ticketsTurnId).toBe(
+        turn.id,
+      );
     });
 
     it("records a cyclic blockedBy proposal as a refusal, then the accepted retry as a success", async () => {
@@ -468,12 +473,11 @@ describe("break-into-tickets", () => {
       });
       expect(latest).not.toBeNull();
       expect(latest!.outcome).toBe("succeeded");
-      expect(
-        latest!.runs[0]!.attempts.map((attempt) => attempt.kind),
-      ).toEqual(["tree-rule-refusal", "success"]);
-      expect(latest!.runs[0]!.attempts[0]!.reason).toContain(
-        "blocking cycle",
-      );
+      expect(latest!.runs[0]!.attempts.map((attempt) => attempt.kind)).toEqual([
+        "tree-rule-refusal",
+        "success",
+      ]);
+      expect(latest!.runs[0]!.attempts[0]!.reason).toContain("blocking cycle");
     });
   });
 });
@@ -502,7 +506,9 @@ describe("break-into-tickets in a repository with no commits yet", () => {
       projectId: project.id,
     });
     await confirm(session.id);
-    scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } }]);
+    scriptInterviewer([
+      { kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } },
+    ]);
     await synthesizeSpec.run({ sessionId: session.id });
     if (options.removeRoot) rmSync(root, { recursive: true, force: true });
     return session.id;
@@ -520,7 +526,11 @@ describe("break-into-tickets in a repository with no commits yet", () => {
   /** A set shaped as the greenfield section asks: ticket 1 names the command, every other ticket waits for it. */
   function aGreenfieldSet(verifyCommand: string): ScriptedTurn {
     return ticketsTurn([
-      { number: 1, slug: "set-up", body: `Set up the runner. Acceptance: \`${verifyCommand}\` passes.` },
+      {
+        number: 1,
+        slug: "set-up",
+        body: `Set up the runner. Acceptance: \`${verifyCommand}\` passes.`,
+      },
       { number: 2, slug: "build", blockedBy: [1] },
     ]);
   }
@@ -531,7 +541,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
 
   describe("the request", () => {
     it("carries greenfield and the verify command for a repository without commits", async () => {
-      const sessionId = await aSessionInProject({ commit: false, verifyCommand: "just verify" });
+      const sessionId = await aSessionInProject({
+        commit: false,
+        verifyCommand: "just verify",
+      });
       const interviewer = scriptInterviewer([aGreenfieldSet("just verify")]);
 
       await breakIntoTickets.run({ sessionId });
@@ -544,7 +557,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
     });
 
     it("carries greenfield false and the verify command for a repository with commits", async () => {
-      const sessionId = await aSessionInProject({ commit: true, verifyCommand: "just verify" });
+      const sessionId = await aSessionInProject({
+        commit: true,
+        verifyCommand: "just verify",
+      });
       const interviewer = scriptInterviewer([oneGoodTicket]);
 
       await breakIntoTickets.run({ sessionId });
@@ -593,7 +609,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
       await breakIntoTickets.run({ sessionId });
 
       const request = interviewer.requests[0] as BreakIntoTicketsRequest;
-      expect(request.trackedFiles?.files).toEqual(["README.md", "src/ingest/metrics.ts"]);
+      expect(request.trackedFiles?.files).toEqual([
+        "README.md",
+        "src/ingest/metrics.ts",
+      ]);
     });
 
     it("sends no tracked files for a session without a project", async () => {
@@ -602,7 +621,9 @@ describe("break-into-tickets in a repository with no commits yet", () => {
 
       await breakIntoTickets.run({ sessionId });
 
-      expect((interviewer.requests[0] as BreakIntoTicketsRequest).trackedFiles).toBeNull();
+      expect(
+        (interviewer.requests[0] as BreakIntoTicketsRequest).trackedFiles,
+      ).toBeNull();
     });
 
     it("sends no tracked files when collecting them fails", async () => {
@@ -639,7 +660,8 @@ describe("break-into-tickets in a repository with no commits yet", () => {
   describe("the ticket set", () => {
     const NAMES_IT = "Set up the runner so that `pnpm test` passes.";
     const LACKS_IT = "Set up the runner.";
-    const dependsOnFirst = (number: number) => `Ticket ${number} does not depend on ticket 1.`;
+    const dependsOnFirst = (number: number) =>
+      `Ticket ${number} does not depend on ticket 1.`;
     const DOES_NOT_NAME = "Ticket 1 does not name the verify command.";
 
     it.each<[string, string, Row[]]>([
@@ -652,7 +674,11 @@ describe("break-into-tickets in a repository with no commits yet", () => {
           { number: 3, slug: "three", blockedBy: [2] },
         ],
       ],
-      ["1 names the command, alone", "pnpm test", [{ number: 1, slug: "one", body: NAMES_IT }]],
+      [
+        "1 names the command, alone",
+        "pnpm test",
+        [{ number: 1, slug: "one", body: NAMES_IT }],
+      ],
       [
         "a command with a backtick: 1 does not name it, 2 blocked by 1",
         "echo `date`",
@@ -667,61 +693,79 @@ describe("break-into-tickets in a repository with no commits yet", () => {
         [{ number: 1, slug: "one", body: LACKS_IT }],
       ],
     ])("accepts %s", async (_, verifyCommand, rows) => {
-      const sessionId = await aSessionInProject({ commit: false, verifyCommand });
+      const sessionId = await aSessionInProject({
+        commit: false,
+        verifyCommand,
+      });
       const interviewer = scriptInterviewer([ticketsTurn(rows)]);
 
       const { tickets } = await breakIntoTickets.run({ sessionId });
 
       expect(interviewer.requests).toHaveLength(2);
-      expect(tickets.map((ticket) => ticket.number)).toEqual(rows.map((row) => row.number));
+      expect(tickets.map((ticket) => ticket.number)).toEqual(
+        rows.map((row) => row.number),
+      );
     });
 
-    const GREENFIELD_REJECTIONS: [string, string, Row[], string[], string[]][] = [
+    const GREENFIELD_REJECTIONS: [string, string, Row[], string[], string[]][] =
       [
-        "3 not blocked by anything",
-        "pnpm test",
         [
-          { number: 1, slug: "one", body: NAMES_IT },
-          { number: 2, slug: "two", blockedBy: [1] },
-          { number: 3, slug: "three" },
+          "3 not blocked by anything",
+          "pnpm test",
+          [
+            { number: 1, slug: "one", body: NAMES_IT },
+            { number: 2, slug: "two", blockedBy: [1] },
+            { number: 3, slug: "three" },
+          ],
+          [dependsOnFirst(3)],
+          [dependsOnFirst(2), DOES_NOT_NAME],
         ],
-        [dependsOnFirst(3)],
-        [dependsOnFirst(2), DOES_NOT_NAME],
-      ],
-      [
-        "1 lacks the command",
-        "pnpm test",
         [
-          { number: 1, slug: "one", body: LACKS_IT },
-          { number: 2, slug: "two", blockedBy: [1] },
+          "1 lacks the command",
+          "pnpm test",
+          [
+            { number: 1, slug: "one", body: LACKS_IT },
+            { number: 2, slug: "two", blockedBy: [1] },
+          ],
+          [DOES_NOT_NAME],
+          [dependsOnFirst(2)],
         ],
-        [DOES_NOT_NAME],
-        [dependsOnFirst(2)],
-      ],
-      [
-        "verify `test`: 1 says test, but not as inline code",
-        "test",
-        [{ number: 1, slug: "one", body: "This is not a test of the runner" }],
-        [DOES_NOT_NAME],
-        [],
-      ],
-      [
-        "a command with a backtick: 2 not blocked by 1",
-        "echo `date`",
         [
-          { number: 1, slug: "one", body: LACKS_IT },
-          { number: 2, slug: "two" },
+          "verify `test`: 1 says test, but not as inline code",
+          "test",
+          [
+            {
+              number: 1,
+              slug: "one",
+              body: "This is not a test of the runner",
+            },
+          ],
+          [DOES_NOT_NAME],
+          [],
         ],
-        [dependsOnFirst(2)],
-        [DOES_NOT_NAME],
-      ],
-    ];
+        [
+          "a command with a backtick: 2 not blocked by 1",
+          "echo `date`",
+          [
+            { number: 1, slug: "one", body: LACKS_IT },
+            { number: 2, slug: "two" },
+          ],
+          [dependsOnFirst(2)],
+          [DOES_NOT_NAME],
+        ],
+      ];
 
     it.each(GREENFIELD_REJECTIONS)(
       "rejects %s, and asks again",
       async (_, verifyCommand, rows, expected, notExpected) => {
-        const sessionId = await aSessionInProject({ commit: false, verifyCommand });
-        const interviewer = scriptInterviewer([ticketsTurn(rows), aGreenfieldSet(verifyCommand)]);
+        const sessionId = await aSessionInProject({
+          commit: false,
+          verifyCommand,
+        });
+        const interviewer = scriptInterviewer([
+          ticketsTurn(rows),
+          aGreenfieldSet(verifyCommand),
+        ]);
 
         await breakIntoTickets.run({ sessionId });
 
@@ -735,7 +779,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
     it.each(GREENFIELD_REJECTIONS)(
       "accepts %s in a repository with commits",
       async (_, verifyCommand, rows) => {
-        const sessionId = await aSessionInProject({ commit: true, verifyCommand });
+        const sessionId = await aSessionInProject({
+          commit: true,
+          verifyCommand,
+        });
         const interviewer = scriptInterviewer([ticketsTurn(rows)]);
 
         await breakIntoTickets.run({ sessionId });
@@ -752,7 +799,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
       ];
       const reasonFor = async (commit: boolean) => {
         const sessionId = await aSessionInProject({ commit });
-        const interviewer = scriptInterviewer([ticketsTurn(rows), aGreenfieldSet("pnpm test")]);
+        const interviewer = scriptInterviewer([
+          ticketsTurn(rows),
+          aGreenfieldSet("pnpm test"),
+        ]);
         await breakIntoTickets.run({ sessionId });
         return rejectionOf(interviewer.requests[1]);
       };
@@ -778,7 +828,9 @@ describe("break-into-tickets in a repository with no commits yet", () => {
 
       await breakIntoTickets.run({ sessionId });
 
-      expect(rejectionOf(interviewer.requests[1])).toBe("These tickets form a blocking cycle: 2, 3.");
+      expect(rejectionOf(interviewer.requests[1])).toBe(
+        "These tickets form a blocking cycle: 2, 3.",
+      );
     });
 
     it("gives up after exhausting retries and records a failed turn", async () => {
@@ -823,7 +875,13 @@ describe("break-into-tickets in a repository with no commits yet", () => {
         "1 build names it; 2 gate ←[1]; 3 build ←[2] (3 reaches 1 through the gate)",
         [
           { number: 1, slug: "one", body: NAMES_IT },
-          { number: 2, slug: "two", kind: "gate", waitsFor: ACCOUNT, blockedBy: [1] },
+          {
+            number: 2,
+            slug: "two",
+            kind: "gate",
+            waitsFor: ACCOUNT,
+            blockedBy: [1],
+          },
           { number: 3, slug: "three", blockedBy: [2] },
         ],
       ],
@@ -840,7 +898,13 @@ describe("break-into-tickets in a repository with no commits yet", () => {
       [
         "1 gate; 2 build ←[1]",
         [
-          { number: 1, slug: "one", kind: "gate", waitsFor: ACCOUNT, body: NAMES_IT },
+          {
+            number: 1,
+            slug: "one",
+            kind: "gate",
+            waitsFor: ACCOUNT,
+            body: NAMES_IT,
+          },
           { number: 2, slug: "two", blockedBy: [1] },
         ],
         G4,
@@ -865,7 +929,10 @@ describe("break-into-tickets in a repository with no commits yet", () => {
       ],
     ])("rejects %s, and asks again", async (_, rows, expected) => {
       const sessionId = await aSessionInProject({ commit: false });
-      const interviewer = scriptInterviewer([ticketsTurn(rows), aGreenfieldSet("pnpm test")]);
+      const interviewer = scriptInterviewer([
+        ticketsTurn(rows),
+        aGreenfieldSet("pnpm test"),
+      ]);
 
       await breakIntoTickets.run({ sessionId });
 
@@ -875,38 +942,51 @@ describe("break-into-tickets in a repository with no commits yet", () => {
   });
 
   describe("seam: a set shaped as the prompt section describes passes the check", () => {
-    it.each(["pnpm test", "echo `date`"])("verify command %s", async (verifyCommand) => {
-      const sessionId = await aSessionInProject({ commit: false, verifyCommand });
-      const first = scriptInterviewer([aGreenfieldSet(verifyCommand)]);
-      await breakIntoTickets.run({ sessionId });
-      const prompt = buildPrompt(first.requests[0] as BreakIntoTicketsRequest);
+    it.each(["pnpm test", "echo `date`"])(
+      "verify command %s",
+      async (verifyCommand) => {
+        const sessionId = await aSessionInProject({
+          commit: false,
+          verifyCommand,
+        });
+        const first = scriptInterviewer([aGreenfieldSet(verifyCommand)]);
+        await breakIntoTickets.run({ sessionId });
+        const prompt = buildPrompt(
+          first.requests[0] as BreakIntoTicketsRequest,
+        );
 
-      // Follow the section's words: ticket 1 names the command in the inline
-      // form the section writes (none when it asks for none), and the others
-      // wait for ticket 1, one of them only through another ticket.
-      expect(prompt).toContain("## This repository has no commits yet");
-      const inlineForm = /written as inline\ncode: (.*)\.\n/.exec(prompt)?.[1] ?? null;
-      expect(inlineForm === null).toBe(verifyCommand.includes("`"));
-      const shaped = ticketsTurn([
-        {
-          number: 1,
-          slug: "set-up-the-runner",
-          body: `Set up the project and its test runner.${inlineForm ? ` Acceptance: ${inlineForm} passes from the repository root.` : ""}`,
-        },
-        { number: 2, slug: "build-the-workspace", blockedBy: [1] },
-        { number: 3, slug: "store-on-disk", blockedBy: [2] },
-      ]);
-      const second = scriptInterviewer([shaped]);
+        // Follow the section's words: ticket 1 names the command in the inline
+        // form the section writes (none when it asks for none), and the others
+        // wait for ticket 1, one of them only through another ticket.
+        expect(prompt).toContain("## This repository has no commits yet");
+        const inlineForm =
+          /written as inline\ncode: (.*)\.\n/.exec(prompt)?.[1] ?? null;
+        expect(inlineForm === null).toBe(verifyCommand.includes("`"));
+        const shaped = ticketsTurn([
+          {
+            number: 1,
+            slug: "set-up-the-runner",
+            body: `Set up the project and its test runner.${inlineForm ? ` Acceptance: ${inlineForm} passes from the repository root.` : ""}`,
+          },
+          { number: 2, slug: "build-the-workspace", blockedBy: [1] },
+          { number: 3, slug: "store-on-disk", blockedBy: [2] },
+        ]);
+        const second = scriptInterviewer([shaped]);
 
-      await breakIntoTickets.run({ sessionId });
+        await breakIntoTickets.run({ sessionId });
 
-      expect(second.requests).toHaveLength(2);
-      expect((await listTickets.run({ sessionId })).tickets.map((ticket) => ticket.slug)).toEqual([
-        "set-up-the-runner",
-        "build-the-workspace",
-        "store-on-disk",
-      ]);
-    });
+        expect(second.requests).toHaveLength(2);
+        expect(
+          (await listTickets.run({ sessionId })).tickets.map(
+            (ticket) => ticket.slug,
+          ),
+        ).toEqual([
+          "set-up-the-runner",
+          "build-the-workspace",
+          "store-on-disk",
+        ]);
+      },
+    );
   });
 });
 
@@ -916,7 +996,8 @@ describe("gates", () => {
 
   type Row = Parameters<typeof ticketsTurn>[0][number];
 
-  const ACCOUNT = "A live account on the payment platform, with API keys issued.";
+  const ACCOUNT =
+    "A live account on the payment platform, with API keys issued.";
 
   it.each<[string, Row[]]>([
     [
@@ -931,7 +1012,13 @@ describe("gates", () => {
       "1 build; 2 gate ←[1] (Part 1 is used); 3 build ←[2]",
       [
         { number: 1, slug: "one" },
-        { number: 2, slug: "two", kind: "gate", waitsFor: "Part 1 is used.", blockedBy: [1] },
+        {
+          number: 2,
+          slug: "two",
+          kind: "gate",
+          waitsFor: "Part 1 is used.",
+          blockedBy: [1],
+        },
         { number: 3, slug: "three", blockedBy: [2] },
       ],
     ],
@@ -940,7 +1027,13 @@ describe("gates", () => {
       [
         { number: 1, slug: "one" },
         { number: 2, slug: "two", kind: "gate", waitsFor: ACCOUNT },
-        { number: 3, slug: "three", kind: "gate", waitsFor: "The partner agreement is signed.", blockedBy: [2] },
+        {
+          number: 3,
+          slug: "three",
+          kind: "gate",
+          waitsFor: "The partner agreement is signed.",
+          blockedBy: [2],
+        },
         { number: 4, slug: "four", blockedBy: [3] },
       ],
     ],
@@ -972,7 +1065,9 @@ describe("gates", () => {
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
     expect(interviewer.requests).toHaveLength(2);
-    expect(tickets.map((ticket) => ticket.number)).toEqual(rows.map((row) => row.number));
+    expect(tickets.map((ticket) => ticket.number)).toEqual(
+      rows.map((row) => row.number),
+    );
   });
 
   const gateAt3 = (waitsFor: string | null): Row[] => [
@@ -986,8 +1081,16 @@ describe("gates", () => {
     ["G1: a gate whose waitsFor is null", gateAt3(null), G1(3)],
     ['G1: a gate whose waitsFor is ""', gateAt3(""), G1(3)],
     ['G1: a gate whose waitsFor is "  "', gateAt3("  "), G1(3)],
-    ["G1: a gate whose waitsFor holds a line feed", gateAt3("An account\nand a card"), G1(3)],
-    ["G1: a gate whose waitsFor holds a carriage return", gateAt3("An account\rand a card"), G1(3)],
+    [
+      "G1: a gate whose waitsFor holds a line feed",
+      gateAt3("An account\nand a card"),
+      G1(3),
+    ],
+    [
+      "G1: a gate whose waitsFor holds a carriage return",
+      gateAt3("An account\rand a card"),
+      G1(3),
+    ],
     [
       'G2: a build whose waitsFor is "An account"',
       [
@@ -1011,7 +1114,13 @@ describe("gates", () => {
         { number: 1, slug: "one", kind: "gate", waitsFor: null },
         { number: 2, slug: "two", kind: "build", waitsFor: "An account" },
         { number: 3, slug: "three", kind: "gate", waitsFor: "" },
-        { number: 4, slug: "four", kind: "build", waitsFor: "A card", blockedBy: [3] },
+        {
+          number: 4,
+          slug: "four",
+          kind: "build",
+          waitsFor: "A card",
+          blockedBy: [3],
+        },
       ],
       [G1(1), G1(3), G2(2), G2(4), G3(1)].join(" "),
     ],
@@ -1063,7 +1172,9 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
       projectId: project.id,
     });
     await confirm(session.id);
-    scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } }]);
+    scriptInterviewer([
+      { kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } },
+    ]);
     await synthesizeSpec.run({ sessionId: session.id });
     return session.id;
   }
@@ -1082,7 +1193,8 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
         slug: "payment-account",
         body: "The owner opens the account; it is in place once API keys are issued.",
         kind: "gate",
-        waitsFor: "A live account on the payment platform, with API keys issued.",
+        waitsFor:
+          "A live account on the payment platform, with API keys issued.",
       },
       {
         number: 3,
@@ -1116,7 +1228,11 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
     const sessionId = await aSessionInProject(commit);
     const first = scriptInterviewer([
       ticketsTurn([
-        { number: 1, slug: "set-up", body: "Set up the runner so that `pnpm test` passes." },
+        {
+          number: 1,
+          slug: "set-up",
+          body: "Set up the runner so that `pnpm test` passes.",
+        },
       ]),
     ]);
     await breakIntoTickets.run({ sessionId });
@@ -1126,11 +1242,18 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
     // `waitsFor`, an external gate listed in the `blockedBy` of the ticket
     // that needs it, a spec gate listing the built work it waits for, and
     // every build ticket waiting for nothing.
-    const gateKind = /with `kind` "([a-z]+)", a one-line `waitsFor`/.exec(prompt)?.[1];
-    const buildKind = /Every other ticket has `kind`\n"([a-z]+)" and `waitsFor` null\./.exec(prompt)?.[1];
+    const gateKind = /with `kind` "([a-z]+)", a one-line `waitsFor`/.exec(
+      prompt,
+    )?.[1];
+    const buildKind =
+      /Every other ticket has `kind`\n"([a-z]+)" and `waitsFor` null\./.exec(
+        prompt,
+      )?.[1];
     expect(gateKind).toBe("gate");
     expect(buildKind).toBe("build");
-    expect(prompt.includes("## This repository has no commits yet")).toBe(!commit);
+    expect(prompt.includes("## This repository has no commits yet")).toBe(
+      !commit,
+    );
     expect(prompt).toContain(
       "Every gate must be in the `blockedBy` of at least one other ticket: a gate\nthat holds back no ticket is refused.",
     );
@@ -1141,7 +1264,9 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
         .filter((row) => row.kind === "gate")
         .every((gate) =>
           rows.some(
-            (other) => other.number !== gate.number && (other.blockedBy ?? []).includes(gate.number),
+            (other) =>
+              other.number !== gate.number &&
+              (other.blockedBy ?? []).includes(gate.number),
           ),
         ),
     ).toBe(true);
@@ -1153,7 +1278,10 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
 
     expect(second.requests).toHaveLength(2);
     expect(
-      (await listTickets.run({ sessionId })).tickets.map((ticket) => [ticket.number, ticket.kind]),
+      (await listTickets.run({ sessionId })).tickets.map((ticket) => [
+        ticket.number,
+        ticket.kind,
+      ]),
     ).toEqual([
       [1, "build"],
       [2, "gate"],
@@ -1166,18 +1294,26 @@ describe("seam: gates shaped as the prompt describes pass the check", () => {
   it.each([
     ["in a repository with commits", true],
     ["in a repository with no commits yet", false],
-  ])("refuses a gate no ticket lists, with G3's reason, %s", async (_, commit) => {
-    const sessionId = await aSessionInProject(commit);
-    const rows = shapedRows();
-    const unlisted = rows.map((row) => (row.number === 5 ? { ...row, blockedBy: [3] } : row));
+  ])(
+    "refuses a gate no ticket lists, with G3's reason, %s",
+    async (_, commit) => {
+      const sessionId = await aSessionInProject(commit);
+      const rows = shapedRows();
+      const unlisted = rows.map((row) =>
+        row.number === 5 ? { ...row, blockedBy: [3] } : row,
+      );
 
-    const interviewer = scriptInterviewer([ticketsTurn(unlisted), ticketsTurn(rows)]);
+      const interviewer = scriptInterviewer([
+        ticketsTurn(unlisted),
+        ticketsTurn(rows),
+      ]);
 
-    await breakIntoTickets.run({ sessionId });
+      await breakIntoTickets.run({ sessionId });
 
-    expect(interviewer.requests).toHaveLength(3);
-    expect(rejectionOf(interviewer.requests[1])).toBe(G3(4));
-  });
+      expect(interviewer.requests).toHaveLength(3);
+      expect(rejectionOf(interviewer.requests[1])).toBe(G3(4));
+    },
+  );
 });
 
 describe("list-tickets", () => {
@@ -1193,7 +1329,8 @@ describe("list-tickets", () => {
           number: 2,
           slug: "two",
           kind: "gate",
-          waitsFor: "  A live account on the payment platform, with API keys issued.  ",
+          waitsFor:
+            "  A live account on the payment platform, with API keys issued.  ",
         },
         { number: 3, slug: "three", blockedBy: [1, 2] },
       ]),
@@ -1202,9 +1339,15 @@ describe("list-tickets", () => {
     await breakIntoTickets.run({ sessionId });
     const { tickets, waves } = await listTickets.run({ sessionId });
 
-    expect(tickets.map((ticket) => [ticket.number, ticket.kind, ticket.waitsFor])).toEqual([
+    expect(
+      tickets.map((ticket) => [ticket.number, ticket.kind, ticket.waitsFor]),
+    ).toEqual([
       [1, "build", null],
-      [2, "gate", "A live account on the payment platform, with API keys issued."],
+      [
+        2,
+        "gate",
+        "A live account on the payment platform, with API keys issued.",
+      ],
       [3, "build", null],
     ]);
     expect(waves).toEqual([[1, 2], [3]]);
@@ -1222,7 +1365,9 @@ describe("list-tickets", () => {
     await breakIntoTickets.run({ sessionId });
 
     const listed = await listTickets.run({ sessionId });
-    expect(listed.tickets.map((ticket) => [ticket.number, ticket.implements])).toEqual([
+    expect(
+      listed.tickets.map((ticket) => [ticket.number, ticket.implements]),
+    ).toEqual([
       [1, [1]],
       [2, []],
       [3, [1]],
@@ -1232,17 +1377,17 @@ describe("list-tickets", () => {
       .update(schema.tickets)
       .set({ implementsJson: null })
       .where(eq(schema.tickets.id, listed.tickets[0]!.id));
-    expect((await listTickets.run({ sessionId })).tickets.map((ticket) => ticket.implements)).toEqual([
-      null,
-      [],
-      [1],
-    ]);
+    expect(
+      (await listTickets.run({ sessionId })).tickets.map(
+        (ticket) => ticket.implements,
+      ),
+    ).toEqual([null, [], [1]]);
   });
 
   it("throws for a session id that does not exist", async () => {
-    await expect(
-      listTickets.run({ sessionId: "missing" }),
-    ).rejects.toThrow("Session not found: missing");
+    await expect(listTickets.run({ sessionId: "missing" })).rejects.toThrow(
+      "Session not found: missing",
+    );
   });
 
   it("returns an empty list and ticketsCurrent false before any tickets are generated", async () => {
@@ -1309,7 +1454,10 @@ describe("list-tickets", () => {
 function aSpecWithStories(count: number): string {
   return GOOD_SPEC_MARKDOWN.replace(
     "1. As a user, I want a workspace, so that I can see what I am deciding.",
-    Array.from({ length: count }, (_, index) => `${index + 1}. As a user, I want part ${index + 1}.`).join("\n"),
+    Array.from(
+      { length: count },
+      (_, index) => `${index + 1}. As a user, I want part ${index + 1}.`,
+    ).join("\n"),
   );
 }
 
@@ -1325,7 +1473,8 @@ describe("user stories", () => {
   type Row = Parameters<typeof ticketsTurn>[0][number];
 
   const ALL = Array.from({ length: 62 }, (_, index) => index + 1);
-  const ACCOUNT = "A live account on the payment platform, with API keys issued.";
+  const ACCOUNT =
+    "A live account on the payment platform, with API keys issued.";
   const SOFT_TAIL =
     "in no ticket's `implements`. Every user story must be implemented by at least one ticket: add its number to the ticket that builds it, or add a ticket for it.";
 
@@ -1334,10 +1483,28 @@ describe("user stories", () => {
   }
 
   /** Ticket 1 builds every story; ticket 2 is a gate ticket 3 waits for. */
-  const covering = (overrides: { two?: Partial<Row>; three?: Partial<Row>; one?: Partial<Row> } = {}): Row[] => [
+  const covering = (
+    overrides: {
+      two?: Partial<Row>;
+      three?: Partial<Row>;
+      one?: Partial<Row>;
+    } = {},
+  ): Row[] => [
     { number: 1, slug: "one", implements: ALL, ...overrides.one },
-    { number: 2, slug: "two", kind: "gate", waitsFor: ACCOUNT, ...overrides.two },
-    { number: 3, slug: "three", blockedBy: [2], implements: [], ...overrides.three },
+    {
+      number: 2,
+      slug: "two",
+      kind: "gate",
+      waitsFor: ACCOUNT,
+      ...overrides.two,
+    },
+    {
+      number: 3,
+      slug: "three",
+      blockedBy: [2],
+      implements: [],
+      ...overrides.three,
+    },
   ];
 
   it("carries the spec's story numbers in the request", async () => {
@@ -1356,12 +1523,20 @@ describe("user stories", () => {
     [
       "a build ticket citing [4, 4], stored [4]",
       covering({ three: { implements: [4, 4] } }),
-      [[1, ALL], [2, []], [3, [4]]],
+      [
+        [1, ALL],
+        [2, []],
+        [3, [4]],
+      ],
     ],
     [
       "a build ticket citing no story",
       covering({ three: { implements: [] } }),
-      [[1, ALL], [2, []], [3, []]],
+      [
+        [1, ALL],
+        [2, []],
+        [3, []],
+      ],
     ],
   ])("accepts %s", async (_, rows, stored) => {
     const sessionId = await aConfirmedSessionWithSpec(aSpecWithStories(62));
@@ -1370,7 +1545,9 @@ describe("user stories", () => {
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
     expect(interviewer.requests).toHaveLength(2);
-    expect(tickets.map((ticket) => [ticket.number, ticket.implements])).toEqual(stored);
+    expect(tickets.map((ticket) => [ticket.number, ticket.implements])).toEqual(
+      stored,
+    );
   });
 
   it.each<[string, Row[], string]>([
@@ -1401,17 +1578,25 @@ describe("user stories", () => {
     ],
     [
       "stories 4, 9, 10 and 11 in no build ticket's implements",
-      covering({ one: { implements: ALL.filter((n) => ![4, 9, 10, 11].includes(n)) } }),
+      covering({
+        one: { implements: ALL.filter((n) => ![4, 9, 10, 11].includes(n)) },
+      }),
       `User stories 4, 9-11 are ${SOFT_TAIL}`,
     ],
     [
       "story 4 cited only by a gate",
-      covering({ one: { implements: ALL.filter((n) => n !== 4) }, two: { implements: [4] } }),
+      covering({
+        one: { implements: ALL.filter((n) => n !== 4) },
+        two: { implements: [4] },
+      }),
       `Ticket 2 is a gate, so it implements no user story. Leave its \`implements\` empty. User story 4 is ${SOFT_TAIL}`,
     ],
   ])("rejects %s, and asks again", async (_, rows, expected) => {
     const sessionId = await aConfirmedSessionWithSpec(aSpecWithStories(62));
-    const interviewer = scriptInterviewer([ticketsTurn(rows), ticketsTurn(covering())]);
+    const interviewer = scriptInterviewer([
+      ticketsTurn(rows),
+      ticketsTurn(covering()),
+    ]);
 
     await breakIntoTickets.run({ sessionId });
 
@@ -1458,8 +1643,13 @@ describe("user stories", () => {
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
     expect(interviewer.requests).toHaveLength(MAX_TURN_RETRIES + 2);
-    expect(tickets.map((ticket) => [ticket.slug, ticket.implements])).toEqual([["one", []]]);
-    const turn = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    expect(tickets.map((ticket) => [ticket.slug, ticket.implements])).toEqual([
+      ["one", []],
+    ]);
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     expect(turn?.outcome).toBe("succeeded");
     const attempts = turn!.runs[0]!.attempts;
     expect(attempts.map((attempt) => attempt.kind)).toEqual([
@@ -1469,7 +1659,8 @@ describe("user stories", () => {
     ]);
     expect(attempts[attempts.length - 1]).toMatchObject({
       kind: "success",
-      reason: "Accepted after the last retry, with user story 1 in no ticket's implements.",
+      reason:
+        "Accepted after the last retry, with user story 1 in no ticket's implements.",
     });
   });
 
@@ -1478,21 +1669,29 @@ describe("user stories", () => {
     const uncovered = ticketsTurn([
       { number: 1, slug: "one", implements: [1, 2, 3, 5, 6, 7, 8] },
     ]);
-    scriptInterviewer(Array.from({ length: MAX_TURN_RETRIES + 1 }, () => uncovered));
+    scriptInterviewer(
+      Array.from({ length: MAX_TURN_RETRIES + 1 }, () => uncovered),
+    );
 
     await breakIntoTickets.run({ sessionId });
 
-    const turn = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     const attempts = turn!.runs[0]!.attempts;
     expect(attempts[attempts.length - 1]).toMatchObject({
       kind: "success",
-      reason: "Accepted after the last retry, with user stories 4, 9-11 in no ticket's implements.",
+      reason:
+        "Accepted after the last retry, with user stories 4, 9-11 in no ticket's implements.",
     });
   });
 
   it("still refuses a wrong citation on the last attempt", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const wrong = ticketsTurn([{ number: 1, slug: "one", implements: [1, 70] }]);
+    const wrong = ticketsTurn([
+      { number: 1, slug: "one", implements: [1, 70] },
+    ]);
     const interviewer = scriptInterviewer(
       Array.from({ length: MAX_TURN_RETRIES + 1 }, () => wrong),
     );
@@ -1514,7 +1713,13 @@ describe("user stories", () => {
     const interviewer = scriptInterviewer([
       ticketsTurn([
         { number: 1, slug: "one", implements: [70, 3] },
-        { number: 2, slug: "two", kind: "gate", waitsFor: ACCOUNT, implements: [5] },
+        {
+          number: 2,
+          slug: "two",
+          kind: "gate",
+          waitsFor: ACCOUNT,
+          implements: [5],
+        },
         { number: 3, slug: "three", blockedBy: [2], implements: [] },
       ]),
     ]);
@@ -1523,7 +1728,9 @@ describe("user stories", () => {
 
     expect(interviewer.requests).toHaveLength(2);
     expect(tickets.map((ticket) => ticket.implements)).toEqual([[], [], []]);
-    const prompt = buildPrompt(interviewer.requests[0] as BreakIntoTicketsRequest);
+    const prompt = buildPrompt(
+      interviewer.requests[0] as BreakIntoTicketsRequest,
+    );
     expect(prompt).not.toContain("## User stories");
     expect(prompt).not.toContain("implements");
   });
@@ -1550,7 +1757,9 @@ describe("seam: a set shaped as the user stories section describes passes the ch
       projectId: project.id,
     });
     await confirm(session.id);
-    scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: aSpecWithStories(3) } }]);
+    scriptInterviewer([
+      { kind: "synthesize-spec", result: { markdown: aSpecWithStories(3) } },
+    ]);
     await synthesizeSpec.run({ sessionId: session.id });
     const sessionId = session.id;
 
@@ -1570,14 +1779,21 @@ describe("seam: a set shaped as the user stories section describes passes the ch
     // Read the numbers the section names, then follow its words: a setup
     // ticket and a gate cite nothing, and every story is in some build
     // ticket's `implements`.
-    const listed = /^The spec numbers its user stories: (.*)\.$/m.exec(prompt)?.[1];
+    const listed = /^The spec numbers its user stories: (.*)\.$/m.exec(
+      prompt,
+    )?.[1];
     expect(listed).toBeDefined();
     const stories = listed!.split(", ").flatMap((piece) => {
       const [from, to] = piece.split("-").map(Number);
-      return Array.from({ length: (to ?? from!) - from! + 1 }, (_, index) => from! + index);
+      return Array.from(
+        { length: (to ?? from!) - from! + 1 },
+        (_, index) => from! + index,
+      );
     });
     expect(stories).toEqual([1, 2, 3]);
-    expect(prompt.includes("## This repository has no commits yet")).toBe(!commit);
+    expect(prompt.includes("## This repository has no commits yet")).toBe(
+      !commit,
+    );
 
     const shaped = ticketsTurn([
       {
@@ -1586,14 +1802,25 @@ describe("seam: a set shaped as the user stories section describes passes the ch
         body: "Set up the project and its test runner. Acceptance: `pnpm test` passes.",
         implements: [],
       },
-      { number: 2, slug: "build-the-workspace", blockedBy: [1], implements: stories.slice(0, 2) },
-      { number: 3, slug: "store-on-disk", blockedBy: [1, 4], implements: stories.slice(2) },
+      {
+        number: 2,
+        slug: "build-the-workspace",
+        blockedBy: [1],
+        implements: stories.slice(0, 2),
+      },
+      {
+        number: 3,
+        slug: "store-on-disk",
+        blockedBy: [1, 4],
+        implements: stories.slice(2),
+      },
       {
         number: 4,
         slug: "payment-account",
         body: "The owner opens the account; it is in place once API keys are issued.",
         kind: "gate",
-        waitsFor: "A live account on the payment platform, with API keys issued.",
+        waitsFor:
+          "A live account on the payment platform, with API keys issued.",
         implements: [],
       },
     ]);
@@ -1603,7 +1830,10 @@ describe("seam: a set shaped as the user stories section describes passes the ch
 
     expect(second.requests).toHaveLength(2);
     expect(
-      (await listTickets.run({ sessionId })).tickets.map((ticket) => [ticket.number, ticket.implements]),
+      (await listTickets.run({ sessionId })).tickets.map((ticket) => [
+        ticket.number,
+        ticket.implements,
+      ]),
     ).toEqual([
       [1, []],
       [2, [1, 2]],
@@ -1626,7 +1856,11 @@ describe("the longest chain", () => {
   const SLUGS = ["one", "two", "three", "four", "five", "six"];
   /** Six build tickets, each waiting for `blockedBy(number)`. */
   const six = (blockedBy: (number: number) => number[]): Row[] =>
-    SLUGS.map((slug, index) => ({ number: index + 1, slug, blockedBy: blockedBy(index + 1) }));
+    SLUGS.map((slug, index) => ({
+      number: index + 1,
+      slug,
+      blockedBy: blockedBy(index + 1),
+    }));
 
   const LONG = six((number) => (number === 1 ? [] : [number - 1]));
   const FLAT = six((number) => (number === 1 ? [] : [1]));
@@ -1634,18 +1868,31 @@ describe("the longest chain", () => {
   const FLAT_WITH_H = six((number) => (number === 1 ? [9] : [1]));
   const CYCLE = six((number) => (number === 1 ? [6] : [number - 1]));
 
-  const H = "Ticket 1 is blocked by 9, which is not a ticket number in this set.";
+  const H =
+    "Ticket 1 is blocked by 9, which is not a ticket number in this set.";
   const CHAIN =
     "The longest chain of tickets that must be built one after another is 6 build tickets (1 → 2 → 3 → 4 → 5 → 6), in a set of 6 build tickets; keep it to 4 or fewer. List a ticket in `blockedBy` only when it uses that ticket's output, and give a file that many tickets change its own early ticket, so more tickets can be built side by side.";
   const NOTE =
     "Accepted with the longest chain at 6 build tickets (1 → 2 → 3 → 4 → 5 → 6), over the limit of 4 for a set of 6 build tickets.";
 
   it.each<[string, Row[][], string[], Row[], string | null]>([
-    ["1: L (refused with the chain reason; 2 is asked)", [LONG, FLAT], [CHAIN], FLAT, null],
+    [
+      "1: L (refused with the chain reason; 2 is asked)",
+      [LONG, FLAT],
+      [CHAIN],
+      FLAT,
+      null,
+    ],
     ["1: L; 2: L", [LONG, LONG], [CHAIN], LONG, NOTE],
     ["1: L; 2: flat", [LONG, FLAT], [CHAIN], FLAT, null],
     ["1: H and L", [LONG_WITH_H, FLAT], [`${H} ${CHAIN}`], FLAT, null],
-    ["1: H and L; 2: H and L", [LONG_WITH_H, LONG_WITH_H, FLAT], [`${H} ${CHAIN}`, H], FLAT, null],
+    [
+      "1: H and L; 2: H and L",
+      [LONG_WITH_H, LONG_WITH_H, FLAT],
+      [`${H} ${CHAIN}`, H],
+      FLAT,
+      null,
+    ],
     ["1: H; 2: L; 3: L", [FLAT_WITH_H, LONG, LONG], [H, CHAIN], LONG, NOTE],
     [
       "1: H, short chain; 2: H, short chain; 3: no H, L for the first time",
@@ -1657,14 +1904,23 @@ describe("the longest chain", () => {
     ["1: flat", [FLAT], [], FLAT, null],
   ])("%s", async (_, attempts, rejections, stored, note) => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const interviewer = scriptInterviewer(attempts.map((rows) => ticketsTurn(rows)));
+    const interviewer = scriptInterviewer(
+      attempts.map((rows) => ticketsTurn(rows)),
+    );
 
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
     expect(interviewer.requests).toHaveLength(attempts.length + 1);
-    expect(interviewer.requests.slice(1, -1).map(rejectionOf)).toEqual(rejections);
-    expect(tickets.map((ticket) => ticket.blockedBy)).toEqual(stored.map((row) => row.blockedBy));
-    const turn = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    expect(interviewer.requests.slice(1, -1).map(rejectionOf)).toEqual(
+      rejections,
+    );
+    expect(tickets.map((ticket) => ticket.blockedBy)).toEqual(
+      stored.map((row) => row.blockedBy),
+    );
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     const recorded = turn!.runs[0]!.attempts;
     const last = recorded[recorded.length - 1]!;
     expect(last.kind).toBe("success");
@@ -1677,9 +1933,13 @@ describe("the longest chain", () => {
 
   it("a cycle: refused as today, and the chain check adds nothing", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const interviewer = scriptInterviewer([ticketsTurn(CYCLE), ticketsTurn(FLAT)]);
+    const interviewer = scriptInterviewer([
+      ticketsTurn(CYCLE),
+      ticketsTurn(FLAT),
+    ]);
     const expected = validateTicketSet(
-      (ticketsTurn(CYCLE) as { result: { tickets: ProposedTicket[] } }).result.tickets,
+      (ticketsTurn(CYCLE) as { result: { tickets: ProposedTicket[] } }).result
+        .tickets,
       null,
     ).reasons.join(" ");
 
@@ -1691,12 +1951,19 @@ describe("the longest chain", () => {
 
   it("notes uncovered stories and a long chain in one note", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const uncoveredLong = ticketsTurn(LONG.map((row) => ({ ...row, implements: [] })));
-    scriptInterviewer(Array.from({ length: MAX_TURN_RETRIES + 1 }, () => uncoveredLong));
+    const uncoveredLong = ticketsTurn(
+      LONG.map((row) => ({ ...row, implements: [] })),
+    );
+    scriptInterviewer(
+      Array.from({ length: MAX_TURN_RETRIES + 1 }, () => uncoveredLong),
+    );
 
     await breakIntoTickets.run({ sessionId });
 
-    const turn = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     const attempts = turn!.runs[0]!.attempts;
     expect(attempts[attempts.length - 1]).toMatchObject({
       kind: "success",
@@ -1712,7 +1979,13 @@ describe("the longest chain", () => {
 
     expect(interviewer.requests).toHaveLength(3);
     expect(rejectionOf(interviewer.requests[1])).toBe(CHAIN);
-    expect(result.tickets.map((ticket) => [ticket.number, ticket.slug, ticket.blockedBy])).toEqual([
+    expect(
+      result.tickets.map((ticket) => [
+        ticket.number,
+        ticket.slug,
+        ticket.blockedBy,
+      ]),
+    ).toEqual([
       [1, "build-the-workspace", []],
       [2, "store-on-disk", [1]],
       [3, "list-items", [2]],
@@ -1761,7 +2034,9 @@ describe("seam: a set shaped as the chain paragraph describes is accepted at onc
     scriptInterviewer([
       {
         kind: "synthesize-spec",
-        result: { markdown: withStories ? aSpecWithStories(3) : NO_STORIES_SPEC },
+        result: {
+          markdown: withStories ? aSpecWithStories(3) : NO_STORIES_SPEC,
+        },
       },
     ]);
     await synthesizeSpec.run({ sessionId: session.id });
@@ -1781,8 +2056,12 @@ describe("seam: a set shaped as the chain paragraph describes is accepted at onc
     await breakIntoTickets.run({ sessionId });
     const prompt = buildPrompt(first.requests[0] as BreakIntoTicketsRequest);
     expect(prompt).toContain(CHAIN_PARAGRAPH);
-    expect(prompt.includes("## This repository has no commits yet")).toBe(!commit);
-    const listed = /^The spec numbers its user stories: (.*)\.$/m.exec(prompt)?.[1];
+    expect(prompt.includes("## This repository has no commits yet")).toBe(
+      !commit,
+    );
+    const listed = /^The spec numbers its user stories: (.*)\.$/m.exec(
+      prompt,
+    )?.[1];
     expect(listed).toBe(withStories ? "1-3" : undefined);
     const stories = withStories ? [1, 2, 3] : [];
 
@@ -1816,7 +2095,8 @@ describe("seam: a set shaped as the chain paragraph describes is accepted at onc
               slug: "export-account",
               body: "The owner opens the account; it is in place once API keys are issued.",
               kind: "gate" as const,
-              waitsFor: "A live account on the export service, with API keys issued.",
+              waitsFor:
+                "A live account on the export service, with API keys issued.",
               implements: [],
             },
           ]
@@ -1874,9 +2154,17 @@ describe("the consistency check after a breakdown", () => {
     expect(interviewer.remaining).toBe(0);
     const list = await listConsistencyFindings.run({ sessionId });
     expect(list).toMatchObject({ checked: true, current: true });
-    expect(list.findings.map((finding) => finding.question)).toEqual(["Which workspace layout?"]);
-    const check = await findLatestTurn({ sessionId, turnKind: "check-consistency" });
-    const breakdown = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    expect(list.findings.map((finding) => finding.question)).toEqual([
+      "Which workspace layout?",
+    ]);
+    const check = await findLatestTurn({
+      sessionId,
+      turnKind: "check-consistency",
+    });
+    const breakdown = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     expect(check?.outcome).toBe("succeeded");
     expect(check?.model).toBe((await getSession.run({ id: sessionId })).model);
     expect(breakdown?.outcome).toBe("succeeded");
@@ -1891,33 +2179,47 @@ describe("the consistency check after a breakdown", () => {
     const bad = ticketsTurn([{ number: 1, slug: "one", blockedBy: [1] }]);
     const interviewer = scriptInterviewer([bad, bad, bad]);
 
-    await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(/does not validate 3 times/);
+    await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(
+      /does not validate 3 times/,
+    );
 
     expect(interviewer.requests.map((request) => request.kind)).toEqual([
       "break-into-tickets",
       "break-into-tickets",
       "break-into-tickets",
     ]);
-    expect(await findLatestTurn({ sessionId, turnKind: "check-consistency" })).toBeNull();
+    expect(
+      await findLatestTurn({ sessionId, turnKind: "check-consistency" }),
+    ).toBeNull();
   });
 
   it("keeps the tickets, and leaves the session idle with the error, when the pass is rate-limited", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    scriptInterviewer([twoGoodTickets, rateLimitedTurn("check-consistency", "Rate limited, try later.")]);
+    scriptInterviewer([
+      twoGoodTickets,
+      rateLimitedTurn("check-consistency", "Rate limited, try later."),
+    ]);
 
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
-    expect(tickets.map((ticket) => ticket.slug)).toEqual(["build-the-workspace", "store-on-disk"]);
+    expect(tickets.map((ticket) => ticket.slug)).toEqual([
+      "build-the-workspace",
+      "store-on-disk",
+    ]);
     expect((await listTickets.run({ sessionId })).tickets).toHaveLength(2);
     expect(await getSession.run({ id: sessionId })).toMatchObject({
       turnStatus: "idle",
       turnErrorCode: "rate-limited",
       turnErrorMessage: "Rate limited, try later.",
     });
-    expect(await findLatestTurn({ sessionId, turnKind: "check-consistency" })).toMatchObject({
+    expect(
+      await findLatestTurn({ sessionId, turnKind: "check-consistency" }),
+    ).toMatchObject({
       outcome: "rate-limited",
     });
-    expect(await findLatestTurn({ sessionId, turnKind: "break-into-tickets" })).toMatchObject({
+    expect(
+      await findLatestTurn({ sessionId, turnKind: "break-into-tickets" }),
+    ).toMatchObject({
       outcome: "succeeded",
     });
     expect(await listConsistencyFindings.run({ sessionId })).toMatchObject({
@@ -1941,29 +2243,40 @@ describe("the consistency check after a breakdown", () => {
     expect(await getSession.run({ id: sessionId })).toMatchObject({
       turnStatus: "idle",
       turnErrorCode: "failed",
-      turnErrorMessage: "The tickets were stored, but the consistency check that follows them failed.",
+      turnErrorMessage:
+        "The tickets were stored, but the consistency check that follows them failed.",
     });
-    expect(await findLatestTurn({ sessionId, turnKind: "check-consistency" })).toMatchObject({
+    expect(
+      await findLatestTurn({ sessionId, turnKind: "check-consistency" }),
+    ).toMatchObject({
       outcome: "failed",
     });
   });
 
   it("skips the check above the ticket cap and notes it on the session", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const interviewer = scriptInterviewer([flat(MAX_HANDOFF_SCOUT_TICKETS + 1)]);
+    const interviewer = scriptInterviewer([
+      flat(MAX_HANDOFF_SCOUT_TICKETS + 1),
+    ]);
 
     const { tickets } = await breakIntoTickets.run({ sessionId });
 
     expect(tickets).toHaveLength(41);
-    expect(interviewer.requests.map((request) => request.kind)).toEqual(["break-into-tickets"]);
-    expect(await findLatestTurn({ sessionId, turnKind: "check-consistency" })).toBeNull();
+    expect(interviewer.requests.map((request) => request.kind)).toEqual([
+      "break-into-tickets",
+    ]);
+    expect(
+      await findLatestTurn({ sessionId, turnKind: "check-consistency" }),
+    ).toBeNull();
     expect(await getSession.run({ id: sessionId })).toMatchObject({
       turnStatus: "idle",
       turnErrorCode: "too-many-tickets",
       turnErrorMessage:
         "The breakdown has 41 tickets; one consistency check covers at most 40, so the check was skipped.",
     });
-    expect((await listConsistencyFindings.run({ sessionId })).current).toBe(false);
+    expect((await listConsistencyFindings.run({ sessionId })).current).toBe(
+      false,
+    );
   });
 
   it("checks a breakdown at the ticket cap", async () => {
@@ -1980,7 +2293,9 @@ describe("the consistency check after a breakdown", () => {
       turnStatus: "idle",
       turnErrorCode: null,
     });
-    expect((await listConsistencyFindings.run({ sessionId })).current).toBe(true);
+    expect((await listConsistencyFindings.run({ sessionId })).current).toBe(
+      true,
+    );
   });
 
   describe("stamps the attempt whatever the check's outcome", () => {
@@ -1994,9 +2309,24 @@ describe("the consistency check after a breakdown", () => {
     }
 
     it.each<[string, () => ScriptedTurn[], boolean]>([
-      ["the check passes", () => [twoGoodTickets, { kind: "check-consistency", result: { findings: [aFinding] } }], true],
-      ["the check is rate limited", () => [twoGoodTickets, rateLimitedTurn("check-consistency")], false],
-      ["the check is skipped above 40 tickets", () => [flat(MAX_HANDOFF_SCOUT_TICKETS + 1)], false],
+      [
+        "the check passes",
+        () => [
+          twoGoodTickets,
+          { kind: "check-consistency", result: { findings: [aFinding] } },
+        ],
+        true,
+      ],
+      [
+        "the check is rate limited",
+        () => [twoGoodTickets, rateLimitedTurn("check-consistency")],
+        false,
+      ],
+      [
+        "the check is skipped above 40 tickets",
+        () => [flat(MAX_HANDOFF_SCOUT_TICKETS + 1)],
+        false,
+      ],
     ])("when %s", async (_, turns, checked) => {
       const sessionId = await aConfirmedSessionWithSpec();
       scriptInterviewer(turns());
@@ -2006,7 +2336,9 @@ describe("the consistency check after a breakdown", () => {
       const spec = await specStamps(sessionId);
       expect(spec.ticketsGeneratedAt).not.toBeNull();
       expect(spec.consistencyAttemptedFor).toBe(spec.ticketsGeneratedAt);
-      expect(spec.consistencyCheckedFor).toBe(checked ? spec.ticketsGeneratedAt : null);
+      expect(spec.consistencyCheckedFor).toBe(
+        checked ? spec.ticketsGeneratedAt : null,
+      );
     });
 
     it("writes nothing for a breakdown that exhausts its retries", async () => {
@@ -2027,7 +2359,8 @@ describe("a ticket's implemented decisions", () => {
   useTestDatabase();
   afterEach(resetInterviewer);
 
-  const GATE_WAIT = "A live account on the payment platform, with API keys issued.";
+  const GATE_WAIT =
+    "A live account on the payment platform, with API keys issued.";
 
   async function seedDecision(
     sessionId: string,
@@ -2062,15 +2395,24 @@ describe("a ticket's implemented decisions", () => {
       (request) => (request as { kind: string }).kind === "break-into-tickets",
     );
 
-  const OPEN = { answerKind: null, currentAnswer: null, settledAt: null } as const;
+  const OPEN = {
+    answerKind: null,
+    currentAnswer: null,
+    settledAt: null,
+  } as const;
 
   /** A confirmed session with a current spec and a spread of decisions. */
   async function aSessionWithDecisions(): Promise<string> {
     const sessionId = await aConfirmedSessionWithSpec();
     await seedDecision(sessionId, "d-storage", "storage-engine");
-    await seedDecision(sessionId, "d-api", "api-shape", { answerKind: "accepted-recommendation" });
+    await seedDecision(sessionId, "d-api", "api-shape", {
+      answerKind: "accepted-recommendation",
+    });
     await seedDecision(sessionId, "d-open", "open-question-key", OPEN);
-    await seedDecision(sessionId, "d-old", "old-key", { replacedById: "d-new", replacedReason: "Newer" });
+    await seedDecision(sessionId, "d-old", "old-key", {
+      replacedById: "d-new",
+      replacedReason: "Newer",
+    });
     await seedDecision(sessionId, "d-new", "new-key");
     await seedDecision(sessionId, "d-nokey", null);
     return sessionId;
@@ -2090,12 +2432,29 @@ describe("a ticket's implemented decisions", () => {
   const gateSet = (gateKeys: string[], buildKeys: string[][] = [[], []]) =>
     ticketsTurn([
       { number: 1, slug: "one", implementsDecisions: buildKeys[0] ?? [] },
-      { number: 2, slug: "two", kind: "gate", waitsFor: GATE_WAIT, implementsDecisions: gateKeys },
-      { number: 3, slug: "three", blockedBy: [2], implements: [], implementsDecisions: buildKeys[1] ?? [] },
+      {
+        number: 2,
+        slug: "two",
+        kind: "gate",
+        waitsFor: GATE_WAIT,
+        implementsDecisions: gateKeys,
+      },
+      {
+        number: 3,
+        slug: "three",
+        blockedBy: [2],
+        implements: [],
+        implementsDecisions: buildKeys[1] ?? [],
+      },
     ]);
   const GOOD_BUILD = ticketsTurn([
     { number: 1, slug: "one", implementsDecisions: ["storage-engine"] },
-    { number: 2, slug: "two", blockedBy: [1], implementsDecisions: ["api-shape", "new-key"] },
+    {
+      number: 2,
+      slug: "two",
+      blockedBy: [1],
+      implementsDecisions: ["api-shape", "new-key"],
+    },
   ]);
   const GOOD_BUILD_STORED = [["storage-engine"], ["api-shape", "new-key"]];
   const GOOD_GATE = gateSet([], [["storage-engine"], ["api-shape"]]);
@@ -2124,7 +2483,9 @@ describe("a ticket's implemented decisions", () => {
     const sessionId = await aSessionWithDecisions();
     scriptInterviewer([buildWith(["storage-engine", "api-shape"])]);
     await breakIntoTickets.run({ sessionId });
-    expect(await storedKeys(sessionId)).toEqual([["storage-engine", "api-shape"]]);
+    expect(await storedKeys(sessionId)).toEqual([
+      ["storage-engine", "api-shape"],
+    ]);
   });
 
   it("stores a ticket with no keys as empty", async () => {
@@ -2136,19 +2497,31 @@ describe("a ticket's implemented decisions", () => {
 
   it("drops duplicate keys and keeps the first order", async () => {
     const sessionId = await aSessionWithDecisions();
-    scriptInterviewer([buildWith(["storage-engine", "api-shape", "storage-engine"])]);
+    scriptInterviewer([
+      buildWith(["storage-engine", "api-shape", "storage-engine"]),
+    ]);
     await breakIntoTickets.run({ sessionId });
-    expect(await storedKeys(sessionId)).toEqual([["storage-engine", "api-shape"]]);
+    expect(await storedKeys(sessionId)).toEqual([
+      ["storage-engine", "api-shape"],
+    ]);
   });
 
   it("refuses a key the session does not have", async () => {
-    await refusedThenStored(buildWith(["no-such-key"]), GOOD_BUILD, [MISSING(1, "no-such-key")], GOOD_BUILD_STORED);
+    await refusedThenStored(
+      buildWith(["no-such-key"]),
+      GOOD_BUILD,
+      [MISSING(1, "no-such-key")],
+      GOOD_BUILD_STORED,
+    );
   });
 
   it("refuses a key whose decision is not settled", async () => {
-    await refusedThenStored(buildWith(["open-question-key"]), GOOD_BUILD, [
-      UNSETTLED(1, "open-question-key"),
-    ], GOOD_BUILD_STORED);
+    await refusedThenStored(
+      buildWith(["open-question-key"]),
+      GOOD_BUILD,
+      [UNSETTLED(1, "open-question-key")],
+      GOOD_BUILD_STORED,
+    );
   });
 
   it("refuses a key whose decision is settled but dispositioned or a steering move", async () => {
@@ -2157,24 +2530,38 @@ describe("a ticket's implemented decisions", () => {
       answerKind: "dispositioned",
       dispositionTarget: "out-of-scope",
     });
-    await seedDecision(sessionId, "d-def", "deferred-key", { answerKind: "deferred" });
+    await seedDecision(sessionId, "d-def", "deferred-key", {
+      answerKind: "deferred",
+    });
     const interviewer = scriptInterviewer([
       buildWith(["dispositioned-key", "deferred-key"]),
       GOOD_BUILD,
     ]);
     await breakIntoTickets.run({ sessionId });
     expect(rejectionOf(interviewer.requests[1])).toBe(
-      [UNSETTLED(1, "dispositioned-key"), UNSETTLED(1, "deferred-key")].join(" "),
+      [UNSETTLED(1, "dispositioned-key"), UNSETTLED(1, "deferred-key")].join(
+        " ",
+      ),
     );
     expect(await storedKeys(sessionId)).toEqual(GOOD_BUILD_STORED);
   });
 
   it("refuses a key whose decision a later one replaced", async () => {
-    await refusedThenStored(buildWith(["old-key"]), GOOD_BUILD, [REPLACED(1, "old-key")], GOOD_BUILD_STORED);
+    await refusedThenStored(
+      buildWith(["old-key"]),
+      GOOD_BUILD,
+      [REPLACED(1, "old-key")],
+      GOOD_BUILD_STORED,
+    );
   });
 
   it("refuses a gate that lists a key", async () => {
-    await refusedThenStored(gateSet(["api-shape"]), GOOD_GATE, [GATE_REASON(2)], GOOD_GATE_STORED);
+    await refusedThenStored(
+      gateSet(["api-shape"]),
+      GOOD_GATE,
+      [GATE_REASON(2)],
+      GOOD_GATE_STORED,
+    );
   });
 
   it("accepts a gate that lists none", async () => {
@@ -2186,15 +2573,25 @@ describe("a ticket's implemented decisions", () => {
   });
 
   it("gives a gate that lists an unknown key the gate reason only", async () => {
-    await refusedThenStored(gateSet(["no-such-key"]), GOOD_GATE, [GATE_REASON(2)], GOOD_GATE_STORED);
+    await refusedThenStored(
+      gateSet(["no-such-key"]),
+      GOOD_GATE,
+      [GATE_REASON(2)],
+      GOOD_GATE_STORED,
+    );
   });
 
   it("gives a bad pair of keys one reason each, in the ticket's order", async () => {
-    await refusedThenStored(buildWith(["old-key", "no-such-key", "open-question-key"]), GOOD_BUILD, [
-      REPLACED(1, "old-key"),
-      MISSING(1, "no-such-key"),
-      UNSETTLED(1, "open-question-key"),
-    ], GOOD_BUILD_STORED);
+    await refusedThenStored(
+      buildWith(["old-key", "no-such-key", "open-question-key"]),
+      GOOD_BUILD,
+      [
+        REPLACED(1, "old-key"),
+        MISSING(1, "no-such-key"),
+        UNSETTLED(1, "open-question-key"),
+      ],
+      GOOD_BUILD_STORED,
+    );
   });
 
   it("accepts a decision with no key cited by its id", async () => {
@@ -2207,7 +2604,9 @@ describe("a ticket's implemented decisions", () => {
   it("refuses on every attempt, the last included", async () => {
     const sessionId = await aSessionWithDecisions();
     const interviewer = scriptInterviewer(
-      Array.from({ length: MAX_TURN_RETRIES + 1 }, () => buildWith(["no-such-key"])),
+      Array.from({ length: MAX_TURN_RETRIES + 1 }, () =>
+        buildWith(["no-such-key"]),
+      ),
     );
     await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow();
     expect(breakRequests(interviewer)).toHaveLength(MAX_TURN_RETRIES + 1);
@@ -2217,11 +2616,15 @@ describe("a ticket's implemented decisions", () => {
   it("skips the check and stores empty when the session has no citable decision", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
     await seedDecision(sessionId, "d-open", "open-question-key", OPEN);
-    const interviewer = scriptInterviewer([gateSet(["api-shape", "no-such-key"])]);
+    const interviewer = scriptInterviewer([
+      gateSet(["api-shape", "no-such-key"]),
+    ]);
     await breakIntoTickets.run({ sessionId });
     expect(breakRequests(interviewer)).toHaveLength(1);
     expect(await storedKeys(sessionId)).toEqual([[], [], []]);
-    const prompt = buildPrompt(interviewer.requests[0] as BreakIntoTicketsRequest);
+    const prompt = buildPrompt(
+      interviewer.requests[0] as BreakIntoTicketsRequest,
+    );
     expect(prompt).not.toContain("implementsDecisions");
   });
 
@@ -2231,7 +2634,14 @@ describe("a ticket's implemented decisions", () => {
       kind: "break-into-tickets",
       result: {
         tickets: [
-          { number: 1, slug: "one", title: "One", body: "Do it.", blockedBy: [], implements: [1] },
+          {
+            number: 1,
+            slug: "one",
+            title: "One",
+            body: "Do it.",
+            blockedBy: [],
+            implements: [1],
+          },
         ],
       },
     };
@@ -2248,7 +2658,10 @@ describe("a ticket's implemented decisions", () => {
     );
     const { tickets } = await listTickets.run({ sessionId });
     expect(tickets.map((ticket) => ticket.implementsDecisions)).toEqual([null]);
-    const [row] = await getDb().select().from(schema.tickets).where(eq(schema.tickets.id, "t-old"));
+    const [row] = await getDb()
+      .select()
+      .from(schema.tickets)
+      .where(eq(schema.tickets.id, "t-old"));
     expect(row!.implementsDecisionsJson).toBeNull();
     const file = renderTicketFile({
       label: "01-old",
@@ -2262,10 +2675,14 @@ describe("a ticket's implemented decisions", () => {
 
   it("every implemented-decisions shape the breakdown prompt describes is accepted", async () => {
     const sessionId = await aSessionWithDecisions();
-    const first = scriptInterviewer([ticketsTurn([{ number: 1, slug: "one" }])]);
+    const first = scriptInterviewer([
+      ticketsTurn([{ number: 1, slug: "one" }]),
+    ]);
     await breakIntoTickets.run({ sessionId });
     const prompt = buildPrompt(first.requests[0] as BreakIntoTicketsRequest);
-    const section = prompt.slice(prompt.indexOf("## Decisions the tickets build"));
+    const section = prompt.slice(
+      prompt.indexOf("## Decisions the tickets build"),
+    );
 
     expect(section.startsWith("## Decisions the tickets build")).toBe(true);
     expect(section).toContain("implementsDecisions");
@@ -2278,14 +2695,34 @@ describe("a ticket's implemented decisions", () => {
 
     const second = scriptInterviewer([
       ticketsTurn([
-        { number: 1, slug: "one", implementsDecisions: ["storage-engine", "api-shape"] },
-        { number: 2, slug: "two", kind: "gate", waitsFor: GATE_WAIT, implementsDecisions: [] },
-        { number: 3, slug: "three", blockedBy: [2], implements: [], implementsDecisions: [] },
+        {
+          number: 1,
+          slug: "one",
+          implementsDecisions: ["storage-engine", "api-shape"],
+        },
+        {
+          number: 2,
+          slug: "two",
+          kind: "gate",
+          waitsFor: GATE_WAIT,
+          implementsDecisions: [],
+        },
+        {
+          number: 3,
+          slug: "three",
+          blockedBy: [2],
+          implements: [],
+          implementsDecisions: [],
+        },
       ]),
     ]);
     await breakIntoTickets.run({ sessionId });
     expect(breakRequests(second)).toHaveLength(1);
-    expect(await storedKeys(sessionId)).toEqual([["storage-engine", "api-shape"], [], []]);
+    expect(await storedKeys(sessionId)).toEqual([
+      ["storage-engine", "api-shape"],
+      [],
+      [],
+    ]);
   });
 });
 
@@ -2315,7 +2752,12 @@ describe("unresolved consumed inputs", () => {
   /** Ticket 1 plus ticket 2, which consumes an item with no source. */
   const withGap: Row[] = [
     { number: 1, slug: "one" },
-    { number: 2, slug: "two", blockedBy: [1], consumes: [{ item: "spans writer", from: null }] },
+    {
+      number: 2,
+      slug: "two",
+      blockedBy: [1],
+      consumes: [{ item: "spans writer", from: null }],
+    },
   ];
 
   const SLUGS = ["one", "two", "three", "four", "five", "six"];
@@ -2336,7 +2778,10 @@ describe("unresolved consumed inputs", () => {
   }
 
   async function lastAttemptReason(sessionId: string) {
-    const turn = await findLatestTurn({ sessionId, turnKind: "break-into-tickets" });
+    const turn = await findLatestTurn({
+      sessionId,
+      turnKind: "break-into-tickets",
+    });
     const attempts = turn!.runs[0]!.attempts;
     return attempts[attempts.length - 1]!.reason;
   }
@@ -2348,9 +2793,13 @@ describe("unresolved consumed inputs", () => {
     await breakIntoTickets.run({ sessionId });
 
     expect(interviewer.requests).toHaveLength(3);
-    expect(rejectionOf(interviewer.requests[1])).toBe(unproducedReason([NO_SOURCE_GAP(2)]));
+    expect(rejectionOf(interviewer.requests[1])).toBe(
+      unproducedReason([NO_SOURCE_GAP(2)]),
+    );
     const rows = await storedRows(sessionId);
-    expect(rows[1]!.unproducedJson).toBe('[{"item":"spans writer","from":null,"reason":"no-source"}]');
+    expect(rows[1]!.unproducedJson).toBe(
+      '[{"item":"spans writer","from":null,"reason":"no-source"}]',
+    );
     expect(String(await lastAttemptReason(sessionId))).toContain(
       unproducedNote([NO_SOURCE_GAP(2)])!,
     );
@@ -2416,7 +2865,9 @@ describe("unresolved consumed inputs", () => {
 
   it("a chain and a gap are sent back together once", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
-    const turn = ticketsTurn(longChainWithGap.map((row) => ({ ...row, implements: [1] })));
+    const turn = ticketsTurn(
+      longChainWithGap.map((row) => ({ ...row, implements: [1] })),
+    );
     const interviewer = scriptInterviewer([turn, turn]);
 
     await breakIntoTickets.run({ sessionId });
@@ -2433,11 +2884,19 @@ describe("unresolved consumed inputs", () => {
   it("a gap sent back alongside a hard refusal is not sent back again", async () => {
     const sessionId = await aConfirmedSessionWithSpec();
     const first = ticketsTurn([
-      { number: 1, slug: "one", consumes: [{ item: "spans writer", from: null }] },
+      {
+        number: 1,
+        slug: "one",
+        consumes: [{ item: "spans writer", from: null }],
+      },
       { number: 2, slug: "two", blockedBy: [9] },
     ]);
     const second = ticketsTurn([
-      { number: 1, slug: "one", consumes: [{ item: "spans writer", from: null }] },
+      {
+        number: 1,
+        slug: "one",
+        consumes: [{ item: "spans writer", from: null }],
+      },
       { number: 2, slug: "two", blockedBy: [1] },
     ]);
     const interviewer = scriptInterviewer([first, second, second]);
@@ -2463,7 +2922,11 @@ describe("unresolved consumed inputs", () => {
       { number: 1, slug: "b", consumes: [] },
     ]);
     const last = ticketsTurn([
-      { number: 1, slug: "one", consumes: [{ item: "spans writer", from: null }] },
+      {
+        number: 1,
+        slug: "one",
+        consumes: [{ item: "spans writer", from: null }],
+      },
     ]);
     const interviewer = scriptInterviewer([
       ...Array.from({ length: MAX_TURN_RETRIES }, () => refused),
@@ -2494,7 +2957,10 @@ describe("unresolved consumed inputs", () => {
   });
 
   it("a project session flags an untracked repo path", async () => {
-    const root = repos.create({ commit: true, files: { "src/real.ts": "export const a = 1;\n" } });
+    const root = repos.create({
+      commit: true,
+      files: { "src/real.ts": "export const a = 1;\n" },
+    });
     const project = await registerProject.run({
       root,
       verifyCommand: "pnpm test",
@@ -2506,7 +2972,9 @@ describe("unresolved consumed inputs", () => {
       projectId: project.id,
     });
     await confirm(session.id);
-    scriptInterviewer([{ kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } }]);
+    scriptInterviewer([
+      { kind: "synthesize-spec", result: { markdown: GOOD_SPEC_MARKDOWN } },
+    ]);
     await synthesizeSpec.run({ sessionId: session.id });
     const set = ticketsTurn([
       { number: 1, slug: "one" },
@@ -2527,7 +2995,12 @@ describe("unresolved consumed inputs", () => {
     expect(interviewer.requests).toHaveLength(3);
     expect(rejectionOf(interviewer.requests[1])).toBe(
       unproducedReason([
-        { ticket: 2, item: "server/spans.ts", from: "repo", reason: "not-tracked" },
+        {
+          ticket: 2,
+          item: "server/spans.ts",
+          from: "repo",
+          reason: "not-tracked",
+        },
       ]),
     );
     expect(rejectionOf(interviewer.requests[1])).toContain(
@@ -2558,6 +3031,10 @@ describe("unresolved consumed inputs", () => {
     );
     const { tickets } = await listTickets.run({ sessionId });
     const old = tickets.find((ticket) => ticket.number === 9)!;
-    expect([old.consumes, old.produces, old.unproduced]).toEqual([null, null, null]);
+    expect([old.consumes, old.produces, old.unproduced]).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 });

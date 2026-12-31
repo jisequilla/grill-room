@@ -127,7 +127,8 @@ describe("get-session: retired export", () => {
     await getDb().insert(schema.specs).values({
       id: randomUUID(),
       sessionId: session.id,
-      markdown: "## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.",
+      markdown:
+        "## Problem Statement\n\nA settled idea.\n\n## Solution\n\nA workspace.",
       current: true,
       ticketsGeneratedAt: now,
       createdAt: now,

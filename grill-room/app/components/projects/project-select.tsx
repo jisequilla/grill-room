@@ -36,7 +36,11 @@ export function ProjectSelect({
       onValueChange={(next) => onChange(next === NO_PROJECT ? null : next)}
       disabled={disabled}
     >
-      <SelectTrigger id={id} aria-describedby={describedBy} data-testid={`${id}-trigger`}>
+      <SelectTrigger
+        id={id}
+        aria-describedby={describedBy}
+        data-testid={`${id}-trigger`}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -103,9 +103,7 @@ test("typing a deferral phrase in the own-answer box shows the hint and two save
     );
     expect(shape).toBeTruthy();
     expect(shape?.answer?.kind).toBe("deferred");
-    expect(shape?.answer?.text).toBe(
-      "Wait until dispute handling is settled",
-    );
+    expect(shape?.answer?.text).toBe("Wait until dispute handling is settled");
   }).toPass();
 });
 
@@ -137,9 +135,7 @@ test("Save as my answer stores an own answer exactly as today, settled and not a
     "Wait until dispute handling is settled",
   );
 
-  await cards
-    .last()
-    .getByRole("button", { name: "Write my own" }).click();
+  await cards.last().getByRole("button", { name: "Write my own" }).click();
   await cards
     .last()
     .getByPlaceholder("What you have decided, in your own words")

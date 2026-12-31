@@ -27,7 +27,10 @@ describe("PROJECT_ERROR", () => {
 
   it("names a sentence that exists for every code", () => {
     for (const [code, { key }] of Object.entries(PROJECT_ERROR)) {
-      expect({ code, text: typeof message(key) }).toEqual({ code, text: "string" });
+      expect({ code, text: typeof message(key) }).toEqual({
+        code,
+        text: "string",
+      });
     }
   });
 });

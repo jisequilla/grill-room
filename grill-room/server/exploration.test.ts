@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import finishExplorationAction from "../actions/finish-exploration.js";
 import getCurrentRound from "../actions/get-current-round.js";
-import saveDraftAnswer from "../actions/save-draft-answer.js";
 import retryExplorationReplyAction from "../actions/retry-exploration-reply.js";
+import saveDraftAnswer from "../actions/save-draft-answer.js";
 import sendExplorationMessageAction from "../actions/send-exploration-message.js";
 import startExplorationAction from "../actions/start-exploration.js";
 import {
@@ -73,7 +73,11 @@ function openWithReplyOwed(cards: TwoCards) {
   });
 }
 
-const IDLE = { turnStatus: "idle", turnErrorCode: null, turnErrorMessage: null };
+const IDLE = {
+  turnStatus: "idle",
+  turnErrorCode: null,
+  turnErrorMessage: null,
+};
 
 /** The three turns an exploration takes, each run with a limit on the wait. */
 const TURNS = [
@@ -115,7 +119,9 @@ describe("an exploration's turn", () => {
     async ({ kind, seed, run, succeeds }) => {
       const cards = await twoCards(rateLimitedTurn(kind), succeeds);
       await seed(cards);
-      await setSession(cards.sessionId, { conversationId: "interview-conversation" });
+      await setSession(cards.sessionId, {
+        conversationId: "interview-conversation",
+      });
 
       await expectFailure(run(cards), ...RATE_LIMITED);
       expect((await sessionRow(cards.sessionId)).conversationId).toBe(
@@ -215,11 +221,17 @@ describe("an exploration's turn", () => {
 
     await startExplorationAction.run({ decisionId: cards.storage });
     await expectFailure(
-      sendExplorationMessageAction.run({ decisionId: cards.storage, text: "Why?" }),
+      sendExplorationMessageAction.run({
+        decisionId: cards.storage,
+        text: "Why?",
+      }),
       ...RATE_LIMITED,
     );
     await retryExplorationReplyAction.run({ decisionId: cards.storage });
-    await finishExplorationAction.run({ decisionId: cards.storage, withoutSummary: false });
+    await finishExplorationAction.run({
+      decisionId: cards.storage,
+      withoutSummary: false,
+    });
 
     expect(limits()).toHaveLength(4);
     expect(clear.mock.calls.map(([timer]) => timer)).toEqual(
@@ -237,8 +249,16 @@ describe("releasing abandoned explorations", () => {
   const LATER = "2026-06-01T12:00:01.000Z";
 
   /** A turn record left running since `startedAt`. */
-  async function runningTurn(sessionId: string, turnKind: string, startedAt: string) {
-    const { turnId } = await createTurn({ sessionId, turnKind, model: "fable" });
+  async function runningTurn(
+    sessionId: string,
+    turnKind: string,
+    startedAt: string,
+  ) {
+    const { turnId } = await createTurn({
+      sessionId,
+      turnKind,
+      model: "fable",
+    });
     await getDb()
       .update(schema.turns)
       .set({ startedAt })
@@ -296,7 +316,9 @@ describe("releasing abandoned explorations", () => {
 
     expect(await sessionRow(died.sessionId)).toMatchObject(IDLE);
     expect(await turnRow(died.turnId)).toMatchObject({ outcome: "abandoned" });
-    expect((await getExploration(died.storage)).exploration!.state).toBe("open");
+    expect((await getExploration(died.storage)).exploration!.state).toBe(
+      "open",
+    );
     expect(
       (await finishExploration(died.storage, true)).exploration,
     ).toMatchObject({ state: "done", summary: null });
@@ -332,7 +354,10 @@ describe("releasing abandoned explorations", () => {
   });
 
   it("closes a turn abandoned longer ago than its elapsed time can say", async () => {
-    const died = await diedDuring("explore-summary", "2020-01-01T00:00:00.000Z");
+    const died = await diedDuring(
+      "explore-summary",
+      "2020-01-01T00:00:00.000Z",
+    );
 
     await releaseAbandonedExplorations(PROCESS_STARTED_AT);
 
@@ -523,7 +548,11 @@ describe("get-current-round's explorations", () => {
 
   it("P6: nothing for an exploration open in another session", async () => {
     const other = await twoCards();
-    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
+    await seedExploration({
+      ...other,
+      decisionId: other.storage,
+      state: "open",
+    });
     const { sessionId } = await twoCards();
     expect(await reported(sessionId)).toEqual({
       cards: [["storage", null, null], tone],
@@ -533,7 +562,11 @@ describe("get-current-round's explorations", () => {
 
   it("P7: names the open exploration when no round is open", async () => {
     const cards = await twoCards();
-    await seedExploration({ ...cards, decisionId: cards.storage, state: "open" });
+    await seedExploration({
+      ...cards,
+      decisionId: cards.storage,
+      state: "open",
+    });
     await getDb()
       .update(schema.rounds)
       .set({ submissionState: "submitted" })
@@ -555,12 +588,15 @@ describe("get-current-round's running turn", () => {
   it.each([
     ["K1", "explore-decision"],
     ["K2", "propose-round"],
-  ])("%s: names the %s turn a working session is running", async (_row, turnKind) => {
-    const { sessionId } = await twoCards();
-    await setSession(sessionId, WORKING);
-    await createTurn({ sessionId, turnKind, model: "fable" });
-    expect(await runningTurnKind(sessionId)).toBe(turnKind);
-  });
+  ])(
+    "%s: names the %s turn a working session is running",
+    async (_row, turnKind) => {
+      const { sessionId } = await twoCards();
+      await setSession(sessionId, WORKING);
+      await createTurn({ sessionId, turnKind, model: "fable" });
+      expect(await runningTurnKind(sessionId)).toBe(turnKind);
+    },
+  );
 
   it("K2: names it when no round is open", async () => {
     const { sessionId, roundId } = await twoCards();
@@ -578,7 +614,11 @@ describe("get-current-round's running turn", () => {
 
   it("K3: nothing on an idle session, whatever record was left unfinished", async () => {
     const { sessionId } = await twoCards();
-    await createTurn({ sessionId, turnKind: "explore-decision", model: "fable" });
+    await createTurn({
+      sessionId,
+      turnKind: "explore-decision",
+      model: "fable",
+    });
     expect(await runningTurnKind(sessionId)).toBeNull();
   });
 

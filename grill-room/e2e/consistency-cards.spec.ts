@@ -3,9 +3,19 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 
-import { chooseScenario, createSession, registerProject, setSessionProject } from "./support";
+import {
+  chooseScenario,
+  createSession,
+  registerProject,
+  setSessionProject,
+} from "./support";
 
 /** Variables that would point git at the repository running the tests instead. */
 const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
@@ -34,7 +44,9 @@ function git(repo: string, args: string[]): void {
 
 /** A throwaway repository with one commit, for the session to hand off into. */
 function createProjectRepo(): string {
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-cards-project-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-cards-project-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -78,10 +90,17 @@ async function aSessionBrokenIntoTickets(
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -99,7 +118,9 @@ async function aSessionBrokenIntoTickets(
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
 
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
 
   await page.getByTestId("break-into-tickets").click();
   await expect(page.getByTestId("ticket-row-1")).toBeVisible();
@@ -126,51 +147,85 @@ async function briefOf(
   const body = (await response.json()) as {
     handoff: { briefs: { ticketNumber: number; markdown: string }[] } | null;
   };
-  return body.handoff!.briefs.find((brief) => brief.ticketNumber === ticketNumber)!.markdown;
+  return body.handoff!.briefs.find(
+    (brief) => brief.ticketNumber === ticketNumber,
+  )!.markdown;
 }
 
 test("reopen cards are dismissed, listed in the handoff and its briefs, and asked in the interview", async ({
   page,
   request,
 }) => {
-  const sessionId = await aSessionBrokenIntoTickets(page, request, "consistency-findings");
+  const sessionId = await aSessionBrokenIntoTickets(
+    page,
+    request,
+    "consistency-findings",
+  );
 
   // ---- Seven open cards -------------------------------------------------
   const cards = page.locator('[data-testid^="consistency-card-"]');
   await expect(cards).toHaveCount(7);
   for (let number = 1; number <= 7; number += 1) {
-    await expect(page.getByTestId(`consistency-card-${number}`)).toHaveAttribute("data-status", "open");
+    await expect(
+      page.getByTestId(`consistency-card-${number}`),
+    ).toHaveAttribute("data-status", "open");
   }
-  await expect(page.getByTestId("consistency-card-1")).toContainText("must outlast the benchmark horizon");
+  await expect(page.getByTestId("consistency-card-1")).toContainText(
+    "must outlast the benchmark horizon",
+  );
 
   // ---- Dismiss card 7 ---------------------------------------------------
   await page.getByTestId("consistency-dismiss-7").click();
-  await expect(page.getByTestId("consistency-card-7")).toHaveAttribute("data-status", "dismissed");
+  await expect(page.getByTestId("consistency-card-7")).toHaveAttribute(
+    "data-status",
+    "dismissed",
+  );
 
   // ---- The handoff lists the open questions, and brief 02 its own -------
   const handoffView = await generateHandoff(page);
-  await expect(handoffView).toContainText("Questions the spec and tickets leave open");
-  await expect(handoffView).toContainText("What is N, the number of cadences polling is capped at?");
-  await expect(handoffView).not.toContainText("Which host is the staging environment?");
+  await expect(handoffView).toContainText(
+    "Questions the spec and tickets leave open",
+  );
+  await expect(handoffView).toContainText(
+    "What is N, the number of cadences polling is capped at?",
+  );
+  await expect(handoffView).not.toContainText(
+    "Which host is the staging environment?",
+  );
   const brief02 = await briefOf(request, sessionId, 2);
   expect(brief02).toContain("## Open questions on this ticket");
-  expect(brief02).toContain("What is N, the number of cadences polling is capped at?");
+  expect(brief02).toContain(
+    "What is N, the number of cadences polling is capped at?",
+  );
 
   // ---- Answer card 2, with card 5 as well -------------------------------
   await page.getByTestId("consistency-answer-2").click();
   const dialog = page.getByTestId("consistency-ask-dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId("consistency-ask-option-2")).toHaveAttribute("data-state", "checked");
-  await expect(dialog.getByTestId("consistency-ask-option-5")).toHaveAttribute("data-state", "unchecked");
+  await expect(dialog.getByTestId("consistency-ask-option-2")).toHaveAttribute(
+    "data-state",
+    "checked",
+  );
+  await expect(dialog.getByTestId("consistency-ask-option-5")).toHaveAttribute(
+    "data-state",
+    "unchecked",
+  );
   await expect(dialog.getByTestId("consistency-ask-option-7")).toHaveCount(0);
   await dialog.getByTestId("consistency-ask-option-5").click();
   await dialog.getByTestId("consistency-ask-confirm").click();
 
   await page.waitForURL(new RegExp(`/sessions/${sessionId}$`));
   const treeRows = page.getByTestId("tree-row");
-  await expect(treeRows.filter({ hasText: "What is N, the number of cadences polling is capped at?" })).toHaveCount(1);
   await expect(
-    treeRows.filter({ hasText: "Which does the booking payment use: Checkout or Payment Element?" }),
+    treeRows.filter({
+      hasText: "What is N, the number of cadences polling is capped at?",
+    }),
+  ).toHaveCount(1);
+  await expect(
+    treeRows.filter({
+      hasText:
+        "Which does the booking payment use: Checkout or Payment Element?",
+    }),
   ).toHaveCount(1);
   // Only the checked cards were asked: none of the other open ones reached the tree.
   for (const question of [
@@ -184,7 +239,9 @@ test("reopen cards are dismissed, listed in the handoff and its briefs, and aske
   const listed = await request.get(
     `/_agent-native/actions/list-consistency-findings?sessionId=${encodeURIComponent(sessionId)}`,
   );
-  const { findings } = (await listed.json()) as { findings: { number: number; status: string }[] };
+  const { findings } = (await listed.json()) as {
+    findings: { number: number; status: string }[];
+  };
   expect(findings.map((card) => [card.number, card.status])).toEqual([
     [1, "open"],
     [2, "asked"],
@@ -200,7 +257,11 @@ test("a rate-limited check leaves its note beside the cards, and the handoff say
   page,
   request,
 }) => {
-  await aSessionBrokenIntoTickets(page, request, "consistency-check-rate-limited");
+  await aSessionBrokenIntoTickets(
+    page,
+    request,
+    "consistency-check-rate-limited",
+  );
 
   const note = page.getByTestId("consistency-note");
   await expect(note).toBeVisible();
@@ -208,8 +269,12 @@ test("a rate-limited check leaves its note beside the cards, and the handoff say
   await expect(page.getByTestId("output-turn-failed")).toHaveCount(0);
 
   const handoffView = await generateHandoff(page);
-  await expect(handoffView).toContainText("Questions the spec and tickets leave open");
-  await expect(handoffView).toContainText("The consistency check has not judged these tickets");
+  await expect(handoffView).toContainText(
+    "Questions the spec and tickets leave open",
+  );
+  await expect(handoffView).toContainText(
+    "The consistency check has not judged these tickets",
+  );
 });
 
 test("a clean check says it found nothing", async ({ page, request }) => {

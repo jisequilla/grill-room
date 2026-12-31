@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -33,7 +39,9 @@ function git(repo: string, args: string[]): void {
 }
 
 function numberedLines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /**
@@ -55,7 +63,9 @@ function numberedLines(count: number): string {
  * `scout-project` scenario it grounds against.
  */
 function createExportProjectRepo(): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-smoke-project-"));
+  const root = mkdtempSync(
+    path.join(os.tmpdir(), "grill-room-e2e-smoke-project-"),
+  );
   git(root, ["init", "-q"]);
 
   const files: Record<string, string> = {
@@ -191,10 +201,7 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
   await expect(cards.last()).toContainText("Where does the data live?");
 
   // Card 1: accept the interviewer's recommendation.
-  await cards
-    .first()
-    .getByRole("button", { name: "Accept" })
-    .click();
+  await cards.first().getByRole("button", { name: "Accept" }).click();
   await expect(cards.first()).toContainText("Accepted the recommendation");
 
   // Card 2: a steering move — "I don't know" — so the round still leaves a
@@ -280,13 +287,13 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await expect(page.getByTestId("loose-ends-clear")).toBeVisible();
-  await expect(page.getByText("Everything is answered or set aside.")).toBeVisible();
+  await expect(
+    page.getByText("Everything is answered or set aside."),
+  ).toBeVisible();
 
   // ---- Confirm shared understanding -------------------------------------
   await page.getByTestId("confirm-session").click();
-  await expect(
-    page.getByText("Shared understanding confirmed"),
-  ).toBeVisible();
+  await expect(page.getByText("Shared understanding confirmed")).toBeVisible();
 
   // ---- Open the output, write the spec (turn 4), see it rendered --------
   await page.getByRole("link", { name: "Open the output" }).click();
@@ -309,14 +316,16 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
   await expect(page.getByTestId("ticket-row-2")).toContainText(
     "Store the data on disk",
   );
-  await expect(page.getByTestId("ticket-row-2")).toContainText("Blocked by: #1");
+  await expect(page.getByTestId("ticket-row-2")).toContainText(
+    "Blocked by: #1",
+  );
 
   // ---- Generate the handoff: export is gated on a current one -----------
   const handoffSection = page.getByTestId("output-handoff-section");
   await handoffSection.getByTestId("generate-handoff").click();
-  await expect(
-    handoffSection.getByTestId("handoff-document-view"),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(handoffSection.getByTestId("handoff-document-view")).toBeVisible(
+    { timeout: 15_000 },
+  );
 
   // ---- Ground the briefs: switch to the handoff-scout scenario first ----
   // The canned interview's five turns are already spent (round 1, done,
@@ -369,7 +378,9 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
   // directory the UI's own preview and result panels are pointing at.
   const decisionsFilePath = (await writtenDecisionsFile.textContent())?.trim();
   if (!decisionsFilePath) {
-    throw new Error("Could not read the exported decisions.md path off the export result.");
+    throw new Error(
+      "Could not read the exported decisions.md path off the export result.",
+    );
   }
   const decisionsFileContent = readFileSync(decisionsFilePath, "utf-8");
   expect(decisionsFileContent).toContain("## Decisions");
@@ -386,7 +397,9 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
     .getByText(/briefs\/02-store-on-disk\.md$/);
   const briefFilePath = (await writtenBriefFile.textContent())?.trim();
   if (!briefFilePath) {
-    throw new Error("Could not read the exported ticket 2 brief's path off the export result.");
+    throw new Error(
+      "Could not read the exported ticket 2 brief's path off the export result.",
+    );
   }
   const briefFileContent = readFileSync(briefFilePath, "utf-8");
   expect(briefFileContent).toContain("## Builds on");
@@ -422,7 +435,9 @@ test("walks the canned interview from a new session to broken-out tickets", asyn
     .getByText(/spec\.md$/);
   const specFilePath = (await writtenSpecFile.textContent())?.trim();
   if (!specFilePath) {
-    throw new Error("Could not read the exported spec.md path off the export result.");
+    throw new Error(
+      "Could not read the exported spec.md path off the export result.",
+    );
   }
   const originalSpecContent = readFileSync(specFilePath, "utf-8");
   const editMarker = "<!-- e2e hand edit, must survive a kept re-export -->";

@@ -121,8 +121,14 @@ describe("recommendedChoiceIndex", () => {
 
 describe("resolveRecommendedChoice", () => {
   const reasoned = [
-    { label: "pgx + sqlc", rationale: "Generated, typed, and one more build step." },
-    { label: "Raw pgx", rationale: "No codegen, and every query is hand-checked." },
+    {
+      label: "pgx + sqlc",
+      rationale: "Generated, typed, and one more build step.",
+    },
+    {
+      label: "Raw pgx",
+      rationale: "No codegen, and every query is hand-checked.",
+    },
   ];
 
   it("takes the interviewer's index, even when the prose matches nothing", () => {
@@ -144,7 +150,8 @@ describe("resolveRecommendedChoice", () => {
       resolveRecommendedChoice({
         choices: reasoned,
         recommendedChoice: null,
-        recommendedAnswer: "Raw pgx for now, and revisit once the schema settles.",
+        recommendedAnswer:
+          "Raw pgx for now, and revisit once the schema settles.",
       }),
     ).toBeNull();
   });

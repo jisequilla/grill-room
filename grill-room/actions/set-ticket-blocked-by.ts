@@ -15,7 +15,9 @@ export default defineAction({
     ticketId: z.string().min(1).describe("Ticket id"),
     blockedBy: z
       .array(z.number().int())
-      .describe("The ticket numbers (not ids) that should block this ticket, replacing its current blockedBy"),
+      .describe(
+        "The ticket numbers (not ids) that should block this ticket, replacing its current blockedBy",
+      ),
   }),
   run: async ({ ticketId, blockedBy }) => {
     const db = getDb();
@@ -34,7 +36,8 @@ export default defineAction({
       .where(eq(schema.sessions.id, ticket!.sessionId))
       .limit(1);
 
-    if (!session) fail(`Session not found: ${ticket!.sessionId}`, { statusCode: 404 });
+    if (!session)
+      fail(`Session not found: ${ticket!.sessionId}`, { statusCode: 404 });
 
     failIfTurnInProgress(
       session!,
@@ -46,7 +49,9 @@ export default defineAction({
       .from(schema.tickets)
       .where(eq(schema.tickets.sessionId, ticket!.sessionId));
 
-    const idByNumber = new Map(siblings.map((sibling) => [sibling.number, sibling.id]));
+    const idByNumber = new Map(
+      siblings.map((sibling) => [sibling.number, sibling.id]),
+    );
 
     const selfReference = blockedBy.includes(ticket!.number);
     if (selfReference) {
@@ -74,7 +79,9 @@ export default defineAction({
             sibling.id === ticketId
               ? [...new Set(blockedBy)]
               : parseStringArray(sibling.blockedByJson).flatMap((blockerId) => {
-                  const blockerSibling = siblings.find((candidate) => candidate.id === blockerId);
+                  const blockerSibling = siblings.find(
+                    (candidate) => candidate.id === blockerId,
+                  );
                   return blockerSibling ? [blockerSibling.number] : [];
                 }),
         },

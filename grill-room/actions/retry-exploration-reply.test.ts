@@ -61,7 +61,12 @@ describe("retry-exploration-reply", () => {
         state: "open",
         summary: null,
         messages: [
-          { seq: 0, author: "interviewer", text: "Compared.", createdAt: SEEDED_AT },
+          {
+            seq: 0,
+            author: "interviewer",
+            text: "Compared.",
+            createdAt: SEEDED_AT,
+          },
           { seq: 1, author: "owner", text: "Why?", createdAt },
           {
             seq: 2,
@@ -98,7 +103,8 @@ describe("retry-exploration-reply", () => {
       ],
     });
 
-    const retry = () => retryExplorationReply.run({ decisionId: cards.storage });
+    const retry = () =>
+      retryExplorationReply.run({ decisionId: cards.storage });
     await expectRefusal(
       retry,
       cards.interviewer,
@@ -120,15 +126,37 @@ describe("retry-exploration-reply", () => {
         ["owner", "Why?"],
       ],
     };
-    await seedExploration({ ...cards, ...owed, decisionId: cards.storage, state: "open" });
-    await seedExploration({ ...cards, ...owed, decisionId: cards.tone, state: "done" });
+    await seedExploration({
+      ...cards,
+      ...owed,
+      decisionId: cards.storage,
+      state: "open",
+    });
+    await seedExploration({
+      ...cards,
+      ...owed,
+      decisionId: cards.tone,
+      state: "done",
+    });
     const retry = (decisionId: string) => () =>
       retryExplorationReply.run({ decisionId });
 
-    await expectRefusal(retry(cards.tone), cards.interviewer, ...REFUSALS.notOpen);
+    await expectRefusal(
+      retry(cards.tone),
+      cards.interviewer,
+      ...REFUSALS.notOpen,
+    );
     await setSession(cards.sessionId, WORKING);
-    await expectRefusal(retry(cards.storage), cards.interviewer, ...REFUSALS.working);
+    await expectRefusal(
+      retry(cards.storage),
+      cards.interviewer,
+      ...REFUSALS.working,
+    );
     await setSession(cards.sessionId, FAILED);
-    await expectRefusal(retry(cards.storage), cards.interviewer, ...REFUSALS.failed);
+    await expectRefusal(
+      retry(cards.storage),
+      cards.interviewer,
+      ...REFUSALS.failed,
+    );
   });
 });

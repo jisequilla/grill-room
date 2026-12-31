@@ -7,11 +7,11 @@ import { IconLink, IconRefresh } from "@tabler/icons-react";
 import { useLayoutEffect, useRef, type FocusEvent } from "react";
 import { toast } from "sonner";
 
-import { AnswerNow } from "@/components/workspace/answer-now";
-import { SetAsideDialog } from "@/components/workspace/set-aside-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { AnswerNow } from "@/components/workspace/answer-now";
+import { SetAsideDialog } from "@/components/workspace/set-aside-dialog";
 import {
   isResolvableByUser,
   LOOSE_END_REASON_LABEL_KEY,
@@ -122,7 +122,9 @@ function Row({
         {t(LOOSE_END_REASON_LABEL_KEY[looseEnd.reason])}
       </p>
       {children ? (
-        <div className="mt-2.5 flex flex-wrap items-start gap-2">{children}</div>
+        <div className="mt-2.5 flex flex-wrap items-start gap-2">
+          {children}
+        </div>
       ) : null}
     </li>
   );

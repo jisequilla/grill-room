@@ -671,7 +671,9 @@ ALTER TABLE gr_tickets ADD COLUMN IF NOT EXISTS unproduced_json TEXT`,
           row.supersession
             ? `UPDATE gr_decisions SET superseded_by_id = NULL, supersession_answer = NULL, supersession_reason = NULL ${where}`
             : null,
-          row.deferral ? `UPDATE gr_decisions SET deferral_reason = NULL ${where}` : null,
+          row.deferral
+            ? `UPDATE gr_decisions SET deferral_reason = NULL ${where}`
+            : null,
           row.restatement
             ? `UPDATE gr_decisions SET restatement_text = NULL, restatement_notes = NULL, restatement_reason = NULL ${where}`
             : null,

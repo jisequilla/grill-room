@@ -18,7 +18,10 @@ interface TreeDecisionRow {
  * question from its sheet. The move changes only the target: the note stays,
  * the decision stays settled and the session stays confirmed.
  */
-test("a loose end left to the builder, then moved to an open question", async ({ page, request }) => {
+test("a loose end left to the builder, then moved to an open question", async ({
+  page,
+  request,
+}) => {
   const sessionId = await createSession(page, {
     title: "Builder's call",
     idea: "A tool that turns a loose idea into settled decisions.",
@@ -28,10 +31,17 @@ test("a loose end left to the builder, then moved to an open question", async ({
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -46,7 +56,9 @@ test("a loose end left to the builder, then moved to an open question", async ({
 
   await page.getByTestId("tree-row").filter({ hasText: TITLE }).click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByTestId("set-aside-kind")).toHaveText("Builder's call");
+  await expect(sheet.getByTestId("set-aside-kind")).toHaveText(
+    "Builder's call",
+  );
 
   await sheet.getByTestId("move-set-aside").click();
   await page.getByTestId("move-to-open-question").click();
@@ -57,7 +69,9 @@ test("a loose end left to the builder, then moved to an open question", async ({
   );
   expect(treeResponse.ok()).toBeTruthy();
   const tree: { decisions: TreeDecisionRow[] } = await treeResponse.json();
-  const moved = tree.decisions.find((decision) => decision.questionTitle === TITLE);
+  const moved = tree.decisions.find(
+    (decision) => decision.questionTitle === TITLE,
+  );
   expect(moved).toMatchObject({
     dispositionTarget: "open-question",
     state: "settled",

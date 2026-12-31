@@ -1,24 +1,25 @@
 import { useT } from "@agent-native/core/client/i18n";
+import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { BatchProgressPanel } from "@/components/workspace/batch/batch-progress-panel";
 import {
   ConfirmedPanel,
   DoneProposedPanel,
 } from "@/components/workspace/done-panel";
-import { BatchProgressPanel } from "@/components/workspace/batch/batch-progress-panel";
 import { ReviewDigestPanel } from "@/components/workspace/review-digest";
 import { RoundCard } from "@/components/workspace/round-card";
 import { RoundNudge } from "@/components/workspace/round-nudge";
+import type { Turn } from "@/components/workspace/turn-attempt-log";
 import {
   NextRoundPanel,
   StartInterviewPanel,
   TurnFailedPanel,
   TurnWorkingPanel,
 } from "@/components/workspace/turn-panels";
-import type { Turn } from "@/components/workspace/turn-attempt-log";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import type { TreeDecision } from "@/lib/decisions";
 import {
   cardExploration,
@@ -29,8 +30,6 @@ import {
 } from "@/lib/exploration";
 import { roundCardAnchorId } from "@/lib/review-digest";
 import { summarizeRound, type RoundSummary } from "@/lib/round-summary";
-
-import { ATTENTION_LEVEL_NAMES } from "@shared/attention-level";
 
 type RoundResult = AgentNativeActionRegistry["get-current-round"]["result"];
 type Card = NonNullable<RoundResult["round"]>["decisions"][number];
@@ -268,10 +267,16 @@ export function RoundPanel({
         {batch}
         {digest}
         {startKind === "next" && (
-          <NextRoundPanel onRequest={onRequestNextRound} isPending={isRequesting} />
+          <NextRoundPanel
+            onRequest={onRequestNextRound}
+            isPending={isRequesting}
+          />
         )}
         {startKind === "start" && (
-          <StartInterviewPanel onStart={onRequestNextRound} isPending={isRequesting} />
+          <StartInterviewPanel
+            onStart={onRequestNextRound}
+            isPending={isRequesting}
+          />
         )}
       </div>
     );

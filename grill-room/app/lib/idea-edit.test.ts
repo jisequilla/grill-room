@@ -24,7 +24,10 @@ describe("idea editing", () => {
   it("saves the draft through the action and closes the editor", async () => {
     const save = vi.fn().mockResolvedValue({ id: "s1" });
 
-    const next = await saveIdeaEdit("A PWA for one runner's 16-week plan", save);
+    const next = await saveIdeaEdit(
+      "A PWA for one runner's 16-week plan",
+      save,
+    );
 
     expect(save).toHaveBeenCalledWith("A PWA for one runner's 16-week plan");
     expect(next).toEqual(READING);
@@ -47,7 +50,9 @@ describe("idea editing", () => {
   it("keeps the draft when the save fails for any other reason", async () => {
     const save = vi
       .fn()
-      .mockRejectedValue(refusal("has-rounds", "The idea can no longer be edited."));
+      .mockRejectedValue(
+        refusal("has-rounds", "The idea can no longer be edited."),
+      );
 
     const next = await saveIdeaEdit("New idea", save);
 

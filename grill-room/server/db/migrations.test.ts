@@ -45,7 +45,16 @@ describe("projects-rename-export-folder migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_projects (id, name, root_path, verify_command, export_folder, visibility, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [id, "Grill Room", "/repos/grill-room", "pnpm test", ".scratch", "tracked", now, now],
+      args: [
+        id,
+        "Grill Room",
+        "/repos/grill-room",
+        "pnpm test",
+        ".scratch",
+        "tracked",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -63,13 +72,43 @@ describe("projects-durable-export-folder migration", () => {
 
   // `recheck`: a moved row's visibility was measured for its old folder, so
   // it is flagged to be re-seeded on next read; an unmoved row is not.
-  const cases: Array<{ stored: string; working: string; durable: string; recheck: boolean }> = [
-    { stored: "docs/specs", working: ".grill-room", durable: "docs/specs", recheck: true },
+  const cases: Array<{
+    stored: string;
+    working: string;
+    durable: string;
+    recheck: boolean;
+  }> = [
+    {
+      stored: "docs/specs",
+      working: ".grill-room",
+      durable: "docs/specs",
+      recheck: true,
+    },
     { stored: "docs", working: ".grill-room", durable: "docs", recheck: true },
-    { stored: ".grill-room", working: ".grill-room", durable: "docs/specs", recheck: false },
-    { stored: ".scratch", working: ".scratch", durable: "docs/specs", recheck: false },
-    { stored: "docs-site", working: "docs-site", durable: "docs/specs", recheck: false },
-    { stored: ".docs", working: ".docs", durable: "docs/specs", recheck: false },
+    {
+      stored: ".grill-room",
+      working: ".grill-room",
+      durable: "docs/specs",
+      recheck: false,
+    },
+    {
+      stored: ".scratch",
+      working: ".scratch",
+      durable: "docs/specs",
+      recheck: false,
+    },
+    {
+      stored: "docs-site",
+      working: "docs-site",
+      durable: "docs/specs",
+      recheck: false,
+    },
+    {
+      stored: ".docs",
+      working: ".docs",
+      durable: "docs/specs",
+      recheck: false,
+    },
   ];
 
   it("maps each stored working folder to a working and a durable root by where it points", async () => {
@@ -84,7 +123,16 @@ describe("projects-durable-export-folder migration", () => {
       await getDbExec().execute({
         sql: `INSERT INTO gr_projects (id, name, root_path, verify_command, working_export_folder, visibility, created_at, updated_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [id, stored, `/repos/${stored}`, "pnpm test", stored, "tracked", now, now],
+        args: [
+          id,
+          stored,
+          `/repos/${stored}`,
+          "pnpm test",
+          stored,
+          "tracked",
+          now,
+          now,
+        ],
       });
     }
 
@@ -124,7 +172,17 @@ describe("decisions-deferral-reason-column migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_decisions (id, session_id, question_title, question_body, offered_choices_json, depends_on_json, introduced_by, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [decisionId, sessionId, "How long is a payout held?", "", "[]", "[]", "interviewer", now, now],
+      args: [
+        decisionId,
+        sessionId,
+        "How long is a payout held?",
+        "",
+        "[]",
+        "[]",
+        "interviewer",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -143,7 +201,9 @@ describe("decisions-deferral-reason-column migration", () => {
       sql: `SELECT deferral_reason FROM gr_decisions WHERE id = ?`,
       args: [decisionId],
     });
-    expect(updated.rows).toEqual([{ deferral_reason: "It waits on dispute handling." }]);
+    expect(updated.rows).toEqual([
+      { deferral_reason: "It waits on dispute handling." },
+    ]);
   });
 });
 
@@ -165,12 +225,29 @@ describe("decisions-restatement-columns migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_decisions (id, session_id, question_title, question_body, offered_choices_json, depends_on_json, introduced_by, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [decisionId, sessionId, "Which payment provider?", "", "[]", "[]", "interviewer", now, now],
+      args: [
+        decisionId,
+        sessionId,
+        "Which payment provider?",
+        "",
+        "[]",
+        "[]",
+        "interviewer",
+        now,
+        now,
+      ],
     });
     await getDbExec().execute({
       sql: `INSERT INTO gr_decision_history (id, decision_id, question_title, answer, answer_kind, recorded_at)
             VALUES (?, ?, ?, ?, ?, ?)`,
-      args: [historyId, decisionId, "Which payment provider?", "Stripe.", "own-answer", now],
+      args: [
+        historyId,
+        decisionId,
+        "Which payment provider?",
+        "Stripe.",
+        "own-answer",
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -180,7 +257,11 @@ describe("decisions-restatement-columns migration", () => {
       args: [decisionId],
     });
     expect(decision.rows).toEqual([
-      { restatement_text: null, restatement_notes: null, restatement_reason: null },
+      {
+        restatement_text: null,
+        restatement_notes: null,
+        restatement_reason: null,
+      },
     ]);
     const history = await getDbExec().execute({
       sql: `SELECT operator_notes FROM gr_decision_history WHERE id = ?`,
@@ -190,7 +271,12 @@ describe("decisions-restatement-columns migration", () => {
 
     await getDbExec().execute({
       sql: `UPDATE gr_decisions SET restatement_text = ?, restatement_notes = ?, restatement_reason = ? WHERE id = ?`,
-      args: ["Stripe.", "Claude, double-check the fee table.", "Removed a note to the AI.", decisionId],
+      args: [
+        "Stripe.",
+        "Claude, double-check the fee table.",
+        "Removed a note to the AI.",
+        decisionId,
+      ],
     });
     await getDbExec().execute({
       sql: `UPDATE gr_decision_history SET operator_notes = ? WHERE id = ?`,
@@ -277,7 +363,19 @@ describe("turn-attempts-usage-columns migration", () => {
 
     await getDbExec().execute({
       sql: `UPDATE gr_turn_attempts SET input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_creation_tokens = ?, cost_usd = ?, cli_turns = ?, cli_duration_ms = ?, cli_api_duration_ms = ?, session_id = ?, tool_calls_json = ? WHERE id = ?`,
-      args: [10, 165, 9_000_000_000_000, 33442, 0.0691046, 3, 4188, 3601, "session-7", '{"Read":2}', attemptId],
+      args: [
+        10,
+        165,
+        9_000_000_000_000,
+        33442,
+        0.0691046,
+        3,
+        4188,
+        3601,
+        "session-7",
+        '{"Read":2}',
+        attemptId,
+      ],
     });
     const updated = await getDbExec().execute({
       sql: `SELECT ${usageColumns} FROM gr_turn_attempts WHERE id = ?`,
@@ -304,8 +402,12 @@ describe("tickets-kind-columns migration", () => {
   beforeEach(dropSchema);
 
   it("reads an existing ticket as a build with no waitsFor, and round-trips a gate, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "tickets-kind-columns")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "tickets-kind-columns",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
@@ -319,7 +421,16 @@ describe("tickets-kind-columns migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_tickets (id, session_id, number, slug, title, body, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [buildId, sessionId, 1, "build-the-workspace", "Build the workspace", "", now, now],
+      args: [
+        buildId,
+        sessionId,
+        1,
+        "build-the-workspace",
+        "Build the workspace",
+        "",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -351,7 +462,11 @@ describe("tickets-kind-columns migration", () => {
       args: [gateId],
     });
     expect(gate.rows).toEqual([
-      { kind: "gate", waits_for: "A live account on the payment platform, with API keys issued." },
+      {
+        kind: "gate",
+        waits_for:
+          "A live account on the payment platform, with API keys issued.",
+      },
     ]);
   });
 });
@@ -373,7 +488,16 @@ describe("handoffs-markdown-generated-sha256 migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_handoffs (id, session_id, markdown, briefs_json, fingerprint, generated_at, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [handoffId, sessionId, "# Handoff\n", "[]", "a-fingerprint", now, now, now],
+      args: [
+        handoffId,
+        sessionId,
+        "# Handoff\n",
+        "[]",
+        "a-fingerprint",
+        now,
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -400,8 +524,12 @@ describe("tickets-implements-column migration", () => {
   beforeEach(dropSchema);
 
   it("reads an existing ticket's implements_json as NULL, and round-trips a value, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "tickets-implements-column")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "tickets-implements-column",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
@@ -414,7 +542,16 @@ describe("tickets-implements-column migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_tickets (id, session_id, number, slug, title, body, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [ticketId, sessionId, 1, "build-the-workspace", "Build the workspace", "", now, now],
+      args: [
+        ticketId,
+        sessionId,
+        1,
+        "build-the-workspace",
+        "Build the workspace",
+        "",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -441,8 +578,12 @@ describe("sessions-readiness-override migration", () => {
   beforeEach(dropSchema);
 
   it("reads an existing session's readiness_override_json as NULL, and round-trips a value, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "sessions-readiness-override")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "sessions-readiness-override",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
@@ -460,7 +601,11 @@ describe("sessions-readiness-override migration", () => {
     });
     expect(existing.rows).toEqual([{ readiness_override_json: null }]);
 
-    const value = JSON.stringify({ missing: ["A thing"], verdictJudgedAt: now, at: now });
+    const value = JSON.stringify({
+      missing: ["A thing"],
+      verdictJudgedAt: now,
+      at: now,
+    });
     await getDbExec().execute({
       sql: `UPDATE gr_sessions SET readiness_override_json = ? WHERE id = ?`,
       args: [value, sessionId],
@@ -480,7 +625,9 @@ describe("projects-max-tickets-in-flight-column migration", () => {
     const migration = appMigrations.find(
       (entry) => entry.name === "projects-max-tickets-in-flight-column",
     )!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const id = randomUUID();
@@ -488,7 +635,16 @@ describe("projects-max-tickets-in-flight-column migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_projects (id, name, root_path, verify_command, working_export_folder, visibility, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [id, "Grill Room", "/repos/grill-room", "pnpm test", ".scratch", "tracked", now, now],
+      args: [
+        id,
+        "Grill Room",
+        "/repos/grill-room",
+        "pnpm test",
+        ".scratch",
+        "tracked",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -515,9 +671,15 @@ describe("consistency-findings-table migration", () => {
   beforeEach(dropSchema);
 
   it("creates the reopen cards table and its index, and reads an existing spec as never checked, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "consistency-findings-table")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
-    expect(before[before.length - 1]!.name).toBe("projects-max-tickets-in-flight-column");
+    const migration = appMigrations.find(
+      (entry) => entry.name === "consistency-findings-table",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
+    expect(before[before.length - 1]!.name).toBe(
+      "projects-max-tickets-in-flight-column",
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
@@ -539,7 +701,9 @@ describe("consistency-findings-table migration", () => {
       sql: `SELECT consistency_checked_for, consistency_turn_id FROM gr_specs WHERE id = ?`,
       args: [specId],
     });
-    expect(spec.rows).toEqual([{ consistency_checked_for: null, consistency_turn_id: null }]);
+    expect(spec.rows).toEqual([
+      { consistency_checked_for: null, consistency_turn_id: null },
+    ]);
 
     const index = await getDbExec().execute({
       sql: `SELECT tablename FROM pg_indexes WHERE indexname = ?`,
@@ -550,13 +714,24 @@ describe("consistency-findings-table migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_consistency_findings (id, session_id, number, kind, at_json, question, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [randomUUID(), sessionId, 1, "open-choice", "{}", "Which?", now, now],
+      args: [
+        randomUUID(),
+        sessionId,
+        1,
+        "open-choice",
+        "{}",
+        "Which?",
+        now,
+        now,
+      ],
     });
     const card = await getDbExec().execute({
       sql: `SELECT status, against_json, decision_key FROM gr_consistency_findings WHERE session_id = ?`,
       args: [sessionId],
     });
-    expect(card.rows).toEqual([{ status: "open", against_json: null, decision_key: null }]);
+    expect(card.rows).toEqual([
+      { status: "open", against_json: null, decision_key: null },
+    ]);
   });
 });
 
@@ -567,20 +742,33 @@ describe("consistency-findings-decision-column migration", () => {
     const migration = appMigrations.find(
       (entry) => entry.name === "consistency-findings-decision-column",
     )!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
-    expect(before[before.length - 1]!.name).toBe("consistency-findings-session-index");
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
+    expect(before[before.length - 1]!.name).toBe(
+      "consistency-findings-session-index",
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
     const checkedAt = "2026-09-01T10:00:00.000Z";
     const specs = [
-      { id: randomUUID(), markdown: "## Problem Statement\n\nChecked.\n", checked: checkedAt },
       {
         id: randomUUID(),
-        markdown: "## Problem Statement\r\n\r\nChecked, with CRLF line ends.\r\n",
+        markdown: "## Problem Statement\n\nChecked.\n",
         checked: checkedAt,
       },
-      { id: randomUUID(), markdown: "## Problem Statement\n\nNever checked.\n", checked: null },
+      {
+        id: randomUUID(),
+        markdown:
+          "## Problem Statement\r\n\r\nChecked, with CRLF line ends.\r\n",
+        checked: checkedAt,
+      },
+      {
+        id: randomUUID(),
+        markdown: "## Problem Statement\n\nNever checked.\n",
+        checked: null,
+      },
     ];
     const sessionIds: string[] = [];
     for (const spec of specs) {
@@ -593,14 +781,32 @@ describe("consistency-findings-decision-column migration", () => {
       await getDbExec().execute({
         sql: `INSERT INTO gr_specs (id, session_id, markdown, tickets_generated_at, consistency_checked_for, created_at, updated_at)
               VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [spec.id, sessionId, spec.markdown, checkedAt, spec.checked, now, now],
+        args: [
+          spec.id,
+          sessionId,
+          spec.markdown,
+          checkedAt,
+          spec.checked,
+          now,
+          now,
+        ],
       });
     }
     const cardId = randomUUID();
     await getDbExec().execute({
       sql: `INSERT INTO gr_consistency_findings (id, session_id, number, kind, at_json, question, status, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [cardId, sessionIds[0], 1, "open-choice", "{}", "Which?", "dismissed", now, now],
+      args: [
+        cardId,
+        sessionIds[0],
+        1,
+        "open-choice",
+        "{}",
+        "Which?",
+        "dismissed",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -620,8 +826,14 @@ describe("consistency-findings-decision-column migration", () => {
       stamps.push(rows[0]);
     }
     expect(stamps).toEqual([
-      { consistency_attempted_for: checkedAt, consistency_spec_sha256: hashExportContent(specs[0]!.markdown) },
-      { consistency_attempted_for: checkedAt, consistency_spec_sha256: hashExportContent(specs[1]!.markdown) },
+      {
+        consistency_attempted_for: checkedAt,
+        consistency_spec_sha256: hashExportContent(specs[0]!.markdown),
+      },
+      {
+        consistency_attempted_for: checkedAt,
+        consistency_spec_sha256: hashExportContent(specs[1]!.markdown),
+      },
       { consistency_attempted_for: null, consistency_spec_sha256: null },
     ]);
   });
@@ -631,8 +843,12 @@ describe("handoff-repo-rules-storage migration", () => {
   beforeEach(dropSchema);
 
   it("reads an existing project's preflight_step as true and its delegation columns as null, and round-trips each, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "handoff-repo-rules-storage")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "handoff-repo-rules-storage",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const id = randomUUID();
@@ -640,7 +856,16 @@ describe("handoff-repo-rules-storage migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_projects (id, name, root_path, verify_command, working_export_folder, visibility, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [id, "Grill Room", "/repos/grill-room", "pnpm test", ".scratch", "tracked", now, now],
+      args: [
+        id,
+        "Grill Room",
+        "/repos/grill-room",
+        "pnpm test",
+        ".scratch",
+        "tracked",
+        now,
+        now,
+      ],
     });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
@@ -648,7 +873,11 @@ describe("handoff-repo-rules-storage migration", () => {
     const select = `SELECT preflight_step, delegation_values_json, delegation_proposals_json FROM gr_projects WHERE id = ?`;
     const existing = await getDbExec().execute({ sql: select, args: [id] });
     expect(existing.rows).toEqual([
-      { preflight_step: true, delegation_values_json: null, delegation_proposals_json: null },
+      {
+        preflight_step: true,
+        delegation_values_json: null,
+        delegation_proposals_json: null,
+      },
     ]);
 
     await getDbExec().execute({
@@ -657,7 +886,11 @@ describe("handoff-repo-rules-storage migration", () => {
     });
     const updated = await getDbExec().execute({ sql: select, args: [id] });
     expect(updated.rows).toEqual([
-      { preflight_step: false, delegation_values_json: '{"a":1}', delegation_proposals_json: '{"b":2}' },
+      {
+        preflight_step: false,
+        delegation_values_json: '{"a":1}',
+        delegation_proposals_json: '{"b":2}',
+      },
     ]);
   });
 
@@ -679,7 +912,15 @@ describe("handoff-repo-rules-storage migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_rule_waivers (id, session_id, ticket_id, rule_path, missing_files_json, reason, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      args: [randomUUID(), sessionId, ticketId, ".claude/rules/x.md", '["a.ts"]', "Not needed.", now],
+      args: [
+        randomUUID(),
+        sessionId,
+        ticketId,
+        ".claude/rules/x.md",
+        '["a.ts"]',
+        "Not needed.",
+        now,
+      ],
     });
 
     const stored = await getDbExec().execute({
@@ -687,10 +928,17 @@ describe("handoff-repo-rules-storage migration", () => {
       args: [sessionId],
     });
     expect(stored.rows).toEqual([
-      { rule_path: ".claude/rules/x.md", missing_files_json: '["a.ts"]', reason: "Not needed." },
+      {
+        rule_path: ".claude/rules/x.md",
+        missing_files_json: '["a.ts"]',
+        reason: "Not needed.",
+      },
     ]);
 
-    await getDbExec().execute({ sql: `DELETE FROM gr_tickets WHERE id = ?`, args: [ticketId] });
+    await getDbExec().execute({
+      sql: `DELETE FROM gr_tickets WHERE id = ?`,
+      args: [ticketId],
+    });
     const dropped = await getDbExec().execute({
       sql: `SELECT id FROM gr_rule_waivers WHERE session_id = ?`,
       args: [sessionId],
@@ -703,8 +951,12 @@ describe("sessions-last-export-folders migration", () => {
   beforeEach(dropSchema);
 
   it("names a session's pre-split export folder in both columns, and leaves a never-exported session null in both, on a database at the previous version", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "sessions-last-export-folders")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "sessions-last-export-folders",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const now = new Date().toISOString();
@@ -722,10 +974,17 @@ describe("sessions-last-export-folders migration", () => {
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
 
     const select = `SELECT last_working_export_folder, last_durable_export_folder FROM gr_sessions WHERE id = ?`;
-    expect((await getDbExec().execute({ sql: select, args: [exported] })).rows).toEqual([
-      { last_working_export_folder: ".scratch/x", last_durable_export_folder: ".scratch/x" },
+    expect(
+      (await getDbExec().execute({ sql: select, args: [exported] })).rows,
+    ).toEqual([
+      {
+        last_working_export_folder: ".scratch/x",
+        last_durable_export_folder: ".scratch/x",
+      },
     ]);
-    expect((await getDbExec().execute({ sql: select, args: [never] })).rows).toEqual([
+    expect(
+      (await getDbExec().execute({ sql: select, args: [never] })).rows,
+    ).toEqual([
       { last_working_export_folder: null, last_durable_export_folder: null },
     ]);
   });
@@ -753,7 +1012,13 @@ describe("decisions-proposal-kind-dismissals migration", () => {
     sessionId: string,
     id: string,
     columns: Partial<
-      Record<"answer_kind" | "superseded_by_id" | "deferral_reason" | "restatement_text", string>
+      Record<
+        | "answer_kind"
+        | "superseded_by_id"
+        | "deferral_reason"
+        | "restatement_text",
+        string
+      >
     >,
   ): Promise<void> {
     const now = new Date().toISOString();
@@ -761,7 +1026,14 @@ describe("decisions-proposal-kind-dismissals migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_decisions (id, session_id, question_title, created_at, updated_at${names.map((name) => `, ${name}`).join("")})
             VALUES (?, ?, ?, ?, ?${names.map(() => ", ?").join("")})`,
-      args: [id, sessionId, `Question ${id}`, now, now, ...Object.values(columns)],
+      args: [
+        id,
+        sessionId,
+        `Question ${id}`,
+        now,
+        now,
+        ...Object.values(columns),
+      ],
     });
   }
 
@@ -770,17 +1042,32 @@ describe("decisions-proposal-kind-dismissals migration", () => {
       `SELECT * FROM gr_decisions ORDER BY id`,
     );
     return Object.fromEntries(
-      rows.map((row) => [String(row.id), { kind: row.proposal_kind, dismissed: row.dismissed_proposals_json }]),
+      rows.map((row) => [
+        String(row.id),
+        { kind: row.proposal_kind, dismissed: row.dismissed_proposals_json },
+      ]),
     );
   }
 
   it("M1: backfills each pending proposal's kind, null where none is pending, with no dismissals", async () => {
     const sessionId = await atPreviousVersion();
     await insertDecision(sessionId, "a-later", { answer_kind: "own-answer" });
-    await insertDecision(sessionId, "b-loose", { answer_kind: "unknown", superseded_by_id: "a-later" });
-    await insertDecision(sessionId, "c-settled", { answer_kind: "own-answer", superseded_by_id: "a-later" });
-    await insertDecision(sessionId, "d-deferral", { answer_kind: "own-answer", deferral_reason: "x" });
-    await insertDecision(sessionId, "e-restated", { answer_kind: "own-answer", restatement_text: "Clean." });
+    await insertDecision(sessionId, "b-loose", {
+      answer_kind: "unknown",
+      superseded_by_id: "a-later",
+    });
+    await insertDecision(sessionId, "c-settled", {
+      answer_kind: "own-answer",
+      superseded_by_id: "a-later",
+    });
+    await insertDecision(sessionId, "d-deferral", {
+      answer_kind: "own-answer",
+      deferral_reason: "x",
+    });
+    await insertDecision(sessionId, "e-restated", {
+      answer_kind: "own-answer",
+      restatement_text: "Clean.",
+    });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
 
@@ -798,10 +1085,22 @@ describe("decisions-proposal-kind-dismissals migration", () => {
     // `superseded_by_id` references a decision, so the empty id must exist.
     await insertDecision(sessionId, "", { answer_kind: "own-answer" });
     await insertDecision(sessionId, "a-later", { answer_kind: "own-answer" });
-    await insertDecision(sessionId, "b-repo", { answer_kind: "repo-established", superseded_by_id: "a-later" });
-    await insertDecision(sessionId, "c-empty-deferral", { answer_kind: "own-answer", deferral_reason: "" });
-    await insertDecision(sessionId, "d-empty-supersession", { answer_kind: "unknown", superseded_by_id: "" });
-    await insertDecision(sessionId, "e-empty-restatement", { answer_kind: "own-answer", restatement_text: "" });
+    await insertDecision(sessionId, "b-repo", {
+      answer_kind: "repo-established",
+      superseded_by_id: "a-later",
+    });
+    await insertDecision(sessionId, "c-empty-deferral", {
+      answer_kind: "own-answer",
+      deferral_reason: "",
+    });
+    await insertDecision(sessionId, "d-empty-supersession", {
+      answer_kind: "unknown",
+      superseded_by_id: "",
+    });
+    await insertDecision(sessionId, "e-empty-restatement", {
+      answer_kind: "own-answer",
+      restatement_text: "",
+    });
 
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
 
@@ -816,8 +1115,16 @@ describe("decisions-proposal-kind-dismissals migration", () => {
   it("M3: stops on decisions holding two proposals, naming them in id order with the statements that clear each, and adds nothing", async () => {
     const sessionId = await atPreviousVersion();
     await insertDecision(sessionId, "a-later", { answer_kind: "own-answer" });
-    await insertDecision(sessionId, "d2", { answer_kind: "own-answer", deferral_reason: "x", restatement_text: "Clean." });
-    await insertDecision(sessionId, "d1", { answer_kind: "own-answer", superseded_by_id: "a-later", deferral_reason: "y" });
+    await insertDecision(sessionId, "d2", {
+      answer_kind: "own-answer",
+      deferral_reason: "x",
+      restatement_text: "Clean.",
+    });
+    await insertDecision(sessionId, "d1", {
+      answer_kind: "own-answer",
+      superseded_by_id: "a-later",
+      deferral_reason: "y",
+    });
 
     const error = await applyMigrations(appMigrations, MIGRATIONS_TABLE).then(
       () => null,
@@ -856,7 +1163,9 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
     const readinessJson = storeReadiness(
       idea,
       {
-        evidence: [{ text: "Ask the owner for a depth", source: "idea", citation: null }],
+        evidence: [
+          { text: "Ask the owner for a depth", source: "idea", citation: null },
+        ],
         objective: "A depth question before the first round.",
         objectiveIsProcess: false,
         expectedOutcome: "Every session carries a depth.",
@@ -886,7 +1195,10 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
         readiness_json: readinessJson,
       },
     ]);
-    const parsed = parseStoredReadiness({ idea, readinessJson: String(rows[0]!.readiness_json) });
+    const parsed = parseStoredReadiness({
+      idea,
+      readinessJson: String(rows[0]!.readiness_json),
+    });
     expect(parsed).not.toBeNull();
     expect(parsed!.depth ?? null).toBeNull();
   });
@@ -897,11 +1209,15 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
     const profiles = await getDbExec().execute(
       `SELECT user_id, technical_level FROM gr_owner_profiles`,
     );
-    expect(profiles.rows).toEqual([{ user_id: "local-owner", technical_level: null }]);
+    expect(profiles.rows).toEqual([
+      { user_id: "local-owner", technical_level: null },
+    ]);
     const markers = await getDbExec().execute(
       `SELECT id, inheritor_user_id FROM gr_migration_inheritance`,
     );
-    expect(markers.rows).toEqual([{ id: "singleton", inheritor_user_id: null }]);
+    expect(markers.rows).toEqual([
+      { id: "singleton", inheritor_user_id: null },
+    ]);
   });
 
   it("3: gives a session inserted with no owner and no depth local-owner and the default depth", async () => {
@@ -917,7 +1233,9 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
       sql: `SELECT owner_id, depth FROM gr_sessions WHERE id = ?`,
       args: [sessionId],
     });
-    expect(rows).toEqual([{ owner_id: "local-owner", depth: "first-working-version" }]);
+    expect(rows).toEqual([
+      { owner_id: "local-owner", depth: "first-working-version" },
+    ]);
   });
 
   it("4: gives sessions no technical-level column", async () => {
@@ -928,7 +1246,11 @@ describe("owner-profiles, migration-inheritance and sessions-owner-depth migrati
     );
     const columns = rows.map((row) => String(row.column_name));
     expect(columns).toContain("owner_id");
-    expect(columns.filter((name) => name.includes("technical") || name.includes("level"))).toEqual([]);
+    expect(
+      columns.filter(
+        (name) => name.includes("technical") || name.includes("level"),
+      ),
+    ).toEqual([]);
   });
 
   it("4b: puts no foreign key on sessions.owner_id", async () => {
@@ -979,7 +1301,17 @@ describe("attention-and-explorations migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_decisions (id, session_id, question_title, question_body, offered_choices_json, depends_on_json, introduced_by, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [id, sessionId, "How long is a payout held?", "", "[]", "[]", "interviewer", now, now],
+      args: [
+        id,
+        sessionId,
+        "How long is a payout held?",
+        "",
+        "[]",
+        "[]",
+        "interviewer",
+        now,
+        now,
+      ],
     });
     return id;
   }
@@ -1006,11 +1338,25 @@ describe("attention-and-explorations migration", () => {
     const given = Object.entries(optional).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     );
-    const columns = ["id", "session_id", "decision_id", ...given.map(([name]) => name), "created_at", "updated_at"];
+    const columns = [
+      "id",
+      "session_id",
+      "decision_id",
+      ...given.map(([name]) => name),
+      "created_at",
+      "updated_at",
+    ];
     await getDbExec().execute({
       sql: `INSERT INTO gr_decision_explorations (${columns.join(", ")})
             VALUES (${columns.map(() => "?").join(", ")})`,
-      args: [id, sessionId, decisionId, ...given.map(([, value]) => value), now, now],
+      args: [
+        id,
+        sessionId,
+        decisionId,
+        ...given.map(([, value]) => value),
+        now,
+        now,
+      ],
     });
     return id;
   }
@@ -1024,18 +1370,32 @@ describe("attention-and-explorations migration", () => {
     await getDbExec().execute({
       sql: `INSERT INTO gr_exploration_messages (id, exploration_id, seq, author, text, payload_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      args: [randomUUID(), explorationId, seq, author, `message ${seq}`, payload, now],
+      args: [
+        randomUUID(),
+        explorationId,
+        seq,
+        author,
+        `message ${seq}`,
+        payload,
+        now,
+      ],
     });
   }
 
   async function count(table: string): Promise<number> {
-    const { rows } = await getDbExec().execute(`SELECT COUNT(*)::int AS n FROM ${table}`);
+    const { rows } = await getDbExec().execute(
+      `SELECT COUNT(*)::int AS n FROM ${table}`,
+    );
     return (rows[0] as { n: number }).n;
   }
 
   it("adds ten nullable columns to an existing decision, leaving adr_worthy and consequences as they were", async () => {
-    const migration = appMigrations.find((entry) => entry.name === "attention-and-explorations")!;
-    const before = appMigrations.filter((entry) => entry.version < migration.version);
+    const migration = appMigrations.find(
+      (entry) => entry.name === "attention-and-explorations",
+    )!;
+    const before = appMigrations.filter(
+      (entry) => entry.version < migration.version,
+    );
     await applyMigrations(before, MIGRATIONS_TABLE);
 
     const sessionId = await insertSession();
@@ -1072,7 +1432,8 @@ describe("attention-and-explorations migration", () => {
   it("stores a value in each new column", async () => {
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
     const decisionId = await insertDecision(await insertSession());
-    const previous = '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
+    const previous =
+      '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
 
     await getDbExec().execute({
       sql: `UPDATE gr_decisions SET give_up = ?, cost_not_stated = ?, owner_costly = ?, close_call = ?, pure_taste = ?,
@@ -1124,7 +1485,9 @@ describe("attention-and-explorations migration", () => {
       sql: `SELECT state, summary, round_id FROM gr_decision_explorations WHERE id = ?`,
       args: [explorationId],
     });
-    expect(exploration.rows).toEqual([{ state: "open", summary: null, round_id: null }]);
+    expect(exploration.rows).toEqual([
+      { state: "open", summary: null, round_id: null },
+    ]);
 
     await insertMessage(explorationId, 10, "interviewer", '{"addChoice":null}');
     await insertMessage(explorationId, 2, "owner", null);
@@ -1134,7 +1497,12 @@ describe("attention-and-explorations migration", () => {
     });
     expect(messages.rows).toEqual([
       { seq: 2, author: "owner", text: "message 2", payload_json: null },
-      { seq: 10, author: "interviewer", text: "message 10", payload_json: '{"addChoice":null}' },
+      {
+        seq: 10,
+        author: "interviewer",
+        text: "message 10",
+        payload_json: '{"addChoice":null}',
+      },
     ]);
 
     const indexes = await getDbExec().execute({
@@ -1146,25 +1514,41 @@ describe("attention-and-explorations migration", () => {
       ],
     });
     expect(indexes.rows).toEqual([
-      { indexname: "gr_idx_decision_explorations_decision", tablename: "gr_decision_explorations" },
-      { indexname: "gr_idx_decision_explorations_one_open", tablename: "gr_decision_explorations" },
-      { indexname: "gr_idx_exploration_messages_seq", tablename: "gr_exploration_messages" },
+      {
+        indexname: "gr_idx_decision_explorations_decision",
+        tablename: "gr_decision_explorations",
+      },
+      {
+        indexname: "gr_idx_decision_explorations_one_open",
+        tablename: "gr_decision_explorations",
+      },
+      {
+        indexname: "gr_idx_exploration_messages_seq",
+        tablename: "gr_exploration_messages",
+      },
     ]);
 
     const partial = await getDbExec().execute({
       sql: `SELECT indexdef FROM pg_indexes WHERE indexname = ?`,
       args: ["gr_idx_decision_explorations_one_open"],
     });
-    expect((partial.rows[0] as { indexdef: string }).indexdef).toContain("WHERE (state = 'open'::text)");
+    expect((partial.rows[0] as { indexdef: string }).indexdef).toContain(
+      "WHERE (state = 'open'::text)",
+    );
   });
 
   it("refuses a second message at the same seq", async () => {
     await applyMigrations(appMigrations, MIGRATIONS_TABLE);
     const sessionId = await insertSession();
-    const explorationId = await insertExploration(sessionId, await insertDecision(sessionId));
+    const explorationId = await insertExploration(
+      sessionId,
+      await insertDecision(sessionId),
+    );
     await insertMessage(explorationId, 0, "owner", null);
 
-    await expect(insertMessage(explorationId, 0, "interviewer", null)).rejects.toThrow();
+    await expect(
+      insertMessage(explorationId, 0, "interviewer", null),
+    ).rejects.toThrow();
     expect(await count("gr_exploration_messages")).toBe(1);
   });
 
@@ -1175,7 +1559,10 @@ describe("attention-and-explorations migration", () => {
     const explorationId = await insertExploration(sessionId, decisionId);
     await insertMessage(explorationId, 0, "owner", null);
 
-    await getDbExec().execute({ sql: `DELETE FROM gr_decisions WHERE id = ?`, args: [decisionId] });
+    await getDbExec().execute({
+      sql: `DELETE FROM gr_decisions WHERE id = ?`,
+      args: [decisionId],
+    });
 
     expect(await count("gr_decision_explorations")).toBe(0);
     expect(await count("gr_exploration_messages")).toBe(0);
@@ -1186,10 +1573,16 @@ describe("attention-and-explorations migration", () => {
     const explorerSession = await insertSession();
     const otherSession = await insertSession();
     const otherDecision = await insertDecision(otherSession);
-    const explorationId = await insertExploration(explorerSession, otherDecision);
+    const explorationId = await insertExploration(
+      explorerSession,
+      otherDecision,
+    );
     await insertMessage(explorationId, 0, "owner", null);
 
-    await getDbExec().execute({ sql: `DELETE FROM gr_sessions WHERE id = ?`, args: [explorerSession] });
+    await getDbExec().execute({
+      sql: `DELETE FROM gr_sessions WHERE id = ?`,
+      args: [explorerSession],
+    });
 
     expect(await count("gr_decision_explorations")).toBe(0);
     expect(await count("gr_exploration_messages")).toBe(0);
@@ -1200,10 +1593,15 @@ describe("attention-and-explorations migration", () => {
     const sessionId = await insertSession();
     const decisionId = await insertDecision(sessionId);
     const roundId = await insertRound(sessionId);
-    const explorationId = await insertExploration(sessionId, decisionId, { roundId });
+    const explorationId = await insertExploration(sessionId, decisionId, {
+      roundId,
+    });
     await insertMessage(explorationId, 0, "owner", null);
 
-    await getDbExec().execute({ sql: `DELETE FROM gr_rounds WHERE id = ?`, args: [roundId] });
+    await getDbExec().execute({
+      sql: `DELETE FROM gr_rounds WHERE id = ?`,
+      args: [roundId],
+    });
 
     const exploration = await getDbExec().execute({
       sql: `SELECT id, round_id FROM gr_decision_explorations`,
@@ -1235,21 +1633,34 @@ describe("attention-and-explorations migration", () => {
     const declared = tables.flatMap((drizzleTable) => {
       const symbols = (name: string) => Symbol.for(`drizzle:${name}`);
       const carrier = drizzleTable as unknown as Record<symbol, unknown>;
-      const builder = carrier[symbols("ExtraConfigBuilder")] as (columns: unknown) => Record<string, { config: DeclaredIndex }>;
-      return Object.values(builder(carrier[symbols("ExtraConfigColumns")])).map(({ config }) => ({
-        name: config.name,
-        table: carrier[symbols("Name")] as string,
-        unique: Boolean(config.unique),
-        columns: config.columns.map((column) => column.name),
-        where: config.where ? config.where.queryChunks.flatMap((chunk) => (chunk as { value?: string[] }).value ?? []).join("") : null,
-      }));
+      const builder = carrier[symbols("ExtraConfigBuilder")] as (
+        columns: unknown,
+      ) => Record<string, { config: DeclaredIndex }>;
+      return Object.values(builder(carrier[symbols("ExtraConfigColumns")])).map(
+        ({ config }) => ({
+          name: config.name,
+          table: carrier[symbols("Name")] as string,
+          unique: Boolean(config.unique),
+          columns: config.columns.map((column) => column.name),
+          where: config.where
+            ? config.where.queryChunks
+                .flatMap((chunk) => (chunk as { value?: string[] }).value ?? [])
+                .join("")
+            : null,
+        }),
+      );
     });
 
     const { rows } = await getDbExec().execute(
       `SELECT indexname, tablename, indexdef FROM pg_indexes WHERE tablename IN ('gr_decision_explorations', 'gr_exploration_messages') AND indexname NOT LIKE '%_pkey' ORDER BY indexname`,
     );
-    const actual = (rows as { indexname: string; tablename: string; indexdef: string }[]).map((row) => {
-      const definition = /^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING btree \((.*?)\)(?: WHERE \((.*)\))?$/.exec(row.indexdef);
+    const actual = (
+      rows as { indexname: string; tablename: string; indexdef: string }[]
+    ).map((row) => {
+      const definition =
+        /^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING btree \((.*?)\)(?: WHERE \((.*)\))?$/.exec(
+          row.indexdef,
+        );
       return {
         name: row.indexname,
         table: row.tablename,
@@ -1260,9 +1671,27 @@ describe("attention-and-explorations migration", () => {
     });
 
     expect(declared).toEqual([
-      { name: "gr_idx_decision_explorations_decision", table: "gr_decision_explorations", unique: false, columns: ["decision_id"], where: null },
-      { name: "gr_idx_decision_explorations_one_open", table: "gr_decision_explorations", unique: true, columns: ["session_id"], where: "state = 'open'" },
-      { name: "gr_idx_exploration_messages_seq", table: "gr_exploration_messages", unique: true, columns: ["exploration_id", "seq"], where: null },
+      {
+        name: "gr_idx_decision_explorations_decision",
+        table: "gr_decision_explorations",
+        unique: false,
+        columns: ["decision_id"],
+        where: null,
+      },
+      {
+        name: "gr_idx_decision_explorations_one_open",
+        table: "gr_decision_explorations",
+        unique: true,
+        columns: ["session_id"],
+        where: "state = 'open'",
+      },
+      {
+        name: "gr_idx_exploration_messages_seq",
+        table: "gr_exploration_messages",
+        unique: true,
+        columns: ["exploration_id", "seq"],
+        where: null,
+      },
     ]);
     expect(actual).toEqual(declared);
   });
@@ -1273,7 +1702,8 @@ describe("attention-and-explorations migration", () => {
     const decisionId = randomUUID();
     const explorationId = randomUUID();
     const messageId = randomUUID();
-    const previous = '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
+    const previous =
+      '{"recommendedAnswer":"A","recommendedChoice":1,"giveUp":null}';
     const db = getDb();
 
     await db.insert(schema.decisions).values({
@@ -1313,7 +1743,10 @@ describe("attention-and-explorations migration", () => {
       createdAt: now,
     });
 
-    const [decision] = await db.select().from(schema.decisions).where(eq(schema.decisions.id, decisionId));
+    const [decision] = await db
+      .select()
+      .from(schema.decisions)
+      .where(eq(schema.decisions.id, decisionId));
     expect({
       giveUp: decision!.giveUp,
       costNotStated: decision!.costNotStated,

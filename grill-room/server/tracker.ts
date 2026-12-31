@@ -124,7 +124,11 @@ function checkTicketsDir(
   }
   const resolved = path.resolve(root, ticketsDir);
   const relative = path.relative(root, resolved);
-  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (
+    relative === "" ||
+    relative.startsWith("..") ||
+    path.isAbsolute(relative)
+  ) {
     return {
       diagnostic: `The tracker block's "tickets_dir" must resolve inside the project root: ${ticketsDir}`,
     };
@@ -132,7 +136,9 @@ function checkTicketsDir(
   return { value: relative.split(path.sep).join("/") };
 }
 
-function checkTicketFormat(ticketFormat: string): { value: string } | { diagnostic: string } {
+function checkTicketFormat(
+  ticketFormat: string,
+): { value: string } | { diagnostic: string } {
   if (ticketFormat.length === 0) {
     return { diagnostic: `The tracker block's "ticket_format" is empty.` };
   }
@@ -158,7 +164,9 @@ export function readProjectTracker(root: string): TrackerReadResult {
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   if (lines[0]?.trim() !== "---") return { kind: "none" };
-  const closingIndex = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
+  const closingIndex = lines.findIndex(
+    (line, index) => index > 0 && line.trim() === "---",
+  );
   if (closingIndex === -1) return { kind: "none" };
 
   const parsed = parseBlock(lines.slice(1, closingIndex));
@@ -170,7 +178,8 @@ export function readProjectTracker(root: string): TrackerReadResult {
     };
   }
   const ticketsDir = checkTicketsDir(root, parsed.ticketsDir);
-  if ("diagnostic" in ticketsDir) return { kind: "invalid", diagnostic: ticketsDir.diagnostic };
+  if ("diagnostic" in ticketsDir)
+    return { kind: "invalid", diagnostic: ticketsDir.diagnostic };
 
   if (parsed.ticketFormat === undefined) {
     return {
@@ -179,7 +188,8 @@ export function readProjectTracker(root: string): TrackerReadResult {
     };
   }
   const ticketFormat = checkTicketFormat(parsed.ticketFormat);
-  if ("diagnostic" in ticketFormat) return { kind: "invalid", diagnostic: ticketFormat.diagnostic };
+  if ("diagnostic" in ticketFormat)
+    return { kind: "invalid", diagnostic: ticketFormat.diagnostic };
 
   if (parsed.commands === undefined) {
     return {

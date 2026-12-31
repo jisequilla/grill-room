@@ -68,7 +68,10 @@ interface Change {
 }
 
 function hadPriorAnswer(row: DecisionRow): boolean {
-  return (row.currentAnswer != null && row.currentAnswer !== "") || row.answerKind != null;
+  return (
+    (row.currentAnswer != null && row.currentAnswer !== "") ||
+    row.answerKind != null
+  );
 }
 
 async function applyChange(
@@ -107,7 +110,9 @@ async function applyChange(
       ...change.answerState(prior),
       ...CLEARED_PROPOSAL,
       ...(change.keepsLinks ? {} : CLEARED_ANSWER_LINKS),
-      ...(change.settledById != null ? { settledById: change.settledById } : {}),
+      ...(change.settledById != null
+        ? { settledById: change.settledById }
+        : {}),
       updatedAt: now,
     })
     .where(eq(schema.decisions.id, id))
@@ -185,7 +190,10 @@ export function settle(
 }
 
 /** Defer the decision: its kind becomes `deferred`, its answer text stays. */
-export function defer(id: string, opts: AnswerChangeOptions): Promise<DecisionRow> {
+export function defer(
+  id: string,
+  opts: AnswerChangeOptions,
+): Promise<DecisionRow> {
   return inTransaction(
     id,
     {
@@ -226,7 +234,10 @@ export function reword(
  * Clear the decision's answer, putting it back in question. A decision that
  * was settled is stamped reopened, which is what makes its dependents stale.
  */
-export function unsettle(id: string, opts: AnswerChangeOptions): Promise<DecisionRow> {
+export function unsettle(
+  id: string,
+  opts: AnswerChangeOptions,
+): Promise<DecisionRow> {
   return inTransaction(
     id,
     {
@@ -235,7 +246,9 @@ export function unsettle(id: string, opts: AnswerChangeOptions): Promise<Decisio
         answerKind: null,
         dispositionTarget: null,
         settledAt: null,
-        ...(isSettlingAnswerKind(prior.answerKind) ? { reopenedAt: opts.now } : {}),
+        ...(isSettlingAnswerKind(prior.answerKind)
+          ? { reopenedAt: opts.now }
+          : {}),
       }),
       keepsLinks: false,
       operatorNotes: null,
@@ -274,7 +287,10 @@ export async function moveSetAside(
 }
 
 /** Withdraw the decision from the tree, keeping its answer as it stood. */
-export function withdraw(id: string, opts: AnswerChangeOptions): Promise<DecisionRow> {
+export function withdraw(
+  id: string,
+  opts: AnswerChangeOptions,
+): Promise<DecisionRow> {
   return inTransaction(
     id,
     {

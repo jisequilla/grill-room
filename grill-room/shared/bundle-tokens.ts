@@ -24,7 +24,10 @@ function escaped(token: string): string {
   return token.replace(/[{}]/g, "\\$&");
 }
 
-const BUNDLE_DURABLE = new RegExp(`${escaped(BUNDLE_TOKEN)}/${DURABLE_NAME}`, "g");
+const BUNDLE_DURABLE = new RegExp(
+  `${escaped(BUNDLE_TOKEN)}/${DURABLE_NAME}`,
+  "g",
+);
 const DOCS_DURABLE = new RegExp(`${escaped(DOCS_TOKEN)}/${DURABLE_NAME}`, "g");
 
 /**
@@ -43,6 +46,14 @@ export function withBundleToken(markdown: string): string {
 }
 
 /** Fills both tokens, after moving any old durable path to {@link DOCS_TOKEN}. */
-export function fillBundlePath(markdown: string, bundlePath: string, docsPath: string): string {
-  return withDocsToken(markdown).split(DOCS_TOKEN).join(docsPath).split(BUNDLE_TOKEN).join(bundlePath);
+export function fillBundlePath(
+  markdown: string,
+  bundlePath: string,
+  docsPath: string,
+): string {
+  return withDocsToken(markdown)
+    .split(DOCS_TOKEN)
+    .join(docsPath)
+    .split(BUNDLE_TOKEN)
+    .join(bundlePath);
 }

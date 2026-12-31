@@ -7,7 +7,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import type { Readiness, ScoutReport } from "@/components/workspace/readiness-panel";
+import type {
+  Readiness,
+  ScoutReport,
+} from "@/components/workspace/readiness-panel";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -32,13 +35,21 @@ export interface BriefSummaryInput {
  */
 function scoutReportSummary(report: ScoutReport, t: Translate): string {
   const commitPart = report.commitRead
-    ? t("workspace.briefScoutReadCommit", { commit: report.commitRead.slice(0, 7) })
+    ? t("workspace.briefScoutReadCommit", {
+        commit: report.commitRead.slice(0, 7),
+      })
     : t("workspace.briefScoutNoCommit");
 
   const dispositions = Object.values(report.dispositions);
-  const kept = dispositions.filter((disposition) => disposition === "kept").length;
-  const dropped = dispositions.filter((disposition) => disposition === "dropped").length;
-  const toReview = dispositions.filter((disposition) => disposition === "undecided").length;
+  const kept = dispositions.filter(
+    (disposition) => disposition === "kept",
+  ).length;
+  const dropped = dispositions.filter(
+    (disposition) => disposition === "dropped",
+  ).length;
+  const toReview = dispositions.filter(
+    (disposition) => disposition === "undecided",
+  ).length;
 
   const counts = t("workspace.briefScoutCounts", { kept, dropped });
   const review =
@@ -54,7 +65,10 @@ function scoutReportSummary(report: ScoutReport, t: Translate): string {
  * truncation rules (the scout half truncates at narrow widths; the verdict
  * never does — see `BriefStrip`'s render).
  */
-export function briefScoutPart(input: BriefSummaryInput, t: Translate): string | null {
+export function briefScoutPart(
+  input: BriefSummaryInput,
+  t: Translate,
+): string | null {
   if (!input.hasProject) return null;
   return input.scoutWorking
     ? t("workspace.briefScoutReading")
@@ -65,7 +79,10 @@ export function briefScoutPart(input: BriefSummaryInput, t: Translate): string |
 
 /** The readiness half of the summary line: always present, "Ready" / "Not
  * ready" / "Readiness · not judged" / "Readiness · judging…". */
-export function briefReadinessPart(input: BriefSummaryInput, t: Translate): string {
+export function briefReadinessPart(
+  input: BriefSummaryInput,
+  t: Translate,
+): string {
   return input.readinessWorking
     ? t("workspace.briefReadinessJudging")
     : input.readiness
@@ -95,7 +112,10 @@ export function briefSummary(input: BriefSummaryInput, t: Translate): string {
   const readinessPart = briefReadinessPart(input, t);
   const scoutPart = briefScoutPart(input, t);
   if (scoutPart === null) return readinessPart;
-  return t("workspace.briefSummary", { scout: scoutPart, readiness: readinessPart });
+  return t("workspace.briefSummary", {
+    scout: scoutPart,
+    readiness: readinessPart,
+  });
 }
 
 /**

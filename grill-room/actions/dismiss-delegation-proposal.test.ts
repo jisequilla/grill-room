@@ -29,7 +29,9 @@ describe("dismiss-delegation-proposal", () => {
   useTestDatabase();
 
   /** A session on a project, grounded (stale, which counts) with the given proposals. */
-  async function aGroundedSession(proposals: Partial<HandoffScoutResult["delegationProposals"]> = {}) {
+  async function aGroundedSession(
+    proposals: Partial<HandoffScoutResult["delegationProposals"]> = {},
+  ) {
     const project = await registerProject.run({
       root: repos.create(),
       verifyCommand: "pnpm test",
@@ -43,7 +45,10 @@ describe("dismiss-delegation-proposal", () => {
     const base = aHandoffScoutResult();
     await storeBriefGrounding({
       sessionId: session.id,
-      result: { ...base, delegationProposals: { ...base.delegationProposals, ...proposals } },
+      result: {
+        ...base,
+        delegationProposals: { ...base.delegationProposals, ...proposals },
+      },
       commitRead: null,
       handoffFingerprint: "not-the-handoff",
       model: "sonnet",
@@ -53,7 +58,11 @@ describe("dismiss-delegation-proposal", () => {
     return { project, session };
   }
 
-  async function seed(projectId: string, values: DelegationValues, dismissed: DelegationProposals) {
+  async function seed(
+    projectId: string,
+    values: DelegationValues,
+    dismissed: DelegationProposals,
+  ) {
     await setDelegationDecision(projectId, {
       delegationValuesJson: serializeDelegationValues(values),
       delegationProposalsJson: serializeDelegationProposals(dismissed),
@@ -61,41 +70,73 @@ describe("dismiss-delegation-proposal", () => {
   }
 
   it("records the exact proposal as dismissed and leaves the values and the cap unchanged", async () => {
-    const { project, session } = await aGroundedSession({ maxTicketsInFlight: CAP, reviewRule: RULE });
+    const { project, session } = await aGroundedSession({
+      maxTicketsInFlight: CAP,
+      reviewRule: RULE,
+    });
     await seed(project.id, { preflight: { citation: "AGENTS.md:1" } }, {});
     const before = await getProject.run({ id: project.id });
 
-    const result = await dismissDelegationProposal.run({ sessionId: session.id, slot: "maxTicketsInFlight" });
+    const result = await dismissDelegationProposal.run({
+      sessionId: session.id,
+      slot: "maxTicketsInFlight",
+    });
 
     const after = await getProject.run({ id: project.id });
-    expect(parseDelegationProposals(after.delegationProposalsJson)).toEqual({ maxTicketsInFlight: CAP });
+    expect(parseDelegationProposals(after.delegationProposalsJson)).toEqual({
+      maxTicketsInFlight: CAP,
+    });
     expect(after.delegationValuesJson).toBe(before.delegationValuesJson);
-    expect(parseDelegationValues(after.delegationValuesJson)).toEqual({ preflight: { citation: "AGENTS.md:1" } });
+    expect(parseDelegationValues(after.delegationValuesJson)).toEqual({
+      preflight: { citation: "AGENTS.md:1" },
+    });
     expect(after.maxTicketsInFlight).toBe(before.maxTicketsInFlight);
-    expect(result.pendingProposals).toEqual([{ slot: "reviewRule", proposal: RULE, confirmed: null }]);
+    expect(result.pendingProposals).toEqual([
+      { slot: "reviewRule", proposal: RULE, confirmed: null },
+    ]);
   });
 
   it("dismisses each of the other slots the same way", async () => {
-    const { project, session } = await aGroundedSession({ pruneCommand: PRUNE, reviewRule: RULE });
+    const { project, session } = await aGroundedSession({
+      pruneCommand: PRUNE,
+      reviewRule: RULE,
+    });
 
-    await dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" });
-    const result = await dismissDelegationProposal.run({ sessionId: session.id, slot: "reviewRule" });
+    await dismissDelegationProposal.run({
+      sessionId: session.id,
+      slot: "pruneCommand",
+    });
+    const result = await dismissDelegationProposal.run({
+      sessionId: session.id,
+      slot: "reviewRule",
+    });
 
     const after = await getProject.run({ id: project.id });
-    expect(parseDelegationProposals(after.delegationProposalsJson)).toEqual({ pruneCommand: PRUNE, reviewRule: RULE });
+    expect(parseDelegationProposals(after.delegationProposalsJson)).toEqual({
+      pruneCommand: PRUNE,
+      reviewRule: RULE,
+    });
     expect(after.delegationValuesJson).toBeNull();
     expect(result.pendingProposals).toEqual([]);
   });
 
   it("replaces an earlier dismissal of the same slot and keeps the other slots' dismissals", async () => {
-    const { project, session } = await aGroundedSession({ pruneCommand: PRUNE });
+    const { project, session } = await aGroundedSession({
+      pruneCommand: PRUNE,
+    });
     await seed(
       project.id,
       {},
-      { pruneCommand: { command: "just prune", citation: "CLAUDE.md:5" }, reviewRule: { citation: "AGENTS.md:9" } },
+      {
+        pruneCommand: { command: "just prune", citation: "CLAUDE.md:5" },
+        reviewRule: { citation: "AGENTS.md:9" },
+      },
     );
 
-    await dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" });
+    await dismissDelegationProposal.run({
+      sessionId: session.id,
+      slot: "pruneCommand",
+    });
 
     const after = await getProject.run({ id: project.id });
     expect(parseDelegationProposals(after.delegationProposalsJson)).toEqual({
@@ -110,11 +151,21 @@ describe("dismiss-delegation-proposal", () => {
       verifyCommand: "pnpm test",
       workingExportFolder: ".scratch",
     });
-    const session = await createSession.run({ title: "T", idea: "An idea.", projectId: project.id });
+    const session = await createSession.run({
+      title: "T",
+      idea: "An idea.",
+      projectId: project.id,
+    });
 
     await expect(
-      dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" }),
-    ).rejects.toMatchObject({ errorCode: "no-pending-proposal", statusCode: 409 });
+      dismissDelegationProposal.run({
+        sessionId: session.id,
+        slot: "pruneCommand",
+      }),
+    ).rejects.toMatchObject({
+      errorCode: "no-pending-proposal",
+      statusCode: 409,
+    });
     expect(await getProject.run({ id: project.id })).toEqual({
       ...project,
       hasRemote: false,
@@ -123,11 +174,19 @@ describe("dismiss-delegation-proposal", () => {
   });
 
   it("refuses a slot the grounding left null, writing nothing", async () => {
-    const { project, session } = await aGroundedSession({ pruneCommand: PRUNE });
+    const { project, session } = await aGroundedSession({
+      pruneCommand: PRUNE,
+    });
 
     await expect(
-      dismissDelegationProposal.run({ sessionId: session.id, slot: "preflight" }),
-    ).rejects.toMatchObject({ errorCode: "no-pending-proposal", statusCode: 409 });
+      dismissDelegationProposal.run({
+        sessionId: session.id,
+        slot: "preflight",
+      }),
+    ).rejects.toMatchObject({
+      errorCode: "no-pending-proposal",
+      statusCode: 409,
+    });
     expect(await getProject.run({ id: project.id })).toEqual({
       ...project,
       hasRemote: false,
@@ -136,35 +195,61 @@ describe("dismiss-delegation-proposal", () => {
   });
 
   it("refuses a proposal already dismissed, writing nothing", async () => {
-    const { project, session } = await aGroundedSession({ pruneCommand: PRUNE });
+    const { project, session } = await aGroundedSession({
+      pruneCommand: PRUNE,
+    });
     await seed(project.id, {}, { pruneCommand: PRUNE });
     const before = await getProject.run({ id: project.id });
 
     await expect(
-      dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" }),
-    ).rejects.toMatchObject({ errorCode: "no-pending-proposal", statusCode: 409 });
+      dismissDelegationProposal.run({
+        sessionId: session.id,
+        slot: "pruneCommand",
+      }),
+    ).rejects.toMatchObject({
+      errorCode: "no-pending-proposal",
+      statusCode: 409,
+    });
     expect(await getProject.run({ id: project.id })).toEqual(before);
   });
 
   it("refuses a proposal equal to the confirmed value, writing nothing", async () => {
-    const { project, session } = await aGroundedSession({ pruneCommand: PRUNE });
-    await seed(project.id, { pruneCommand: { command: "just prune", citation: "CLAUDE.md:9" } }, {});
+    const { project, session } = await aGroundedSession({
+      pruneCommand: PRUNE,
+    });
+    await seed(
+      project.id,
+      { pruneCommand: { command: "just prune", citation: "CLAUDE.md:9" } },
+      {},
+    );
     const before = await getProject.run({ id: project.id });
 
     await expect(
-      dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" }),
-    ).rejects.toMatchObject({ errorCode: "no-pending-proposal", statusCode: 409 });
+      dismissDelegationProposal.run({
+        sessionId: session.id,
+        slot: "pruneCommand",
+      }),
+    ).rejects.toMatchObject({
+      errorCode: "no-pending-proposal",
+      statusCode: 409,
+    });
     expect(await getProject.run({ id: project.id })).toEqual(before);
   });
 
   it("refuses an unknown session with 404 and a session with no project with no-project", async () => {
     await expect(
-      dismissDelegationProposal.run({ sessionId: "missing", slot: "pruneCommand" }),
+      dismissDelegationProposal.run({
+        sessionId: "missing",
+        slot: "pruneCommand",
+      }),
     ).rejects.toMatchObject({ statusCode: 404 });
 
     const session = await createSession.run({ title: "T", idea: "An idea." });
     await expect(
-      dismissDelegationProposal.run({ sessionId: session.id, slot: "pruneCommand" }),
+      dismissDelegationProposal.run({
+        sessionId: session.id,
+        slot: "pruneCommand",
+      }),
     ).rejects.toMatchObject({ errorCode: "no-project", statusCode: 409 });
   });
 });

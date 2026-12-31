@@ -85,9 +85,13 @@ describe("get-exploration", () => {
       },
     });
 
-    expect(await getExploration.run({ decisionId: cards.storage })).toEqual(view("done"));
+    expect(await getExploration.run({ decisionId: cards.storage })).toEqual(
+      view("done"),
+    );
     await startExploration.run({ decisionId: cards.storage });
-    expect(await getExploration.run({ decisionId: cards.storage })).toEqual(view("open"));
+    expect(await getExploration.run({ decisionId: cards.storage })).toEqual(
+      view("open"),
+    );
   });
 
   it("reads null when the only exploration is archived", async () => {

@@ -4,7 +4,7 @@ What Grill Room should produce, what it should read before it produces it, and w
 
 ## Sources
 
-- Anthropic's *AI-native SDLC playbook* (academy.claude.com, `/courses/ai-native-sdlc-playbook/`), read from the lessons themselves: capture-intent, requirements-and-design, plan-mode, give-claude-a-feedback-loop, ai-in-the-pr-review-loop, closing-the-loop-on-metrics. A video summary (YouTube `6CaQ9ZFuuKI`) pointed at it; nothing below rests on the video.
+- Anthropic's _AI-native SDLC playbook_ (academy.claude.com, `/courses/ai-native-sdlc-playbook/`), read from the lessons themselves: capture-intent, requirements-and-design, plan-mode, give-claude-a-feedback-loop, ai-in-the-pr-review-loop, closing-the-loop-on-metrics. A video summary (YouTube `6CaQ9ZFuuKI`) pointed at it; nothing below rests on the video.
 - Issue #11 on `jisequilla/grill-room`: a turn-visibility proposal grilled in Grill Room by a second user, checked against the code.
 - A review of the "Agent Observability" export by the Claude Code session working in `ngine-monitor`, the repo the session was meant for. It read the bundle against the real code and changed nothing.
 
@@ -54,15 +54,15 @@ Grilling without the repo is sound for intent and stories and unsound for design
 
 ## The chain for Grill Room
 
-| Stage | Artifact | Gate | Today |
-|---|---|---|---|
-| Intent | `intent.md`: the idea in the user's words, the readiness verdict, a summary of the scout report | Starting the interview | Readiness verdict, stored only in the database |
-| Grounding | Scout report at a HEAD commit: current state (built, partial, gap) and proposed repo decisions, every item cited | Operator reviews the report during readiness | None |
-| Grilling | The decision tree, seeded with the confirmed repo decisions; `decisions.md` records each decision's origin and citation | Done gate and confirmation | Tree exists, carries no origin or citation, never exported |
-| Spec | `spec.md`, listing every repo decision the interview reopened | Confirmation | Spec exists; overturned decisions are invisible |
-| Plan | Tickets and briefs with File boundaries, Codebase facts and acceptance evidence (suite and scenario) filled and cited | Export | Tickets, waves, HANDOFF.md and briefs; the code slots are left for a human |
-| Delivery | Handoff workflow rendered from the project's delivery mode, plus the project's own cited rules | Export | This repository's workflow, pasted |
-| Outcome | A follow-up session opened from a build record or ticket | Starting the follow-up | Build records logged and summarized; nothing reads them |
+| Stage     | Artifact                                                                                                                | Gate                                         | Today                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------- |
+| Intent    | `intent.md`: the idea in the user's words, the readiness verdict, a summary of the scout report                         | Starting the interview                       | Readiness verdict, stored only in the database                             |
+| Grounding | Scout report at a HEAD commit: current state (built, partial, gap) and proposed repo decisions, every item cited        | Operator reviews the report during readiness | None                                                                       |
+| Grilling  | The decision tree, seeded with the confirmed repo decisions; `decisions.md` records each decision's origin and citation | Done gate and confirmation                   | Tree exists, carries no origin or citation, never exported                 |
+| Spec      | `spec.md`, listing every repo decision the interview reopened                                                           | Confirmation                                 | Spec exists; overturned decisions are invisible                            |
+| Plan      | Tickets and briefs with File boundaries, Codebase facts and acceptance evidence (suite and scenario) filled and cited   | Export                                       | Tickets, waves, HANDOFF.md and briefs; the code slots are left for a human |
+| Delivery  | Handoff workflow rendered from the project's delivery mode, plus the project's own cited rules                          | Export                                       | This repository's workflow, pasted                                         |
+| Outcome   | A follow-up session opened from a build record or ticket                                                                | Starting the follow-up                       | Build records logged and summarized; nothing reads them                    |
 
 ## Decisions
 

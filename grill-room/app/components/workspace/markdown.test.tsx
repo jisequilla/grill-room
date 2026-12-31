@@ -39,7 +39,9 @@ describe("Markdown links", () => {
       const output = render(input);
       expect(output).toBe(expected);
 
-      const anchor = /<a href="([^"]*)" target="([^"]*)" rel="([^"]*)"/.exec(output);
+      const anchor = /<a href="([^"]*)" target="([^"]*)" rel="([^"]*)"/.exec(
+        output,
+      );
       expect(anchor).not.toBeNull();
       const [, href, target, rel] = anchor!;
       const rawHref = input.match(/\]\(([^)]*)\)/)?.[1] ?? "";

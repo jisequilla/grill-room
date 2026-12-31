@@ -1,4 +1,3 @@
-import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import {
   appendFile,
   mkdir,
@@ -13,6 +12,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import {
   CLEARED_ENVIRONMENT_MARKERS,
   createClaudeCliInterviewer,
@@ -23,24 +23,15 @@ import {
   type CliOutcome,
 } from "./claude-cli.js";
 import { InterviewerError } from "./errors.js";
+import { explorationReplies, explorationSummary } from "./fake-exploration.js";
 import { DOCS_FOLDER_ADDENDUM, loadGrillingSkill } from "./instructions.js";
-import { transcriptPath, type TranscriptQuery } from "./transcript-tools.js";
-import { jsonSchemaFor, type CheckConsistencyResult } from "./schemas.js";
-import { SCOUT_MODEL } from "./types.js";
-import type {
-  CheckConsistencyRequest,
-  ModelCallEnd,
-  ModelCallObserver,
-  SharpenCardsRequest,
-  SharpenRewriteRequest,
-} from "./types.js";
 import {
   EXPLORE_DECISION_OPENING_LINE,
   EXPLORE_SUMMARY_OPENING_LINE,
   SHARPEN_CARDS_OPENING_LINE,
   SHARPEN_REWRITE_OPENING_LINE,
 } from "./prompt.js";
-import { explorationReplies, explorationSummary } from "./fake-exploration.js";
+import { jsonSchemaFor, type CheckConsistencyResult } from "./schemas.js";
 import {
   aNotReadyVerdict,
   aSharpenCardsRequest,
@@ -65,6 +56,15 @@ import {
   aScoutProjectResult,
   someProjectServerFacts,
 } from "./test-fixtures.js";
+import { transcriptPath, type TranscriptQuery } from "./transcript-tools.js";
+import { SCOUT_MODEL } from "./types.js";
+import type {
+  CheckConsistencyRequest,
+  ModelCallEnd,
+  ModelCallObserver,
+  SharpenCardsRequest,
+  SharpenRewriteRequest,
+} from "./types.js";
 
 /**
  * The contract test for the real adapter. The command line is never invoked:
@@ -260,12 +260,12 @@ describe("what the adapter sends for a find-superseded check", () => {
     "",
     "Each decision above was settled with the user's own words. Return one entry in",
     "`deferrals` for each whose answer does not decide the question but postpones it",
-    "until something else is known: \"wait until…\", \"decide later\", \"TBD\", \"once X",
-    "is settled\", \"depends on Y\" with no choice made. Name the decision in `key` and",
+    'until something else is known: "wait until…", "decide later", "TBD", "once X',
+    'is settled", "depends on Y" with no choice made. Name the decision in `key` and',
     "say in `reason` what the answer waits on.",
     "",
     "An answer that decides and names a condition for revisiting it is not a deferral:",
-    "\"48 h hold; revisit after launch\" decides 48 h. Be conservative: an empty list is",
+    '"48 h hold; revisit after launch" decides 48 h. Be conservative: an empty list is',
     "the right answer when every own answer decides its question.",
   ].join("\n");
 
@@ -294,10 +294,7 @@ describe("what the adapter sends for a find-superseded check", () => {
   }
 
   it("sends the loose-end section, then the replacement section, when both lists have keys", async () => {
-    const prompt = await promptFor(
-      ["storage", "tone"],
-      ["shape", "storage"],
-    );
+    const prompt = await promptFor(["storage", "tone"], ["shape", "storage"]);
 
     expect(prompt).toContain(
       `${LOOSE_END_SECTION}\n\n## Also: settled decisions a later decision replaced\n\n${REPLACEMENT_BODY}`,
@@ -363,7 +360,7 @@ describe("what the adapter sends for a find-superseded check", () => {
     "",
     "`statement` is the decision in the owner's words, with typos fixed, nothing",
     "added and the meaning unchanged. `operatorNotes` is the text you removed,",
-    "verbatim, or `\"\"` when you only fixed typos. Say in `reason` what you removed",
+    'verbatim, or `""` when you only fixed typos. Say in `reason` what you removed',
     "or fixed.",
     "",
     "Be conservative: an answer that is already a clean decision gets no entry,",
@@ -420,7 +417,9 @@ describe("what the adapter sends for a find-superseded check", () => {
     expect(withRestatements).toContain(
       `${LOOSE_END_SECTION}\n\n## Also: settled decisions a later decision replaced\n\n${REPLACEMENT_BODY}\n\n## Also: own answers that defer the question instead of deciding it\n\n${DEFERRAL_BODY}\n\n${ALSO_RESTATEMENT}`,
     );
-    expect(withRestatements.replace(`\n\n${ALSO_RESTATEMENT}`, "")).toBe(without);
+    expect(withRestatements.replace(`\n\n${ALSO_RESTATEMENT}`, "")).toBe(
+      without,
+    );
   });
 
   it("heads the restatement section 'Also' after any single earlier section", async () => {
@@ -429,12 +428,16 @@ describe("what the adapter sends for a find-superseded check", () => {
       [[], ["shape", "storage"], []],
       [[], [], ["vetting", "hold"]],
     ] as [string[], string[], string[]][]) {
-      const prompt = await restatementPromptFor(looseEnds, replaceable, deferrable, [
-        "vetting",
-        "hold",
-      ]);
+      const prompt = await restatementPromptFor(
+        looseEnds,
+        replaceable,
+        deferrable,
+        ["vetting", "hold"],
+      );
       expect(prompt).toContain(`\n\n${ALSO_RESTATEMENT}`);
-      expect(prompt).not.toContain("## Your task: find own answers that hold more");
+      expect(prompt).not.toContain(
+        "## Your task: find own answers that hold more",
+      );
     }
   });
 
@@ -451,7 +454,8 @@ describe("what the adapter sends for a find-superseded check", () => {
 });
 
 describe("what the adapter sends for a consistency check", () => {
-  const SPEC = "## Implementation Decisions\n\n- Run data must outlast the benchmark horizon.";
+  const SPEC =
+    "## Implementation Decisions\n\n- Run data must outlast the benchmark horizon.";
   const aResult = (): CheckConsistencyResult => ({
     findings: [
       {
@@ -552,11 +556,13 @@ describe("what the adapter sends for a consistency check", () => {
   ].join("\n");
 
   it("constrains the output to the consistency schema, on the session's model, with every tool disabled and no conversation resumed", async () => {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: aResult() }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: aResult() })),
+    ]);
 
-    const turn = await createClaudeCliInterviewer({ runCli: runner.runCli }).checkConsistency(
-      aRequest(),
-    );
+    const turn = await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).checkConsistency(aRequest());
 
     const { args } = runner.invocations[0];
     expect(valueOf(args, "--allowed-tools")).toBe("");
@@ -570,9 +576,13 @@ describe("what the adapter sends for a consistency check", () => {
   });
 
   it("sends the opening line, the rendered spec and tickets, then the task section exactly", async () => {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: aResult() }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: aResult() })),
+    ]);
 
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).checkConsistency(aRequest());
+    await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).checkConsistency(aRequest());
 
     const prompt = valueOf(runner.invocations[0].args, "-p") as string;
     expect(
@@ -612,10 +622,17 @@ describe("what the adapter sends for a consistency check", () => {
 
   it("hands a retry its previous answer in a fenced json block", async () => {
     const previous = aResult();
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: aResult() }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: aResult() })),
+    ]);
 
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).checkConsistency(
-      aRequest({ rejectionReason: "Finding 1 has an empty quote.", previousResult: previous }),
+    await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).checkConsistency(
+      aRequest({
+        rejectionReason: "Finding 1 has an empty quote.",
+        previousResult: previous,
+      }),
     );
 
     const { args } = runner.invocations[0];
@@ -690,7 +707,9 @@ describe("what the adapter sends for a readiness judgment", () => {
     );
 
     const prompt = valueOf(runner.invocations[0].args, "-p") as string;
-    expect(prompt).toContain("The verdict is ready, but no evidence was returned.");
+    expect(prompt).toContain(
+      "The verdict is ready, but no evidence was returned.",
+    );
   });
 
   it("hands a retry its previous answer and tells it to change only what the reasons name", async () => {
@@ -915,7 +934,9 @@ describe("what the adapter sends for a project scout", () => {
     });
 
     expect(invocation.cwd).toBe(PROJECT_ROOT);
-    expect(invocation.args.filter((arg) => arg === "--add-dir")).toHaveLength(1);
+    expect(invocation.args.filter((arg) => arg === "--add-dir")).toHaveLength(
+      1,
+    );
     expect(valueOf(invocation.args, "--add-dir")).toBe(PROJECT_ROOT);
     expect(invocation.args).not.toContain("/Users/someone/notes");
   });
@@ -928,8 +949,16 @@ describe("what the adapter sends for a project scout", () => {
         ...base.facts,
         adrConvention: {
           folder: "docs/adr",
-          numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-y.md" },
-          template: { source: "docs/adr/0002-y.md", headings: ["Context", "Decision"] },
+          numbering: {
+            prefix: "",
+            width: 4,
+            nextNumber: "0003",
+            example: "0002-y.md",
+          },
+          template: {
+            source: "docs/adr/0002-y.md",
+            headings: ["Context", "Decision"],
+          },
         },
       },
     });
@@ -969,7 +998,9 @@ describe("what the adapter sends for a project scout", () => {
       ",",
     );
 
-    expect(invocation.args.filter((arg) => arg === "--disallowed-tools")).toHaveLength(1);
+    expect(
+      invocation.args.filter((arg) => arg === "--disallowed-tools"),
+    ).toHaveLength(1);
     expect(denied).toEqual(SCOUT_DENY_RULES);
     for (const rule of [
       "Read(**/.env)",
@@ -990,9 +1021,7 @@ describe("what the adapter sends for a project scout", () => {
     const prompt = valueOf(invocation.args, "-p") as string;
 
     expect(prompt).toContain("hidden from you on purpose");
-    expect(prompt).toContain(
-      "never evidence that it does not",
-    );
+    expect(prompt).toContain("never evidence that it does not");
   });
 
   it("tells the scout an inferred decision may not claim exclusivity from one citation", async () => {
@@ -1192,7 +1221,9 @@ describe("what the adapter sends for a project scout", () => {
         anEnvelope({
           structured_output: {
             ...result,
-            currentState: [{ ...result.currentState[0], citations: ["src/a.ts"] }],
+            currentState: [
+              { ...result.currentState[0], citations: ["src/a.ts"] },
+            ],
           },
         }),
       ),
@@ -1224,7 +1255,11 @@ describe("what the adapter sends for a handoff scout", () => {
       runCli: runner.runCli,
     }).scoutHandoff(request);
     const invocation = runner.invocations[0]!;
-    return { invocation, prompt: valueOf(invocation.args, "-p") as string, turn };
+    return {
+      invocation,
+      prompt: valueOf(invocation.args, "-p") as string,
+      turn,
+    };
   }
 
   it("runs on sonnet whatever model the session interviews on", async () => {
@@ -1258,7 +1293,9 @@ describe("what the adapter sends for a handoff scout", () => {
     });
 
     expect(invocation.cwd).toBe(PROJECT_ROOT);
-    expect(invocation.args.filter((arg) => arg === "--add-dir")).toHaveLength(1);
+    expect(invocation.args.filter((arg) => arg === "--add-dir")).toHaveLength(
+      1,
+    );
     expect(valueOf(invocation.args, "--add-dir")).toBe(PROJECT_ROOT);
     expect(invocation.args).not.toContain("/Users/someone/notes");
   });
@@ -1324,7 +1361,12 @@ describe("what the adapter sends for a handoff scout", () => {
           trackedFiles: ["src/a.ts", "src/b.ts"],
           trackedFilesOmitted: 200,
           namedDocs: [
-            { paths: ["AGENTS.md", "CLAUDE.md"], lines: ["# CLAUDE.md", "second"], cutLines: [], truncated: false },
+            {
+              paths: ["AGENTS.md", "CLAUDE.md"],
+              lines: ["# CLAUDE.md", "second"],
+              cutLines: [],
+              truncated: false,
+            },
           ],
           verifyCommand: { command: "pnpm test", source: "registered" },
         }),
@@ -1337,11 +1379,15 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "## Root documents, already opened\n\nThese count as files you opened: cite their shown lines, and mark them\n`edit`, without opening them. For a line past a truncation, open the file.\n\n### AGENTS.md (also CLAUDE.md)\n\n     1\t# CLAUDE.md\n     2\tsecond\n",
     );
-    expect(prompt).toContain("## Verify command\n\n`pnpm test` (registered for this project)");
+    expect(prompt).toContain(
+      "## Verify command\n\n`pnpm test` (registered for this project)",
+    );
     expect(prompt.indexOf("## Files the repository tracks")).toBeGreaterThan(
       prompt.indexOf("- Recent commit subjects, newest first:"),
     );
-    expect(prompt.indexOf("## Files the repository tracks")).toBeLessThan(prompt.indexOf("## The spec"));
+    expect(prompt.indexOf("## Files the repository tracks")).toBeLessThan(
+      prompt.indexOf("## The spec"),
+    );
   });
 
   it("lists the repository's rules after the root documents", async () => {
@@ -1360,10 +1406,20 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(await rendered([])).toContain(
       `${intro}None: no root CLAUDE.md or AGENTS.md and no .claude/rules/.\n\n## Verify command`,
     );
-    expect(await rendered([{ path: ".claude/rules/versioning.md", globs: ["VERSION", "web/**/*"], lineCount: 9 }])).toContain(
+    expect(
+      await rendered([
+        {
+          path: ".claude/rules/versioning.md",
+          globs: ["VERSION", "web/**/*"],
+          lineCount: 9,
+        },
+      ]),
+    ).toContain(
       `${intro}- \`.claude/rules/versioning.md\`: applies to a ticket that changes a file matching \`VERSION\`, \`web/**/*\`\n\n## Verify command`,
     );
-    expect(await rendered([{ path: "CLAUDE.md", globs: null, lineCount: 3 }])).toContain(
+    expect(
+      await rendered([{ path: "CLAUDE.md", globs: null, lineCount: 3 }]),
+    ).toContain(
       `${intro}- \`CLAUDE.md\`: applies to every ticket\n\n## Verify command`,
     );
     const several = await rendered([
@@ -1376,7 +1432,9 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(several.indexOf("## Root documents, already opened")).toBeLessThan(
       several.indexOf("## The repository's rules"),
     );
-    expect(several.indexOf("## The repository's rules")).toBeLessThan(several.indexOf("## Verify command"));
+    expect(several.indexOf("## The repository's rules")).toBeLessThan(
+      several.indexOf("## Verify command"),
+    );
   });
 
   it("heads a root document with its first path and joins every alias with a comma", async () => {
@@ -1385,8 +1443,18 @@ describe("what the adapter sends for a handoff scout", () => {
         projectRoot: PROJECT_ROOT,
         factPack: someHandoffFactPack({
           namedDocs: [
-            { paths: ["package.json", "CLAUDE.md", "AGENTS.md"], lines: ["{}"], cutLines: [], truncated: false },
-            { paths: ["docs/agent.md", "CLAUDE.md"], lines: ["x"], cutLines: [], truncated: false },
+            {
+              paths: ["package.json", "CLAUDE.md", "AGENTS.md"],
+              lines: ["{}"],
+              cutLines: [],
+              truncated: false,
+            },
+            {
+              paths: ["docs/agent.md", "CLAUDE.md"],
+              lines: ["x"],
+              cutLines: [],
+              truncated: false,
+            },
           ],
         }),
       }),
@@ -1459,11 +1527,20 @@ describe("what the adapter sends for a handoff scout", () => {
         aHandoffScoutRequest({
           projectRoot: PROJECT_ROOT,
           factPack: someHandoffFactPack({
-            namedDocs: [{ paths: ["package.json"], lines: docLines, cutLines, truncated: true }],
+            namedDocs: [
+              {
+                paths: ["package.json"],
+                lines: docLines,
+                cutLines,
+                truncated: true,
+              },
+            ],
           }),
         }),
       );
-      expect(prompt).toContain(`${String(lastCut).padStart(6)}\t${"x".repeat(500)} …\n${note}\n(truncated after line`);
+      expect(prompt).toContain(
+        `${String(lastCut).padStart(6)}\t${"x".repeat(500)} …\n${note}\n(truncated after line`,
+      );
     }
   });
 
@@ -1472,7 +1549,14 @@ describe("what the adapter sends for a handoff scout", () => {
       aHandoffScoutRequest({
         projectRoot: PROJECT_ROOT,
         factPack: someHandoffFactPack({
-          namedDocs: [{ paths: ["package.json"], lines: ["{}"], cutLines: [], truncated: false }],
+          namedDocs: [
+            {
+              paths: ["package.json"],
+              lines: ["{}"],
+              cutLines: [],
+              truncated: false,
+            },
+          ],
         }),
       }),
     );
@@ -1490,28 +1574,39 @@ describe("what the adapter sends for a handoff scout", () => {
       }),
     );
 
-    expect(prompt).toContain("`just verify` (suggested from the project's recipes)");
+    expect(prompt).toContain(
+      "`just verify` (suggested from the project's recipes)",
+    );
   });
 
   it("says so when there is no verify command, no tracked file and no root document", async () => {
     const { prompt } = await handoffInvocation(
-      aHandoffScoutRequest({ projectRoot: PROJECT_ROOT, factPack: someHandoffFactPack() }),
+      aHandoffScoutRequest({
+        projectRoot: PROJECT_ROOT,
+        factPack: someHandoffFactPack(),
+      }),
     );
 
-    expect(prompt).toContain("None registered or found in a justfile, package.json or Makefile.");
+    expect(prompt).toContain(
+      "None registered or found in a justfile, package.json or Makefile.",
+    );
     expect(prompt).toContain("No tracked files yet.");
     expect(prompt).toContain("None at the root.");
   });
 
   it("lets the handoff scout cite and edit root documents it was shown, and the project scout not", async () => {
     const { prompt } = await handoffInvocation();
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: aScoutProjectResult() }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: aScoutProjectResult() })),
+    ]);
     await createClaudeCliInterviewer({ runCli: runner.runCli }).scoutProject(
       aScoutProjectRequest({ projectRoot: PROJECT_ROOT }),
     );
     const projectPrompt = valueOf(runner.invocations[0]!.args, "-p") as string;
 
-    expect(prompt).toContain("`edit` is a file that exists and that you opened (a root document shown");
+    expect(prompt).toContain(
+      "`edit` is a file that exists and that you opened (a root document shown",
+    );
     expect(prompt).toContain(
       "The root documents shown above count as opened and read for the lines shown.",
     );
@@ -1523,7 +1618,9 @@ describe("what the adapter sends for a handoff scout", () => {
   it("says the spec and tickets define the work, and the code defines the facts", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).toContain("the spec and the tickets define the work; the code defines the");
+    expect(prompt).toContain(
+      "the spec and the tickets define the work; the code defines the",
+    );
     expect(prompt).toContain("facts.");
   });
 
@@ -1540,7 +1637,9 @@ describe("what the adapter sends for a handoff scout", () => {
     const { prompt } = await handoffInvocation();
 
     expect(prompt).toContain("`create` is a new");
-    expect(prompt).toContain("it must not exist yet, it must sit inside the project");
+    expect(prompt).toContain(
+      "it must not exist yet, it must sit inside the project",
+    );
   });
 
   it("lets a ticket change no files", async () => {
@@ -1553,7 +1652,9 @@ describe("what the adapter sends for a handoff scout", () => {
   it("asks, for each blocker, what the ticket needs from it and the check that proves it", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).toContain("exactly one entry for every ticket in its Blocked by line");
+    expect(prompt).toContain(
+      "exactly one entry for every ticket in its Blocked by line",
+    );
     expect(prompt).toContain("`provides` names what this ticket needs from");
     expect(prompt).toContain("`check` is the command or test that");
   });
@@ -1562,19 +1663,29 @@ describe("what the adapter sends for a handoff scout", () => {
     const { prompt } = await handoffInvocation();
 
     expect(prompt).toContain("Say where it is in exactly one of");
-    expect(prompt).toContain("It already exists in the code: give its `citation`.");
+    expect(prompt).toContain(
+      "It already exists in the code: give its `citation`.",
+    );
     expect(prompt).toContain("give the path in `createdPath`, which must be");
     expect(prompt).toContain("one of that blocker's `create` files.");
-    expect(prompt).toContain("`editedPath`, which must be one of that blocker's `edit` files, and");
-    expect(prompt).toContain("name what it adds in `symbol`: a function, a route, a table, a field.");
+    expect(prompt).toContain(
+      "`editedPath`, which must be one of that blocker's `edit` files, and",
+    );
+    expect(prompt).toContain(
+      "name what it adds in `symbol`: a function, a route, a table, a field.",
+    );
   });
 
   it("says a dependency's check must fail until the blocker lands", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).toContain("The `check` must fail until the blocker lands and pass once it has");
+    expect(prompt).toContain(
+      "The `check` must fail until the blocker lands and pass once it has",
+    );
     expect(prompt).toContain("A build or");
-    expect(prompt).toContain("a command that already passes on today's code proves nothing.");
+    expect(prompt).toContain(
+      "a command that already passes on today's code proves nothing.",
+    );
   });
 
   it("says testPath names the test to add or extend, or is null when the spec rules out tests, before assuming a test file exists", async () => {
@@ -1600,15 +1711,21 @@ describe("what the adapter sends for a handoff scout", () => {
     const { prompt } = await handoffInvocation();
 
     expect(prompt).toContain("- `reach`: at most 3 symbols");
-    expect(prompt).toContain("renames, removes or reshapes something that already exists in the");
+    expect(prompt).toContain(
+      "renames, removes or reshapes something that already exists in the",
+    );
     expect(prompt).toContain("so do not list those uses in `filesToChange`");
     expect(prompt).toContain("One identifier");
     expect(prompt).toContain("(letters, digits, underscore), and none twice");
     expect(prompt).toContain("Give no reach");
     expect(prompt).toContain("the app refuses a symbol no");
     expect(prompt).toContain("Empty when the ticket reshapes nothing.");
-    expect(prompt.indexOf("- `reach`")).toBeGreaterThan(prompt.indexOf("- `filesToChange`"));
-    expect(prompt.indexOf("- `reach`")).toBeLessThan(prompt.indexOf("- `buildsOnFiles`"));
+    expect(prompt.indexOf("- `reach`")).toBeGreaterThan(
+      prompt.indexOf("- `filesToChange`"),
+    );
+    expect(prompt.indexOf("- `reach`")).toBeLessThan(
+      prompt.indexOf("- `buildsOnFiles`"),
+    );
   });
 
   it("says the proving test is one of the ticket's own files, unless it changes none", async () => {
@@ -1629,12 +1746,18 @@ describe("what the adapter sends for a handoff scout", () => {
   it("qualifies the must-run-and-fail rule to when testPath names a test, and narrows it to that test file or package", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).toContain("When `testPath` names a test, `command` must run that test and");
+    expect(prompt).toContain(
+      "When `testPath` names a test, `command` must run that test and",
+    );
     expect(prompt).toContain(
       "fail without this ticket's change; narrow it to that test file or",
     );
-    expect(prompt).toContain("package where the project's runner allows one — a project-wide");
-    expect(prompt).toContain("command that runs every test is not a proof on its own.");
+    expect(prompt).toContain(
+      "package where the project's runner allows one — a project-wide",
+    );
+    expect(prompt).toContain(
+      "command that runs every test is not a proof on its own.",
+    );
   });
 
   it("limits the new-test rule to a ticket that changes files, when the spec does not rule out tests, so a no-files ticket or a spec-excluded change does not require adding one", async () => {
@@ -1744,7 +1867,9 @@ describe("what the adapter sends for a handoff scout", () => {
         "  When no runner exists yet, the facts say",
       ].join("\n"),
     );
-    expect(prompt).not.toContain("This fact may cite a config or recipe file the ticket");
+    expect(prompt).not.toContain(
+      "This fact may cite a config or recipe file the ticket",
+    );
   });
 
   it("says checks and commands run from the repository root, and paths after a cd are relative to it", async () => {
@@ -1825,7 +1950,10 @@ describe("what the adapter sends for a handoff scout", () => {
       ].join("\n"),
     );
     expect(prompt).toContain(
-      ["  say in a fact that the spec excludes tests.", "  A grep proof searches for text this ticket's body requires the change"].join("\n"),
+      [
+        "  say in a fact that the spec excludes tests.",
+        "  A grep proof searches for text this ticket's body requires the change",
+      ].join("\n"),
     );
   });
 
@@ -1834,12 +1962,24 @@ describe("what the adapter sends for a handoff scout", () => {
 
     expect(prompt).toContain("When no runner exists yet, the facts say");
     expect(prompt).toContain("or no runner config, recipe or test file exists");
-    expect(prompt).toContain("creates the runner\n  config or recipe itself and whose body names a test command it");
-    expect(prompt).toContain("`testPath` null and `command`\n  the test command its body names");
-    expect(prompt).toContain("or a grep for the\n  runner config it creates, is also accepted");
-    expect(prompt).toContain("feature ticket that creates no runner config or recipe is not.");
-    expect(prompt).toContain("that blocker's `buildsOn`\n  entry uses `createdPath` (or `editedPath` with `symbol`) naming it.");
-    expect(prompt).toContain("`provides` says the test is collected by the runner that ticket\n  sets up.");
+    expect(prompt).toContain(
+      "creates the runner\n  config or recipe itself and whose body names a test command it",
+    );
+    expect(prompt).toContain(
+      "`testPath` null and `command`\n  the test command its body names",
+    );
+    expect(prompt).toContain(
+      "or a grep for the\n  runner config it creates, is also accepted",
+    );
+    expect(prompt).toContain(
+      "feature ticket that creates no runner config or recipe is not.",
+    );
+    expect(prompt).toContain(
+      "that blocker's `buildsOn`\n  entry uses `createdPath` (or `editedPath` with `symbol`) naming it.",
+    );
+    expect(prompt).toContain(
+      "`provides` says the test is collected by the runner that ticket\n  sets up.",
+    );
     expect(prompt).toContain("Give `facts: []` for collection");
     expect(prompt).toContain(
       "When the runner comes from a ticket further up the chain, the\n  `buildsOn` entry for its direct blocker stays as usual, and its\n  `provides` says the test is collected by the runner that ticket\n  sets up.",
@@ -1847,9 +1987,13 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "the test command its body names, which fails before the ticket\n  (nothing to run) and passes after it.",
     );
-    expect(prompt).toContain("a build or a grep over\n  its own files that fails today, with no fact about tests");
+    expect(prompt).toContain(
+      "a build or a grep over\n  its own files that fails today, with no fact about tests",
+    );
     expect(prompt).toContain("or when no runner exists\n  yet, as below.");
-    expect(prompt).toContain("State no fact about\n  collection and none that the spec excludes tests.");
+    expect(prompt).toContain(
+      "State no fact about\n  collection and none that the spec excludes tests.",
+    );
     expect(prompt).toContain("`testPath` to null and gives");
     expect(prompt).toContain(
       "A ticket that waits, directly or through its blockers, on a ticket\n  that creates the runner config or recipe sets `testPath` to a file\n  it creates under the pattern that runner will collect.",
@@ -1858,11 +2002,18 @@ describe("what the adapter sends for a handoff scout", () => {
       "A ticket\n  that neither sets up a runner nor waits on one that does sets\n  `testPath` to null",
     );
 
-    const start = prompt.indexOf("A ticket that sets up the test runner itself");
-    const runnerSetupSentence = prompt.slice(start, prompt.indexOf("is required.", start) + "is required.".length);
+    const start = prompt.indexOf(
+      "A ticket that sets up the test runner itself",
+    );
+    const runnerSetupSentence = prompt.slice(
+      start,
+      prompt.indexOf("is required.", start) + "is required.".length,
+    );
     expect(start).toBeGreaterThan(-1);
     expect(runnerSetupSentence).toContain("`testPath` to\n  null");
-    expect(runnerSetupSentence).toContain("in a project with\n  none yet, sets");
+    expect(runnerSetupSentence).toContain(
+      "in a project with\n  none yet, sets",
+    );
     expect(runnerSetupSentence).not.toMatch(/exclud|rules? out/);
     expect(prompt).toContain("no fact about tests is required.");
   });
@@ -1902,13 +2053,17 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "the code shows contradicts the ticket, the spec, or what a blocker is",
     );
-    expect(prompt).toContain("scoped to provide, cite the whole type or declaration involved and");
-    expect(prompt).toContain("state what it holds, then name the consequence for this ticket as a");
-    expect(prompt).toContain("positive claim about that range");
     expect(prompt).toContain(
-      "the cited response",
+      "scoped to provide, cite the whole type or declaration involved and",
     );
-    expect(prompt).toContain("type declares only text/csv, so this ticket needs the blocker to");
+    expect(prompt).toContain(
+      "state what it holds, then name the consequence for this ticket as a",
+    );
+    expect(prompt).toContain("positive claim about that range");
+    expect(prompt).toContain("the cited response");
+    expect(prompt).toContain(
+      "type declares only text/csv, so this ticket needs the blocker to",
+    );
     expect(prompt).toContain("declare a 404.");
   });
 
@@ -1959,7 +2114,9 @@ describe("what the adapter sends for a handoff scout", () => {
       "`preflight` is `{ citation }`, the repository's own pre-flight procedure.",
     ];
     for (const clause of clauses) expect(flat).toContain(clause);
-    expect(prompt.indexOf("- `rules`:")).toBeGreaterThan(prompt.indexOf("- `provedBy`:"));
+    expect(prompt.indexOf("- `rules`:")).toBeGreaterThan(
+      prompt.indexOf("- `provedBy`:"),
+    );
   });
 
   it("lets a fact cite a fixture only when no producer or schema is readable, and says the shape was not confirmed against production", async () => {
@@ -1972,16 +2129,24 @@ describe("what the adapter sends for a handoff scout", () => {
         "  fact that the shape was not confirmed against production. When you",
       ].join("\n"),
     );
-    expect(prompt).not.toContain("or an existing\n  fixture or sample in the repository");
+    expect(prompt).not.toContain(
+      "or an existing\n  fixture or sample in the repository",
+    );
   });
 
   it("does not let the facts rule contradict the exclusivity rule that follows it", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).not.toContain("a field the spec assumes that does not exist");
-    expect(prompt).not.toContain("a response it must return that the code cannot yet");
+    expect(prompt).not.toContain(
+      "a field the spec assumes that does not exist",
+    );
+    expect(prompt).not.toContain(
+      "a response it must return that the code cannot yet",
+    );
     expect(prompt).toContain("A fact states only what its cited lines show");
-    expect(prompt).not.toContain("closest producer or schema you did read, and name what is unknown");
+    expect(prompt).not.toContain(
+      "closest producer or schema you did read, and name what is unknown",
+    );
     expect(prompt).not.toContain("the repository does not define");
   });
 
@@ -1991,16 +2156,20 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "it (a file, a symbol, a table). When this ticket needs something its",
     );
-    expect(prompt).toContain("blocker's ticket text does not promise, say so in `provides` too.");
+    expect(prompt).toContain(
+      "blocker's ticket text does not promise, say so in `provides` too.",
+    );
   });
 
   it("asks a statement about a whole file to cite the full range, or split into facts with their own citation", async () => {
     const { prompt } = await handoffInvocation();
 
     expect(prompt).toContain(
-      "declare a 404.\" A statement about a whole file or component cites",
+      'declare a 404." A statement about a whole file or component cites',
     );
-    expect(prompt).toContain("the full range it describes, or it is split into facts that each");
+    expect(prompt).toContain(
+      "the full range it describes, or it is split into facts that each",
+    );
     expect(prompt).toContain("carry their own citation.");
   });
 
@@ -2010,12 +2179,18 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "carry their own citation. A fact never says a field matches, holds or",
     );
-    expect(prompt).toContain("maps to a column or field the spec asks for unless the cited code");
-    expect(prompt).toContain("shows it holds that data. When the spec asks for data the code does");
+    expect(prompt).toContain(
+      "maps to a column or field the spec asks for unless the cited code",
+    );
+    expect(prompt).toContain(
+      "shows it holds that data. When the spec asks for data the code does",
+    );
     expect(prompt).toContain(
       "not hold, use that same positive-claim form instead: cite the whole",
     );
-    expect(prompt).toContain("type and state what it holds, then name the consequence for this");
+    expect(prompt).toContain(
+      "type and state what it holds, then name the consequence for this",
+    );
     expect(prompt).toContain("ticket.");
   });
 
@@ -2025,7 +2200,9 @@ describe("what the adapter sends for a handoff scout", () => {
     expect(prompt).toContain(
       "Only code this ticket itself reads, calls or imports: leave out code",
     );
-    expect(prompt).toContain("elsewhere in the system that this ticket never touches.");
+    expect(prompt).toContain(
+      "elsewhere in the system that this ticket never touches.",
+    );
   });
 
   it("does not ask the project scout for provedBy at all", async () => {
@@ -2033,11 +2210,15 @@ describe("what the adapter sends for a handoff scout", () => {
       ok(anEnvelope({ structured_output: aScoutProjectResult() })),
     ]);
     await createClaudeCliInterviewer({ runCli: runner.runCli }).scoutProject(
-      aScoutProjectRequest({ projectRoot: "/Users/someone/projects/observability" }),
+      aScoutProjectRequest({
+        projectRoot: "/Users/someone/projects/observability",
+      }),
     );
     const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
 
-    expect(prompt).not.toContain("`testPath` is a test in the project's own test");
+    expect(prompt).not.toContain(
+      "`testPath` is a test in the project's own test",
+    );
     expect(prompt).not.toContain("provedBy");
   });
 
@@ -2056,7 +2237,8 @@ describe("what the adapter sends for a handoff scout", () => {
     const { prompt, invocation } = await handoffInvocation(
       aHandoffScoutRequest({
         projectRoot: PROJECT_ROOT,
-        rejectionReason: "Ticket 2 marks src/ingest/queue.ts as edit, but no such file exists.",
+        rejectionReason:
+          "Ticket 2 marks src/ingest/queue.ts as edit, but no such file exists.",
         previousResult: previous,
       }),
     );
@@ -2097,11 +2279,15 @@ describe("what the adapter sends for a handoff scout", () => {
   it("keeps the session-conversation kinds' retry wording unchanged, unlike the scouts and the readiness judge", async () => {
     const runner = recordingRunner([ok(anEnvelope())]);
     await createClaudeCliInterviewer({ runCli: runner.runCli }).proposeRound(
-      aProposeRoundRequest({ rejectionReason: "A decision is missing a recommendation." }),
+      aProposeRoundRequest({
+        rejectionReason: "A decision is missing a recommendation.",
+      }),
     );
     const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
 
-    expect(prompt).toContain("Produce a corrected result. Do not repeat the rejected structure.");
+    expect(prompt).toContain(
+      "Produce a corrected result. Do not repeat the rejected structure.",
+    );
     expect(prompt).not.toContain("Correct only what the reasons above name");
   });
 
@@ -2122,12 +2308,15 @@ describe("what the adapter sends for a handoff scout", () => {
         "  Blocked by line, gets no `buildsOn` entry at all.",
       ].join("\n"),
     );
-    expect(prompt).not.toContain("Name that dependency as a `createdPath` on the blocker.");
+    expect(prompt).not.toContain(
+      "Name that dependency as a `createdPath` on the blocker.",
+    );
   });
 
   it("fences the previous answer so a string holding a code fence cannot close it early", async () => {
     const previous = aHandoffScoutResult();
-    previous.tickets[0]!.provedBy.command = "printf '```\\n' && npm test -- lag-alert";
+    previous.tickets[0]!.provedBy.command =
+      "printf '```\\n' && npm test -- lag-alert";
     const { prompt } = await handoffInvocation(
       aHandoffScoutRequest({
         rejectionReason: "Ticket 2 is missing from the result.",
@@ -2138,18 +2327,28 @@ describe("what the adapter sends for a handoff scout", () => {
     const json = JSON.stringify(previous, null, 2);
     expect(json).toContain("```");
     expect(prompt).toContain(["````json", json, "````"].join("\n"));
-    const afterOpening = prompt.slice(prompt.indexOf("````json") + "````json".length);
-    expect(afterOpening.indexOf("\n````\n")).toBe(afterOpening.indexOf(json) + json.length);
+    const afterOpening = prompt.slice(
+      prompt.indexOf("````json") + "````json".length,
+    );
+    expect(afterOpening.indexOf("\n````\n")).toBe(
+      afterOpening.indexOf(json) + json.length,
+    );
   });
 
   it("says only one ticket may create a path, and the later one edits it or creates its own test file", async () => {
     const { prompt } = await handoffInvocation();
 
-    expect(prompt).toContain("must not be in a folder the repository ignores. Only one ticket may");
+    expect(prompt).toContain(
+      "must not be in a folder the repository ignores. Only one ticket may",
+    );
     expect(prompt).toContain("mark a path as `create`.");
-    expect(prompt).toContain("the earlier ticket marks it `create` and the later one,");
+    expect(prompt).toContain(
+      "the earlier ticket marks it `create` and the later one,",
+    );
     expect(prompt).toContain("which must be blocked by it, marks it `edit`.");
-    expect(prompt).toContain("beside the blocker's: Go, for example, allows several `_test.go` files");
+    expect(prompt).toContain(
+      "beside the blocker's: Go, for example, allows several `_test.go` files",
+    );
   });
 
   it("returns the validated grounding and reports its one call as new", async () => {
@@ -2177,7 +2376,10 @@ describe("what the adapter sends for a handoff scout", () => {
     const [first, second] = aHandoffScoutResult().tickets;
     const brokenRules = {
       tickets: [
-        { ...first, filesToChange: [{ path: "../elsewhere.ts", change: "create" }] },
+        {
+          ...first,
+          filesToChange: [{ path: "../elsewhere.ts", change: "create" }],
+        },
         {
           ...second,
           buildsOn: [
@@ -2192,13 +2394,17 @@ describe("what the adapter sends for a handoff scout", () => {
         },
       ],
     };
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: brokenRules }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: brokenRules })),
+    ]);
 
-    const turn = await createClaudeCliInterviewer({ runCli: runner.runCli }).scoutHandoff(
-      aHandoffScoutRequest(),
+    const turn = await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).scoutHandoff(aHandoffScoutRequest());
+
+    expect(turn.result.tickets[0]!.filesToChange[0]!.path).toBe(
+      "../elsewhere.ts",
     );
-
-    expect(turn.result.tickets[0]!.filesToChange[0]!.path).toBe("../elsewhere.ts");
     expect(turn.result.tickets[1]!.buildsOn[0]).toMatchObject({
       citation: null,
       createdPath: null,
@@ -2213,7 +2419,10 @@ describe("what the adapter sends for a handoff scout", () => {
       ok(
         anEnvelope({
           structured_output: {
-            tickets: [{ ...first, filesToChange: [{ path: "a.ts", change: "delete" }] }, second],
+            tickets: [
+              { ...first, filesToChange: [{ path: "a.ts", change: "delete" }] },
+              second,
+            ],
           },
         }),
       ),
@@ -2232,7 +2441,9 @@ describe("what the adapter sends to break a spec into tickets", () => {
     const runner = recordingRunner([
       ok(anEnvelope({ structured_output: { tickets: [] } })),
     ]);
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
+    await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).breakIntoTickets({
       kind: "break-into-tickets",
       context: aContext(),
       specMarkdown: "## Problem Statement\n\nExport the training log.",
@@ -2274,45 +2485,56 @@ describe("what the adapter sends to break a spec into tickets", () => {
   it.each([
     ["without greenfield", false],
     ["with greenfield", true],
-  ] as const)("states when to make a gate, right after the rules, %s", async (_, greenfield) => {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
-      kind: "break-into-tickets",
-      context: aContext(),
-      specMarkdown: "## Problem Statement\n\nExport the training log.",
-      greenfield,
-      verifyCommand: "pnpm test",
-      userStories: [],
-      rejectionReason: null,
-    });
-    const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
+  ] as const)(
+    "states when to make a gate, right after the rules, %s",
+    async (_, greenfield) => {
+      const runner = recordingRunner([
+        ok(anEnvelope({ structured_output: { tickets: [] } })),
+      ]);
+      await createClaudeCliInterviewer({
+        runCli: runner.runCli,
+      }).breakIntoTickets({
+        kind: "break-into-tickets",
+        context: aContext(),
+        specMarkdown: "## Problem Statement\n\nExport the training log.",
+        greenfield,
+        verifyCommand: "pnpm test",
+        userStories: [],
+        rejectionReason: null,
+      });
+      const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
 
-    const paragraph = [
-      "Some of what the tickets need is not code: an account with an outside",
-      "service, a signed agreement, terms reviewed by a lawyer, or a condition the",
-      "spec sets before later work may start, such as a first part being used",
-      "before a second part is built. Make each such prerequisite a gate: a ticket",
-      'with `kind` "gate", a one-line `waitsFor` naming exactly what it waits for,',
-      "and a body saying who provides it and how to tell it is in place. A gate has",
-      "no builder and changes no files. List it in the `blockedBy` of every ticket",
-      "that cannot start or go live without it; a gate that waits for built work",
-      "lists those tickets in its own `blockedBy`. Every other ticket has `kind`",
-      '"build" and `waitsFor` null. Never make ordinary work a gate: anything an',
-      "agent can build, configure or test in the repository is a build ticket.",
-      "Every gate must be in the `blockedBy` of at least one other ticket: a gate",
-      "that holds back no ticket is refused.",
-    ].join("\n");
-    expect(prompt).toContain(
-      `  its tests, rather than leaving them to a tests-only ticket.\n\n${paragraph}`,
-    );
-    if (greenfield) {
+      const paragraph = [
+        "Some of what the tickets need is not code: an account with an outside",
+        "service, a signed agreement, terms reviewed by a lawyer, or a condition the",
+        "spec sets before later work may start, such as a first part being used",
+        "before a second part is built. Make each such prerequisite a gate: a ticket",
+        'with `kind` "gate", a one-line `waitsFor` naming exactly what it waits for,',
+        "and a body saying who provides it and how to tell it is in place. A gate has",
+        "no builder and changes no files. List it in the `blockedBy` of every ticket",
+        "that cannot start or go live without it; a gate that waits for built work",
+        "lists those tickets in its own `blockedBy`. Every other ticket has `kind`",
+        '"build" and `waitsFor` null. Never make ordinary work a gate: anything an',
+        "agent can build, configure or test in the repository is a build ticket.",
+        "Every gate must be in the `blockedBy` of at least one other ticket: a gate",
+        "that holds back no ticket is refused.",
+      ].join("\n");
       expect(prompt).toContain(
-        `${paragraph}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}\n\n## This repository has no commits yet`,
+        `  its tests, rather than leaving them to a tests-only ticket.\n\n${paragraph}`,
       );
-    } else {
-      expect(prompt.endsWith(`${paragraph}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}`)).toBe(true);
-    }
-  });
+      if (greenfield) {
+        expect(prompt).toContain(
+          `${paragraph}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}\n\n## This repository has no commits yet`,
+        );
+      } else {
+        expect(
+          prompt.endsWith(
+            `${paragraph}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}`,
+          ),
+        ).toBe(true);
+      }
+    },
+  );
 
   const GATE_END = "that holds back no ticket is refused.";
   const CHAIN_PARAGRAPH = [
@@ -2342,8 +2564,12 @@ describe("what the adapter sends to break a spec into tickets", () => {
   ].join("\n");
 
   it("break-into-tickets asks for consumes and produces", async () => {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: { tickets: [] } })),
+    ]);
+    await createClaudeCliInterviewer({
+      runCli: runner.runCli,
+    }).breakIntoTickets({
       kind: "break-into-tickets",
       context: aContext(),
       specMarkdown: "## Problem Statement\n\nExport the training log.",
@@ -2364,43 +2590,70 @@ describe("what the adapter sends to break a spec into tickets", () => {
     ["no greenfield, no stories", false, [], null],
     ["greenfield", true, [], "## This repository has no commits yet"],
     ["stories", false, [1, 2], "## User stories"],
-    ["greenfield and stories", true, [1, 2], "## This repository has no commits yet"],
-  ] as const)("states how to keep chains short, after the gate paragraph, %s", async (_, greenfield, userStories, next) => {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-    await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
-      kind: "break-into-tickets",
-      context: aContext(),
-      specMarkdown: "## Problem Statement\n\nExport the training log.",
-      greenfield,
-      verifyCommand: "pnpm test",
-      userStories: [...userStories],
-      rejectionReason: null,
-    });
-    const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
+    [
+      "greenfield and stories",
+      true,
+      [1, 2],
+      "## This repository has no commits yet",
+    ],
+  ] as const)(
+    "states how to keep chains short, after the gate paragraph, %s",
+    async (_, greenfield, userStories, next) => {
+      const runner = recordingRunner([
+        ok(anEnvelope({ structured_output: { tickets: [] } })),
+      ]);
+      await createClaudeCliInterviewer({
+        runCli: runner.runCli,
+      }).breakIntoTickets({
+        kind: "break-into-tickets",
+        context: aContext(),
+        specMarkdown: "## Problem Statement\n\nExport the training log.",
+        greenfield,
+        verifyCommand: "pnpm test",
+        userStories: [...userStories],
+        rejectionReason: null,
+      });
+      const prompt = valueOf(runner.invocations[0]!.args, "-p") as string;
 
-    expect(prompt.split(CHAIN_PARAGRAPH)).toHaveLength(2);
-    if (next === null) {
-      expect(prompt.endsWith(`${GATE_END}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}`)).toBe(true);
-      expect(prompt.endsWith("only serves or reads it is not.")).toBe(true);
-    } else {
-      expect(prompt).toContain(`${GATE_END}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}\n\n${next}`);
-    }
-    if (greenfield && userStories.length > 0) {
-      expect(prompt.indexOf("## This repository has no commits yet")).toBeLessThan(
-        prompt.indexOf("## User stories"),
-      );
-    }
-    if (userStories.length > 0) {
-      expect(prompt.lastIndexOf("## ")).toBe(prompt.indexOf("## User stories"));
-    }
-  });
+      expect(prompt.split(CHAIN_PARAGRAPH)).toHaveLength(2);
+      if (next === null) {
+        expect(
+          prompt.endsWith(
+            `${GATE_END}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}`,
+          ),
+        ).toBe(true);
+        expect(prompt.endsWith("only serves or reads it is not.")).toBe(true);
+      } else {
+        expect(prompt).toContain(
+          `${GATE_END}\n\n${CHAIN_PARAGRAPH}\n\n${CONSUMES_PARAGRAPH}\n\n${next}`,
+        );
+      }
+      if (greenfield && userStories.length > 0) {
+        expect(
+          prompt.indexOf("## This repository has no commits yet"),
+        ).toBeLessThan(prompt.indexOf("## User stories"));
+      }
+      if (userStories.length > 0) {
+        expect(prompt.lastIndexOf("## ")).toBe(
+          prompt.indexOf("## User stories"),
+        );
+      }
+    },
+  );
 
   describe("in a repository with no commits yet", () => {
     const RULES_END = "only serves or reads it is not.";
 
-    async function promptFor(greenfield: boolean, verifyCommand: string | null): Promise<string> {
-      const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-      await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
+    async function promptFor(
+      greenfield: boolean,
+      verifyCommand: string | null,
+    ): Promise<string> {
+      const runner = recordingRunner([
+        ok(anEnvelope({ structured_output: { tickets: [] } })),
+      ]);
+      await createClaudeCliInterviewer({
+        runCli: runner.runCli,
+      }).breakIntoTickets({
         kind: "break-into-tickets",
         context: aContext(),
         specMarkdown: "## Problem Statement\n\nExport the training log.",
@@ -2434,7 +2687,9 @@ describe("what the adapter sends to break a spec into tickets", () => {
         "directly or through another ticket's `blockedBy`; a gate need not.",
       ].join("\n");
       expect(plain).toContain(RULES_END);
-      expect(greenfield).toBe(plain.replace(RULES_END, `${RULES_END}\n\n${section}`));
+      expect(greenfield).toBe(
+        plain.replace(RULES_END, `${RULES_END}\n\n${section}`),
+      );
     });
 
     it("asks for no inline form when the command itself contains a backtick", async () => {
@@ -2442,74 +2697,92 @@ describe("what the adapter sends to break a spec into tickets", () => {
 
       expect(prompt).toContain("## This repository has no commits yet");
       expect(prompt).toContain("```bash\necho `date`\n```");
-      expect(prompt).toContain("Ticket 1's body names that command in its acceptance.\n");
+      expect(prompt).toContain(
+        "Ticket 1's body names that command in its acceptance.\n",
+      );
       expect(prompt).not.toContain("written as inline");
     });
 
     it.each([
       ["not greenfield, with a verify command", false, "pnpm test"],
       ["not greenfield, no project", false, null],
-    ] as const)("%s: no section, and the prompt is byte for byte as without the new fields", async (_, greenfield, verifyCommand) => {
-      const prompt = await promptFor(greenfield, verifyCommand);
+    ] as const)(
+      "%s: no section, and the prompt is byte for byte as without the new fields",
+      async (_, greenfield, verifyCommand) => {
+        const prompt = await promptFor(greenfield, verifyCommand);
 
-      expect(prompt).not.toContain("## This repository has no commits yet");
-      expect(prompt).not.toContain("pnpm test");
-      // With no retry reason, today's prompt ends with the rules.
-      expect(prompt.endsWith(RULES_END)).toBe(true);
-      expect(prompt).toBe(await promptFor(false, null));
-    });
+        expect(prompt).not.toContain("## This repository has no commits yet");
+        expect(prompt).not.toContain("pnpm test");
+        // With no retry reason, today's prompt ends with the rules.
+        expect(prompt.endsWith(RULES_END)).toBe(true);
+        expect(prompt).toBe(await promptFor(false, null));
+      },
+    );
   });
 
   it.each([
     ["not greenfield", false],
     ["greenfield", true],
-  ] as const)("adds the user stories section last, only when the spec numbers stories: %s", async (_, greenfield) => {
-    async function promptFor(userStories: number[]): Promise<string> {
-      const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-      await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
-        kind: "break-into-tickets",
-        context: aContext(),
-        specMarkdown: "## Problem Statement\n\nExport the training log.",
-        greenfield,
-        verifyCommand: "pnpm test",
-        userStories,
-        rejectionReason: null,
-      });
-      return valueOf(runner.invocations[0]!.args, "-p") as string;
-    }
+  ] as const)(
+    "adds the user stories section last, only when the spec numbers stories: %s",
+    async (_, greenfield) => {
+      async function promptFor(userStories: number[]): Promise<string> {
+        const runner = recordingRunner([
+          ok(anEnvelope({ structured_output: { tickets: [] } })),
+        ]);
+        await createClaudeCliInterviewer({
+          runCli: runner.runCli,
+        }).breakIntoTickets({
+          kind: "break-into-tickets",
+          context: aContext(),
+          specMarkdown: "## Problem Statement\n\nExport the training log.",
+          greenfield,
+          verifyCommand: "pnpm test",
+          userStories,
+          rejectionReason: null,
+        });
+        return valueOf(runner.invocations[0]!.args, "-p") as string;
+      }
 
-    const without = await promptFor([]);
-    const withStories = await promptFor([1, 2, 3, 5]);
+      const without = await promptFor([]);
+      const withStories = await promptFor([1, 2, 3, 5]);
 
-    const section = [
-      "## User stories",
-      "",
-      "The spec numbers its user stories: 1-3, 5.",
-      "",
-      "In each ticket's `implements`, list the numbers of the user stories that",
-      "ticket builds, as the spec numbers them. Every one of those stories must be",
-      "in the `implements` of at least one ticket. A ticket that builds no story,",
-      "such as one that only sets up the project, leaves `implements` empty. A gate",
-      "implements no story: leave its `implements` empty.",
-    ].join("\n");
+      const section = [
+        "## User stories",
+        "",
+        "The spec numbers its user stories: 1-3, 5.",
+        "",
+        "In each ticket's `implements`, list the numbers of the user stories that",
+        "ticket builds, as the spec numbers them. Every one of those stories must be",
+        "in the `implements` of at least one ticket. A ticket that builds no story,",
+        "such as one that only sets up the project, leaves `implements` empty. A gate",
+        "implements no story: leave its `implements` empty.",
+      ].join("\n");
 
-    expect(without).not.toContain("## User stories");
-    expect(withStories).toBe(`${without}\n\n${section}`);
-    if (greenfield) {
-      expect(withStories).toContain(
-        "directly or through another ticket's `blockedBy`; a gate need not.\n\n## User stories",
-      );
-    } else {
-      expect(withStories).toContain(
-        "only serves or reads it is not.\n\n## User stories",
-      );
-    }
-  });
+      expect(without).not.toContain("## User stories");
+      expect(withStories).toBe(`${without}\n\n${section}`);
+      if (greenfield) {
+        expect(withStories).toContain(
+          "directly or through another ticket's `blockedBy`; a gate need not.\n\n## User stories",
+        );
+      } else {
+        expect(withStories).toContain(
+          "only serves or reads it is not.\n\n## User stories",
+        );
+      }
+    },
+  );
 
   it("the breakdown prompt has no decisions section without citable decisions", async () => {
-    async function promptFor(citableDecisionKeys: string[] | undefined): Promise<string> {
-      const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-      await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
+    async function promptFor(
+      citableDecisionKeys: string[] | undefined,
+    ): Promise<string> {
+      const runner = recordingRunner([
+        ok(anEnvelope({ structured_output: { tickets: [] } })),
+      ]);
+      await createClaudeCliInterviewer({
+        runCli: runner.runCli,
+      }).breakIntoTickets({
         kind: "break-into-tickets",
         context: aContext(),
         specMarkdown: "## Problem Statement\n\nExport the training log.",
@@ -2558,8 +2831,12 @@ describe("what the adapter sends to break a spec into tickets", () => {
       greenfield?: boolean;
       userStories?: number[];
     }): Promise<string> {
-      const runner = recordingRunner([ok(anEnvelope({ structured_output: { tickets: [] } }))]);
-      await createClaudeCliInterviewer({ runCli: runner.runCli }).breakIntoTickets({
+      const runner = recordingRunner([
+        ok(anEnvelope({ structured_output: { tickets: [] } })),
+      ]);
+      await createClaudeCliInterviewer({
+        runCli: runner.runCli,
+      }).breakIntoTickets({
         kind: "break-into-tickets",
         context: aContext(),
         specMarkdown: "## Problem Statement\n\nExport the training log.",
@@ -2567,7 +2844,9 @@ describe("what the adapter sends to break a spec into tickets", () => {
         verifyCommand: "pnpm test",
         userStories: options.userStories ?? [],
         rejectionReason: null,
-        ...("trackedFiles" in options ? { trackedFiles: options.trackedFiles } : {}),
+        ...("trackedFiles" in options
+          ? { trackedFiles: options.trackedFiles }
+          : {}),
       });
       return valueOf(runner.invocations[0]!.args, "-p") as string;
     }
@@ -2578,14 +2857,26 @@ describe("what the adapter sends to break a spec into tickets", () => {
 
     it("shows the tickets turn the tracked files and asks it to name what each ticket touches in backticks", async () => {
       const plain = await promptFor({});
-      const listed = await promptFor({ trackedFiles: { files: ["src/a.ts"], omitted: 0 } });
+      const listed = await promptFor({
+        trackedFiles: { files: ["src/a.ts"], omitted: 0 },
+      });
       expect(listed).toBe(`${plain}\n\n${HEADING}\nsrc/a.ts\n\n${NAMING_RULE}`);
-      expect(listed.endsWith(`${CHAIN_END}\n\n${HEADING}\nsrc/a.ts\n\n${NAMING_RULE}`)).toBe(true);
+      expect(
+        listed.endsWith(
+          `${CHAIN_END}\n\n${HEADING}\nsrc/a.ts\n\n${NAMING_RULE}`,
+        ),
+      ).toBe(true);
 
-      const empty = await promptFor({ trackedFiles: { files: [], omitted: 0 } });
-      expect(empty).toBe(`${plain}\n\n${HEADING}\nNo tracked files yet.\n\n${NAMING_RULE}`);
+      const empty = await promptFor({
+        trackedFiles: { files: [], omitted: 0 },
+      });
+      expect(empty).toBe(
+        `${plain}\n\n${HEADING}\nNo tracked files yet.\n\n${NAMING_RULE}`,
+      );
 
-      const cut = await promptFor({ trackedFiles: { files: ["src/a.ts"], omitted: 5 } });
+      const cut = await promptFor({
+        trackedFiles: { files: ["src/a.ts"], omitted: 5 },
+      });
       expect(cut).toBe(
         `${plain}\n\n${HEADING}\nsrc/a.ts\n(and 5 more not listed)\n\n${NAMING_RULE}`,
       );
@@ -2595,10 +2886,14 @@ describe("what the adapter sends to break a spec into tickets", () => {
         userStories: [1, 2],
         trackedFiles: { files: ["src/a.ts"], omitted: 0 },
       });
-      const greenfieldIndex = everything.indexOf("## This repository has no commits yet");
+      const greenfieldIndex = everything.indexOf(
+        "## This repository has no commits yet",
+      );
       const filesIndex = everything.indexOf("## Files the repository tracks");
       const storiesIndex = everything.indexOf("## User stories");
-      expect(everything).toContain(`${GREENFIELD_END}\n\n## Files the repository tracks`);
+      expect(everything).toContain(
+        `${GREENFIELD_END}\n\n## Files the repository tracks`,
+      );
       expect(greenfieldIndex).toBeLessThan(filesIndex);
       expect(filesIndex).toBeLessThan(storiesIndex);
       expect(everything).toContain(`${NAMING_RULE}\n\n## User stories`);
@@ -2621,7 +2916,9 @@ describe("what the adapter makes of what came back", () => {
 
   it("rejects structured output that does not match the schema", async () => {
     const runner = recordingRunner([
-      ok(anEnvelope({ structured_output: { proposedDecisions: "not a list" } })),
+      ok(
+        anEnvelope({ structured_output: { proposedDecisions: "not a list" } }),
+      ),
     ]);
 
     await expect(
@@ -2750,7 +3047,11 @@ describe("when a conversation cannot be resumed", () => {
 
   it("starts one fresh conversation primed with the decision history", async () => {
     const runner = recordingRunner([
-      { stdout: "", stderr: "No conversation found with session ID", exitCode: 1 },
+      {
+        stdout: "",
+        stderr: "No conversation found with session ID",
+        exitCode: 1,
+      },
       ok(anEnvelope({ session_id: "fresh-9" })),
     ]);
 
@@ -2812,9 +3113,7 @@ describe("recording mode", () => {
     try {
       const runner = recordingRunner([
         ok(anEnvelope({ structured_output: aProposeRoundResult() })),
-        ok(
-          anEnvelope({ structured_output: aFindSupersededResult() }),
-        ),
+        ok(anEnvelope({ structured_output: aFindSupersededResult() })),
       ]);
       const interviewer = createClaudeCliInterviewer({
         runCli: runner.runCli,
@@ -2883,7 +3182,11 @@ describe("recording mode", () => {
     const { dir, file } = await tempRecordingFile();
     try {
       const runner = recordingRunner([
-        ok(anEnvelope({ structured_output: { proposedDecisions: "not a list" } })),
+        ok(
+          anEnvelope({
+            structured_output: { proposedDecisions: "not a list" },
+          }),
+        ),
       ]);
 
       await expect(
@@ -2969,7 +3272,11 @@ describe("telling each model call's outcome apart", () => {
 
   it("reports a failed resume as its own call, then the fresh primed call", async () => {
     const runner = recordingRunner([
-      { stdout: "", stderr: "No conversation found with session ID", exitCode: 1 },
+      {
+        stdout: "",
+        stderr: "No conversation found with session ID",
+        exitCode: 1,
+      },
       ok(anEnvelope({ session_id: "fresh-9" })),
     ]);
     const { observer, events, ended } = recordingObserver();
@@ -3477,7 +3784,10 @@ describe("what each attempt costs and does", () => {
         env: { PATH: "/usr/bin", CLAUDE_CONFIG_DIR: configDir },
       }).proposeRound(
         aProposeRoundRequest({
-          context: { ...aProposeRoundRequest().context, conversationId: SESSION },
+          context: {
+            ...aProposeRoundRequest().context,
+            conversationId: SESSION,
+          },
         }),
         observer,
       );
@@ -3503,22 +3813,35 @@ describe("the citation rule the scouts are told", () => {
 
   async function promptOfFirstInvocation(
     structuredOutput: unknown,
-    run: (interviewer: ReturnType<typeof createClaudeCliInterviewer>) => Promise<unknown>,
+    run: (
+      interviewer: ReturnType<typeof createClaudeCliInterviewer>,
+    ) => Promise<unknown>,
   ): Promise<string> {
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: structuredOutput }))]);
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: structuredOutput })),
+    ]);
     await run(createClaudeCliInterviewer({ runCli: runner.runCli }));
     return valueOf(runner.invocations[0].args, "-p") as string;
   }
 
   it("tells the scouts a range past the end is cut and a start past the end is refused", async () => {
-    const projectScout = await promptOfFirstInvocation(aScoutProjectResult(), (interviewer) =>
-      interviewer.scoutProject(aScoutProjectRequest({ projectRoot: "/Users/someone/p" })),
+    const projectScout = await promptOfFirstInvocation(
+      aScoutProjectResult(),
+      (interviewer) =>
+        interviewer.scoutProject(
+          aScoutProjectRequest({ projectRoot: "/Users/someone/p" }),
+        ),
     );
-    const handoffScout = await promptOfFirstInvocation(aHandoffScoutResult(), (interviewer) =>
-      interviewer.scoutHandoff(aHandoffScoutRequest({ projectRoot: "/Users/someone/p" })),
+    const handoffScout = await promptOfFirstInvocation(
+      aHandoffScoutResult(),
+      (interviewer) =>
+        interviewer.scoutHandoff(
+          aHandoffScoutRequest({ projectRoot: "/Users/someone/p" }),
+        ),
     );
-    const readiness = await promptOfFirstInvocation(anAssessReadinessResult(), (interviewer) =>
-      interviewer.assessReadiness(anAssessReadinessRequest()),
+    const readiness = await promptOfFirstInvocation(
+      anAssessReadinessResult(),
+      (interviewer) => interviewer.assessReadiness(anAssessReadinessRequest()),
     );
 
     expect(projectScout).toContain(CUT_RULE);
@@ -3534,8 +3857,12 @@ type SharpeningRequest = SharpenCardsRequest | SharpenRewriteRequest;
 /** What the adapter spawns for one sharpening request: its arguments and prompt. */
 async function sentForSharpening(request: SharpeningRequest) {
   const result =
-    request.kind === "sharpen-cards" ? aSharpenCardsResult() : aSharpenRewriteResult();
-  const runner = recordingRunner([ok(anEnvelope({ structured_output: result }))]);
+    request.kind === "sharpen-cards"
+      ? aSharpenCardsResult()
+      : aSharpenRewriteResult();
+  const runner = recordingRunner([
+    ok(anEnvelope({ structured_output: result })),
+  ]);
   const interviewer = createClaudeCliInterviewer({ runCli: runner.runCli });
   const turn =
     request.kind === "sharpen-cards"
@@ -3547,7 +3874,9 @@ async function sentForSharpening(request: SharpeningRequest) {
 
 /** Both sharpening kinds' default requests, each with `overrides` applied. */
 function bothKinds(
-  overrides: Partial<Omit<SharpenCardsRequest, "kind" | "usedKeys" | "previousResult">> = {},
+  overrides: Partial<
+    Omit<SharpenCardsRequest, "kind" | "usedKeys" | "previousResult">
+  > = {},
 ): SharpeningRequest[] {
   return [aSharpenCardsRequest(overrides), aSharpenRewriteRequest(overrides)];
 }
@@ -3566,7 +3895,9 @@ describe("what the adapter sends for sharpening", () => {
     "constrains each kind to its own schema, with every tool disabled (%s)",
     async (kind) => {
       const request =
-        kind === "sharpen-cards" ? aSharpenCardsRequest() : aSharpenRewriteRequest();
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest()
+          : aSharpenRewriteRequest();
       const { args, turn, result } = await sentForSharpening(request);
       expect(valueOf(args, "--allowed-tools")).toBe("");
       expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(
@@ -3597,7 +3928,9 @@ describe("what the adapter sends for sharpening", () => {
     ["sharpen-rewrite", SHARPEN_REWRITE_OPENING_LINE],
   ] as const)("opens with its own line (%s)", async (kind, line) => {
     const request =
-      kind === "sharpen-cards" ? aSharpenCardsRequest() : aSharpenRewriteRequest();
+      kind === "sharpen-cards"
+        ? aSharpenCardsRequest()
+        : aSharpenRewriteRequest();
     const { prompt } = await sentForSharpening(request);
     expect(prompt.startsWith(`${line}\n`)).toBe(true);
   });
@@ -3638,7 +3971,9 @@ describe("what the adapter sends for sharpening", () => {
   it("lists this round's answers", async () => {
     const { prompt } = await sentForSharpening(aSharpenRewriteRequest());
     expect(prompt).toContain("## This round's answers");
-    expect(prompt).toContain("What gets built?\nAnswer: A training plan tracker\n");
+    expect(prompt).toContain(
+      "What gets built?\nAnswer: A training plan tracker\n",
+    );
     expect(prompt).toContain("Who uses it?\nAnswer: I don't know\n");
     expect(prompt).toContain(
       "What exists when it is done?\nAnswer: My club follows its plans week by week\n",
@@ -3660,7 +3995,10 @@ describe("what the adapter sends for sharpening", () => {
   it.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "the current verdict uses its own labels (%s)",
     async (kind) => {
-      const make = kind === "sharpen-cards" ? aSharpenCardsRequest : aSharpenRewriteRequest;
+      const make =
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest
+          : aSharpenRewriteRequest;
       const request = make();
       const { readiness } = request;
       expect(readiness.objective).toBeNull();
@@ -3676,7 +4014,10 @@ describe("what the adapter sends for sharpening", () => {
       expect(prompt).not.toContain("Still missing:");
 
       const withObjective = make({
-        readiness: aNotReadyVerdict({ objective: "A scoring sheet", unknowns: [] }),
+        readiness: aNotReadyVerdict({
+          objective: "A scoring sheet",
+          unknowns: [],
+        }),
       });
       const second = await sentForSharpening(withObjective);
       expect(second.prompt).toContain("Objective: A scoring sheet");
@@ -3774,7 +4115,10 @@ describe("what the adapter sends for sharpening", () => {
   describe.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "an earlier round renders its outcome (%s)",
     (kind) => {
-      const make = kind === "sharpen-cards" ? aSharpenCardsRequest : aSharpenRewriteRequest;
+      const make =
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest
+          : aSharpenRewriteRequest;
 
       for (const { row, round, lines, noStillMissing } of outcomeRows) {
         it(`row ${row}`, async () => {
@@ -3798,12 +4142,22 @@ describe("what the adapter sends for sharpening", () => {
           ],
         });
         const { prompt } = await sentForSharpening(make({ rounds: [round] }));
-        expect(prompt).toContain("Who reads the sheet?\nAnswer: I don't know\n");
+        expect(prompt).toContain(
+          "Who reads the sheet?\nAnswer: I don't know\n",
+        );
       });
 
       it("row 26: a round that settled nothing says so, and nothing else", async () => {
         const { prompt } = await sentForSharpening(
-          make({ rounds: [aSharpeningRound({ acceptedIdea: null, verdict: null, missing: [] })] }),
+          make({
+            rounds: [
+              aSharpeningRound({
+                acceptedIdea: null,
+                verdict: null,
+                missing: [],
+              }),
+            ],
+          }),
         );
         expect(prompt).toContain("### Round 1");
         expect(prompt).toContain(NOTHING_SETTLED_IN_ROUND);
@@ -3822,7 +4176,10 @@ describe("what the adapter sends for sharpening", () => {
   it.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "the original idea shows only when it differs (%s)",
     async (kind) => {
-      const make = kind === "sharpen-cards" ? aSharpenCardsRequest : aSharpenRewriteRequest;
+      const make =
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest
+          : aSharpenRewriteRequest;
       const same = make();
       const { prompt: samePrompt } = await sentForSharpening(
         make({ originalIdea: same.context.idea }),
@@ -3831,16 +4188,24 @@ describe("what the adapter sends for sharpening", () => {
 
       const different = make({ originalIdea: "An idea from long ago." });
       const { prompt } = await sentForSharpening(different);
-      expect(prompt).toContain("## The idea as first written\n\nAn idea from long ago.\n");
+      expect(prompt).toContain(
+        "## The idea as first written\n\nAn idea from long ago.\n",
+      );
     },
   );
 
   it.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "the docs folder paragraph follows the docs folder (%s)",
     async (kind) => {
-      const make = kind === "sharpen-cards" ? aSharpenCardsRequest : aSharpenRewriteRequest;
+      const make =
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest
+          : aSharpenRewriteRequest;
       const withFolder = make();
-      withFolder.context = { ...withFolder.context, docsFolder: "/tmp/the-docs" };
+      withFolder.context = {
+        ...withFolder.context,
+        docsFolder: "/tmp/the-docs",
+      };
       const { prompt } = await sentForSharpening(withFolder);
       expect(prompt).toContain("## The docs folder");
       expect(prompt).toContain(
@@ -3856,7 +4221,10 @@ describe("what the adapter sends for sharpening", () => {
   it.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "the tree carries the settled-decision line (%s)",
     async (kind) => {
-      const make = kind === "sharpen-cards" ? aSharpenCardsRequest : aSharpenRewriteRequest;
+      const make =
+        kind === "sharpen-cards"
+          ? aSharpenCardsRequest
+          : aSharpenRewriteRequest;
       const { prompt } = await sentForSharpening(make());
       expect(prompt).toContain(`${SETTLED_DECISION_LINE}\n- [`);
 
@@ -3895,7 +4263,7 @@ describe("what the adapter sends for sharpening", () => {
   it.each(["sharpen-cards", "sharpen-rewrite"] as const)(
     "hands a retry its previous answer (%s)",
     async (kind) => {
-      const reason = "Card key \"sharpen-what\" is used twice in this round.";
+      const reason = 'Card key "sharpen-what" is used twice in this round.';
       const request =
         kind === "sharpen-cards"
           ? aSharpenCardsRequest({
@@ -4266,11 +4634,22 @@ describe("what the adapter sends for exploration", () => {
     contextOverrides: Partial<ReturnType<typeof aContext>> = {},
   ) {
     const result =
-      kind === "explore-decision" ? explorationReplies.opening() : explorationSummary();
-    const runner = recordingRunner([ok(anEnvelope({ structured_output: result }))]);
+      kind === "explore-decision"
+        ? explorationReplies.opening()
+        : explorationSummary();
+    const runner = recordingRunner([
+      ok(anEnvelope({ structured_output: result })),
+    ]);
     const interviewer = createClaudeCliInterviewer({ runCli: runner.runCli });
-    const fixture = kind === "explore-decision" ? anExploreDecisionRequest() : anExploreSummaryRequest();
-    const context = { ...fixture.context, conversationId: "session-7", ...contextOverrides };
+    const fixture =
+      kind === "explore-decision"
+        ? anExploreDecisionRequest()
+        : anExploreSummaryRequest();
+    const context = {
+      ...fixture.context,
+      conversationId: "session-7",
+      ...contextOverrides,
+    };
     // Settled rather than awaited, so the args are asserted even when the
     // result is refused.
     const settled = await (
@@ -4292,10 +4671,14 @@ describe("what the adapter sends for exploration", () => {
     async (kind, openingLine) => {
       const { args, result, turn, error } = await exploreTurn(kind);
 
-      expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(jsonSchemaFor(kind));
+      expect(JSON.parse(valueOf(args, "--json-schema") as string)).toEqual(
+        jsonSchemaFor(kind),
+      );
       expect(valueOf(args, "--model")).toBe("sonnet");
       expect(args).not.toContain("--resume");
-      expect((valueOf(args, "-p") as string).startsWith(`${openingLine}\n`)).toBe(true);
+      expect(
+        (valueOf(args, "-p") as string).startsWith(`${openingLine}\n`),
+      ).toBe(true);
       expect(error).toBeNull();
       expect(turn?.result).toEqual(result);
     },
@@ -4305,7 +4688,9 @@ describe("what the adapter sends for exploration", () => {
     "A2: %s gets the read tools only with a docs folder",
     async (kind) => {
       const withFolder = await exploreTurn(kind, { docsFolder: "/tmp/docs" });
-      expect(valueOf(withFolder.args, "--allowed-tools")).toBe("Read,Grep,Glob");
+      expect(valueOf(withFolder.args, "--allowed-tools")).toBe(
+        "Read,Grep,Glob",
+      );
       expect(withFolder.args).toContain("--add-dir");
 
       const withoutFolder = await exploreTurn(kind, { docsFolder: null });

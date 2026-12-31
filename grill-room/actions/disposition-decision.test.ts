@@ -45,7 +45,10 @@ describe("disposition-decision", () => {
 
   it("throws for a decision id that does not exist", async () => {
     await expect(
-      dispositionDecision.run({ decisionId: "missing", target: "out-of-scope" }),
+      dispositionDecision.run({
+        decisionId: "missing",
+        target: "out-of-scope",
+      }),
     ).rejects.toThrow("Decision not found: missing");
   });
 
@@ -156,7 +159,10 @@ describe("disposition-decision", () => {
     });
 
     await expect(
-      dispositionDecision.run({ decisionId: "d-settled", target: "out-of-scope" }),
+      dispositionDecision.run({
+        decisionId: "d-settled",
+        target: "out-of-scope",
+      }),
     ).rejects.toThrow(/not a loose end/);
   });
 
@@ -183,7 +189,10 @@ describe("disposition-decision", () => {
     await reopenDecision.run({ decisionId: "d-base" });
 
     await expect(
-      dispositionDecision.run({ decisionId: "d-dependent", target: "out-of-scope" }),
+      dispositionDecision.run({
+        decisionId: "d-dependent",
+        target: "out-of-scope",
+      }),
     ).rejects.toThrow(/is stale/);
   });
 
@@ -232,7 +241,10 @@ describe("disposition-decision", () => {
       .where(eq(schema.sessions.id, session.id));
 
     await expect(
-      dispositionDecision.run({ decisionId: "d-settled", target: "out-of-scope" }),
+      dispositionDecision.run({
+        decisionId: "d-settled",
+        target: "out-of-scope",
+      }),
     ).rejects.toMatchObject({ errorCode: "not-a-loose-end", statusCode: 409 });
   });
 
@@ -263,7 +275,10 @@ describe("disposition-decision", () => {
       .where(eq(schema.sessions.id, session.id));
 
     await expect(
-      dispositionDecision.run({ decisionId: "d-dependent", target: "out-of-scope" }),
+      dispositionDecision.run({
+        decisionId: "d-dependent",
+        target: "out-of-scope",
+      }),
     ).rejects.toMatchObject({ errorCode: "decision-stale", statusCode: 409 });
   });
 
@@ -280,7 +295,10 @@ describe("disposition-decision", () => {
 
     await expect(
       dispositionDecision.run({ decisionId: added.id, target: "out-of-scope" }),
-    ).rejects.toMatchObject({ errorCode: "decision-unplaced", statusCode: 409 });
+    ).rejects.toMatchObject({
+      errorCode: "decision-unplaced",
+      statusCode: 409,
+    });
   });
 
   it("refuses while the interviewer is working, writing nothing", async () => {
@@ -301,7 +319,10 @@ describe("disposition-decision", () => {
       .from(schema.decisions)
       .where(eq(schema.decisions.id, "d-unknown"));
 
-    const refusal = dispositionDecision.run({ decisionId: "d-unknown", target: "out-of-scope" });
+    const refusal = dispositionDecision.run({
+      decisionId: "d-unknown",
+      target: "out-of-scope",
+    });
 
     await expect(refusal).rejects.toMatchObject({
       errorCode: "turn-in-progress",
@@ -371,7 +392,10 @@ describe("disposition-decision", () => {
       target: "out-of-scope",
       note: "Later concern.",
     });
-    await dispositionDecision.run({ decisionId: "d-never", target: "open-question" });
+    await dispositionDecision.run({
+      decisionId: "d-never",
+      target: "open-question",
+    });
 
     const rows = await getDb().select().from(schema.decisions);
     const byId = (id: string) => rows.find((decision) => decision.id === id)!;
@@ -380,7 +404,10 @@ describe("disposition-decision", () => {
       supersessionAnswer: null,
       supersessionReason: null,
     });
-    expect(byId("d-z")).toMatchObject({ replacedById: null, replacedReason: null });
+    expect(byId("d-z")).toMatchObject({
+      replacedById: null,
+      replacedReason: null,
+    });
     const [spec] = await getDb()
       .select()
       .from(schema.specs)

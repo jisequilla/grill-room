@@ -18,7 +18,8 @@ vi.mock("@agent-native/core/client/hooks", () => ({
 }));
 
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@agent-native/core/client/i18n")>();
+  const original =
+    await importOriginal<typeof import("@agent-native/core/client/i18n")>();
   const { default: messages } = await import("@/i18n/en-US");
   return {
     ...original,
@@ -265,9 +266,7 @@ describe("the round summary line", () => {
         "your-taste",
       ]);
       expect(
-        summaryText(
-          renderCards("names", cards, FreshRoundPanel, freshRender),
-        ),
+        summaryText(renderCards("names", cards, FreshRoundPanel, freshRender)),
       ).toBe("3 need you: 1 Ponder, 1 Check it, 1 Your pick · 1 Glance");
     } finally {
       vi.doUnmock("@shared/attention-level");
@@ -292,7 +291,14 @@ describe("the round while a card is explored", () => {
     session: Record<string, unknown> = {},
     exploration: Partial<typeof NOT_EXPLORING> = {},
   ) =>
-    renderCards("r", cards, RoundPanel, renderToStaticMarkup, session, exploration);
+    renderCards(
+      "r",
+      cards,
+      RoundPanel,
+      renderToStaticMarkup,
+      session,
+      exploration,
+    );
 
   const cardCount = (markup: string) =>
     markup.split('data-testid="round-card"').length - 1;
@@ -323,7 +329,11 @@ describe("the round while a card is explored", () => {
   ] as const)(
     "P1: keeps the cards while working on %s with a %s request",
     (kind, requestKind) => {
-      const markup = show(halfAnswered, { ...working(kind), ...OPEN }, { requestKind });
+      const markup = show(
+        halfAnswered,
+        { ...working(kind), ...OPEN },
+        { requestKind },
+      );
       expect(cardCount(markup)).toBe(2);
       expect(hasWorkingPanel(markup)).toBe(false);
       expect(markup).toContain('data-testid="steering-move"');
@@ -340,14 +350,21 @@ describe("the round while a card is explored", () => {
   ] as const)(
     "P2: shows the working panel while working on %s with a %s request",
     (kind, requestKind, open) => {
-      const markup = show(answered, { ...working(kind), ...open }, { requestKind });
+      const markup = show(
+        answered,
+        { ...working(kind), ...open },
+        { requestKind },
+      );
       expect(hasWorkingPanel(markup)).toBe(true);
       expect(cardCount(markup)).toBe(0);
     },
   );
 
   it("P3: an open exploration holds a complete round, and says which", () => {
-    expect(submit(show(answered, OPEN))).toEqual({ disabled: true, reason: FINISH });
+    expect(submit(show(answered, OPEN))).toEqual({
+      disabled: true,
+      reason: FINISH,
+    });
   });
 
   it("P4: the reason shows with a card unanswered too", () => {
@@ -368,20 +385,31 @@ describe("the round while a card is explored", () => {
 
   it("P5: a first opening holds the round, from another tab or this one", () => {
     const blocked = { disabled: true, reason: OPENING };
-    expect(submit(show(answered, working("explore-decision")))).toEqual(blocked);
-    expect(submit(show(answered, {}, { requestKind: "start" }))).toEqual(blocked);
-    expect(submit(show(halfAnswered, {}, { requestKind: "start" }))).toEqual(blocked);
+    expect(submit(show(answered, working("explore-decision")))).toEqual(
+      blocked,
+    );
+    expect(submit(show(answered, {}, { requestKind: "start" }))).toEqual(
+      blocked,
+    );
+    expect(submit(show(halfAnswered, {}, { requestKind: "start" }))).toEqual(
+      blocked,
+    );
   });
 
   it("P6: an exploration that is just ending holds the round without a reason", () => {
     const silent = { disabled: true, reason: null };
     expect(submit(show(answered, working("explore-summary")))).toEqual(silent);
-    expect(submit(show(answered, {}, { requestKind: "finish" }))).toEqual(silent);
+    expect(submit(show(answered, {}, { requestKind: "finish" }))).toEqual(
+      silent,
+    );
   });
 
   it("P7: submits as ever with nothing explored", () => {
     expect(submit(show(answered))).toEqual({ disabled: false, reason: null });
-    expect(submit(show(halfAnswered))).toEqual({ disabled: true, reason: null });
+    expect(submit(show(halfAnswered))).toEqual({
+      disabled: true,
+      reason: null,
+    });
   });
 
   it("gives each card its own exploration", () => {
@@ -413,7 +441,10 @@ describe("the round while a card is explored", () => {
     const cards = cardsAt([null, null]);
     expect(exploreButtons(show(cards))).toEqual([false, false]);
     for (const requestKind of ["start", "send", "retry", "finish"] as const) {
-      expect(exploreButtons(show(cards, {}, { requestKind }))).toEqual([true, true]);
+      expect(exploreButtons(show(cards, {}, { requestKind }))).toEqual([
+        true,
+        true,
+      ]);
     }
   });
 
@@ -443,10 +474,17 @@ describe("the round while a card is explored", () => {
         await import("@/components/workspace/round-panel");
       const onOpen = vi.fn();
       const onFinish = vi.fn();
-      renderCards("own", cardsAt([null, null]), FreshRoundPanel, freshRender, {}, {
-        onOpen,
-        onFinish,
-      });
+      renderCards(
+        "own",
+        cardsAt([null, null]),
+        FreshRoundPanel,
+        freshRender,
+        {},
+        {
+          onOpen,
+          onFinish,
+        },
+      );
       const [first, second] = rendered;
       first!.onOpenExploration("start");
       second!.onOpenExploration("continue");

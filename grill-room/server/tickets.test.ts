@@ -47,11 +47,7 @@ describe("computeWaves", () => {
   });
 
   it("lays out a chain in one wave per link", () => {
-    const result = computeWaves([
-      ticket(1),
-      ticket(2, [1]),
-      ticket(3, [2]),
-    ]);
+    const result = computeWaves([ticket(1), ticket(2, [1]), ticket(3, [2])]);
     expect(result).toEqual({ ok: true, waves: [[1], [2], [3]] });
   });
 
@@ -69,11 +65,7 @@ describe("computeWaves", () => {
   it("places a ticket in the earliest wave its blockers allow, not one wave per blocker chain length alone", () => {
     // 3 is blocked by both 1 (wave 1) and 2 (wave 2, since 2 is blocked by 1).
     // 3 must wait for the latest of its blockers, landing in wave 3.
-    const result = computeWaves([
-      ticket(1),
-      ticket(2, [1]),
-      ticket(3, [1, 2]),
-    ]);
+    const result = computeWaves([ticket(1), ticket(2, [1]), ticket(3, [1, 2])]);
     expect(result).toEqual({ ok: true, waves: [[1], [2], [3]] });
   });
 
@@ -100,11 +92,7 @@ describe("computeWaves", () => {
   });
 
   it("names only the tickets on the cycle, not an unrelated ticket outside it", () => {
-    const result = computeWaves([
-      ticket(1, [2]),
-      ticket(2, [1]),
-      ticket(3),
-    ]);
+    const result = computeWaves([ticket(1, [2]), ticket(2, [1]), ticket(3)]);
     expect(result).toEqual({ ok: false, cycle: [1, 2] });
   });
 
@@ -115,16 +103,29 @@ describe("computeWaves", () => {
 });
 
 describe("separateOverlaps", () => {
-  function t(number: number, blockedBy: number[], files: string[]): TicketForSeparation {
+  function t(
+    number: number,
+    blockedBy: number[],
+    files: string[],
+  ): TicketForSeparation {
     return { number, blockedBy, files };
   }
-  function edge(ticket: number, waitsFor: number, sharedPaths: string[]): ImplicitEdge {
+  function edge(
+    ticket: number,
+    waitsFor: number,
+    sharedPaths: string[],
+  ): ImplicitEdge {
     return { ticket, waitsFor, sharedPaths };
   }
 
   it.each<[string, TicketForSeparation[], number[][], ImplicitEdge[]]>([
     ["1 (–; a), 2 (–; b)", [t(1, [], ["a"]), t(2, [], ["b"])], [[1, 2]], []],
-    ["1 (–; a), 2 (–; a)", [t(1, [], ["a"]), t(2, [], ["a"])], [[1], [2]], [edge(2, 1, ["a"])]],
+    [
+      "1 (–; a), 2 (–; a)",
+      [t(1, [], ["a"]), t(2, [], ["a"])],
+      [[1], [2]],
+      [edge(2, 1, ["a"])],
+    ],
     [
       "1 (–; a), 2 (–; a), 3 (–; a)",
       [t(1, [], ["a"]), t(2, [], ["a"]), t(3, [], ["a"])],
@@ -134,11 +135,24 @@ describe("separateOverlaps", () => {
     [
       "1 (–; a), 2 (–; b), 3 (1; c), 4 (–; b)",
       [t(1, [], ["a"]), t(2, [], ["b"]), t(3, [1], ["c"]), t(4, [], ["b"])],
-      [[1, 2], [3, 4]],
+      [
+        [1, 2],
+        [3, 4],
+      ],
       [edge(4, 2, ["b"])],
     ],
-    ["1 (–; a, b), 2 (–; b, a)", [t(1, [], ["a", "b"]), t(2, [], ["b", "a"])], [[1], [2]], [edge(2, 1, ["a", "b"])]],
-    ["1 (–; a), 2 (1; a): already ordered", [t(1, [], ["a"]), t(2, [1], ["a"])], [[1], [2]], []],
+    [
+      "1 (–; a, b), 2 (–; b, a)",
+      [t(1, [], ["a", "b"]), t(2, [], ["b", "a"])],
+      [[1], [2]],
+      [edge(2, 1, ["a", "b"])],
+    ],
+    [
+      "1 (–; a), 2 (1; a): already ordered",
+      [t(1, [], ["a"]), t(2, [1], ["a"])],
+      [[1], [2]],
+      [],
+    ],
     [
       "1 (–; a), 2 (–; a), 3 (2; c): 3 moves with its blocker",
       [t(1, [], ["a"]), t(2, [], ["a"]), t(3, [2], ["c"])],
@@ -176,7 +190,11 @@ describe("separateOverlaps", () => {
       [],
     ],
   ])("%s", (_, tickets, waves, implicitEdges) => {
-    expect(separateOverlaps(tickets, collisionKey)).toEqual({ ok: true, waves, implicitEdges });
+    expect(separateOverlaps(tickets, collisionKey)).toEqual({
+      ok: true,
+      waves,
+      implicitEdges,
+    });
   });
 
   it("compares files by collisionKey: a different case and a trailing slash are the same file", () => {
@@ -192,7 +210,12 @@ describe("separateOverlaps", () => {
   });
 
   it("refuses a cycle, naming every ticket on it", () => {
-    expect(separateOverlaps([t(1, [2], []), t(2, [1], []), t(3, [], [])], collisionKey)).toEqual({
+    expect(
+      separateOverlaps(
+        [t(1, [2], []), t(2, [1], []), t(3, [], [])],
+        collisionKey,
+      ),
+    ).toEqual({
       ok: false,
       cycle: [1, 2],
     });
@@ -201,12 +224,28 @@ describe("separateOverlaps", () => {
 
 describe("userStories", () => {
   const section = (...lines: string[]) =>
-    ["## Problem Statement", "", "Export it.", "", "## User Stories", "", ...lines, "", "## Implementation Decisions", "", "- One."].join("\n");
+    [
+      "## Problem Statement",
+      "",
+      "Export it.",
+      "",
+      "## User Stories",
+      "",
+      ...lines,
+      "",
+      "## Implementation Decisions",
+      "",
+      "- One.",
+    ].join("\n");
 
   it.each([
     [
       "numbered with a period",
-      section("1. As a user, I want A, so that B.", "2. As a tester, I want C.", "3. As an owner, I want D."),
+      section(
+        "1. As a user, I want A, so that B.",
+        "2. As a tester, I want C.",
+        "3. As an owner, I want D.",
+      ),
       [
         { number: 1, text: "As a user, I want A, so that B." },
         { number: 2, text: "As a tester, I want C." },
@@ -223,7 +262,11 @@ describe("userStories", () => {
     ],
     [
       "with a nested, indented item",
-      section("1. As a user, I want A.", "   1. a nested detail", "2. As a user, I want B."),
+      section(
+        "1. As a user, I want A.",
+        "   1. a nested detail",
+        "2. As a user, I want B.",
+      ),
       [
         { number: 1, text: "As a user, I want A." },
         { number: 2, text: "As a user, I want B." },
@@ -266,7 +309,13 @@ describe("userStories", () => {
     ["with no heading at all", "## Problem Statement\n\n1. One.", []],
     [
       "when the heading is followed directly by the next section",
-      ["## Problem Statement", "## Solution", "## User Stories", "## Implementation Decisions", "## Testing Decisions"].join("\n\n"),
+      [
+        "## Problem Statement",
+        "## Solution",
+        "## User Stories",
+        "## Implementation Decisions",
+        "## Testing Decisions",
+      ].join("\n\n"),
       [],
     ],
     [
@@ -288,7 +337,11 @@ describe("userStories", () => {
       ],
     ],
     ["with no space after the marker", section("10.No space"), []],
-    ["written as bullets", section("- As a user, I want A.", "- As a user, I want B."), []],
+    [
+      "written as bullets",
+      section("- As a user, I want A.", "- As a user, I want B."),
+      [],
+    ],
     [
       "with Windows line endings",
       "## User Stories\r\n\r\n1. One.\r\n2. Two.",
@@ -318,7 +371,11 @@ describe("parseImplements", () => {
     ["a NULL column", null, null],
     ["an empty array", "[]", []],
     ["an array of story numbers", "[1,3]", [1, 3]],
-    ["an array holding non-positive, fractional and non-number entries", '[0,-2,1.5,"4",null,5]', [5]],
+    [
+      "an array holding non-positive, fractional and non-number entries",
+      '[0,-2,1.5,"4",null,5]',
+      [5],
+    ],
     ["text that is not JSON", "not json", []],
     ["JSON that is not an array", '{"implements":[1]}', []],
   ])("reads %s", (_, json, expected) => {
@@ -328,13 +385,42 @@ describe("parseImplements", () => {
 
 describe("longestChain", () => {
   type Row = { number: number; blockedBy: number[]; kind?: "build" | "gate" };
-  const b = (number: number, blockedBy: number[] = []): Row => ({ number, blockedBy });
-  const g = (number: number, blockedBy: number[] = []): Row => ({ number, blockedBy, kind: "gate" });
+  const b = (number: number, blockedBy: number[] = []): Row => ({
+    number,
+    blockedBy,
+  });
+  const g = (number: number, blockedBy: number[] = []): Row => ({
+    number,
+    blockedBy,
+    kind: "gate",
+  });
 
-  it.each<[string, Row[], { ticket: number; waitsFor: number }[], { length: number; chain: number[] } | null]>([
-    ["a straight chain", [b(1), b(2, [1]), b(3, [2])], [], { length: 3, chain: [1, 2, 3] }],
-    ["aSource()'s shape", [b(1), b(2, [1]), b(3)], [], { length: 2, chain: [1, 2] }],
-    ["a tie walks to the lowest number", [b(1), b(2), b(3, [1, 2])], [], { length: 2, chain: [1, 3] }],
+  it.each<
+    [
+      string,
+      Row[],
+      { ticket: number; waitsFor: number }[],
+      { length: number; chain: number[] } | null,
+    ]
+  >([
+    [
+      "a straight chain",
+      [b(1), b(2, [1]), b(3, [2])],
+      [],
+      { length: 3, chain: [1, 2, 3] },
+    ],
+    [
+      "aSource()'s shape",
+      [b(1), b(2, [1]), b(3)],
+      [],
+      { length: 2, chain: [1, 2] },
+    ],
+    [
+      "a tie walks to the lowest number",
+      [b(1), b(2), b(3, [1, 2])],
+      [],
+      { length: 2, chain: [1, 3] },
+    ],
     [
       "two branches joining",
       [b(1), b(2, [1]), b(3), b(4, [3]), b(5, [2, 4])],
@@ -342,7 +428,12 @@ describe("longestChain", () => {
       { length: 3, chain: [1, 2, 5] },
     ],
     ["no blockers", [b(1), b(2), b(3)], [], { length: 1, chain: [1] }],
-    ["aSourceWithGate(): 1 is deeper than the gate", [b(1), g(2), b(3, [1, 2])], [], { length: 2, chain: [1, 3] }],
+    [
+      "aSourceWithGate(): 1 is deeper than the gate",
+      [b(1), g(2), b(3, [1, 2])],
+      [],
+      { length: 2, chain: [1, 3] },
+    ],
     [
       "aSourceWithGate({}, [1]): a tie at depth 1, the gate wins",
       [b(1), g(2, [1]), b(3, [1, 2])],
@@ -350,11 +441,31 @@ describe("longestChain", () => {
       { length: 2, chain: [1, 2, 3] },
     ],
     ["a gate first", [g(1), b(2, [1])], [], { length: 1, chain: [1, 2] }],
-    ["the lowest build ticket at the greatest depth ends it", [b(1), g(2), b(3, [2])], [], { length: 1, chain: [1] }],
+    [
+      "the lowest build ticket at the greatest depth ends it",
+      [b(1), g(2), b(3, [2])],
+      [],
+      { length: 1, chain: [1] },
+    ],
     ["only gates", [g(1), g(2, [1])], [], { length: 0, chain: [] }],
-    ["an extra edge lengthens the chain", [b(1), b(2), b(3, [1])], [{ ticket: 2, waitsFor: 3 }], { length: 3, chain: [1, 3, 2] }],
-    ["an out-of-set extra edge is ignored", [b(1), b(2)], [{ ticket: 2, waitsFor: 9 }], { length: 1, chain: [1] }],
-    ["an out-of-set blocker is ignored", [b(1, [9])], [], { length: 1, chain: [1] }],
+    [
+      "an extra edge lengthens the chain",
+      [b(1), b(2), b(3, [1])],
+      [{ ticket: 2, waitsFor: 3 }],
+      { length: 3, chain: [1, 3, 2] },
+    ],
+    [
+      "an out-of-set extra edge is ignored",
+      [b(1), b(2)],
+      [{ ticket: 2, waitsFor: 9 }],
+      { length: 1, chain: [1] },
+    ],
+    [
+      "an out-of-set blocker is ignored",
+      [b(1, [9])],
+      [],
+      { length: 1, chain: [1] },
+    ],
     ["a cycle", [b(1, [2]), b(2, [1])], [], null],
   ])("%s", (_, tickets, extraEdges, expected) => {
     expect(longestChain(tickets, extraEdges)).toEqual(expected);
@@ -373,7 +484,11 @@ describe("chainLimit and chainReason", () => {
     expect(chainLimit(builds)).toBe(limit);
   });
 
-  function proposed(number: number, blockedBy: number[] = [], kind: "build" | "gate" = "build"): ProposedTicket {
+  function proposed(
+    number: number,
+    blockedBy: number[] = [],
+    kind: "build" | "gate" = "build",
+  ): ProposedTicket {
     return {
       number,
       slug: `ticket-${number}`,
@@ -392,22 +507,49 @@ describe("chainLimit and chainReason", () => {
   it.each<[string, ProposedTicket[], string | null]>([
     [
       "six build tickets in one chain",
-      [proposed(1), proposed(2, [1]), proposed(3, [2]), proposed(4, [3]), proposed(5, [4]), proposed(6, [5])],
+      [
+        proposed(1),
+        proposed(2, [1]),
+        proposed(3, [2]),
+        proposed(4, [3]),
+        proposed(5, [4]),
+        proposed(6, [5]),
+      ],
       `The longest chain of tickets that must be built one after another is 6 build tickets (1 → 2 → 3 → 4 → 5 → 6), in a set of 6 build tickets; keep it to 4 or fewer. ${TAIL}`,
     ],
     [
       "five build tickets chained through gate 6",
-      [proposed(1), proposed(6, [1], "gate"), proposed(2, [6]), proposed(3, [2]), proposed(4, [3]), proposed(5, [4])],
+      [
+        proposed(1),
+        proposed(6, [1], "gate"),
+        proposed(2, [6]),
+        proposed(3, [2]),
+        proposed(4, [3]),
+        proposed(5, [4]),
+      ],
       `The longest chain of tickets that must be built one after another is 5 build tickets (1 → gate 6 → 2 → 3 → 4 → 5), in a set of 5 build tickets; keep it to 4 or fewer. ${TAIL}`,
     ],
     [
       "six build tickets, chain 4",
-      [proposed(1), proposed(2, [1]), proposed(3, [2]), proposed(4, [3]), proposed(5), proposed(6)],
+      [
+        proposed(1),
+        proposed(2, [1]),
+        proposed(3, [2]),
+        proposed(4, [3]),
+        proposed(5),
+        proposed(6),
+      ],
       null,
     ],
     [
       "the recorded demo's shape, chain 4 in 5",
-      [proposed(1), proposed(2, [1]), proposed(3, [2]), proposed(4, [1]), proposed(5, [3])],
+      [
+        proposed(1),
+        proposed(2, [1]),
+        proposed(3, [2]),
+        proposed(4, [1]),
+        proposed(5, [3]),
+      ],
       null,
     ],
     ["a cycle", [proposed(1, [2]), proposed(2, [1])], null],
@@ -422,7 +564,9 @@ describe("chainLimit and chainReason", () => {
       );
     expect(chainReason(chained(12))).toBeNull();
     expect(chainReason(chained(13))).toContain("is 13 build tickets");
-    expect(chainReason(chained(13))).toContain("in a set of 23 build tickets; keep it to 12 or fewer.");
+    expect(chainReason(chained(13))).toContain(
+      "in a set of 23 build tickets; keep it to 12 or fewer.",
+    );
   });
 });
 
@@ -442,32 +586,47 @@ describe("citability", () => {
     },
   );
 
-  it.each(["dispositioned", "deferred", "unknown", "pushed-back", "prototype-flagged"])(
-    "calls a settled %s answer not settled",
-    (kind) => {
-      expect(citability(settled(kind))).toBe("not-settled");
+  it.each([
+    "dispositioned",
+    "deferred",
+    "unknown",
+    "pushed-back",
+    "prototype-flagged",
+  ])("calls a settled %s answer not settled", (kind) => {
+    expect(citability(settled(kind))).toBe("not-settled");
+  });
+
+  it.each(["open", "blocked", "stale", "withdrawn", "unplaced"])(
+    "calls a %s decision not settled",
+    (state) => {
+      expect(citability(settled("own-answer", { state }))).toBe("not-settled");
     },
   );
 
-  it.each(["open", "blocked", "stale", "withdrawn", "unplaced"])("calls a %s decision not settled", (state) => {
-    expect(citability(settled("own-answer", { state }))).toBe("not-settled");
-  });
-
   it("calls a settled decision with no answer not settled", () => {
-    expect(citability(settled("own-answer", { answer: null }))).toBe("not-settled");
+    expect(citability(settled("own-answer", { answer: null }))).toBe(
+      "not-settled",
+    );
   });
 
   it("calls a replaced decision replaced", () => {
-    expect(citability(settled("own-answer", { replacedBy: { id: "d-2" } }))).toBe("replaced");
+    expect(
+      citability(settled("own-answer", { replacedBy: { id: "d-2" } })),
+    ).toBe("replaced");
   });
 
   it("calls an unsettled decision that was replaced not settled", () => {
-    expect(citability(settled("deferred", { replacedBy: { id: "d-2" } }))).toBe("not-settled");
+    expect(citability(settled("deferred", { replacedBy: { id: "d-2" } }))).toBe(
+      "not-settled",
+    );
   });
 });
 
 type Io = TicketForInputs;
-const consume = (item: string, from: ConsumeSource): TicketConsume => ({ item, from });
+const consume = (item: string, from: ConsumeSource): TicketConsume => ({
+  item,
+  from,
+});
 const build = (
   number: number,
   blockedBy: number[] = [],
@@ -490,7 +649,9 @@ const tracked = (files: string[], omitted = 0) => ({ files, omitted });
 
 describe("upstreamOf", () => {
   it("walks blockedBy transitively", () => {
-    expect(upstreamOf([build(1), build(2, [1]), build(3, [2])], 3)).toEqual(new Set([1, 2]));
+    expect(upstreamOf([build(1), build(2, [1]), build(3, [2])], 3)).toEqual(
+      new Set([1, 2]),
+    );
   });
 
   const readLimited = (number: number, blockedBy: number[]) => {
@@ -505,12 +666,17 @@ describe("upstreamOf", () => {
   };
 
   it("terminates on a cycle through the start", () => {
-    expect(upstreamOf([readLimited(2, [3]), readLimited(3, [2])], 3)).toEqual(new Set([2]));
+    expect(upstreamOf([readLimited(2, [3]), readLimited(3, [2])], 3)).toEqual(
+      new Set([2]),
+    );
   });
 
   it("terminates on a cycle that avoids the start", () => {
     expect(
-      upstreamOf([readLimited(1, [2]), readLimited(2, [1]), readLimited(3, [1])], 3),
+      upstreamOf(
+        [readLimited(1, [2]), readLimited(2, [1]), readLimited(3, [1])],
+        3,
+      ),
     ).toEqual(new Set([1, 2]));
   });
 
@@ -523,12 +689,16 @@ describe("upstreamOf", () => {
   });
 
   it("passes through a gate", () => {
-    expect(upstreamOf([build(1), gate(2, [1]), build(3, [2])], 3)).toEqual(new Set([1, 2]));
+    expect(upstreamOf([build(1), gate(2, [1]), build(3, [2])], 3)).toEqual(
+      new Set([1, 2]),
+    );
   });
 });
 
 describe("unproducedInputs", () => {
-  it.each<[string, Io[], { files: string[]; omitted: number } | null, InputGap[]]>([
+  it.each<
+    [string, Io[], { files: string[]; omitted: number } | null, InputGap[]]
+  >([
     [
       "no source",
       [build(1, [], [consume("spans writer", null)])],
@@ -537,31 +707,48 @@ describe("unproducedInputs", () => {
     ],
     [
       "produced by a blocker",
-      [build(1, [], [], ["gr_spans table"]), build(2, [1], [consume("gr_spans table", 1)])],
+      [
+        build(1, [], [], ["gr_spans table"]),
+        build(2, [1], [consume("gr_spans table", 1)]),
+      ],
       null,
       [],
     ],
     [
       "item normalized (case, whitespace runs)",
-      [build(1, [], [], ["gr_spans table"]), build(2, [1], [consume("GR_SPANS  Table", 1)])],
+      [
+        build(1, [], [], ["gr_spans table"]),
+        build(2, [1], [consume("GR_SPANS  Table", 1)]),
+      ],
       null,
       [],
     ],
     [
       "produces side normalized",
-      [build(1, [], [], ["  GR_SPANS   Table "]), build(2, [1], [consume("gr_spans table", 1)])],
+      [
+        build(1, [], [], ["  GR_SPANS   Table "]),
+        build(2, [1], [consume("gr_spans table", 1)]),
+      ],
       null,
       [],
     ],
     [
       "only ticket `from`'s produces counts",
-      [build(1, [], [], ["a"]), build(2, [], [], ["b"]), build(3, [1, 2], [consume("b", 1)])],
+      [
+        build(1, [], [], ["a"]),
+        build(2, [], [], ["b"]),
+        build(3, [1, 2], [consume("b", 1)]),
+      ],
       null,
       [gap(3, "b", 1, "not-produced")],
     ],
     [
       "transitively upstream",
-      [build(1, [], [], ["x"]), build(2, [1]), build(3, [2], [consume("x", 1)])],
+      [
+        build(1, [], [], ["x"]),
+        build(2, [1]),
+        build(3, [2], [consume("x", 1)]),
+      ],
       null,
       [],
     ],
@@ -573,16 +760,16 @@ describe("unproducedInputs", () => {
     ],
     [
       "ticket order is ascending number, not array order",
-      [
-        build(2, [], [consume("b", null)]),
-        build(1, [], [consume("a", null)]),
-      ],
+      [build(2, [], [consume("b", null)]), build(1, [], [consume("a", null)])],
       null,
       [gap(1, "a", null, "no-source"), gap(2, "b", null, "no-source")],
     ],
     [
       "the source does not produce it",
-      [build(1, [], [], ["gr_runs table"]), build(2, [1], [consume("gr_spans table", 1)])],
+      [
+        build(1, [], [], ["gr_runs table"]),
+        build(2, [1], [consume("gr_spans table", 1)]),
+      ],
       null,
       [gap(2, "gr_spans table", 1, "not-produced")],
     ],
@@ -600,13 +787,19 @@ describe("unproducedInputs", () => {
     ],
     [
       "produced but not upstream",
-      [build(1, [], [], ["gr_spans table"]), build(2, [], [consume("gr_spans table", 1)])],
+      [
+        build(1, [], [], ["gr_spans table"]),
+        build(2, [], [consume("gr_spans table", 1)]),
+      ],
       null,
       [gap(2, "gr_spans table", 1, "not-upstream")],
     ],
     [
       "a gate's produces counts as a source",
-      [gate(1, [], ["Stripe test account"]), build(2, [1], [consume("Stripe test account", 1)])],
+      [
+        gate(1, [], ["Stripe test account"]),
+        build(2, [1], [consume("Stripe test account", 1)]),
+      ],
       null,
       [],
     ],
@@ -690,7 +883,10 @@ describe("unproducedInputs", () => {
     ],
     [
       "item side trimmed",
-      [build(1, [], [], ["gr_spans table"]), build(2, [1], [consume(" gr_spans table ", 1)])],
+      [
+        build(1, [], [], ["gr_spans table"]),
+        build(2, [1], [consume(" gr_spans table ", 1)]),
+      ],
       null,
       [],
     ],
@@ -736,10 +932,18 @@ describe("unproducedInputs", () => {
       tracked([]),
       [gap(1, "api/v1.2", "repo", "not-tracked")],
     ],
-    ["an item empty after trimming is skipped", [build(1, [], [consume(" ", null)])], null, []],
+    [
+      "an item empty after trimming is skipped",
+      [build(1, [], [consume(" ", null)])],
+      null,
+      [],
+    ],
     [
       "a gate is upstream only through blockedBy",
-      [gate(1, [], ["Stripe test account"]), build(2, [], [consume("Stripe test account", 1)])],
+      [
+        gate(1, [], ["Stripe test account"]),
+        build(2, [], [consume("Stripe test account", 1)]),
+      ],
       null,
       [gap(2, "Stripe test account", 1, "not-upstream")],
     ],
@@ -778,7 +982,9 @@ describe("unproducedInputs", () => {
   it("first applicable reason wins", () => {
     const tickets = [build(1, [], [], ["a"]), build(2, [], [consume("b", 1)])];
 
-    expect(unproducedInputs(tickets, null)).toEqual([gap(2, "b", 1, "not-produced")]);
+    expect(unproducedInputs(tickets, null)).toEqual([
+      gap(2, "b", 1, "not-produced"),
+    ]);
   });
 
   it("gaps come in consumes order, whatever the reason", () => {
@@ -795,7 +1001,10 @@ describe("unproducedInputs", () => {
 
   it("a gate's consumes stays unchecked when it has no source", () => {
     expect(
-      unproducedInputs([build(1), gate(2, [1], [], [consume("x", null)]), build(3, [2])], null),
+      unproducedInputs(
+        [build(1), gate(2, [1], [], [consume("x", null)]), build(3, [2])],
+        null,
+      ),
     ).toEqual([]);
   });
 });
@@ -823,7 +1032,12 @@ describe("upstreamGaps", () => {
   });
 
   it("skips a gate's consumes", () => {
-    expect(upstreamGaps([build(1, [], [], ["a"]), gate(2, [], [], [consume("a", 1)])])).toEqual([]);
+    expect(
+      upstreamGaps([
+        build(1, [], [], ["a"]),
+        gate(2, [], [], [consume("a", 1)]),
+      ]),
+    ).toEqual([]);
   });
 
   it("does not check a set with duplicate numbers", () => {
@@ -855,11 +1069,15 @@ describe("upstreamGaps", () => {
       build(2, [], [consume("  gr_spans table  ", 1)]),
     ];
 
-    expect(upstreamGaps(tickets)).toEqual([gap(2, "gr_spans table", 1, "not-upstream")]);
+    expect(upstreamGaps(tickets)).toEqual([
+      gap(2, "gr_spans table", 1, "not-upstream"),
+    ]);
   });
 
   it("leaves out an entry that is not produced", () => {
-    expect(upstreamGaps([build(1, [], [], ["a"]), build(2, [], [consume("b", 1)])])).toEqual([]);
+    expect(
+      upstreamGaps([build(1, [], [], ["a"]), build(2, [], [consume("b", 1)])]),
+    ).toEqual([]);
   });
 });
 
@@ -920,7 +1138,9 @@ describe("unproducedReason / unproducedNote", () => {
   });
 
   it("says the source does not produce it", () => {
-    expect(unproducedReason([gap(5, "gr_spans table", 1, "not-produced")])).toBe(
+    expect(
+      unproducedReason([gap(5, "gr_spans table", 1, "not-produced")]),
+    ).toBe(
       `${HEAD}\n- ticket 5 consumes "gr_spans table" (from: 1): ticket 1 does not produce it`,
     );
   });
@@ -938,13 +1158,17 @@ describe("unproducedReason / unproducedNote", () => {
   });
 
   it("says the source is not upstream", () => {
-    expect(unproducedReason([gap(7, "gr_spans table", 1, "not-upstream")])).toBe(
+    expect(
+      unproducedReason([gap(7, "gr_spans table", 1, "not-upstream")]),
+    ).toBe(
       `${HEAD}\n- ticket 7 consumes "gr_spans table" (from: 1): ticket 1 is not upstream of ticket 7`,
     );
   });
 
   it("says a file is not tracked", () => {
-    expect(unproducedReason([gap(8, "server/spans.ts", "repo", "not-tracked")])).toBe(
+    expect(
+      unproducedReason([gap(8, "server/spans.ts", "repo", "not-tracked")]),
+    ).toBe(
       `${HEAD}\n- ticket 8 consumes "server/spans.ts" (from: "repo"): not a tracked file`,
     );
   });
@@ -992,18 +1216,32 @@ describe("consumes/produces seam: every shape the prompt describes", () => {
       "a ticket-number source that is upstream",
       [
         ticket({ number: 1, produces: ["gr_spans table"] }),
-        ticket({ number: 2, blockedBy: [1], consumes: [{ item: "gr_spans table", from: 1 }] }),
+        ticket({
+          number: 2,
+          blockedBy: [1],
+          consumes: [{ item: "gr_spans table", from: 1 }],
+        }),
       ],
       [],
     ],
     [
       "repo with a tracked path",
-      [ticket({ number: 1, consumes: [{ item: "server/db/schema.ts", from: "repo" }] })],
+      [
+        ticket({
+          number: 1,
+          consumes: [{ item: "server/db/schema.ts", from: "repo" }],
+        }),
+      ],
       [],
     ],
     [
       "repo with an untracked path",
-      [ticket({ number: 1, consumes: [{ item: "server/spans.ts", from: "repo" }] })],
+      [
+        ticket({
+          number: 1,
+          consumes: [{ item: "server/spans.ts", from: "repo" }],
+        }),
+      ],
       [gap(1, "server/spans.ts", "repo", "not-tracked")],
     ],
     [
@@ -1030,12 +1268,25 @@ describe("consumes/produces seam: every shape the prompt describes", () => {
     [
       "a gate with produces and empty consumes",
       [
-        ticket({ number: 1, kind: "gate", waitsFor: "An account", produces: ["Stripe account"] }),
-        ticket({ number: 2, blockedBy: [1], consumes: [{ item: "Stripe account", from: 1 }] }),
+        ticket({
+          number: 1,
+          kind: "gate",
+          waitsFor: "An account",
+          produces: ["Stripe account"],
+        }),
+        ticket({
+          number: 2,
+          blockedBy: [1],
+          consumes: [{ item: "Stripe account", from: 1 }],
+        }),
       ],
       [],
     ],
-    ["a ticket with both lists empty", [ticket({ number: 1, consumes: [], produces: [] })], []],
+    [
+      "a ticket with both lists empty",
+      [ticket({ number: 1, consumes: [], produces: [] })],
+      [],
+    ],
   ])("%s", (_, raw, expected) => {
     const parsed = breakIntoTicketsResultSchema.parse({ tickets: raw });
 
@@ -1046,7 +1297,11 @@ describe("consumes/produces seam: every shape the prompt describes", () => {
 describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
   type Stored = Omit<InputGap, "ticket">;
   type Row = Parameters<typeof unresolvedInputs>[0][number];
-  const stored = (item: string, from: ConsumeSource, reason: InputGap["reason"]): Stored => ({
+  const stored = (
+    item: string,
+    from: ConsumeSource,
+    reason: InputGap["reason"],
+  ): Stored => ({
     item,
     from,
     reason,
@@ -1067,7 +1322,10 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
   it("is null when a build ticket has consumes null", () => {
     const tickets = [
       row(1, { consumes: null, unproduced: null }),
-      row(2, { consumes: [consume("a", null)], unproduced: [stored("a", null, "no-source")] }),
+      row(2, {
+        consumes: [consume("a", null)],
+        unproduced: [stored("a", null, "no-source")],
+      }),
     ];
 
     expect(unresolvedInputs(tickets)).toBeNull();
@@ -1076,14 +1334,19 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
   it("is null when a gate has consumes null", () => {
     const tickets = [
       row(1, { kind: "gate", consumes: null }),
-      row(2, { consumes: [consume("a", null)], unproduced: [stored("a", null, "no-source")] }),
+      row(2, {
+        consumes: [consume("a", null)],
+        unproduced: [stored("a", null, "no-source")],
+      }),
     ];
 
     expect(unresolvedInputs(tickets)).toBeNull();
   });
 
   it("checks null before the duplicate-number guard", () => {
-    expect(unresolvedInputs([row(1, { consumes: null }), row(3), row(3)])).toBeNull();
+    expect(
+      unresolvedInputs([row(1, { consumes: null }), row(3), row(3)]),
+    ).toBeNull();
   });
 
   it("is not null for a null produces, and recomputes no not-upstream from it", () => {
@@ -1113,7 +1376,9 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
       }),
     ];
 
-    expect(unresolvedInputs(tickets)).toEqual([gap(2, "spans writer", null, "no-source")]);
+    expect(unresolvedInputs(tickets)).toEqual([
+      gap(2, "spans writer", null, "no-source"),
+    ]);
   });
 
   it("recomputes not-upstream from blockedBy", () => {
@@ -1123,7 +1388,9 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
       row(4, { produces: ["gr_spans table"] }),
     ];
 
-    expect(unresolvedInputs(base([1]))).toEqual([gap(3, "gr_spans table", 4, "not-upstream")]);
+    expect(unresolvedInputs(base([1]))).toEqual([
+      gap(3, "gr_spans table", 4, "not-upstream"),
+    ]);
     expect(unresolvedInputs(base([4]))).toEqual([]);
   });
 
@@ -1185,7 +1452,10 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
       row(3, {
         blockedBy: [1],
         consumes: [consume("gr_spans table", 4), consume(" x ", null)],
-        unproduced: [stored("zz", null, "no-source"), stored("x", null, "no-source")],
+        unproduced: [
+          stored("zz", null, "no-source"),
+          stored("x", null, "no-source"),
+        ],
       }),
       row(4, { produces: ["gr_spans table"] }),
     ];
@@ -1212,8 +1482,14 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
 
   it("orders tickets by number", () => {
     const tickets = [
-      row(5, { consumes: [consume("b", null)], unproduced: [stored("b", null, "no-source")] }),
-      row(2, { consumes: [consume("a", null)], unproduced: [stored("a", null, "no-source")] }),
+      row(5, {
+        consumes: [consume("b", null)],
+        unproduced: [stored("b", null, "no-source")],
+      }),
+      row(2, {
+        consumes: [consume("a", null)],
+        unproduced: [stored("a", null, "no-source")],
+      }),
     ];
 
     expect(unresolvedInputs(tickets)).toEqual([
@@ -1235,14 +1511,19 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
   });
 
   it("reads a null unproduced with a non-null consumes as no stored gaps", () => {
-    expect(unresolvedInputs([row(1), row(2, { unproduced: null }), row(3)])).toEqual([]);
+    expect(
+      unresolvedInputs([row(1), row(2, { unproduced: null }), row(3)]),
+    ).toEqual([]);
   });
 
   it("puts a stored gap that matches no entry after the matched ones", () => {
     const tickets = [
       row(3, {
         consumes: [consume("a", null)],
-        unproduced: [stored("zz", null, "no-source"), stored("a", null, "no-source")],
+        unproduced: [
+          stored("zz", null, "no-source"),
+          stored("a", null, "no-source"),
+        ],
       }),
     ];
 
@@ -1256,7 +1537,10 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
     const tickets = [
       row(3, {
         consumes: [consume("x", null), consume("x", null)],
-        unproduced: [stored("x", null, "no-source"), stored("x", null, "no-source")],
+        unproduced: [
+          stored("x", null, "no-source"),
+          stored("x", null, "no-source"),
+        ],
       }),
     ];
 
@@ -1270,7 +1554,10 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
     const tickets = [
       row(3, {
         consumes: [consume("x", null)],
-        unproduced: [stored("x", null, "not-tracked"), stored("x", null, "no-source")],
+        unproduced: [
+          stored("x", null, "not-tracked"),
+          stored("x", null, "no-source"),
+        ],
       }),
     ];
 
@@ -1287,12 +1574,17 @@ describe("unresolvedInputs (stored gaps plus recomputed not-upstream)", () => {
       row(4, { produces: ["gr_spans table"] }),
     ];
 
-    expect(unresolvedInputs(tickets)).toEqual([gap(3, "gr_spans table", 4, "not-upstream")]);
+    expect(unresolvedInputs(tickets)).toEqual([
+      gap(3, "gr_spans table", 4, "not-upstream"),
+    ]);
   });
 
   it("returns nothing for duplicate ticket numbers, whichever kind of gap", () => {
     const tickets = [
-      row(3, { unproduced: [stored("a", null, "no-source")], consumes: [consume("a", null)] }),
+      row(3, {
+        unproduced: [stored("a", null, "no-source")],
+        consumes: [consume("a", null)],
+      }),
       row(3, { blockedBy: [1], consumes: [consume("gr_spans table", 4)] }),
       row(4, { produces: ["gr_spans table"] }),
     ];

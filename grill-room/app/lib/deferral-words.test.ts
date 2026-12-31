@@ -86,15 +86,15 @@ describe("readsAsDeferral", () => {
   });
 
   it("does not match 'once' and 'decided' across a sentence boundary", () => {
-    expect(
-      readsAsDeferral("Once shipped. Pricing is decided elsewhere."),
-    ).toBe(false);
+    expect(readsAsDeferral("Once shipped. Pricing is decided elsewhere.")).toBe(
+      false,
+    );
   });
 
   it("matches 'once' and 'decided' in the same sentence across a comma", () => {
-    expect(
-      readsAsDeferral("Once shipped, pricing is decided by finance"),
-    ).toBe(true);
+    expect(readsAsDeferral("Once shipped, pricing is decided by finance")).toBe(
+      true,
+    );
   });
 
   it("does not match 'not' and 'yet' when they are not contiguous", () => {

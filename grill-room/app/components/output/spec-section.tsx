@@ -23,7 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Markdown } from "@/components/workspace/markdown";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
+import {
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode } from "@/lib/decisions";
 
 /** A turn takes a minute or more; the default 60 s client timeout cancels one about to succeed. */
@@ -126,7 +129,9 @@ export function SpecSection({
             data-testid="write-spec"
           >
             {synthesize.isPending && <Spinner className="size-4" />}
-            {t(synthesize.isPending ? "output.writingSpec" : "output.writeSpec")}
+            {t(
+              synthesize.isPending ? "output.writingSpec" : "output.writeSpec",
+            )}
           </Button>
         </div>
       ) : (

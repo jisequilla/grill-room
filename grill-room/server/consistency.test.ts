@@ -65,12 +65,20 @@ const WORKSPACE_FACTS: ConsistencyFacts = {
     "- The shape is a workspace.",
   ].join("\n"),
   tickets: [
-    { number: 1, title: "Build the workspace", body: "Build the workspace shell.", waitsFor: null },
+    {
+      number: 1,
+      title: "Build the workspace",
+      body: "Build the workspace shell.",
+      waitsFor: null,
+    },
   ],
   settledKeys: [],
 };
 
-function inSpec(quote: string, section: string | null = "Implementation Decisions"): ConsistencyPlace {
+function inSpec(
+  quote: string,
+  section: string | null = "Implementation Decisions",
+): ConsistencyPlace {
   return { artefact: "spec", section, ticket: null, quote };
 }
 
@@ -78,7 +86,9 @@ function inTicket(ticket: number | null, quote: string): ConsistencyPlace {
   return { artefact: "ticket", section: null, ticket, quote };
 }
 
-function aFinding(overrides: Partial<ConsistencyFinding> = {}): ConsistencyFinding {
+function aFinding(
+  overrides: Partial<ConsistencyFinding> = {},
+): ConsistencyFinding {
   return {
     kind: "unquantified-threshold",
     at: inSpec("must outlast the benchmark horizon"),
@@ -94,7 +104,9 @@ const MISQUOTE = (quote: string, where: string) =>
 
 describe("specSections", () => {
   it("names the fixture spec's eight sections in order", () => {
-    expect(specSections(consistencySpecMarkdown()).map((section) => section.name)).toEqual([
+    expect(
+      specSections(consistencySpecMarkdown()).map((section) => section.name),
+    ).toEqual([
       "Summary",
       "Problem Statement",
       "Solution",
@@ -112,10 +124,9 @@ describe("specSections", () => {
       "\nA run store that keeps benchmark data, bookings and payments for the monitor.\n",
     );
     expect(
-      specSections("## One\n\nfirst\n# Title\n\nafter\n## Two\n\nsecond").map((section) => [
-        section.name,
-        section.text,
-      ]),
+      specSections("## One\n\nfirst\n# Title\n\nafter\n## Two\n\nsecond").map(
+        (section) => [section.name, section.text],
+      ),
     ).toEqual([
       ["One", "\nfirst"],
       ["Two", "\nsecond"],
@@ -129,7 +140,10 @@ describe("specSections", () => {
       settledKeys: [],
     };
     const quoting = (quote: string) =>
-      consistencyReasons({ findings: [aFinding({ at: inSpec(quote, "Notes") })] }, facts);
+      consistencyReasons(
+        { findings: [aFinding({ at: inSpec(quote, "Notes") })] },
+        facts,
+      );
 
     expect(quoting("first")).toEqual([[]]);
     expect(quoting("second")).toEqual([
@@ -137,28 +151,38 @@ describe("specSections", () => {
     ]);
     // The list of sections names it once.
     expect(
-      consistencyReasons({ findings: [aFinding({ at: inSpec("first", "Other") })] }, facts),
+      consistencyReasons(
+        { findings: [aFinding({ at: inSpec("first", "Other") })] },
+        facts,
+      ),
     ).toEqual([
-      ['Finding 1 names the spec section "Other", which the spec does not have. Its sections are: Notes.'],
+      [
+        'Finding 1 names the spec section "Other", which the spec does not have. Its sections are: Notes.',
+      ],
     ]);
   });
 
   it("keeps a ### heading inside its section", () => {
-    const sections = specSections("## Notes\n\n### Detail\n\ninside\n\n## After\n\nnext");
+    const sections = specSections(
+      "## Notes\n\n### Detail\n\ninside\n\n## After\n\nnext",
+    );
     expect(sections.map((section) => section.name)).toEqual(["Notes", "After"]);
     expect(sections[0]!.text).toBe("\n### Detail\n\ninside\n");
   });
 
   it("takes the heading text without its trailing spaces", () => {
-    expect(specSections("##   Out of Scope  \n\n- x").map((section) => section.name)).toEqual([
-      "Out of Scope",
-    ]);
+    expect(
+      specSections("##   Out of Scope  \n\n- x").map((section) => section.name),
+    ).toEqual(["Out of Scope"]);
   });
 });
 
 describe("normaliseQuote", () => {
   it.each([
-    ["must outlast the benchmark  horizon", "must outlast the benchmark horizon"],
+    [
+      "must outlast the benchmark  horizon",
+      "must outlast the benchmark horizon",
+    ],
     ["  horizon.\n- Retention\tis ", "horizon. - Retention is"],
     ["Case, And: punctuation.", "Case, And: punctuation."],
     ["   ", ""],
@@ -178,7 +202,11 @@ describe("consistencyReasons", () => {
     ],
     [
       "a spec quote spanning the end of one bullet and the start of the next (D5)",
-      [aFinding({ at: inSpec("the benchmark horizon.\n- Retention is a placeholder") })],
+      [
+        aFinding({
+          at: inSpec("the benchmark horizon.\n- Retention is a placeholder"),
+        }),
+      ],
       FIXTURE_FACTS,
       [[]],
     ],
@@ -186,23 +214,55 @@ describe("consistencyReasons", () => {
       "a spec quote with one word changed",
       [aFinding({ at: inSpec("must outlast the benchmark horizons") })],
       FIXTURE_FACTS,
-      [[MISQUOTE("must outlast the benchmark horizons", `the spec's "Implementation Decisions" section`)]],
+      [
+        [
+          MISQUOTE(
+            "must outlast the benchmark horizons",
+            `the spec's "Implementation Decisions" section`,
+          ),
+        ],
+      ],
     ],
     [
       "a spec quote in another case",
       [aFinding({ at: inSpec("Must outlast the benchmark horizon") })],
       FIXTURE_FACTS,
-      [[MISQUOTE("Must outlast the benchmark horizon", `the spec's "Implementation Decisions" section`)]],
+      [
+        [
+          MISQUOTE(
+            "Must outlast the benchmark horizon",
+            `the spec's "Implementation Decisions" section`,
+          ),
+        ],
+      ],
     ],
     [
       "a spec quote from another section",
-      [aFinding({ at: inSpec("must outlast the benchmark horizon", "Solution") })],
+      [
+        aFinding({
+          at: inSpec("must outlast the benchmark horizon", "Solution"),
+        }),
+      ],
       FIXTURE_FACTS,
-      [[MISQUOTE("must outlast the benchmark horizon", `the spec's "Solution" section`)]],
+      [
+        [
+          MISQUOTE(
+            "must outlast the benchmark horizon",
+            `the spec's "Solution" section`,
+          ),
+        ],
+      ],
     ],
     [
       "a spec section the spec does not have",
-      [aFinding({ at: inSpec("must outlast the benchmark horizon", "Implementation decisions") })],
+      [
+        aFinding({
+          at: inSpec(
+            "must outlast the benchmark horizon",
+            "Implementation decisions",
+          ),
+        }),
+      ],
       FIXTURE_FACTS,
       [
         [
@@ -226,7 +286,12 @@ describe("consistencyReasons", () => {
       "spec text with a ticket set",
       [
         aFinding({
-          at: { artefact: "spec", section: "Implementation Decisions", ticket: 2, quote: "nowhere at all" },
+          at: {
+            artefact: "spec",
+            section: "Implementation Decisions",
+            ticket: 2,
+            quote: "nowhere at all",
+          },
         }),
       ],
       FIXTURE_FACTS,
@@ -240,19 +305,34 @@ describe("consistencyReasons", () => {
     ],
     [
       "a mid-sentence ticket quote that keeps its capital",
-      [aFinding({ kind: "open-choice", at: inTicket(3, "Checkout or Payment Element") })],
+      [
+        aFinding({
+          kind: "open-choice",
+          at: inTicket(3, "Checkout or Payment Element"),
+        }),
+      ],
       FIXTURE_FACTS,
       [[]],
     ],
     [
       "the same mid-sentence quote lower-cased",
-      [aFinding({ kind: "open-choice", at: inTicket(3, "checkout or Payment Element") })],
+      [
+        aFinding({
+          kind: "open-choice",
+          at: inTicket(3, "checkout or Payment Element"),
+        }),
+      ],
       FIXTURE_FACTS,
       [[MISQUOTE("checkout or Payment Element", "ticket 3")]],
     ],
     [
       "a ticket quote from its title",
-      [aFinding({ kind: "open-choice", at: inTicket(3, "Take booking payments") })],
+      [
+        aFinding({
+          kind: "open-choice",
+          at: inTicket(3, "Take booking payments"),
+        }),
+      ],
       FIXTURE_FACTS,
       [[]],
     ],
@@ -264,7 +344,12 @@ describe("consistencyReasons", () => {
     ],
     [
       "a quote from a gate's waitsFor (D7)",
-      [aFinding({ kind: "unnamed-target", at: inTicket(5, "A staging account from the owner") })],
+      [
+        aFinding({
+          kind: "unnamed-target",
+          at: inTicket(5, "A staging account from the owner"),
+        }),
+      ],
       GATE_FACTS,
       [[]],
     ],
@@ -272,7 +357,11 @@ describe("consistencyReasons", () => {
       "a ticket not in the breakdown",
       [aFinding({ at: inTicket(7, "capped at N x cadence") })],
       FIXTURE_FACTS,
-      [["Finding 1 names ticket 7, which is not in the breakdown. The tickets are 1-4."]],
+      [
+        [
+          "Finding 1 names ticket 7, which is not in the breakdown. The tickets are 1-4.",
+        ],
+      ],
     ],
     [
       "a ticket quote with one word changed",
@@ -290,7 +379,12 @@ describe("consistencyReasons", () => {
       "ticket text with a section set",
       [
         aFinding({
-          at: { artefact: "ticket", section: "Solution", ticket: 2, quote: "capped at N x cadence" },
+          at: {
+            artefact: "ticket",
+            section: "Solution",
+            ticket: 2,
+            quote: "capped at N x cadence",
+          },
         }),
       ],
       FIXTURE_FACTS,
@@ -300,7 +394,11 @@ describe("consistencyReasons", () => {
       "a contradiction with no other side",
       [aFinding({ kind: "spec-ticket-contradiction", against: null })],
       FIXTURE_FACTS,
-      [["Finding 1 is a spec-ticket-contradiction, so `against` must give the other side."]],
+      [
+        [
+          "Finding 1 is a spec-ticket-contradiction, so `against` must give the other side.",
+        ],
+      ],
     ],
     [
       "an open choice with another side",
@@ -350,7 +448,12 @@ describe("consistencyReasons", () => {
       FIXTURE_FACTS,
       [[]],
     ],
-    ["a settled decision", [aFinding({ decisionKey: "storage" })], FIXTURE_FACTS, [[]]],
+    [
+      "a settled decision",
+      [aFinding({ decisionKey: "storage" })],
+      FIXTURE_FACTS,
+      [[]],
+    ],
     [
       "a decision that is not settled in the tree",
       [aFinding({ decisionKey: "tone" })],
@@ -365,7 +468,11 @@ describe("consistencyReasons", () => {
       "a statement for a question",
       [aFinding({ question: "Define the horizon." })],
       FIXTURE_FACTS,
-      [['Finding 1\'s question must be one question to the owner, ending with "?".']],
+      [
+        [
+          'Finding 1\'s question must be one question to the owner, ending with "?".',
+        ],
+      ],
     ],
     [
       "a question with a trailing space",
@@ -378,7 +485,10 @@ describe("consistencyReasons", () => {
       [
         aFinding({ at: inSpec("must outlast the  benchmark horizon") }),
         aFinding({ at: inTicket(2, "capped at N x cadence") }),
-        aFinding({ at: inSpec("must outlast the benchmark horizon"), question: "How long, again?" }),
+        aFinding({
+          at: inSpec("must outlast the benchmark horizon"),
+          question: "How long, again?",
+        }),
       ],
       FIXTURE_FACTS,
       [[], [], ["Finding 3 repeats finding 1. Report each finding once."]],
@@ -412,7 +522,10 @@ describe("consistencyReasons", () => {
         aFinding({
           kind: "spec-ticket-contradiction",
           at: inSpec("Retention is a placeholder for a later ticket."),
-          against: inTicket(1, "delete run data once it is older than the retention window"),
+          against: inTicket(
+            1,
+            "delete run data once it is older than the retention window",
+          ),
           question: "Is the window set now?",
         }),
       ],
@@ -433,7 +546,10 @@ describe("consistencyReasons", () => {
       FIXTURE_FACTS,
       [
         [
-          MISQUOTE("must outlast the benchmark horizons", `the spec's "Implementation Decisions" section`),
+          MISQUOTE(
+            "must outlast the benchmark horizons",
+            `the spec's "Implementation Decisions" section`,
+          ),
           'Finding 1\'s `against` quotes "capped at M x cadence", which is not in ticket 2. Copy the words exactly as they are written there.',
           "Finding 1 is of kind open-choice, so `against` must be null.",
           'Finding 1 names decision "tone", which is not a settled decision of this tree. Give a settled decision\'s key, or null.',
@@ -465,19 +581,29 @@ describe("consistencyReasons", () => {
       FIXTURE_FACTS,
     );
     expect(reasons).toEqual([
-      ["Finding 1's `against` names ticket 9, which is not in the breakdown. The tickets are 1-4."],
+      [
+        "Finding 1's `against` names ticket 9, which is not in the breakdown. The tickets are 1-4.",
+      ],
     ]);
   });
 });
 
 describe("the result schema's finding cap (D8)", () => {
   const findings = (count: number) =>
-    Array.from({ length: count }, (_, index) => aFinding({ question: `Question ${index + 1}?` }));
+    Array.from({ length: count }, (_, index) =>
+      aFinding({ question: `Question ${index + 1}?` }),
+    );
 
   it(`accepts ${MAX_CONSISTENCY_FINDINGS} findings and refuses ${MAX_CONSISTENCY_FINDINGS + 1}`, () => {
     expect(MAX_CONSISTENCY_FINDINGS).toBe(20);
-    expect(checkConsistencyResultSchema.safeParse({ findings: findings(20) }).success).toBe(true);
-    expect(checkConsistencyResultSchema.safeParse({ findings: findings(21) }).success).toBe(false);
+    expect(
+      checkConsistencyResultSchema.safeParse({ findings: findings(20) })
+        .success,
+    ).toBe(true);
+    expect(
+      checkConsistencyResultSchema.safeParse({ findings: findings(21) })
+        .success,
+    ).toBe(false);
   });
 
   it("hands the command line a schema that caps findings at 20", () => {
@@ -490,8 +616,16 @@ describe("the result schema's finding cap (D8)", () => {
 
 describe("keepValidFindings", () => {
   it("keeps the findings with no reasons and names each dropped one", () => {
-    const findings = [aFinding(), aFinding({ question: "Two?" }), aFinding({ question: "Three?" })];
-    const kept = keepValidFindings({ findings }, [[], ["Reason a.", "Reason b."], []]);
+    const findings = [
+      aFinding(),
+      aFinding({ question: "Two?" }),
+      aFinding({ question: "Three?" }),
+    ];
+    const kept = keepValidFindings({ findings }, [
+      [],
+      ["Reason a.", "Reason b."],
+      [],
+    ]);
     expect(kept.result.findings).toEqual([findings[0], findings[2]]);
     expect(kept.dropped).toBe(
       "Kept the valid findings after the last retry. Dropped finding 2 (Reason a. Reason b.).",
@@ -506,7 +640,9 @@ describe("keepValidFindings", () => {
   });
 
   it("drops nothing when every finding is valid", () => {
-    expect(keepValidFindings({ findings: [aFinding()] }, [[]]).dropped).toBeNull();
+    expect(
+      keepValidFindings({ findings: [aFinding()] }, [[]]).dropped,
+    ).toBeNull();
   });
 });
 
@@ -564,10 +700,25 @@ describe("cardsAskable and cardsCurrent", () => {
   };
 
   it.each<[string, Partial<typeof spec>, boolean, boolean]>([
-    ["never checked", { consistencyCheckedFor: null, consistencySpecSha256: null }, false, false],
+    [
+      "never checked",
+      { consistencyCheckedFor: null, consistencySpecSha256: null },
+      false,
+      false,
+    ],
     ["current: this breakdown's check, this markdown", {}, true, true],
-    ["this breakdown's check failed or was skipped", { consistencyCheckedFor: null }, false, false],
-    ["the last accepted check judged an earlier breakdown", { consistencyCheckedFor: EARLIER }, false, false],
+    [
+      "this breakdown's check failed or was skipped",
+      { consistencyCheckedFor: null },
+      false,
+      false,
+    ],
+    [
+      "the last accepted check judged an earlier breakdown",
+      { consistencyCheckedFor: EARLIER },
+      false,
+      false,
+    ],
     [
       "a decision reopened or a card asked: the spec is not current and updated_at moved",
       { current: false, updatedAt: LATER },
@@ -581,7 +732,12 @@ describe("cardsAskable and cardsCurrent", () => {
       false,
     ],
     ["re-synthesized byte-identical", { updatedAt: LATER }, true, false],
-    ["a CRLF copy of the judged markdown", { markdown: markdown.replace(/\n/g, "\r\n") }, true, true],
+    [
+      "a CRLF copy of the judged markdown",
+      { markdown: markdown.replace(/\n/g, "\r\n") },
+      true,
+      true,
+    ],
   ])("%s", (_, change, askable, current) => {
     const row = { ...spec, ...change };
     expect(cardsAskable(row)).toBe(askable);

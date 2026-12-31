@@ -21,7 +21,11 @@ export function blockersThroughGates(
   const byNumber = new Map(tickets.map((ticket) => [ticket.number, ticket]));
   const isGate = (number: number) => byNumber.get(number)?.kind === "gate";
 
-  function collect(blockedBy: readonly number[], into: Set<number>, visitedGates: Set<number>): void {
+  function collect(
+    blockedBy: readonly number[],
+    into: Set<number>,
+    visitedGates: Set<number>,
+  ): void {
     for (const blocker of blockedBy) {
       if (!byNumber.has(blocker)) continue;
       if (!isGate(blocker)) {
@@ -40,7 +44,10 @@ export function blockersThroughGates(
     const blockers = new Set<number>();
     collect(ticket.blockedBy, blockers, new Set());
     blockers.delete(ticket.number);
-    result.set(ticket.number, [...blockers].sort((a, b) => a - b));
+    result.set(
+      ticket.number,
+      [...blockers].sort((a, b) => a - b),
+    );
   }
   return result;
 }

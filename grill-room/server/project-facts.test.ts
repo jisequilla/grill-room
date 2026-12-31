@@ -49,9 +49,12 @@ function refusalCode(outcome: object): string | undefined {
 
 function facts(outcome: object) {
   if ("refusal" in outcome) {
-    throw new Error(`Expected facts, got a refusal: ${JSON.stringify(outcome)}`);
+    throw new Error(
+      `Expected facts, got a refusal: ${JSON.stringify(outcome)}`,
+    );
   }
-  return (outcome as { facts: import("./project-facts.js").ProjectServerFacts }).facts;
+  return (outcome as { facts: import("./project-facts.js").ProjectServerFacts })
+    .facts;
 }
 
 describe("collectProjectFacts", () => {
@@ -62,10 +65,16 @@ describe("collectProjectFacts", () => {
     commit(root, "second commit", ["--allow-empty"]);
     addRemote(root, "origin", "https://example.com/repo.git");
 
-    const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    const branch = execFileSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], {
+    const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
       encoding: "utf8",
     }).trim();
+    const branch = execFileSync(
+      "git",
+      ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"],
+      {
+        encoding: "utf8",
+      },
+    ).trim();
 
     const outcome = await collectProjectFacts(root);
     const result = facts(outcome);
@@ -73,7 +82,10 @@ describe("collectProjectFacts", () => {
     expect(result.headCommit).toBe(head);
     expect(result.headBranch).toBe(branch);
     expect(result.dirty).toBe(false);
-    expect(result.recentCommitSubjects).toEqual(["second commit", "first commit"]);
+    expect(result.recentCommitSubjects).toEqual([
+      "second commit",
+      "first commit",
+    ]);
     expect(result.remotes).toEqual([
       { name: "origin", url: "https://example.com/repo.git", type: "fetch" },
       { name: "origin", url: "https://example.com/repo.git", type: "push" },
@@ -116,7 +128,9 @@ describe("collectProjectFacts", () => {
     addRemote(root, "scp", "git@example.invalid:owner/z.git");
 
     const result = facts(await collectProjectFacts(root));
-    const urls = Object.fromEntries(result.remotes.map((remote) => [remote.name, remote.url]));
+    const urls = Object.fromEntries(
+      result.remotes.map((remote) => [remote.name, remote.url]),
+    );
     expect(urls).toEqual({
       origin: "https://example.invalid/x.git",
       mirror: "ssh://example.invalid/y.git",
@@ -186,12 +200,15 @@ describe("collectProjectFacts", () => {
       ["docs/decisions", "docs/decisions/0001.md"],
       ["docs/adr", "docs/adr/0001.md"],
       ["adr", "adr/0001.md"],
-    ] as const)("recognises %s as a decisions folder", async (expected, file) => {
-      const root = repos.create({ files: { [file]: "# decision\n" } });
+    ] as const)(
+      "recognises %s as a decisions folder",
+      async (expected, file) => {
+        const root = repos.create({ files: { [file]: "# decision\n" } });
 
-      const result = facts(await collectProjectFacts(root));
-      expect(result.decisionsFolder).toBe(expected);
-    });
+        const result = facts(await collectProjectFacts(root));
+        expect(result.decisionsFolder).toBe(expected);
+      },
+    );
 
     it("reports all three as absent when none exist", async () => {
       const root = repos.create();
@@ -205,17 +222,28 @@ describe("collectProjectFacts", () => {
   });
 
   it("reports the ADR convention of the decisions folder", async () => {
-    const withFolder = repos.create({ files: { "docs/adr/0001-a.md": "## Context\n" } });
+    const withFolder = repos.create({
+      files: { "docs/adr/0001-a.md": "## Context\n" },
+    });
     const withoutFolder = repos.create({ files: { "a.txt": "1\n" } });
 
     const result = facts(await collectProjectFacts(withFolder));
-    expect(result.adrConvention).toEqual(detectAdrConvention(withFolder, "docs/adr"));
+    expect(result.adrConvention).toEqual(
+      detectAdrConvention(withFolder, "docs/adr"),
+    );
     expect(result.adrConvention).toEqual({
       folder: "docs/adr",
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-a.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-a.md",
+      },
       template: { source: "docs/adr/0001-a.md", headings: ["Context"] },
     });
-    expect(facts(await collectProjectFacts(withoutFolder)).adrConvention).toBeNull();
+    expect(
+      facts(await collectProjectFacts(withoutFolder)).adrConvention,
+    ).toBeNull();
   });
 
   describe("decisionFiles", () => {
@@ -240,8 +268,13 @@ describe("collectProjectFacts", () => {
     });
 
     it("does not list an untracked decisions.md", async () => {
-      const root = repos.create({ files: { "tracked/decisions.md": "# tracked\n" } });
-      await fs.writeFile(path.join(root, "untracked-decisions.md"), "# untracked\n");
+      const root = repos.create({
+        files: { "tracked/decisions.md": "# tracked\n" },
+      });
+      await fs.writeFile(
+        path.join(root, "untracked-decisions.md"),
+        "# untracked\n",
+      );
       // An untracked decisions.md, added to disk after the commit.
       const untrackedDir = path.join(root, "loose");
       await fs.mkdir(untrackedDir, { recursive: true });
@@ -263,15 +296,22 @@ describe("collectProjectFacts", () => {
 
       const result = facts(await collectProjectFacts(root, [".scratch/a"]));
 
-      expect(result.decisionFiles).toEqual([".scratch/ab/decisions.md", "kept/decisions.md"]);
+      expect(result.decisionFiles).toEqual([
+        ".scratch/ab/decisions.md",
+        "kept/decisions.md",
+      ]);
     });
 
     it("excludes a decisions.md that is exactly the excluded folder", async () => {
       // decisions.md is a file, not a folder, but the boundary check must
       // still treat an exact path match as excluded, not just a prefix.
-      const root = repos.create({ files: { "bundle/decisions.md": "# bundle\n" } });
+      const root = repos.create({
+        files: { "bundle/decisions.md": "# bundle\n" },
+      });
 
-      const result = facts(await collectProjectFacts(root, ["bundle/decisions.md"]));
+      const result = facts(
+        await collectProjectFacts(root, ["bundle/decisions.md"]),
+      );
 
       expect(result.decisionFiles).toEqual([]);
     });
@@ -306,7 +346,11 @@ describe("detectAdrConvention", () => {
   const roots: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
+    await Promise.all(
+      roots
+        .splice(0)
+        .map((root) => fs.rm(root, { recursive: true, force: true })),
+    );
   });
 
   async function aRoot(): Promise<string> {
@@ -359,8 +403,16 @@ describe("detectAdrConvention", () => {
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-y.md" },
-      template: { source: "docs/adr/0002-y.md", headings: ["Context", "Decision"] },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0003",
+        example: "0002-y.md",
+      },
+      template: {
+        source: "docs/adr/0002-y.md",
+        headings: ["Context", "Decision"],
+      },
     });
   });
 
@@ -382,16 +434,27 @@ describe("detectAdrConvention", () => {
   });
 
   it("reads a lowercase prefix on a name that is only the number", async () => {
-    const root = await withAdrFolder({ "adr-001.md": "## A\n", "adr-002.md": "## B\n" });
+    const root = await withAdrFolder({
+      "adr-001.md": "## A\n",
+      "adr-002.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "adr-", width: 3, nextNumber: "adr-003", example: "adr-002.md" },
+      numbering: {
+        prefix: "adr-",
+        width: 3,
+        nextNumber: "adr-003",
+        example: "adr-002.md",
+      },
       template: { source: "docs/adr/adr-002.md", headings: ["B"] },
     });
   });
 
   it("takes the width of the highest file when widths differ", async () => {
-    const root = await withAdrFolder({ "1-a.md": "## A\n", "12-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "1-a.md": "## A\n",
+      "12-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
       numbering: { prefix: "", width: 2, nextNumber: "13", example: "12-b.md" },
@@ -400,7 +463,10 @@ describe("detectAdrConvention", () => {
   });
 
   it("takes the width of the highest file, not the widest number", async () => {
-    const root = await withAdrFolder({ "001-a.md": "## A\n", "12-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "001-a.md": "## A\n",
+      "12-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
       numbering: { prefix: "", width: 2, nextNumber: "13", example: "12-b.md" },
@@ -409,14 +475,23 @@ describe("detectAdrConvention", () => {
   });
 
   it("carries a number across a digit boundary", async () => {
-    const root = await withAdrFolder({ "0009-a.md": "## A\n", "0010-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "0009-a.md": "## A\n",
+      "0010-b.md": "## B\n",
+    });
     const convention = detectAdrConvention(root, FOLDER);
-    expect(convention?.numbering).toMatchObject({ width: 4, nextNumber: "0011" });
+    expect(convention?.numbering).toMatchObject({
+      width: 4,
+      nextNumber: "0011",
+    });
     expect(convention?.template?.source).toBe("docs/adr/0010-b.md");
   });
 
   it("detects no numbering when the prefixes differ", async () => {
-    const root = await withAdrFolder({ "0001-a.md": "## A\n", "NMON-002-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "0001-a.md": "## A\n",
+      "NMON-002-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual(NOTHING);
   });
 
@@ -427,8 +502,16 @@ describe("detectAdrConvention", () => {
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-a.md" },
-      template: { source: "docs/adr/template.md", headings: ["Status", "Context"] },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-a.md",
+      },
+      template: {
+        source: "docs/adr/template.md",
+        headings: ["Status", "Context"],
+      },
     });
   });
 
@@ -439,7 +522,12 @@ describe("detectAdrConvention", () => {
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-a.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-a.md",
+      },
       template: { source: "docs/adr/0000-template.md", headings: ["Status"] },
     });
   });
@@ -451,30 +539,54 @@ describe("detectAdrConvention", () => {
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-a.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-a.md",
+      },
       template: { source: "docs/adr/0002-template.md", headings: ["Status"] },
     });
   });
 
   it("detects nothing from README and index files", async () => {
-    const root = await withAdrFolder({ "README.md": "## A\n", "index.md": "## B\n" });
+    const root = await withAdrFolder({
+      "README.md": "## A\n",
+      "index.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual(NOTHING);
   });
 
   it("breaks a tie by name order", async () => {
-    const root = await withAdrFolder({ "0003-a.md": "## A\n", "0003-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "0003-a.md": "## A\n",
+      "0003-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0004", example: "0003-a.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0004",
+        example: "0003-a.md",
+      },
       template: { source: "docs/adr/0003-a.md", headings: ["A"] },
     });
   });
 
   it("breaks a tie between differently padded numbers by name order", async () => {
-    const root = await withAdrFolder({ "01-a.md": "## A\n", "001-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "01-a.md": "## A\n",
+      "001-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 3, nextNumber: "002", example: "001-b.md" },
+      numbering: {
+        prefix: "",
+        width: 3,
+        nextNumber: "002",
+        example: "001-b.md",
+      },
       template: { source: "docs/adr/001-b.md", headings: ["B"] },
     });
   });
@@ -486,7 +598,12 @@ describe("detectAdrConvention", () => {
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-a.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-a.md",
+      },
       template: null,
     });
   });
@@ -505,7 +622,10 @@ describe("detectAdrConvention", () => {
   });
 
   it("picks the first template file in code-unit name order", async () => {
-    const root = await withAdrFolder({ "Template.md": "## A\n", "a-template.md": "## B\n" });
+    const root = await withAdrFolder({
+      "Template.md": "## A\n",
+      "a-template.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
       numbering: null,
@@ -523,20 +643,37 @@ describe("detectAdrConvention", () => {
 
   it("keeps only well-formed level-two headings, read literally", async () => {
     const root = await withAdrFolder({
-      "0002-a.md": "## Context\n## \n##Bad\n  ## Indented\n```\n## Fenced\n```\n",
+      "0002-a.md":
+        "## Context\n## \n##Bad\n  ## Indented\n```\n## Fenced\n```\n",
     });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-a.md" },
-      template: { source: "docs/adr/0002-a.md", headings: ["Context", "Fenced"] },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0003",
+        example: "0002-a.md",
+      },
+      template: {
+        source: "docs/adr/0002-a.md",
+        headings: ["Context", "Fenced"],
+      },
     });
   });
 
   it("ignores a number of more than nine digits", async () => {
-    const root = await withAdrFolder({ "1234567890-a.md": "## A\n", "0001-b.md": "## B\n" });
+    const root = await withAdrFolder({
+      "1234567890-a.md": "## A\n",
+      "0001-b.md": "## B\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0002", example: "0001-b.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0002",
+        example: "0001-b.md",
+      },
       template: { source: "docs/adr/0001-b.md", headings: ["B"] },
     });
   });
@@ -546,11 +683,19 @@ describe("detectAdrConvention", () => {
     const folder = path.join(root, "docs", "adr");
     const outside = await aRoot();
     await fs.writeFile(path.join(outside, "target.md"), "## Linked\n");
-    await fs.symlink(path.join(outside, "target.md"), path.join(folder, "0001-a.md"));
+    await fs.symlink(
+      path.join(outside, "target.md"),
+      path.join(folder, "0001-a.md"),
+    );
     await fs.mkdir(path.join(folder, "0009-sub.md"));
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-b.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0003",
+        example: "0002-b.md",
+      },
       template: { source: "docs/adr/0002-b.md", headings: ["B"] },
     });
   });
@@ -560,20 +705,39 @@ describe("detectAdrConvention", () => {
     const folder = path.join(root, "docs", "adr");
     const outside = await aRoot();
     await fs.writeFile(path.join(outside, "target.md"), "## Linked\n");
-    await fs.symlink(path.join(outside, "target.md"), path.join(folder, "0003-a.md"));
-    await fs.symlink(path.join(outside, "target.md"), path.join(folder, "template.md"));
+    await fs.symlink(
+      path.join(outside, "target.md"),
+      path.join(folder, "0003-a.md"),
+    );
+    await fs.symlink(
+      path.join(outside, "target.md"),
+      path.join(folder, "template.md"),
+    );
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-b.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0003",
+        example: "0002-b.md",
+      },
       template: { source: "docs/adr/0002-b.md", headings: ["B"] },
     });
   });
 
   it("gives no template when the highest file has no level-two heading", async () => {
-    const root = await withAdrFolder({ "0001-a.md": "## A\n", "0002-b.md": "# Only a title\n" });
+    const root = await withAdrFolder({
+      "0001-a.md": "## A\n",
+      "0002-b.md": "# Only a title\n",
+    });
     expect(detectAdrConvention(root, FOLDER)).toEqual({
       folder: FOLDER,
-      numbering: { prefix: "", width: 4, nextNumber: "0003", example: "0002-b.md" },
+      numbering: {
+        prefix: "",
+        width: 4,
+        nextNumber: "0003",
+        example: "0002-b.md",
+      },
       template: null,
     });
   });
@@ -582,6 +746,8 @@ describe("detectAdrConvention", () => {
     const root = await withAdrFolder({
       "0001-a.md": `## Early\n${"x".repeat(70 * 1024)}\n## Late\n`,
     });
-    expect(detectAdrConvention(root, FOLDER)?.template?.headings).toEqual(["Early"]);
+    expect(detectAdrConvention(root, FOLDER)?.template?.headings).toEqual([
+      "Early",
+    ]);
   });
 });

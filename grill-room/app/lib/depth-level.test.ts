@@ -213,61 +213,198 @@ describe("setupActionsDisabled", () => {
 });
 
 describe("depthControlState", () => {
-  const cases: Array<[string, DepthControlInput, ReturnType<typeof depthControlState>]> = [
+  const cases: Array<
+    [string, DepthControlInput, ReturnType<typeof depthControlState>]
+  > = [
     [
       "H1",
-      { hasRound: false, state: "interviewing", turnStatus: "idle", depth: "first-working-version", pendingDepth: null, specCurrent: false },
-      { shownDepth: "first-working-version", disabled: false, noteKey: "workspace.depthAppliesNow", warningKeys: [] },
+      {
+        hasRound: false,
+        state: "interviewing",
+        turnStatus: "idle",
+        depth: "first-working-version",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "first-working-version",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNow",
+        warningKeys: [],
+      },
     ],
     [
       "H2",
-      { hasRound: false, state: "interviewing", turnStatus: "working", depth: "first-working-version", pendingDepth: "full-spec", specCurrent: false },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesWhenStepFinishes", warningKeys: [] },
+      {
+        hasRound: false,
+        state: "interviewing",
+        turnStatus: "working",
+        depth: "first-working-version",
+        pendingDepth: "full-spec",
+        specCurrent: false,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesWhenStepFinishes",
+        warningKeys: [],
+      },
     ],
     [
       "H3",
-      { hasRound: false, state: "interviewing", turnStatus: "working", depth: "first-working-version", pendingDepth: null, specCurrent: false },
-      { shownDepth: "first-working-version", disabled: false, noteKey: "workspace.depthAppliesWhenStepFinishes", warningKeys: [] },
+      {
+        hasRound: false,
+        state: "interviewing",
+        turnStatus: "working",
+        depth: "first-working-version",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "first-working-version",
+        disabled: false,
+        noteKey: "workspace.depthAppliesWhenStepFinishes",
+        warningKeys: [],
+      },
     ],
     [
       "H4",
-      { hasRound: false, state: "interviewing", turnStatus: "failed", depth: "first-working-version", pendingDepth: "full-spec", specCurrent: false },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesWhenStepFinishes", warningKeys: [] },
+      {
+        hasRound: false,
+        state: "interviewing",
+        turnStatus: "failed",
+        depth: "first-working-version",
+        pendingDepth: "full-spec",
+        specCurrent: false,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesWhenStepFinishes",
+        warningKeys: [],
+      },
     ],
     [
       "H5",
-      { hasRound: true, state: "interviewing", turnStatus: "idle", depth: "full-spec", pendingDepth: null, specCurrent: false },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesNextRound", warningKeys: [] },
+      {
+        hasRound: true,
+        state: "interviewing",
+        turnStatus: "idle",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: [],
+      },
     ],
     [
       "H6",
-      { hasRound: true, state: "interviewing", turnStatus: "working", depth: "full-spec", pendingDepth: null, specCurrent: false },
-      { shownDepth: "full-spec", disabled: true, noteKey: "workspace.depthAppliesNextRound", warningKeys: [] },
+      {
+        hasRound: true,
+        state: "interviewing",
+        turnStatus: "working",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: true,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: [],
+      },
     ],
     [
       "H7",
-      { hasRound: false, state: "done-proposed", turnStatus: "working", depth: "proof-of-concept", pendingDepth: null, specCurrent: false },
-      { shownDepth: "proof-of-concept", disabled: true, noteKey: "workspace.depthAppliesNextRound", warningKeys: ["workspace.depthReopensWarning"] },
+      {
+        hasRound: false,
+        state: "done-proposed",
+        turnStatus: "working",
+        depth: "proof-of-concept",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "proof-of-concept",
+        disabled: true,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: ["workspace.depthReopensWarning"],
+      },
     ],
     [
       "H8",
-      { hasRound: true, state: "done-proposed", turnStatus: "idle", depth: "full-spec", pendingDepth: null, specCurrent: false },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesNextRound", warningKeys: ["workspace.depthReopensWarning"] },
+      {
+        hasRound: true,
+        state: "done-proposed",
+        turnStatus: "idle",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: false,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: ["workspace.depthReopensWarning"],
+      },
     ],
     [
       "H9",
-      { hasRound: true, state: "interviewing", turnStatus: "idle", depth: "full-spec", pendingDepth: null, specCurrent: true },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesNextRound", warningKeys: ["workspace.depthStaleWarning"] },
+      {
+        hasRound: true,
+        state: "interviewing",
+        turnStatus: "idle",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: true,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: ["workspace.depthStaleWarning"],
+      },
     ],
     [
       "H10",
-      { hasRound: true, state: "confirmed", turnStatus: "idle", depth: "full-spec", pendingDepth: null, specCurrent: true },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesNextRound", warningKeys: ["workspace.depthReopensWarning", "workspace.depthStaleWarning"] },
+      {
+        hasRound: true,
+        state: "confirmed",
+        turnStatus: "idle",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: true,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: [
+          "workspace.depthReopensWarning",
+          "workspace.depthStaleWarning",
+        ],
+      },
     ],
     [
       "H11",
-      { hasRound: true, state: "done-proposed", turnStatus: "idle", depth: "full-spec", pendingDepth: null, specCurrent: true },
-      { shownDepth: "full-spec", disabled: false, noteKey: "workspace.depthAppliesNextRound", warningKeys: ["workspace.depthReopensWarning"] },
+      {
+        hasRound: true,
+        state: "done-proposed",
+        turnStatus: "idle",
+        depth: "full-spec",
+        pendingDepth: null,
+        specCurrent: true,
+      },
+      {
+        shownDepth: "full-spec",
+        disabled: false,
+        noteKey: "workspace.depthAppliesNextRound",
+        warningKeys: ["workspace.depthReopensWarning"],
+      },
     ],
   ];
 

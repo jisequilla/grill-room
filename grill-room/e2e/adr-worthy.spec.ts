@@ -49,10 +49,12 @@ test("the owner flags and unflags a settled decision as ADR-worthy", async ({
 
   await page.reload();
   await treeRows.filter({ hasText: "What shape should this take?" }).click();
-  await expect(page.getByRole("dialog").getByTestId("adr-worthy-toggle")).toBeChecked();
-  await expect(page.getByRole("dialog").getByTestId("adr-consequences")).toHaveValue(
-    "Every later decision builds on this shape.",
-  );
+  await expect(
+    page.getByRole("dialog").getByTestId("adr-worthy-toggle"),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("dialog").getByTestId("adr-consequences"),
+  ).toHaveValue("Every later decision builds on this shape.");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 

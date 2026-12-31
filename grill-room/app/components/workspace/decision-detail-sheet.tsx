@@ -3,18 +3,11 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import type { DecisionDispositionTarget } from "@shared/session-constants";
 import { IconArrowBackUp, IconArrowsExchange } from "@tabler/icons-react";
 import { useState, type RefObject } from "react";
 import { toast } from "sonner";
 
-import { AnswerNow } from "@/components/workspace/answer-now";
-import {
-  DecisionStateBadge,
-  LooseEndBadge,
-} from "@/components/workspace/decision-state-badge";
-import { Markdown } from "@/components/workspace/markdown";
-import { ReopenDecisionAlert } from "@/components/workspace/reopen-decision-alert";
-import { VerdictTag } from "@/components/workspace/review-digest";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -30,6 +23,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { AnswerNow } from "@/components/workspace/answer-now";
+import {
+  DecisionStateBadge,
+  LooseEndBadge,
+} from "@/components/workspace/decision-state-badge";
+import { Markdown } from "@/components/workspace/markdown";
+import { ReopenDecisionAlert } from "@/components/workspace/reopen-decision-alert";
+import { VerdictTag } from "@/components/workspace/review-digest";
 import { adrSectionView, storedAdrDraft } from "@/lib/adr-section";
 import {
   ANSWER_KIND_LABEL_KEY,
@@ -38,8 +39,6 @@ import {
 } from "@/lib/decisions";
 import { classifyHistoryEntry } from "@/lib/review-digest";
 import { moveTargets, SET_ASIDE_KIND_LABEL_KEY } from "@/lib/set-aside";
-
-import type { DecisionDispositionTarget } from "@shared/session-constants";
 
 function MoveSetAsideMenu({
   decisionId,
@@ -51,7 +50,9 @@ function MoveSetAsideMenu({
   const t = useT();
   const { mutate, isPending } = useActionMutation("move-set-aside-decision", {
     onError: (error: unknown) => {
-      toast.error(actionErrorMessage(error) ?? t("workspace.moveSetAsideFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("workspace.moveSetAsideFailed"),
+      );
     },
   });
 
@@ -230,7 +231,9 @@ export function DecisionDetailSheet({
   const canReopen = decision.state === "settled" || decision.state === "stale";
   const loose = isLooseEnd(decision);
   const setAsideTarget =
-    decision.answer?.kind === "dispositioned" ? decision.dispositionTarget : null;
+    decision.answer?.kind === "dispositioned"
+      ? decision.dispositionTarget
+      : null;
   const canMove = decision.state === "settled" && setAsideTarget != null;
 
   return (
@@ -356,7 +359,9 @@ export function DecisionDetailSheet({
                       </p>
                       {(() => {
                         const verdict = classifyHistoryEntry(decision, index);
-                        return verdict ? <VerdictTag verdict={verdict} /> : null;
+                        return verdict ? (
+                          <VerdictTag verdict={verdict} />
+                        ) : null;
                       })()}
                     </div>
                     {entry.text ? (
@@ -365,7 +370,10 @@ export function DecisionDetailSheet({
                       </p>
                     ) : null}
                     {entry.operatorNotes ? (
-                      <div className="mt-1.5" data-testid="history-operator-notes">
+                      <div
+                        className="mt-1.5"
+                        data-testid="history-operator-notes"
+                      >
                         <p className="text-xs font-medium text-muted-foreground">
                           {t("workspace.operatorNotesLabel")}
                         </p>

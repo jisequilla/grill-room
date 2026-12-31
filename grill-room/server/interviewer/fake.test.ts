@@ -2,8 +2,17 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { specRefusalReasons } from "../../actions/synthesize-spec.js";
 import { deriveAttentionLevel } from "../../shared/attention-level.js";
+import {
+  reasonsToRefuseSharpenCards,
+  reasonsToRefuseSharpenRewrite,
+} from "../sharpening.js";
 import { validateProposal, type KeyedTreeDecision } from "../tree.js";
 import { InterviewerError } from "./errors.js";
+import {
+  explorationReplies,
+  explorationSummary,
+  explorationTurns,
+} from "./fake-exploration.js";
 import {
   cannedInterviewTurns,
   createFakeInterviewer,
@@ -18,26 +27,17 @@ import {
   withResumeFallback,
 } from "./fake.js";
 import {
-  reasonsToRefuseSharpenCards,
-  reasonsToRefuseSharpenRewrite,
-} from "../sharpening.js";
+  getInterviewer,
+  INTERVIEWER_ENV_VAR,
+  resetInterviewer,
+  scriptInterviewer,
+} from "./index.js";
 import type {
   AssessReadinessResult,
   ProposeRoundResult,
   SharpenCardsResult,
   SharpenRewriteResult,
 } from "./schemas.js";
-import type {
-  CheckConsistencyRequest,
-  ModelCallEnd,
-  ModelCallObserver,
-} from "./types.js";
-import {
-  getInterviewer,
-  INTERVIEWER_ENV_VAR,
-  resetInterviewer,
-  scriptInterviewer,
-} from "./index.js";
 import {
   aSharpenCardsRequest,
   aSharpenCardsResult,
@@ -58,11 +58,11 @@ import {
   anExploreDecisionRequest,
   anExploreSummaryRequest,
 } from "./test-fixtures.js";
-import {
-  explorationReplies,
-  explorationSummary,
-  explorationTurns,
-} from "./fake-exploration.js";
+import type {
+  CheckConsistencyRequest,
+  ModelCallEnd,
+  ModelCallObserver,
+} from "./types.js";
 
 afterEach(() => {
   resetInterviewer();
@@ -81,12 +81,12 @@ describe("the scripted fake interviewer", () => {
       { kind: "propose-round", result: second },
     ]);
 
-    expect((await interviewer.proposeRound(aProposeRoundRequest())).result).toEqual(
-      first,
-    );
-    expect((await interviewer.proposeRound(aProposeRoundRequest())).result).toEqual(
-      second,
-    );
+    expect(
+      (await interviewer.proposeRound(aProposeRoundRequest())).result,
+    ).toEqual(first);
+    expect(
+      (await interviewer.proposeRound(aProposeRoundRequest())).result,
+    ).toEqual(second);
     expect(interviewer.remaining).toBe(0);
   });
 
@@ -194,9 +194,9 @@ describe("the scripted fake interviewer", () => {
       deferrals: [],
     });
     expect(interviewer.remaining).toBe(1);
-    expect((await interviewer.proposeRound(aProposeRoundRequest())).result).toEqual(
-      round,
-    );
+    expect(
+      (await interviewer.proposeRound(aProposeRoundRequest())).result,
+    ).toEqual(round);
   });
 
   it("answers a consistency check nobody scripted with no findings", async () => {
@@ -213,7 +213,12 @@ describe("the scripted fake interviewer", () => {
       findings: [
         {
           kind: "open-choice" as const,
-          at: { artefact: "spec" as const, section: "Solution", ticket: null, quote: "A workspace." },
+          at: {
+            artefact: "spec" as const,
+            section: "Solution",
+            ticket: null,
+            quote: "A workspace.",
+          },
           against: null,
           question: "Which workspace?",
           decisionKey: null,
@@ -232,10 +237,16 @@ describe("the scripted fake interviewer", () => {
     expect(ended).toHaveLength(1);
     expect(ended[0].metrics).toEqual(FAKE_CLI_METRICS);
     expect(interviewer.remaining).toBe(2);
-    expect((await interviewer.proposeRound(aProposeRoundRequest())).result).toEqual(round);
-    expect((await interviewer.checkConsistency(request)).result).toEqual(scripted);
+    expect(
+      (await interviewer.proposeRound(aProposeRoundRequest())).result,
+    ).toEqual(round);
+    expect((await interviewer.checkConsistency(request)).result).toEqual(
+      scripted,
+    );
     expect(interviewer.remaining).toBe(0);
-    expect((await interviewer.checkConsistency(request)).result).toEqual({ findings: [] });
+    expect((await interviewer.checkConsistency(request)).result).toEqual({
+      findings: [],
+    });
   });
 
   it("reports its canned usage for an unscripted find-superseded answer", async () => {
@@ -270,7 +281,9 @@ describe("the scripted fake interviewer", () => {
   it("serves a scripted find-superseded turn to a request with no loose ends when it is next", async () => {
     const scripted = aFindSupersededResult({
       supersessions: [],
-      replacements: [{ replacedKey: "shape", byKey: "storage", reason: "Moved." }],
+      replacements: [
+        { replacedKey: "shape", byKey: "storage", reason: "Moved." },
+      ],
     });
     const interviewer = createFakeInterviewer([
       { kind: "find-superseded", result: scripted },
@@ -320,7 +333,10 @@ describe("the scripted fake interviewer", () => {
       { kind: "scout-project", result: aScoutProjectResult() },
     ]);
     const request = aScoutProjectRequest({
-      context: { ...aScoutProjectRequest().context, conversationId: "session-7" },
+      context: {
+        ...aScoutProjectRequest().context,
+        conversationId: "session-7",
+      },
     });
     const calls: ModelCallEnd[] = [];
 
@@ -342,7 +358,10 @@ describe("the scripted fake interviewer", () => {
       schemaInvalidTurn("scout-project", {
         ...aScoutProjectResult(),
         proposedDecisions: [
-          { ...aScoutProjectResult().proposedDecisions[0], citation: "//etc/passwd:1" },
+          {
+            ...aScoutProjectResult().proposedDecisions[0],
+            citation: "//etc/passwd:1",
+          },
         ],
       }),
     ]);
@@ -357,7 +376,10 @@ describe("the scripted fake interviewer", () => {
       { kind: "handoff-scout", result: aHandoffScoutResult() },
     ]);
     const request = aHandoffScoutRequest({
-      context: { ...aHandoffScoutRequest().context, conversationId: "session-7" },
+      context: {
+        ...aHandoffScoutRequest().context,
+        conversationId: "session-7",
+      },
     });
     const calls: ModelCallEnd[] = [];
 
@@ -383,7 +405,10 @@ describe("the scripted fake interviewer", () => {
 
     const scripted = handoffScoutTurns();
     expect(scripted).toHaveLength(1);
-    expect(scripted[0]).toMatchObject({ kind: "handoff-scout", result: turn.result });
+    expect(scripted[0]).toMatchObject({
+      kind: "handoff-scout",
+      result: turn.result,
+    });
     expect(turn.result.tickets.map((ticket) => ticket.number)).toEqual([1, 2]);
     expect(interviewer.remainingFor(request.context.sessionId)).toBe(0);
   });
@@ -392,7 +417,13 @@ describe("the scripted fake interviewer", () => {
     const [first, second] = aHandoffScoutResult().tickets;
     const interviewer = createFakeInterviewer([
       schemaInvalidTurn("handoff-scout", {
-        tickets: [first, { ...second, filesToChange: [{ path: "src/a.ts", change: "delete" }] }],
+        tickets: [
+          first,
+          {
+            ...second,
+            filesToChange: [{ path: "src/a.ts", change: "delete" }],
+          },
+        ],
       }),
     ]);
 
@@ -443,7 +474,9 @@ describe("the fake interviewer's specs", () => {
 
     expect(specRefusalReasons(consistencySpecMarkdown())).toEqual([]);
     expect(
-      canned !== undefined && "result" in canned && "markdown" in canned.result &&
+      canned !== undefined &&
+        "result" in canned &&
+        "markdown" in canned.result &&
         specRefusalReasons(canned.result.markdown),
     ).toEqual([]);
   });
@@ -453,9 +486,13 @@ describe("the fake interviewer's specs", () => {
     const spec = turns.find((turn) => turn.kind === "synthesize-spec");
 
     expect(turns[0]?.kind).toBe("assess-readiness");
-    expect(spec !== undefined && "result" in spec && "markdown" in spec.result).toBe(true);
+    expect(
+      spec !== undefined && "result" in spec && "markdown" in spec.result,
+    ).toBe(true);
     const markdown = (spec as { result: { markdown: string } }).result.markdown;
-    expect(specRefusalReasons(markdown, { readinessOverride: true })).toEqual([]);
+    expect(specRefusalReasons(markdown, { readinessOverride: true })).toEqual(
+      [],
+    );
     expect(markdown).toContain(
       "- A single buildable thing, not a method for deciding one",
     );
@@ -492,7 +529,10 @@ describe("the fake interviewer's specs", () => {
       "assess-readiness",
       "propose-round",
     ]);
-    expect(kinds("sharpening-stop")).toEqual(["assess-readiness", "sharpen-cards"]);
+    expect(kinds("sharpening-stop")).toEqual([
+      "assess-readiness",
+      "sharpen-cards",
+    ]);
 
     const turns = fakeScenarios.sharpening!.turns;
     const resultAt = (index: number): unknown =>
@@ -516,16 +556,39 @@ describe("the fake interviewer's specs", () => {
     });
     expect(judgment(6).verdict).toBe("ready");
     expect(cardShapes(1)).toEqual([
-      { key: "sharpen-what", direction: "what", recommendedChoice: 0, choices: 2 },
-      { key: "sharpen-who", direction: "who", recommendedChoice: 0, choices: 2 },
-      { key: "sharpen-outcome", direction: "outcome", recommendedChoice: 0, choices: 2 },
+      {
+        key: "sharpen-what",
+        direction: "what",
+        recommendedChoice: 0,
+        choices: 2,
+      },
+      {
+        key: "sharpen-who",
+        direction: "who",
+        recommendedChoice: 0,
+        choices: 2,
+      },
+      {
+        key: "sharpen-outcome",
+        direction: "outcome",
+        recommendedChoice: 0,
+        choices: 2,
+      },
     ]);
     expect(cardShapes(4)).toEqual([
-      { key: "sharpen-scope", direction: "constraint", recommendedChoice: 0, choices: 2 },
+      {
+        key: "sharpen-scope",
+        direction: "constraint",
+        recommendedChoice: 0,
+        choices: 2,
+      },
     ]);
     expect(
-      (fakeScenarios["sharpening-stop"]!.turns[0] as { result: AssessReadinessResult })
-        .result.verdict,
+      (
+        fakeScenarios["sharpening-stop"]!.turns[0] as {
+          result: AssessReadinessResult;
+        }
+      ).result.verdict,
     ).toBe("not-ready");
     expect(fakeScenarios["sharpening-stop"]!.turns[1]).toEqual(turns[1]);
 
@@ -552,7 +615,10 @@ describe("the fake interviewer's specs", () => {
     const startingIdea = "Decide how to evaluate eight repos.";
 
     expect(
-      reasonsToRefuseSharpenCards(firstCards, { usedKeys: [], firstRound: true }),
+      reasonsToRefuseSharpenCards(firstCards, {
+        usedKeys: [],
+        firstRound: true,
+      }),
     ).toEqual([]);
     expect(
       reasonsToRefuseSharpenCards(secondCards, {
@@ -666,7 +732,9 @@ describe("scripting every outcome of a model call", () => {
   });
 
   it("scripts a rate limit, distinct from an interviewer error", async () => {
-    const interviewer = createFakeInterviewer([rateLimitedTurn("propose-round")]);
+    const interviewer = createFakeInterviewer([
+      rateLimitedTurn("propose-round"),
+    ]);
     const { observer, ended } = recordingObserver();
 
     await expect(
@@ -677,7 +745,10 @@ describe("scripting every outcome of a model call", () => {
 
   it("reports any other scripted error as an error, carrying its code", async () => {
     const interviewer = createFakeInterviewer([
-      { kind: "propose-round", error: new InterviewerError("not-logged-in", "Log in.") },
+      {
+        kind: "propose-round",
+        error: new InterviewerError("not-logged-in", "Log in."),
+      },
     ]);
     const { observer, ended } = recordingObserver();
 
@@ -694,7 +765,10 @@ describe("scripting every outcome of a model call", () => {
 
   it("scripts a resume fallback as a call of its own, before the turn it serves", async () => {
     const interviewer = createFakeInterviewer([
-      withResumeFallback({ kind: "propose-round", result: aProposeRoundResult() }),
+      withResumeFallback({
+        kind: "propose-round",
+        result: aProposeRoundResult(),
+      }),
     ]);
     const { observer, ended, events } = recordingObserver();
 
@@ -728,7 +802,10 @@ describe("scripting every outcome of a model call", () => {
 
   it("serves a resume fallback without an observer exactly like the turn itself", async () => {
     const interviewer = createFakeInterviewer([
-      withResumeFallback({ kind: "propose-round", result: aProposeRoundResult() }),
+      withResumeFallback({
+        kind: "propose-round",
+        result: aProposeRoundResult(),
+      }),
     ]);
 
     await expect(
@@ -738,7 +815,10 @@ describe("scripting every outcome of a model call", () => {
 
   it("refuses a resume fallback for a request that resumes nothing, as a fault in the test", async () => {
     const interviewer = createFakeInterviewer([
-      withResumeFallback({ kind: "propose-round", result: aProposeRoundResult() }),
+      withResumeFallback({
+        kind: "propose-round",
+        result: aProposeRoundResult(),
+      }),
     ]);
 
     const error = await interviewer
@@ -799,8 +879,16 @@ describe("scripting proposals that break a tree rule", () => {
   }
 
   it.each([
-    ["off-frontier question", treeRuleViolation.offFrontier(), /not on the frontier/],
-    ["unknown key", treeRuleViolation.unknownKey(), /neither an existing decision/],
+    [
+      "off-frontier question",
+      treeRuleViolation.offFrontier(),
+      /not on the frontier/,
+    ],
+    [
+      "unknown key",
+      treeRuleViolation.unknownKey(),
+      /neither an existing decision/,
+    ],
     ["cycle", treeRuleViolation.cycle(), /dependency cycle/],
     [
       "unchanged re-ask",
@@ -871,14 +959,22 @@ describe("the fake's recommendations and their give-up lines", () => {
             proposedDecisions: Entry[];
             userDecisionPlacements: Entry[];
           };
-          for (const entry of [...result.proposedDecisions, ...result.userDecisionPlacements]) {
-            if (recommends(entry) && !hasLine(entry)) missing.push(`${name}[${index}] ${entry.key}`);
+          for (const entry of [
+            ...result.proposedDecisions,
+            ...result.userDecisionPlacements,
+          ]) {
+            if (recommends(entry) && !hasLine(entry))
+              missing.push(`${name}[${index}] ${entry.key}`);
           }
         }
         if (turn.kind === "review-stale") {
           const result = turn.result as { reviews: Entry[] };
           for (const entry of result.reviews) {
-            if (entry.verdict === "re-ask" && recommends(entry) && !hasLine(entry)) {
+            if (
+              entry.verdict === "re-ask" &&
+              recommends(entry) &&
+              !hasLine(entry)
+            ) {
               missing.push(`${name}[${index}] ${entry.decisionKey}`);
             }
           }
@@ -897,11 +993,18 @@ describe("the fake's exploration turns", () => {
 
     const results: unknown[] = [];
     for (let reply = 0; reply < 8; reply += 1) {
-      results.push((await interviewer.exploreDecision(anExploreDecisionRequest())).result);
+      results.push(
+        (await interviewer.exploreDecision(anExploreDecisionRequest())).result,
+      );
     }
-    results.push((await interviewer.summarizeExploration(anExploreSummaryRequest())).result);
+    results.push(
+      (await interviewer.summarizeExploration(anExploreSummaryRequest()))
+        .result,
+    );
 
-    expect(results).toEqual(scripted.map((turn) => (turn as { result: unknown }).result));
+    expect(results).toEqual(
+      scripted.map((turn) => (turn as { result: unknown }).result),
+    );
     expect(interviewer.requests.map((request) => request.kind)).toEqual([
       ...Array<string>(8).fill("explore-decision"),
       "explore-summary",
@@ -930,7 +1033,10 @@ describe("the fake's exploration turns", () => {
           title: "Where does the data live?",
           body: "The app stores one owner's sessions.",
           choices: [
-            { label: "SQLite file", rationale: "No server to run; one writer at a time." },
+            {
+              label: "SQLite file",
+              rationale: "No server to run; one writer at a time.",
+            },
             { label: "Postgres", rationale: "Many writers; a server to run." },
           ],
           recommendedChoice: 0,
@@ -960,8 +1066,11 @@ describe("the fake's exploration turns", () => {
   it("the explore-panel scenarios open on storage and tone", () => {
     for (const name of ["explore-panel", "explore-panel-failures"]) {
       const [round] = fakeScenarios[name]!.turns;
-      const { proposedDecisions } = (round as { result: ProposeRoundResult }).result;
-      const exploration = explorationTurns()[0] as { result: ProposeRoundResult };
+      const { proposedDecisions } = (round as { result: ProposeRoundResult })
+        .result;
+      const exploration = explorationTurns()[0] as {
+        result: ProposeRoundResult;
+      };
       expect(proposedDecisions).toEqual([
         ...exploration.result.proposedDecisions,
         expect.objectContaining({
@@ -1016,7 +1125,12 @@ describe("the fake's exploration turns", () => {
       "SQLite file: no server to run, but one writer at a time. Postgres: many writers, but a server to run. One owner writes at a time, so the file is enough.",
       null,
     ],
-    ["plain", null, "A second writer would only come with a second owner.", null],
+    [
+      "plain",
+      null,
+      "A second writer would only come with a second owner.",
+      null,
+    ],
     [
       "addedChoice",
       "addedChoice",
@@ -1077,12 +1191,14 @@ describe("the fake's exploration turns", () => {
   );
 
   it("the scripted revised recommendation names Postgres, with a give-up line", () => {
-    const revised = explorationReplies.revisedRecommendation().revisedRecommendation!;
+    const revised =
+      explorationReplies.revisedRecommendation().revisedRecommendation!;
     const choices = explorationTurns()[0]!;
 
     expect(revised.recommendedChoice).toBe(1);
     expect(
-      (choices as { result: ProposeRoundResult }).result.proposedDecisions[0]!.choices[1]!.label,
+      (choices as { result: ProposeRoundResult }).result.proposedDecisions[0]!
+        .choices[1]!.label,
     ).toBe("Postgres");
     expect(revised.giveUp?.trim()).toBeTruthy();
   });
@@ -1090,7 +1206,11 @@ describe("the fake's exploration turns", () => {
   it("the scripted summary has one entry per choice, the added one last, and a change", () => {
     expect(explorationSummary()).toEqual({
       choices: [
-        { label: "SQLite file", pros: "No server to run.", cons: "One writer at a time." },
+        {
+          label: "SQLite file",
+          pros: "No server to run.",
+          cons: "One writer at a time.",
+        },
         { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
         { label: "A JSON file", pros: "Simplest.", cons: "No queries." },
       ],
@@ -1104,27 +1224,40 @@ describe("the fake's exploration turns", () => {
       "explore-decision",
       () =>
         createFakeInterviewer([
-          withResumeFallback({ kind: "explore-decision", result: explorationReplies.opening() }),
+          withResumeFallback({
+            kind: "explore-decision",
+            result: explorationReplies.opening(),
+          }),
         ]).exploreDecision(
-          anExploreDecisionRequest({ context: { ...aContext(), conversationId: "session-7" } }),
+          anExploreDecisionRequest({
+            context: { ...aContext(), conversationId: "session-7" },
+          }),
         ),
     ],
     [
       "explore-summary",
       () =>
         createFakeInterviewer([
-          withResumeFallback({ kind: "explore-summary", result: explorationSummary() }),
+          withResumeFallback({
+            kind: "explore-summary",
+            result: explorationSummary(),
+          }),
         ]).summarizeExploration(
-          anExploreSummaryRequest({ context: { ...aContext(), conversationId: "session-7" } }),
+          anExploreSummaryRequest({
+            context: { ...aContext(), conversationId: "session-7" },
+          }),
         ),
     ],
-  ] as const)("never resumes a conversation for an exploration (%s)", async (_kind, run) => {
-    const error = await run().catch((thrown: unknown) => thrown);
+  ] as const)(
+    "never resumes a conversation for an exploration (%s)",
+    async (_kind, run) => {
+      const error = await run().catch((thrown: unknown) => thrown);
 
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(InterviewerError);
-    expect((error as Error).message).toContain("no conversation to resume");
-  });
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(InterviewerError);
+      expect((error as Error).message).toContain("no conversation to resume");
+    },
+  );
 });
 
 describe("the attention-levels scenario", () => {

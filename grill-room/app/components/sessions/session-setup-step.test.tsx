@@ -1,14 +1,13 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-
-import { SessionSetupStep } from "@/components/sessions/session-setup-step";
-
 import {
   DEPTHS,
   TECHNICAL_LEVELS,
   type Depth,
   type TechnicalLevel,
 } from "@shared/session-constants";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import { SessionSetupStep } from "@/components/sessions/session-setup-step";
 
 vi.mock("@agent-native/core/client/hooks", () => ({
   useActionMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -19,7 +18,8 @@ vi.mock("@agent-native/core/client/hooks", () => ({
 // Every `section.key` resolves against the app's real English strings, so the
 // markup carries the copy the owner reads.
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@agent-native/core/client/i18n")>();
+  const original =
+    await importOriginal<typeof import("@agent-native/core/client/i18n")>();
   const { default: catalog } = await import("@/i18n/en-US");
   return {
     ...original,
@@ -57,8 +57,14 @@ const LEVEL_COPY: Record<TechnicalLevel, [string, string]> = {
 
 /** The exact en-US copy of the depth options, as the ticket's Copy table states it. */
 const DEPTH_TABLE: Record<Depth, [string, string]> = {
-  "proof-of-concept": ["Proof of concept", "Enough to see whether it works at all."],
-  "first-working-version": ["First working version", "Enough for people to use it."],
+  "proof-of-concept": [
+    "Proof of concept",
+    "Enough to see whether it works at all.",
+  ],
+  "first-working-version": [
+    "First working version",
+    "Enough for people to use it.",
+  ],
   "full-spec": ["Full spec", "Nothing left to the builder's call."],
 };
 
@@ -96,7 +102,10 @@ function options(markup: string, prefix: string): Option[] {
 
 describe("SessionSetupStep", () => {
   it("R1", () => {
-    const levels = options(render("first-working-version", null), "setup-level-");
+    const levels = options(
+      render("first-working-version", null),
+      "setup-level-",
+    );
     expect(levels).toHaveLength(3);
     expect(levels.filter((option) => option.on)).toEqual([]);
   });
@@ -109,9 +118,9 @@ describe("SessionSetupStep", () => {
     expect(levels.map((option) => option.testId)).toEqual(
       TECHNICAL_LEVELS.map((value) => `setup-level-${value}`),
     );
-    expect(levels.filter((option) => option.on).map((option) => option.testId)).toEqual([
-      "setup-level-technical-not-building",
-    ]);
+    expect(
+      levels.filter((option) => option.on).map((option) => option.testId),
+    ).toEqual(["setup-level-technical-not-building"]);
     TECHNICAL_LEVELS.forEach((value, index) => {
       const [label, help] = LEVEL_COPY[value];
       const parts = levels[index]!.text.split("|").filter(Boolean);
@@ -120,13 +129,16 @@ describe("SessionSetupStep", () => {
   });
 
   it("R3", () => {
-    const depths = options(render("first-working-version", null), "setup-depth-");
+    const depths = options(
+      render("first-working-version", null),
+      "setup-depth-",
+    );
     expect(depths.map((option) => option.testId)).toEqual(
       DEPTHS.map((value) => `setup-depth-${value}`),
     );
-    expect(depths.filter((option) => option.on).map((option) => option.testId)).toEqual([
-      "setup-depth-first-working-version",
-    ]);
+    expect(
+      depths.filter((option) => option.on).map((option) => option.testId),
+    ).toEqual(["setup-depth-first-working-version"]);
     DEPTHS.forEach((value, index) => {
       const parts = depths[index]!.text.split("|").filter(Boolean);
       expect(parts).toEqual(DEPTH_TABLE[value]);

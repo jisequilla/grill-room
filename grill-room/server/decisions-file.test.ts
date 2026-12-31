@@ -13,11 +13,7 @@ const HEADER = [
   "",
 ].join("\n");
 
-function entry(
-  key: string,
-  title: string,
-  fields: string[],
-): string {
+function entry(key: string, title: string, fields: string[]): string {
   return [`<a id="${key}"></a>`, `### ${title}`, "", ...fields].join("\n");
 }
 
@@ -35,12 +31,16 @@ describe("supersededEntries", () => {
   });
 
   it("finds the one entry that carries Supersedes, with its key, title and Source citation", () => {
-    const text = `${HEADER}${entry("rfc7807-problem-details-for-all-errors", "RFC 7807 Problem Details for all error responses", [
-      "- **Decision:** The workout complete and uncomplete endpoints return errors as a flat JSON body.",
-      "- **Origin:** repo (recorded) · reopened",
-      "- **Source:** docs/adr/003-rfc7807-problem-details.md:19",
-      '- **Supersedes:** "We will use RFC 7807 Problem Details for all error responses."',
-    ])}\n`;
+    const text = `${HEADER}${entry(
+      "rfc7807-problem-details-for-all-errors",
+      "RFC 7807 Problem Details for all error responses",
+      [
+        "- **Decision:** The workout complete and uncomplete endpoints return errors as a flat JSON body.",
+        "- **Origin:** repo (recorded) · reopened",
+        "- **Source:** docs/adr/003-rfc7807-problem-details.md:19",
+        '- **Supersedes:** "We will use RFC 7807 Problem Details for all error responses."',
+      ],
+    )}\n`;
 
     expect(supersededEntries(text)).toEqual([
       {
@@ -54,17 +54,25 @@ describe("supersededEntries", () => {
   it("finds several entries, only those with Supersedes, among ones without it", () => {
     const text = [
       HEADER,
-      entry("reconcile-flat-error-with-adrs", "Reconcile the flat error idea with the ADRs", [
-        "- **Decision:** Scoped override",
-        "- **Origin:** interviewer · accepted recommendation",
-      ]),
+      entry(
+        "reconcile-flat-error-with-adrs",
+        "Reconcile the flat error idea with the ADRs",
+        [
+          "- **Decision:** Scoped override",
+          "- **Origin:** interviewer · accepted recommendation",
+        ],
+      ),
       "",
-      entry("rfc7807-problem-details-for-all-errors", "RFC 7807 Problem Details for all error responses", [
-        "- **Decision:** Flat body for complete/uncomplete only.",
-        "- **Origin:** repo (recorded) · reopened",
-        "- **Source:** docs/adr/003-rfc7807-problem-details.md:19",
-        '- **Supersedes:** "We will use RFC 7807 Problem Details for all error responses."',
-      ]),
+      entry(
+        "rfc7807-problem-details-for-all-errors",
+        "RFC 7807 Problem Details for all error responses",
+        [
+          "- **Decision:** Flat body for complete/uncomplete only.",
+          "- **Origin:** repo (recorded) · reopened",
+          "- **Source:** docs/adr/003-rfc7807-problem-details.md:19",
+          '- **Supersedes:** "We will use RFC 7807 Problem Details for all error responses."',
+        ],
+      ),
       "",
       entry("hateoas-scoped-override", "HATEOAS links on these endpoints", [
         "- **Decision:** Drop _links entirely for these two endpoints.",
@@ -73,10 +81,14 @@ describe("supersededEntries", () => {
         '- **Supersedes:** "We will implement HATEOAS with _links objects in all resource responses."',
       ]),
       "",
-      entry("toast-component-choice", "How should the frontend surface the error message?", [
-        "- **Decision:** Install a toast library.",
-        "- **Origin:** interviewer · another offered option",
-      ]),
+      entry(
+        "toast-component-choice",
+        "How should the frontend surface the error message?",
+        [
+          "- **Decision:** Install a toast library.",
+          "- **Origin:** interviewer · another offered option",
+        ],
+      ),
       "",
     ].join("\n");
 
@@ -95,12 +107,16 @@ describe("supersededEntries", () => {
   });
 
   it("reads a Source citation that is a line range", () => {
-    const text = `${HEADER}${entry("problem-catalog-scoped", "The problem type catalog for these endpoints", [
-      "- **Decision:** Only two entries remain in the catalog for the flat-error endpoints.",
-      "- **Origin:** repo (recorded) · reopened",
-      "- **Source:** docs/adr/003-rfc7807-problem-details.md:104-112",
-      '- **Supersedes:** "The project defines specific problem type URIs mapped to HTTP statuses."',
-    ])}\n`;
+    const text = `${HEADER}${entry(
+      "problem-catalog-scoped",
+      "The problem type catalog for these endpoints",
+      [
+        "- **Decision:** Only two entries remain in the catalog for the flat-error endpoints.",
+        "- **Origin:** repo (recorded) · reopened",
+        "- **Source:** docs/adr/003-rfc7807-problem-details.md:104-112",
+        '- **Supersedes:** "The project defines specific problem type URIs mapped to HTTP statuses."',
+      ],
+    )}\n`;
 
     expect(supersededEntries(text)).toEqual([
       {
@@ -136,16 +152,24 @@ describe("supersededEntries", () => {
     ].join("\n");
 
     expect(supersededEntries(text)).toEqual([
-      { key: "repo-db", title: "Move to Postgres", source: "server/db/index.ts:4" },
+      {
+        key: "repo-db",
+        title: "Move to Postgres",
+        source: "server/db/index.ts:4",
+      },
     ]);
   });
 
   it("ignores fields other than Source and Supersedes", () => {
-    const text = `${HEADER}${entry("adr-amendment-scope", "Should the scoped exception be written down?", [
-      "- **Decision:** No edits to the ADR.",
-      "- **Origin:** interviewer · own answer",
-      "- **Depends on:** [Reconcile the flat error idea](#reconcile-flat-error-with-adrs)",
-    ])}\n`;
+    const text = `${HEADER}${entry(
+      "adr-amendment-scope",
+      "Should the scoped exception be written down?",
+      [
+        "- **Decision:** No edits to the ADR.",
+        "- **Origin:** interviewer · own answer",
+        "- **Depends on:** [Reconcile the flat error idea](#reconcile-flat-error-with-adrs)",
+      ],
+    )}\n`;
     expect(supersededEntries(text)).toEqual([]);
   });
 });
@@ -204,7 +228,8 @@ describe("supersededEntries with ADR fields", () => {
       readinessOverride: null,
       scoutReport: null,
     });
-    return plan.files.find((file) => file.relativePath === "decisions.md")!.content;
+    return plan.files.find((file) => file.relativePath === "decisions.md")!
+      .content;
   }
 
   it("a file with ADR fields gives the same superseded entries", () => {
@@ -212,7 +237,9 @@ describe("supersededEntries with ADR fields", () => {
     expect(flagged).toContain("- **ADR-worthy:** yes");
     expect(flagged).toContain("  - **Source:** x");
     expect(rendered(false)).not.toContain("ADR-worthy");
-    expect(supersededEntries(flagged)).toEqual(supersededEntries(rendered(false)));
+    expect(supersededEntries(flagged)).toEqual(
+      supersededEntries(rendered(false)),
+    );
     expect(supersededEntries(flagged)).toHaveLength(1);
   });
 });

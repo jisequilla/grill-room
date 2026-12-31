@@ -34,7 +34,9 @@ const SUPERSEDES_FIELD = /^- \*\*Supersedes:\*\*/;
  * wherever they appear — the Decisions section is the only place
  * `renderDecisionsFile` writes one, but this does not assume that.
  */
-export function supersededEntries(decisionsMarkdown: string): SupersededEntry[] {
+export function supersededEntries(
+  decisionsMarkdown: string,
+): SupersededEntry[] {
   const blocks = decisionsMarkdown.split(/\n(?=<a id="[^"]*"><\/a>)/);
   const results: SupersededEntry[] = [];
 

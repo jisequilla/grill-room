@@ -46,7 +46,11 @@ export default defineAction({
       fail(outcome.refusal, { errorCode: "handoff-edited", statusCode: 409 });
     }
 
-    const row = await saveGeneratedHandoff(sessionId, outcome.handoff, handoffFingerprint(loaded.source));
+    const row = await saveGeneratedHandoff(
+      sessionId,
+      outcome.handoff,
+      handoffFingerprint(loaded.source),
+    );
     return describeHandoff(row, loaded.source);
   },
 });

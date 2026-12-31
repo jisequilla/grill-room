@@ -2,7 +2,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
-import { MAX_TICKETS_IN_FLIGHT, MIN_TICKETS_IN_FLIGHT } from "../shared/session-constants.js";
+import {
+  MAX_TICKETS_IN_FLIGHT,
+  MIN_TICKETS_IN_FLIGHT,
+} from "../shared/session-constants.js";
 import type { HandoffScoutResult } from "./interviewer/index.js";
 
 const CITATION_FORMAT = /^[^\s:][^:]*:(\d+)(?:-(\d+))?$/;
@@ -17,7 +20,11 @@ const citation = z.string().refine((text) => {
 
 const command = z.string().trim().min(1);
 
-const proposedCap = z.number().int().min(MIN_TICKETS_IN_FLIGHT).max(MAX_TICKETS_IN_FLIGHT);
+const proposedCap = z
+  .number()
+  .int()
+  .min(MIN_TICKETS_IN_FLIGHT)
+  .max(MAX_TICKETS_IN_FLIGHT);
 
 export const delegationValuesSchema = z
   .object({
@@ -30,7 +37,10 @@ export const delegationValuesSchema = z
 
 export const delegationProposalsSchema = z
   .object({
-    maxTicketsInFlight: z.object({ value: proposedCap, citation }).strict().optional(),
+    maxTicketsInFlight: z
+      .object({ value: proposedCap, citation })
+      .strict()
+      .optional(),
     pruneCommand: z.object({ command, citation }).strict().optional(),
     reviewRule: z.object({ citation }).strict().optional(),
     preflight: z.object({ citation }).strict().optional(),
@@ -45,7 +55,10 @@ function parseWith<T>(schema: z.ZodType<T>, text: string | null): T {
   return schema.parse(JSON.parse(text));
 }
 
-function serializeWith<T extends object>(schema: z.ZodType<T>, value: T): string | null {
+function serializeWith<T extends object>(
+  schema: z.ZodType<T>,
+  value: T,
+): string | null {
   const text = JSON.stringify(schema.parse(value));
   return text === "{}" ? null : text;
 }
@@ -54,19 +67,30 @@ export function parseDelegationValues(text: string | null): DelegationValues {
   return parseWith(delegationValuesSchema, text);
 }
 
-export function serializeDelegationValues(values: DelegationValues): string | null {
+export function serializeDelegationValues(
+  values: DelegationValues,
+): string | null {
   return serializeWith(delegationValuesSchema, values);
 }
 
-export function parseDelegationProposals(text: string | null): DelegationProposals {
+export function parseDelegationProposals(
+  text: string | null,
+): DelegationProposals {
   return parseWith(delegationProposalsSchema, text);
 }
 
-export function serializeDelegationProposals(proposals: DelegationProposals): string | null {
+export function serializeDelegationProposals(
+  proposals: DelegationProposals,
+): string | null {
   return serializeWith(delegationProposalsSchema, proposals);
 }
 
-export const DELEGATION_SLOTS = ["maxTicketsInFlight", "pruneCommand", "reviewRule", "preflight"] as const;
+export const DELEGATION_SLOTS = [
+  "maxTicketsInFlight",
+  "pruneCommand",
+  "reviewRule",
+  "preflight",
+] as const;
 
 export type DelegationSlot = (typeof DELEGATION_SLOTS)[number];
 
@@ -81,8 +105,16 @@ export type PendingDelegationProposal =
       proposal: { command: string; citation: string };
       confirmed: { command: string; citation: string } | null;
     }
-  | { slot: "reviewRule"; proposal: { citation: string }; confirmed: { citation: string } | null }
-  | { slot: "preflight"; proposal: { citation: string }; confirmed: { citation: string } | null };
+  | {
+      slot: "reviewRule";
+      proposal: { citation: string };
+      confirmed: { citation: string } | null;
+    }
+  | {
+      slot: "preflight";
+      proposal: { citation: string };
+      confirmed: { citation: string } | null;
+    };
 
 /** The pending proposals for a project's stored columns, given the grounding's proposals. */
 export function pendingForProject(
@@ -120,7 +152,11 @@ export function pendingDelegationProposals(input: {
   if (cap && !isDeepStrictEqual(cap, dismissed.maxTicketsInFlight)) {
     const confirmedCitation = values.maxTicketsInFlight?.citation;
     if (confirmedCitation === undefined) {
-      pending.push({ slot: "maxTicketsInFlight", proposal: cap, confirmed: null });
+      pending.push({
+        slot: "maxTicketsInFlight",
+        proposal: cap,
+        confirmed: null,
+      });
     } else if (cap.value !== maxTicketsInFlight) {
       pending.push({
         slot: "maxTicketsInFlight",
@@ -134,7 +170,11 @@ export function pendingDelegationProposals(input: {
   if (prune && !isDeepStrictEqual(prune, dismissed.pruneCommand)) {
     const confirmed = values.pruneCommand;
     if (!confirmed || confirmed.command !== prune.command) {
-      pending.push({ slot: "pruneCommand", proposal: prune, confirmed: confirmed ?? null });
+      pending.push({
+        slot: "pruneCommand",
+        proposal: prune,
+        confirmed: confirmed ?? null,
+      });
     }
   }
 

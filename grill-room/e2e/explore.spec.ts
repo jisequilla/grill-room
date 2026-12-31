@@ -50,7 +50,9 @@ async function openRound(
     tone: cards.filter({ has: page.getByRole("heading", { name: TONE }) }),
     panel,
     messages: panel.getByTestId("explore-message"),
-    owners: panel.locator('[data-testid="explore-message"][data-author="owner"]'),
+    owners: panel.locator(
+      '[data-testid="explore-message"][data-author="owner"]',
+    ),
     waiting: panel.getByTestId("explore-waiting"),
     box: panel.getByLabel("Your message"),
     send: panel.getByRole("button", { name: "Send" }),
@@ -151,7 +153,9 @@ test.describe("at 1280 wide", () => {
     // 1. The cards stay while the opening is written. Two readings, since the
     // first could still be unrendered when it is seen.
     const working = readings(page, "get-current-round", isWorking, 2);
-    await at.storage.getByRole("button", { name: "Explore", exact: true }).click();
+    await at.storage
+      .getByRole("button", { name: "Explore", exact: true })
+      .click();
     await expect(at.waiting).toHaveText(WRITING);
     await expect(at.box).toHaveCount(0);
     await working;
@@ -178,7 +182,9 @@ test.describe("at 1280 wide", () => {
     await expect(at.panel).toBeVisible();
 
     // 3. The tree in its tab.
-    await expect(column.getByRole("heading", { name: "Exploring" })).toBeVisible();
+    await expect(
+      column.getByRole("heading", { name: "Exploring" }),
+    ).toBeVisible();
     await expect(at.tab).toHaveText("Design tree0 of 2 settled");
     await expect(at.tab).toHaveAttribute("aria-expanded", "false");
     await expect(tree).toHaveCount(0);
@@ -231,10 +237,14 @@ test.describe("at 1280 wide", () => {
     await at.close.click();
     await expect(at.panel).toHaveCount(0);
     await expect(at.tab).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Design tree" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Design tree" }),
+    ).toBeVisible();
     await expect(tree).toHaveCount(2);
     await expect(at.marker).toContainText("Exploration open");
-    await expect(at.marker.getByRole("button", { name: "Continue" })).toBeFocused();
+    await expect(
+      at.marker.getByRole("button", { name: "Continue" }),
+    ).toBeFocused();
     await expect(at.submit).toBeDisabled();
     await expect(page.getByTestId("submit-blocked")).toHaveText(
       `Finish exploring "${STORAGE}" to submit.`,
@@ -249,7 +259,9 @@ test.describe("at 1280 wide", () => {
     // 7. One panel at either width, with the text being written kept.
     await at.box.fill("Half a thought");
     await page.setViewportSize(PHONE);
-    await expect(page.getByRole("dialog").getByTestId("explore-panel")).toHaveCount(1);
+    await expect(
+      page.getByRole("dialog").getByTestId("explore-panel"),
+    ).toHaveCount(1);
     await expect(at.panel).toHaveCount(1);
     await expect(at.box).toHaveValue("Half a thought");
     await page.setViewportSize(LAPTOP);
@@ -287,7 +299,9 @@ test.describe("at 1280 wide", () => {
 
     await expect(at.marker).toBeVisible();
     await expect(at.panel).toHaveCount(0);
-    await expect(at.marker.getByRole("button", { name: "Done exploring" })).toBeDisabled();
+    await expect(
+      at.marker.getByRole("button", { name: "Done exploring" }),
+    ).toBeDisabled();
     await at.marker.getByRole("button", { name: "Continue" }).click();
     await expect(at.waiting).toHaveText(WRITING);
     await expect(at.owners).toHaveText(`You${QUESTION}`);
@@ -501,7 +515,9 @@ test.describe("at 1280 wide", () => {
     await expect(
       at.panel.getByRole("button", { name: "End without a summary" }),
     ).toBeEnabled();
-    await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
+    await expect(at.panel.getByTestId("explore-problem")).toContainText(
+      RATE_LIMITED,
+    );
     await expect(at.messages).toHaveCount(3);
     await expect(at.tab).toHaveAttribute("aria-expanded", "false");
     await expect(at.box).toHaveValue(HALF);
@@ -515,7 +531,9 @@ test.describe("at 1280 wide", () => {
     await at.tab.click();
     await expect(at.tab).toHaveAttribute("aria-expanded", "true");
     fail();
-    await expect(at.panel.getByTestId("explore-problem")).toContainText(RATE_LIMITED);
+    await expect(at.panel.getByTestId("explore-problem")).toContainText(
+      RATE_LIMITED,
+    );
     await expect(at.tab).toHaveAttribute("aria-expanded", "true");
     await expect(at.box).toHaveValue(HALF);
     await noToast(page);
@@ -633,7 +651,11 @@ test.describe("at 1280 wide", () => {
     const round = "**/_agent-native/actions/get-current-round*";
     await page.route(round, async (route) => {
       const response = await route.fetch();
-      const json = { ...(await response.json()), turnStatus: "idle", runningTurnKind: null };
+      const json = {
+        ...(await response.json()),
+        turnStatus: "idle",
+        runningTurnKind: null,
+      };
       await route.fulfill({ response, json });
     });
     await at.box.fill(QUESTION);
@@ -683,21 +705,27 @@ test.describe("at 1280 wide", () => {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     let first: Json | undefined;
-    await page.route("**/_agent-native/actions/get-current-round*", async (route) => {
-      const response = await route.fetch();
-      const json = await response.json();
-      over ||= !isWorking(json);
-      await route.fulfill({ response, json });
-    });
-    await page.route("**/_agent-native/actions/get-exploration*", async (route) => {
-      if (over) {
-        held();
-        await released;
-        return route.continue();
-      }
-      first ??= (await (await route.fetch()).json()) as Json;
-      await route.fulfill({ json: first });
-    });
+    await page.route(
+      "**/_agent-native/actions/get-current-round*",
+      async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        over ||= !isWorking(json);
+        await route.fulfill({ response, json });
+      },
+    );
+    await page.route(
+      "**/_agent-native/actions/get-exploration*",
+      async (route) => {
+        if (over) {
+          held();
+          await released;
+          return route.continue();
+        }
+        first ??= (await (await route.fetch()).json()) as Json;
+        await route.fulfill({ json: first });
+      },
+    );
     await page.reload();
     await at.marker.getByRole("button", { name: "Continue" }).click();
     await expect(at.owners).toHaveText(`You${QUESTION}`);
@@ -747,7 +775,9 @@ test.describe("at 390 wide", () => {
     await expect(sheet).toHaveCount(0);
     await expect(at.panel).toHaveCount(0);
     await expect(at.marker).toBeVisible();
-    await expect(at.marker.getByRole("button", { name: "Continue" })).toBeFocused();
+    await expect(
+      at.marker.getByRole("button", { name: "Continue" }),
+    ).toBeFocused();
     await expect(page.getByTestId("tree-sheet-trigger")).toBeVisible();
 
     await at.marker.getByRole("button", { name: "Continue" }).click();

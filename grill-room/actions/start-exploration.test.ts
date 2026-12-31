@@ -166,16 +166,18 @@ describe("start-exploration", () => {
       depth: "full-spec",
     });
     await setTechnicalLevel((await sessionRow(sessionId)).ownerId, "builder");
-    await getDb().insert(schema.scoutReports).values({
-      id: "report",
-      sessionId,
-      factsJson: JSON.stringify(someProjectServerFacts()),
-      resultJson: JSON.stringify(aScoutProjectResult()),
-      commitRead: "abc1234",
-      ideaRead: "An earlier idea.",
-      model: "sonnet",
-      ranAt: "2026-01-01T00:00:00.000Z",
-    });
+    await getDb()
+      .insert(schema.scoutReports)
+      .values({
+        id: "report",
+        sessionId,
+        factsJson: JSON.stringify(someProjectServerFacts()),
+        resultJson: JSON.stringify(aScoutProjectResult()),
+        commitRead: "abc1234",
+        ideaRead: "An earlier idea.",
+        model: "sonnet",
+        ranAt: "2026-01-01T00:00:00.000Z",
+      });
 
     await startExploration.run({ decisionId: storage });
 
@@ -203,7 +205,8 @@ describe("start-exploration", () => {
       },
     ]);
     expect(
-      (await findLatestTurn({ sessionId, turnKind: "explore-decision" }))!.model,
+      (await findLatestTurn({ sessionId, turnKind: "explore-decision" }))!
+        .model,
     ).toBe("opus");
   });
 
@@ -261,7 +264,9 @@ describe("start-exploration", () => {
     expect(cards.interviewer.requests).toEqual([]);
     const after = await everything();
     expect(after.messages).toEqual(before.messages);
-    expect(after.explorations[0]!.updatedAt > before.explorations[0]!.updatedAt).toBe(true);
+    expect(
+      after.explorations[0]!.updatedAt > before.explorations[0]!.updatedAt,
+    ).toBe(true);
   });
 
   it("S3: returns an exploration already open unchanged, even while a turn is working", async () => {
@@ -270,7 +275,9 @@ describe("start-exploration", () => {
     await setSession(cards.sessionId, WORKING);
     const before = await everything();
 
-    expect(await startExploration.run({ decisionId: cards.storage })).toEqual(first);
+    expect(await startExploration.run({ decisionId: cards.storage })).toEqual(
+      first,
+    );
 
     expect(await everything()).toEqual(before);
     expect(cards.interviewer.requests).toHaveLength(1);
@@ -315,7 +322,11 @@ describe("start-exploration", () => {
 
   it("S7: refuses a decision off the open round before looking at other explorations", async () => {
     const cards = await twoCards();
-    await seedExploration({ ...cards, decisionId: cards.storage, state: "open" });
+    await seedExploration({
+      ...cards,
+      decisionId: cards.storage,
+      state: "open",
+    });
     await getDb()
       .delete(schema.roundDecisions)
       .where(eq(schema.roundDecisions.decisionId, cards.tone));
@@ -349,12 +360,18 @@ describe("start-exploration", () => {
     const quickLook = await twoCards(opening);
     const round = await getCurrentRound.run({ sessionId: quickLook.sessionId });
     expect(
-      round.round!.decisions.map((card) => [card.key, card.attentionLevel, card.choices.length]),
+      round.round!.decisions.map((card) => [
+        card.key,
+        card.attentionLevel,
+        card.choices.length,
+      ]),
     ).toEqual([
       ["storage", "quick-look", 2],
       ["tone", null, 0],
     ]);
-    expect(await startExploration.run({ decisionId: quickLook.storage })).toEqual({
+    expect(
+      await startExploration.run({ decisionId: quickLook.storage }),
+    ).toEqual({
       decisionId: quickLook.storage,
       exploration: justOpened,
     });
@@ -377,7 +394,10 @@ describe("start-exploration", () => {
   });
 
   it("S9: leaves the card never explored when the opening fails, and starts again", async () => {
-    const { storage } = await twoCards(rateLimitedTurn("explore-decision"), opening);
+    const { storage } = await twoCards(
+      rateLimitedTurn("explore-decision"),
+      opening,
+    );
 
     await expectFailure(
       startExploration.run({ decisionId: storage }),
@@ -414,7 +434,11 @@ describe("start-exploration", () => {
       );
 
     await refused();
-    await seedExploration({ ...cards, decisionId: cards.storage, state: "open" });
+    await seedExploration({
+      ...cards,
+      decisionId: cards.storage,
+      state: "open",
+    });
     await refused();
   });
 
@@ -435,7 +459,11 @@ describe("start-exploration", () => {
 
   it("S12: ignores an exploration open in another session", async () => {
     const other = await twoCards();
-    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
+    await seedExploration({
+      ...other,
+      decisionId: other.storage,
+      state: "open",
+    });
     const { storage } = await twoCards(opening);
 
     expect(await startExploration.run({ decisionId: storage })).toEqual({
@@ -462,9 +490,9 @@ describe("start-exploration", () => {
     await startExploration.run({ decisionId: cards.storage });
 
     const { explorations } = await everything();
-    expect(explorations.map(({ roundId, state }) => ({ roundId, state }))).toEqual([
-      { roundId: cards.roundId, state: "open" },
-    ]);
+    expect(
+      explorations.map(({ roundId, state }) => ({ roundId, state })),
+    ).toEqual([{ roundId: cards.roundId, state: "open" }]);
   });
 
   it("S14: starts a new exploration beside an archived one, which stays as it was", async () => {
@@ -480,7 +508,10 @@ describe("start-exploration", () => {
 
     const started = await startExploration.run({ decisionId: cards.storage });
 
-    expect(started).toEqual({ decisionId: cards.storage, exploration: justOpened });
+    expect(started).toEqual({
+      decisionId: cards.storage,
+      exploration: justOpened,
+    });
     expect(started.exploration!.id).not.toBe(archived);
     expect(cards.interviewer.requests[0]).toMatchObject({ messages: [] });
     const after = await everything();

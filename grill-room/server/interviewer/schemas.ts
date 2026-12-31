@@ -299,7 +299,11 @@ export const breakIntoTicketsResultSchema = z.strictObject({
         .array(
           z.strictObject({
             item: z.string().min(1),
-            from: z.union([z.number().int().positive(), z.literal("repo"), z.null()]),
+            from: z.union([
+              z.number().int().positive(),
+              z.literal("repo"),
+              z.null(),
+            ]),
           }),
         )
         .default([]),
@@ -660,7 +664,9 @@ function proposalShapes<Citation extends z.ZodType>(citation: Citation) {
   };
 }
 
-const contractProposalShapes = proposalShapes(z.string().regex(CITATION_PATTERN));
+const contractProposalShapes = proposalShapes(
+  z.string().regex(CITATION_PATTERN),
+);
 
 const delegationProposalsContract = z.strictObject({
   maxTicketsInFlight: contractProposalShapes.maxTicketsInFlight.nullable(),
@@ -680,7 +686,9 @@ const resultProposalShapes = proposalShapes(handoffText);
 
 const delegationProposalsResult = z
   .strictObject({
-    maxTicketsInFlight: resultProposalShapes.maxTicketsInFlight.nullable().default(null),
+    maxTicketsInFlight: resultProposalShapes.maxTicketsInFlight
+      .nullable()
+      .default(null),
     pruneCommand: resultProposalShapes.pruneCommand.nullable().default(null),
     reviewRule: resultProposalShapes.reviewRule.nullable().default(null),
     preflight: resultProposalShapes.preflight.nullable().default(null),

@@ -32,11 +32,6 @@ import {
   selectedFakeInterviewer,
   setInterviewer,
 } from "./index.js";
-import type {
-  CheckConsistencyRequest,
-  FindSupersededRequest,
-  ModelCallObserver,
-} from "./types.js";
 import {
   aContext,
   anAssessReadinessRequest,
@@ -44,6 +39,11 @@ import {
   aProposeRoundRequest,
   aProposeRoundResult,
 } from "./test-fixtures.js";
+import type {
+  CheckConsistencyRequest,
+  FindSupersededRequest,
+  ModelCallObserver,
+} from "./types.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -118,7 +118,9 @@ describe("the per-session scenario fake", () => {
     interviewer.useScenario("a", "readiness");
     await interviewer.assessReadiness(readinessFor("a"));
 
-    await expect(interviewer.assessReadiness(readinessFor("a"))).rejects.toThrow(
+    await expect(
+      interviewer.assessReadiness(readinessFor("a")),
+    ).rejects.toThrow(
       'no scripted turn of session "a" for a "assess-readiness" request',
     );
   });
@@ -278,7 +280,10 @@ describe("named scenarios for every request kind", () => {
   /** Answers each named card of the session's open round differently. */
   async function answerOpenRoundByKey(
     sessionId: string,
-    answers: Record<string, { answerKind: "own-answer" | "unknown"; answer?: string }>,
+    answers: Record<
+      string,
+      { answerKind: "own-answer" | "unknown"; answer?: string }
+    >,
   ) {
     const { round } = await requestNextRound.run({ sessionId });
     for (const card of round?.decisions ?? []) {
@@ -323,7 +328,11 @@ describe("named scenarios for every request kind", () => {
       (decision) => decision.key === "shape",
     )!;
     await reopenDecision.run({ decisionId: shape.id });
-    const afterReview = await answerOpenRound(session.id, "own-answer", "A page, after all.");
+    const afterReview = await answerOpenRound(
+      session.id,
+      "own-answer",
+      "A page, after all.",
+    );
 
     expect(interviewer.requests.map((request) => request.kind)).toEqual([
       "propose-round",
@@ -399,14 +408,18 @@ describe("named scenarios for every request kind", () => {
       looseEndKeys: [],
       replaceableKeys: ["storage"],
     });
-    expect((interviewer.requests[3] as FindSupersededRequest).laterKeys).toEqual({
+    expect(
+      (interviewer.requests[3] as FindSupersededRequest).laterKeys,
+    ).toEqual({
       storage: ["storage-location"],
     });
     expect(done.state).toBe("done-proposed");
     expect(interviewer.remainingFor(session.id)).toBe(0);
 
     const tree = await getTree.run({ sessionId: session.id });
-    const storage = tree.decisions.find((decision) => decision.key === "storage");
+    const storage = tree.decisions.find(
+      (decision) => decision.key === "storage",
+    );
     expect(storage).toMatchObject({
       answer: { kind: "accepted-recommendation" },
       supersession: { kind: "replaces-settled", byKey: "storage-location" },
@@ -440,7 +453,9 @@ describe("named scenarios for every request kind", () => {
     expect(done.state).toBe("done-proposed");
 
     const tree = await getTree.run({ sessionId: session.id });
-    const hold = tree.decisions.find((decision) => decision.key === "hold-period")!;
+    const hold = tree.decisions.find(
+      (decision) => decision.key === "hold-period",
+    )!;
     expect(hold).toMatchObject({
       state: "settled",
       answer: { kind: "own-answer" },
@@ -515,13 +530,17 @@ describe("named scenarios for every request kind", () => {
     await synthesizeSpec.run({ sessionId: session.id });
     await breakIntoTickets.run({ sessionId: session.id });
 
-    expect(interviewer.requests.map((request) => request.kind).slice(-4)).toEqual([
+    expect(
+      interviewer.requests.map((request) => request.kind).slice(-4),
+    ).toEqual([
       "synthesize-spec",
       "break-into-tickets",
       "check-consistency",
       "check-consistency",
     ]);
-    const retry = interviewer.requests[interviewer.requests.length - 1] as CheckConsistencyRequest;
+    const retry = interviewer.requests[
+      interviewer.requests.length - 1
+    ] as CheckConsistencyRequest;
     expect(retry.rejectionReason).toBe(
       'Finding 1 quotes "must outlast the benchmark horizons", which is not in the spec\'s "Implementation Decisions" section. Copy the words exactly as they are written there.',
     );
@@ -530,15 +549,17 @@ describe("named scenarios for every request kind", () => {
     const list = await listConsistencyFindings.run({ sessionId: session.id });
     expect(list).toMatchObject({ checked: true, current: true });
     expect(
-      list.findings.map(({ number, kind, at, against, question, decisionKey, status }) => ({
-        number,
-        kind,
-        at,
-        against,
-        question,
-        decisionKey,
-        status,
-      })),
+      list.findings.map(
+        ({ number, kind, at, against, question, decisionKey, status }) => ({
+          number,
+          kind,
+          at,
+          against,
+          question,
+          decisionKey,
+          status,
+        }),
+      ),
     ).toEqual(
       consistencyFindingsResult().findings.map((finding, index) => ({
         number: index + 1,
@@ -572,8 +593,11 @@ describe("named scenarios for every request kind", () => {
       "break-into-tickets",
     ]);
     for (const turn of breakdowns) {
-      const tickets = (turn as { result: { tickets: { number: number; consumes?: unknown }[] } })
-        .result.tickets;
+      const tickets = (
+        turn as {
+          result: { tickets: { number: number; consumes?: unknown }[] };
+        }
+      ).result.tickets;
       expect(tickets.find((ticket) => ticket.number === 2)?.consumes).toEqual([
         { item: "spans writer", from: null },
       ]);
@@ -597,37 +621,35 @@ describe("named scenarios for every request kind", () => {
   // This test runs the scenario's real, un-mocked `delayMs` twice in
   // sequence (the rate-limited attempt, then the manual retry), so it
   // needs more than vitest's default 5 s test timeout.
-  it(
-    "rate-limit-then-retry scripts a rate limit that stops the turn, then a manual retry that succeeds",
-    async () => {
-      const session = await aSession();
-      const interviewer = useScenario(session.id, "rate-limit-then-retry");
-      expect(fakeScenarios["rate-limit-then-retry"]?.delayMs).toBeGreaterThan(0);
+  it("rate-limit-then-retry scripts a rate limit that stops the turn, then a manual retry that succeeds", async () => {
+    const session = await aSession();
+    const interviewer = useScenario(session.id, "rate-limit-then-retry");
+    expect(fakeScenarios["rate-limit-then-retry"]?.delayMs).toBeGreaterThan(0);
 
-      await expect(
-        requestNextRound.run({ sessionId: session.id }),
-      ).rejects.toThrow(/rate limited/);
+    await expect(
+      requestNextRound.run({ sessionId: session.id }),
+    ).rejects.toThrow(/rate limited/);
 
-      // The manual retry: a second, separate call to the same action.
-      const opened = await requestNextRound.run({ sessionId: session.id });
+    // The manual retry: a second, separate call to the same action.
+    const opened = await requestNextRound.run({ sessionId: session.id });
 
-      expect(interviewer.requests.map((request) => request.kind)).toEqual([
-        "propose-round",
-        "propose-round",
-      ]);
-      expect(opened.round?.decisions.map((card) => card.key)).toEqual(["shape"]);
-      expect(interviewer.remainingFor(session.id)).toBe(0);
-    },
-    15_000,
-  );
+    expect(interviewer.requests.map((request) => request.kind)).toEqual([
+      "propose-round",
+      "propose-round",
+    ]);
+    expect(opened.round?.decisions.map((card) => card.key)).toEqual(["shape"]);
+    expect(interviewer.remainingFor(session.id)).toBe(0);
+  }, 15_000);
 
   it("scout-project scripts one scout-project request, citing files the fixture project holds", async () => {
     const root = repos.create({
       files: {
         "src/ingest/metrics.ts":
-          Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
+          Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
         "docs/adr/0003-queue.md":
-          Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
+          Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") +
+          "\n",
         "CLAUDE.md": "# Agent instructions\n",
       },
     });

@@ -45,7 +45,8 @@ export default defineAction({
 
     const updated = await accept(row.id, { now: new Date().toISOString() });
 
-    if (!updated) fail("Failed to accept the supersession.", { statusCode: 500 });
+    if (!updated)
+      fail("Failed to accept the supersession.", { statusCode: 500 });
 
     return describeDecisions([updated])[0];
   },

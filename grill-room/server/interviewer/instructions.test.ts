@@ -37,7 +37,8 @@ describe("the installed instruction copies", () => {
   it("keeps the spec template byte-identical to the to-spec skill's block", () => {
     const upstream = readFileSync(REPO_TO_SPEC_SKILL, "utf8");
     const start = upstream.indexOf("<spec-template>");
-    const end = upstream.indexOf("</spec-template>") + "</spec-template>".length;
+    const end =
+      upstream.indexOf("</spec-template>") + "</spec-template>".length;
 
     expect(start).toBeGreaterThan(-1);
     expect(loadSpecTemplate().trimEnd()).toBe(upstream.slice(start, end));
@@ -133,7 +134,9 @@ describe("the synthesize-spec prompt", () => {
 
   it("says nothing about readiness without an override", () => {
     const absent = buildPrompt(aSynthesizeSpecRequest());
-    const none = buildPrompt(aSynthesizeSpecRequest({ readinessOverride: null }));
+    const none = buildPrompt(
+      aSynthesizeSpecRequest({ readinessOverride: null }),
+    );
 
     expect(absent).not.toContain(READINESS_OVERRIDE_SENTENCE);
     expect(none).not.toContain(READINESS_OVERRIDE_SENTENCE);
@@ -225,10 +228,14 @@ describe("the prompt for a turn", () => {
               body: "Body.",
               choices: [
                 { label: "A page", rationale: "One scroll, no navigation." },
-                { label: "A workspace", rationale: "Three columns, more layout." },
+                {
+                  label: "A workspace",
+                  rationale: "Three columns, more layout.",
+                },
               ],
               recommendedChoice: 1,
-              recommendedAnswer: "A workspace, for the tree beside the question.",
+              recommendedAnswer:
+                "A workspace, for the tree beside the question.",
               dependsOn: [],
               state: "frontier",
               answer: null,
@@ -252,7 +259,9 @@ describe("the prompt for a turn", () => {
     // rejected as an unknown option before the turn starts.
     for (const request of [aProposeRoundRequest(), aSynthesizeSpecRequest()]) {
       expect(buildPrompt(request).startsWith("-")).toBe(false);
-      expect(buildPrompt(request, { primed: true }).startsWith("-")).toBe(false);
+      expect(buildPrompt(request, { primed: true }).startsWith("-")).toBe(
+        false,
+      );
     }
   });
 
@@ -296,7 +305,9 @@ describe("the prompt for a turn", () => {
           context: { ...base.context, docsFolder: "/Users/someone/project" },
         }),
       ),
-    ).toContain("Docs folder (your working directory, read only): /Users/someone/project");
+    ).toContain(
+      "Docs folder (your working directory, read only): /Users/someone/project",
+    );
     expect(buildPrompt(base)).not.toContain("Docs folder");
   });
 

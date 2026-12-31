@@ -11,7 +11,9 @@ export default defineAction({
     slug: z
       .string()
       .optional()
-      .describe("Slug to preview; the proposal from the session title when omitted"),
+      .describe(
+        "Slug to preview; the proposal from the session title when omitted",
+      ),
     reexportRetired: z
       .boolean()
       .optional()

@@ -132,7 +132,11 @@ async function aSettledChain(...trailing: ScriptedTurn[]): Promise<{
       title: "Where does the data live?",
       dependsOn: ["shape"],
     }),
-    proposal({ key: "sync", title: "How does it sync?", dependsOn: ["storage"] }),
+    proposal({
+      key: "sync",
+      title: "How does it sync?",
+      dependsOn: ["storage"],
+    }),
     ...trailing,
   ]);
 
@@ -307,7 +311,9 @@ describe("apply-reopen-batch", () => {
       ],
     });
 
-    expect(result.outcomes.map((outcome) => outcome.status)).toEqual(["failed"]);
+    expect(result.outcomes.map((outcome) => outcome.status)).toEqual([
+      "failed",
+    ]);
     expect(result.outcomes[0]).toMatchObject({
       key: "sync",
       error: {
@@ -380,7 +386,10 @@ describe("apply-reopen-batch", () => {
       sessionId,
       items: [{ decisionKey: "sync", answer: "Push" }],
       newDecisions: [
-        { title: "How do we handle offline use?", body: "From the comparison." },
+        {
+          title: "How do we handle offline use?",
+          body: "From the comparison.",
+        },
       ],
     });
 
@@ -566,7 +575,11 @@ describe("apply-reopen-batch waits for an open exploration", () => {
   it("C10: applies while another session has an exploration open", async () => {
     const other = await twoCards();
     const { sessionId } = await aSettledChain(nothingMore, nothingMore);
-    await seedExploration({ ...other, decisionId: other.storage, state: "open" });
+    await seedExploration({
+      ...other,
+      decisionId: other.storage,
+      state: "open",
+    });
 
     const result = await applyReopenBatch.run({
       sessionId,

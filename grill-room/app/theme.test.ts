@@ -16,17 +16,24 @@ const CSS = readFileSync(path.join(APP_DIR, "global.css"), "utf8");
 const DESIGN = readFileSync(path.join(APP_DIR, "..", "DESIGN.md"), "utf8");
 const PACKAGE = JSON.parse(
   readFileSync(path.join(APP_DIR, "..", "package.json"), "utf8"),
-) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+) as {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
 
 type Theme = "light" | "dark";
 
 /** The custom properties one top-level rule of global.css declares. */
 function declarations(selector: string): Map<string, string> {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = CSS.match(new RegExp(`^${escaped} \\{\\n([\\s\\S]*?)^\\}`, "m"));
+  const match = CSS.match(
+    new RegExp(`^${escaped} \\{\\n([\\s\\S]*?)^\\}`, "m"),
+  );
   if (!match) throw new Error(`global.css has no top-level ${selector} rule`);
   const vars = new Map<string, string>();
-  for (const [, name, value] of match[1].matchAll(/^\s*--([\w-]+):\s*([^;]+);/gm)) {
+  for (const [, name, value] of match[1].matchAll(
+    /^\s*--([\w-]+):\s*([^;]+);/gm,
+  )) {
     vars.set(name, value.trim());
   }
   return vars;
@@ -40,7 +47,8 @@ const DECLARED: Record<Theme, Map<string, string>> = {
 /** A variable's HSL triplet in a theme, following `var(--x)` to what it names. */
 function triplet(theme: Theme, name: string): string {
   const value = DECLARED[theme].get(name);
-  if (value === undefined) throw new Error(`--${name} is not defined for ${theme}`);
+  if (value === undefined)
+    throw new Error(`--${name} is not defined for ${theme}`);
   const alias = value.match(/^var\(--([\w-]+)\)$/);
   return alias ? triplet(theme, alias[1]) : value;
 }
@@ -54,8 +62,12 @@ function tableRows(heading: string): string[][] {
   for (const line of DESIGN.slice(start).split("\n").slice(1)) {
     if (line.startsWith("|")) {
       inTable = true;
-      const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
-      if (!/^-+$/.test(cells[0]) && !cells[0].startsWith("Variable")) rows.push(cells);
+      const cells = line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim());
+      if (!/^-+$/.test(cells[0]) && !cells[0].startsWith("Variable"))
+        rows.push(cells);
     } else if (inTable) {
       break;
     }
@@ -63,14 +75,18 @@ function tableRows(heading: string): string[][] {
   return rows;
 }
 
-const codeSpans = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+const codeSpans = (cell: string) =>
+  [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
 /**
  * Every variable → triplet pair a colour table states. A cell may name two
  * variables (`--card` / `--popover`) sharing one triplet or two
  * (`a` / `b`), matched in order.
  */
-function expectedFromTable(heading: string, tripletColumn: number): [string, string][] {
+function expectedFromTable(
+  heading: string,
+  tripletColumn: number,
+): [string, string][] {
   const pairs: [string, string][] = [];
   for (const cells of tableRows(heading)) {
     const names = codeSpans(cells[0]).map((name) => name.replace(/^--/, ""));
@@ -85,7 +101,13 @@ function expectedFromTable(heading: string, tripletColumn: number): [string, str
 const LIGHT_EXPECTED = expectedFromTable("### Colour: light", 3);
 const DARK_EXPECTED = expectedFromTable("### Colour: dark", 3);
 
-const STATE_VARIABLES = ["settled", "owed", "repo", "frontier", "unplaced"] as const;
+const STATE_VARIABLES = [
+  "settled",
+  "owed",
+  "repo",
+  "frontier",
+  "unplaced",
+] as const;
 
 /** The decision-semantics table: light and dark per state, `= --x` meaning an alias. */
 function stateExpectations(): { name: string; light: string; dark: string }[] {
@@ -95,7 +117,11 @@ function stateExpectations(): { name: string; light: string; dark: string }[] {
       const [span] = codeSpans(cell);
       return span.startsWith("--") ? triplet(theme, span.slice(2)) : span;
     };
-    return { name, light: resolve("light", cells[2]), dark: resolve("dark", cells[3]) };
+    return {
+      name,
+      light: resolve("light", cells[2]),
+      dark: resolve("dark", cells[3]),
+    };
   });
 }
 
@@ -103,7 +129,9 @@ describe("theme tokens", () => {
   it("reads every row of the DESIGN.md colour tables", () => {
     expect(LIGHT_EXPECTED).toHaveLength(27);
     expect(DARK_EXPECTED).toHaveLength(25);
-    expect(stateExpectations().map((row) => row.name)).toEqual([...STATE_VARIABLES]);
+    expect(stateExpectations().map((row) => row.name)).toEqual([
+      ...STATE_VARIABLES,
+    ]);
   });
 
   it.each(LIGHT_EXPECTED)("light --%s is %s", (name, expected) => {
@@ -114,10 +142,13 @@ describe("theme tokens", () => {
     expect(DECLARED.dark.get(name)).toBe(expected);
   });
 
-  it.each(stateExpectations())("decision state --$name has its light and dark triplet", (row) => {
-    expect(triplet("light", row.name)).toBe(row.light);
-    expect(triplet("dark", row.name)).toBe(row.dark);
-  });
+  it.each(stateExpectations())(
+    "decision state --$name has its light and dark triplet",
+    (row) => {
+      expect(triplet("light", row.name)).toBe(row.light);
+      expect(triplet("dark", row.name)).toBe(row.dark);
+    },
+  );
 
   it("gives --unplaced its own Ash in both themes and leaves --muted-foreground alone", () => {
     expect(DECLARED.light.get("muted-foreground")).toBe("28 8% 39%");
@@ -131,7 +162,9 @@ describe("theme tokens", () => {
 
   it.each(STATE_VARIABLES)("registers --%s as a Tailwind colour", (name) => {
     expect(CSS).toMatch(
-      new RegExp(`@theme inline \\{[^}]*--color-${name}: hsl\\(var\\(--${name}\\)\\);`),
+      new RegExp(
+        `@theme inline \\{[^}]*--color-${name}: hsl\\(var\\(--${name}\\)\\);`,
+      ),
     );
   });
 });
@@ -145,18 +178,25 @@ function hslToRgb(hsl: string): [number, number, number] {
   const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = light - chroma / 2;
   const [r, g, b] =
-    h < 60 ? [chroma, x, 0]
-    : h < 120 ? [x, chroma, 0]
-    : h < 180 ? [0, chroma, x]
-    : h < 240 ? [0, x, chroma]
-    : h < 300 ? [x, 0, chroma]
-    : [chroma, 0, x];
+    h < 60
+      ? [chroma, x, 0]
+      : h < 120
+        ? [x, chroma, 0]
+        : h < 180
+          ? [0, chroma, x]
+          : h < 240
+            ? [0, x, chroma]
+            : h < 300
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
   return [r + m, g + m, b + m];
 }
 
 /** WCAG 2.x relative luminance of sRGB channels in 0–1. */
 function luminanceOfRgb(rgb: [number, number, number]): number {
-  const [r, g, b] = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const [r, g, b] = rgb.map((c) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+  );
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
@@ -177,10 +217,19 @@ function contrast(theme: Theme, fg: string, bg: string): number {
  * A state colour as text over its own tint: the state at `alpha` composited
  * per sRGB channel over a base surface.
  */
-function tintedContrast(theme: Theme, state: string, alpha: number, base: string): number {
+function tintedContrast(
+  theme: Theme,
+  state: string,
+  alpha: number,
+  base: string,
+): number {
   const fg = hslToRgb(triplet(theme, state));
   const under = hslToRgb(triplet(theme, base));
-  const tint = fg.map((c, i) => alpha * c + (1 - alpha) * under[i]) as [number, number, number];
+  const tint = fg.map((c, i) => alpha * c + (1 - alpha) * under[i]) as [
+    number,
+    number,
+    number,
+  ];
   return ratio(luminanceOfRgb(fg), luminanceOfRgb(tint));
 }
 
@@ -219,14 +268,20 @@ function hits(pattern: RegExp): string[] {
     readFileSync(file, "utf8")
       .split("\n")
       .flatMap((line, index) =>
-        pattern.test(line) ? [`${path.relative(APP_DIR, file)}:${index + 1}`] : [],
+        pattern.test(line)
+          ? [`${path.relative(APP_DIR, file)}:${index + 1}`]
+          : [],
       ),
   );
 }
 
 const TINT_BASES = ["card", "background", "muted"] as const;
 
-type Tint = { state: (typeof STATE_VARIABLES)[number]; digits: string; alpha: number };
+type Tint = {
+  state: (typeof STATE_VARIABLES)[number];
+  digits: string;
+  alpha: number;
+};
 
 /** Every `bg-<state>/<n>` class in the components, deduplicated by state and digit string. */
 function stateTints(): Tint[] {
@@ -274,10 +329,20 @@ describe("state tints", () => {
 
   for (const theme of ["light", "dark"] as const) {
     it.each(
-      TINTS.flatMap((tint) => TINT_BASES.map((base) => [tint.state, tint.state, tint.digits, base, tint.alpha] as const)),
-    )(`${theme}: --%s on bg-%s/%s over --%s is at least 4.5`, (state, _again, _digits, base, alpha) => {
-      expect(tintedContrast(theme, state, alpha, base)).toBeGreaterThanOrEqual(4.5);
-    });
+      TINTS.flatMap((tint) =>
+        TINT_BASES.map(
+          (base) =>
+            [tint.state, tint.state, tint.digits, base, tint.alpha] as const,
+        ),
+      ),
+    )(
+      `${theme}: --%s on bg-%s/%s over --%s is at least 4.5`,
+      (state, _again, _digits, base, alpha) => {
+        expect(
+          tintedContrast(theme, state, alpha, base),
+        ).toBeGreaterThanOrEqual(4.5);
+      },
+    );
   }
 });
 
@@ -294,7 +359,9 @@ const OFF_SCALE_SIZE = /text-\[(9|10|11|13)px\]/;
 
 describe("components stay on the tokens", () => {
   it("uses no hard-coded Tailwind hue outside the allowlist", () => {
-    expect(hits(HUE_CLASS).filter((hit) => !HUE_ALLOWLIST.includes(hit))).toEqual([]);
+    expect(
+      hits(HUE_CLASS).filter((hit) => !HUE_ALLOWLIST.includes(hit)),
+    ).toEqual([]);
   });
 
   it("uses no arbitrary label size between the scale's steps", () => {
@@ -306,8 +373,12 @@ describe("theme fonts", () => {
   it("self-hosts IBM Plex Sans and JetBrains Mono through Fontsource", () => {
     expect(CSS).toMatch(/^@import "@fontsource-variable\/ibm-plex-sans";$/m);
     expect(CSS).toMatch(/^@import "@fontsource-variable\/jetbrains-mono";$/m);
-    expect(PACKAGE.dependencies).toHaveProperty("@fontsource-variable/ibm-plex-sans");
-    expect(PACKAGE.dependencies).toHaveProperty("@fontsource-variable/jetbrains-mono");
+    expect(PACKAGE.dependencies).toHaveProperty(
+      "@fontsource-variable/ibm-plex-sans",
+    );
+    expect(PACKAGE.dependencies).toHaveProperty(
+      "@fontsource-variable/jetbrains-mono",
+    );
   });
 
   it("sets them as the sans and mono families", () => {
@@ -317,8 +388,9 @@ describe("theme fonts", () => {
 
   it("drops Inter entirely", () => {
     expect(CSS).not.toMatch(/\binter\b/i);
-    expect({ ...PACKAGE.dependencies, ...PACKAGE.devDependencies }).not.toHaveProperty(
-      "@fontsource-variable/inter",
-    );
+    expect({
+      ...PACKAGE.dependencies,
+      ...PACKAGE.devDependencies,
+    }).not.toHaveProperty("@fontsource-variable/inter");
   });
 });

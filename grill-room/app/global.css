@@ -23,8 +23,9 @@
 /* IBM Plex Sans for reading and controls, JetBrains Mono for labels, ids,
    paths and counts (DESIGN.md "Type"). */
 @theme {
-  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif,
-    system-ui, sans-serif;
+  --font-sans:
+    "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui,
+    sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 

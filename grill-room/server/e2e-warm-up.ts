@@ -127,7 +127,9 @@ export async function retryTransient<T>(
       const isExtra = !isTransient && (isExtraRetryable?.(error) ?? false);
       if (!isTransient && !isExtra) throw error;
       if (Date.now() + CONNECTION_RETRY_DELAY_MS >= deadline) {
-        const reason = isExtra ? "gave no response" : "the server kept dropping the connection";
+        const reason = isExtra
+          ? "gave no response"
+          : "the server kept dropping the connection";
         throw new WarmUpStepFailure(reason, describe(error));
       }
       retries += 1;
@@ -148,7 +150,10 @@ export interface WarmUpApiResponse extends WarmUpResponse {
 }
 
 export interface WarmUpDeps {
-  goto: (path: string, opts: { timeout: number }) => Promise<WarmUpResponse | null>;
+  goto: (
+    path: string,
+    opts: { timeout: number },
+  ) => Promise<WarmUpResponse | null>;
   post: (
     path: string,
     opts: { data?: unknown; timeout?: number },
@@ -176,7 +181,12 @@ async function retryStep<T>(
   const startedAt = Date.now();
   const deadline = startedAt + WARM_UP_LIMIT_MS;
   try {
-    return await retryTransient(() => attempt(deadline), deadline, onRetry, isExtraRetryable);
+    return await retryTransient(
+      () => attempt(deadline),
+      deadline,
+      onRetry,
+      isExtraRetryable,
+    );
   } catch (error) {
     const elapsedMs = Date.now() - startedAt;
     if (error instanceof WarmUpStepFailure) {
@@ -187,7 +197,11 @@ async function retryStep<T>(
 }
 
 /** A warm step that got no answer at all: named, timed and labelled like any other step failure. */
-function noResponse(path: string, elapsedMs: number, error: unknown): WarmUpError {
+function noResponse(
+  path: string,
+  elapsedMs: number,
+  error: unknown,
+): WarmUpError {
   return new WarmUpError(path, elapsedMs, "gave no response", describe(error));
 }
 
@@ -218,7 +232,9 @@ export async function warm(
     isExtraRetryable,
   );
   const suffix =
-    retries === 0 ? "" : ` (${retries} connection retr${retries === 1 ? "y" : "ies"})`;
+    retries === 0
+      ? ""
+      : ` (${retries} connection retr${retries === 1 ? "y" : "ies"})`;
   log(`e2e warm-up: ${path} ${status} ${Date.now() - startedAt} ms${suffix}`);
 }
 
@@ -247,7 +263,9 @@ export function navigateStep(
 const CREATE_SESSION_PATH = "/_agent-native/actions/create-session";
 const DELETE_SESSION_PATH = "/_agent-native/actions/delete-session";
 
-async function createThrowawaySession(post: WarmUpDeps["post"]): Promise<string> {
+async function createThrowawaySession(
+  post: WarmUpDeps["post"],
+): Promise<string> {
   const response = await post(CREATE_SESSION_PATH, {
     data: {
       title: "e2e warm-up",
@@ -264,7 +282,10 @@ async function createThrowawaySession(post: WarmUpDeps["post"]): Promise<string>
   return id;
 }
 
-async function deleteSession(post: WarmUpDeps["post"], id: string): Promise<void> {
+async function deleteSession(
+  post: WarmUpDeps["post"],
+  id: string,
+): Promise<void> {
   const response = await post(DELETE_SESSION_PATH, {
     data: { id },
   });
@@ -307,7 +328,12 @@ export async function runWarmUp(deps: WarmUpDeps): Promise<void> {
     );
 
     const sessionPath = `/sessions/${sessionId}`;
-    await warm(sessionPath, navigateStep(goto, sessionPath), log, isNoResponseYet);
+    await warm(
+      sessionPath,
+      navigateStep(goto, sessionPath),
+      log,
+      isNoResponseYet,
+    );
 
     // The session has no project on purpose: `preview-export` refuses it with
     // 409 `no-project`, and that refusal has still compiled the route.
@@ -329,7 +355,12 @@ export async function runWarmUp(deps: WarmUpDeps): Promise<void> {
     if (sessionId) {
       const id = sessionId;
       try {
-        await retryStep(DELETE_SESSION_PATH, () => deleteSession(post, id), NOOP_RETRY, unchanged);
+        await retryStep(
+          DELETE_SESSION_PATH,
+          () => deleteSession(post, id),
+          NOOP_RETRY,
+          unchanged,
+        );
       } catch (error) {
         // Never hide the warm-up's own failure behind a cleanup failure.
         if (!failure) throw error;

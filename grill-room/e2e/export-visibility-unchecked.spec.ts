@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -48,7 +55,9 @@ function createSymlinkedExportProjectRepo(): string {
   // git (via `rev-parse --show-toplevel` in `register-project`) reports back
   // as `/private/var` — the same normalization `test/git-repos.ts` applies
   // for the same reason.
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-unchecked-project-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-unchecked-project-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -98,14 +107,16 @@ test.afterEach(() => {
   rmSync(repoRoot, { recursive: true, force: true });
 });
 
-test("reports a file exported through a symlinked folder as \"could not check\", not untracked", async ({
+test('reports a file exported through a symlinked folder as "could not check", not untracked', async ({
   page,
   request,
 }) => {
   // ---- Session list -> create a session ---------------------------------
   await page.goto("/");
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
 
   await page.getByLabel("Title").fill("Unchecked visibility e2e");
   await page
@@ -136,11 +147,18 @@ test("reports a file exported through a symlinked folder as \"could not check\",
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   // ---- Resolve the loose end the round left, before confirming ----------
   const looseEnd = page.getByTestId("loose-end");
@@ -161,7 +179,9 @@ test("reports a file exported through a symlinked folder as \"could not check\",
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
 
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
 
   await page.getByTestId("break-into-tickets").click();
   await expect(page.getByTestId("ticket-row-1")).toBeVisible();
@@ -189,7 +209,8 @@ test("reports a file exported through a symlinked folder as \"could not check\",
   // here, with a clear cause, instead of at the test's 120 s ceiling.
   const exportUnblocked = page.waitForResponse(
     async (response) => {
-      if (!response.url().includes("/_agent-native/actions/preview-export")) return false;
+      if (!response.url().includes("/_agent-native/actions/preview-export"))
+        return false;
       if (!response.ok()) return false;
       const body = await response.json().catch(() => null);
       return body?.exportBlocked === false;
@@ -198,14 +219,18 @@ test("reports a file exported through a symlinked folder as \"could not check\",
   );
 
   await handoffSection.getByTestId("generate-handoff").click();
-  await expect(handoffSection.getByTestId("handoff-document-view")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(handoffSection.getByTestId("handoff-document-view")).toBeVisible(
+    {
+      timeout: 15_000,
+    },
+  );
   await exportUnblocked;
 
   // ---- Export into the symlinked folder ----------------------------------
   const previewFiles = exportSection.getByTestId("export-preview-files");
-  await expect(previewFiles.getByText(/spec\.md$/)).toBeVisible({ timeout: 15_000 });
+  await expect(previewFiles.getByText(/spec\.md$/)).toBeVisible({
+    timeout: 15_000,
+  });
 
   const exportButton = exportSection.getByTestId("export-action");
   await expect(exportButton).toBeEnabled({ timeout: 30_000 });
@@ -214,17 +239,23 @@ test("reports a file exported through a symlinked folder as \"could not check\",
   // ---- The report says "could not check", never the old "untracked" lie -
   const report = exportSection.getByTestId("export-visibility-report");
   await expect(report).toBeVisible({ timeout: 15_000 });
-  await expect(exportSection.getByTestId("export-visibility-files")).toContainText(
-    "Could not check",
-  );
+  await expect(
+    exportSection.getByTestId("export-visibility-files"),
+  ).toContainText("Could not check");
 
-  const uncheckedAlert = exportSection.getByTestId("export-visibility-unchecked");
+  const uncheckedAlert = exportSection.getByTestId(
+    "export-visibility-unchecked",
+  );
   await expect(uncheckedAlert).toBeVisible();
   await expect(uncheckedAlert).toContainText(/could not tell/i);
-  await expect(uncheckedAlert).toContainText(`git -C ${repoRoot} check-ignore -v`);
+  await expect(uncheckedAlert).toContainText(
+    `git -C ${repoRoot} check-ignore -v`,
+  );
 
   // The old defect: every unchecked file reported as `untracked`, with a
   // "git add and commit it" remedy the app cannot actually vouch for. None
   // of that should appear once the file is correctly `unchecked`.
-  await expect(exportSection.getByTestId("export-visibility-warning")).toHaveCount(0);
+  await expect(
+    exportSection.getByTestId("export-visibility-warning"),
+  ).toHaveCount(0);
 });

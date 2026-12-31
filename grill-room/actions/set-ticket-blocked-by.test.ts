@@ -24,7 +24,10 @@ function aSession(projectId?: string) {
 
 async function insertTicket(
   sessionId: string,
-  overrides: Partial<typeof schema.tickets.$inferInsert> & { number: number; slug: string },
+  overrides: Partial<typeof schema.tickets.$inferInsert> & {
+    number: number;
+    slug: string;
+  },
 ): Promise<string> {
   const now = new Date().toISOString();
   const id = overrides.id ?? randomUUID();
@@ -82,7 +85,9 @@ describe("set-ticket-blocked-by", () => {
 
     // Reflected on a fresh read, not just the mutation's own return value.
     const relisted = await listTickets.run({ sessionId: session.id });
-    expect(relisted.tickets.find((t) => t.id === id3)?.blockedBy).toEqual([1, 2]);
+    expect(relisted.tickets.find((t) => t.id === id3)?.blockedBy).toEqual([
+      1, 2,
+    ]);
 
     // Stored the same way `break-into-tickets` stores it: ids, not numbers.
     const [row] = await getDb()
@@ -158,7 +163,10 @@ describe("set-ticket-blocked-by export", () => {
     });
     const session = await aSession(project.id);
     await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
-    const id2 = await insertTicket(session.id, { number: 2, slug: "store-on-disk" });
+    const id2 = await insertTicket(session.id, {
+      number: 2,
+      slug: "store-on-disk",
+    });
     await insertSpec(session.id);
 
     await setTicketBlockedBy.run({ ticketId: id2, blockedBy: [1] });
@@ -168,12 +176,18 @@ describe("set-ticket-blocked-by export", () => {
     const bundleDir = path.join(root, ".scratch", "grill-room");
 
     expect(
-      await fs.readFile(path.join(bundleDir, "issues", "01-build-the-workspace.md"), "utf8"),
+      await fs.readFile(
+        path.join(bundleDir, "issues", "01-build-the-workspace.md"),
+        "utf8",
+      ),
     ).toBe(
       "# 01 Ticket 1\n\nStatus: ready-for-agent\nBlocked by: none\n\nDo the work of ticket 1.",
     );
     expect(
-      await fs.readFile(path.join(bundleDir, "issues", "02-store-on-disk.md"), "utf8"),
+      await fs.readFile(
+        path.join(bundleDir, "issues", "02-store-on-disk.md"),
+        "utf8",
+      ),
     ).toBe(
       "# 02 Ticket 2\n\nStatus: ready-for-agent\nBlocked by: 01\n\nDo the work of ticket 2.",
     );
@@ -181,7 +195,11 @@ describe("set-ticket-blocked-by export", () => {
 
   it("clears a not-upstream gap when the producer becomes a blocker", async () => {
     const session = await aSession();
-    const bookkeeping = { consumesJson: "[]", producesJson: "[]", unproducedJson: "[]" };
+    const bookkeeping = {
+      consumesJson: "[]",
+      producesJson: "[]",
+      unproducedJson: "[]",
+    };
     await insertTicket(session.id, { number: 1, slug: "one", ...bookkeeping });
     const id3 = await insertTicket(session.id, {
       number: 3,
@@ -197,7 +215,10 @@ describe("set-ticket-blocked-by export", () => {
     });
 
     const before = await listTickets.run({ sessionId: session.id });
-    const after = await setTicketBlockedBy.run({ ticketId: id3, blockedBy: [4] });
+    const after = await setTicketBlockedBy.run({
+      ticketId: id3,
+      blockedBy: [4],
+    });
 
     expect(before.unresolvedInputs).toEqual([
       { ticket: 3, item: "gr_spans table", from: 4, reason: "not-upstream" },

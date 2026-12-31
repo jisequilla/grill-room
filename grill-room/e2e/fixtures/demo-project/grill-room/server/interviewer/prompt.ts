@@ -44,7 +44,9 @@ function renderDecision(decision: DecisionSnapshot): string {
     lines.push("  choices:");
     for (const [index, choice] of decision.choices.entries()) {
       const recommended =
-        index === decision.recommendedChoice ? " (you recommended this one)" : "";
+        index === decision.recommendedChoice
+          ? " (you recommended this one)"
+          : "";
       lines.push(
         `    ${index}. ${choice.label}${recommended}${
           choice.rationale ? ` — ${choice.rationale}` : ""
@@ -139,7 +141,9 @@ function renderContext(context: InterviewContext): string {
         : "whole round — ask the entire frontier at once"
     }`,
     ...(context.docsFolder
-      ? [`Docs folder (your working directory, read only): ${context.docsFolder}`]
+      ? [
+          `Docs folder (your working directory, read only): ${context.docsFolder}`,
+        ]
       : []),
     "",
     "The idea being grilled, in the user's words:",

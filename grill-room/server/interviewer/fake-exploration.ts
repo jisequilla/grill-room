@@ -11,7 +11,9 @@ import type { ResultFor } from "./schemas.js";
 
 type ExploreReply = ResultFor<"explore-decision">;
 
-function aReply(part: Partial<ExploreReply> & Pick<ExploreReply, "text">): ExploreReply {
+function aReply(
+  part: Partial<ExploreReply> & Pick<ExploreReply, "text">,
+): ExploreReply {
   return {
     addedChoice: null,
     revisedRecommendation: null,
@@ -79,7 +81,11 @@ export const explorationReplies = {
 export function explorationSummary(): ResultFor<"explore-summary"> {
   return {
     choices: [
-      { label: "SQLite file", pros: "No server to run.", cons: "One writer at a time." },
+      {
+        label: "SQLite file",
+        pros: "No server to run.",
+        cons: "One writer at a time.",
+      },
       { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
       { label: "A JSON file", pros: "Simplest.", cons: "No queries." },
     ],
@@ -103,10 +109,14 @@ export function explorationTurns(): ScriptedTurn[] {
                 label: "SQLite file",
                 rationale: "No server to run; one writer at a time.",
               },
-              { label: "Postgres", rationale: "Many writers; a server to run." },
+              {
+                label: "Postgres",
+                rationale: "Many writers; a server to run.",
+              },
             ],
             recommendedChoice: 0,
-            recommendedAnswer: "One owner writes at a time, so a file is enough.",
+            recommendedAnswer:
+              "One owner writes at a time, so a file is enough.",
             dependsOn: [],
             ask: true,
             adrWorthy: false,
@@ -126,10 +136,16 @@ export function explorationTurns(): ScriptedTurn[] {
     { kind: "explore-decision", result: explorationReplies.opening() },
     { kind: "explore-decision", result: explorationReplies.plain() },
     { kind: "explore-decision", result: explorationReplies.addedChoice() },
-    { kind: "explore-decision", result: explorationReplies.revisedRecommendation() },
+    {
+      kind: "explore-decision",
+      result: explorationReplies.revisedRecommendation(),
+    },
     { kind: "explore-decision", result: explorationReplies.revisedJudgments() },
     { kind: "explore-decision", result: explorationReplies.preparedAnswer() },
-    { kind: "explore-decision", result: explorationReplies.pushBackSuggestion() },
+    {
+      kind: "explore-decision",
+      result: explorationReplies.pushBackSuggestion(),
+    },
     { kind: "explore-decision", result: explorationReplies.offeredDecision() },
     { kind: "explore-summary", result: explorationSummary() },
   ];

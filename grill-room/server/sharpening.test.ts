@@ -26,7 +26,10 @@ import {
   aSharpenRewriteRequest,
   aSharpenRewriteResult,
 } from "./interviewer/test-fixtures.js";
-import type { InterviewContext, SharpeningAnswerKind } from "./interviewer/types.js";
+import type {
+  InterviewContext,
+  SharpeningAnswerKind,
+} from "./interviewer/types.js";
 import {
   reasonsToRefuseSharpenCards,
   reasonsToRefuseSharpenRewrite,
@@ -81,7 +84,11 @@ describe("reasonsToRefuseSharpenCards", () => {
   it("row 7c: a card keyed who with direction constraint does not ask who", () => {
     expect(
       reasonsToRefuseSharpenCards(
-        cardsOf(card("what"), card("outcome"), card("who", { direction: "constraint" })),
+        cardsOf(
+          card("what"),
+          card("outcome"),
+          card("who", { direction: "constraint" }),
+        ),
         { usedKeys: [], firstRound: true },
       ),
     ).toEqual([firstRound("who")]);
@@ -99,7 +106,13 @@ describe("reasonsToRefuseSharpenCards", () => {
   it("row 8b: a key used three times gives two reasons", () => {
     expect(
       reasonsToRefuseSharpenCards(
-        cardsOf(card("what"), card("what"), card("what"), card("who"), card("outcome")),
+        cardsOf(
+          card("what"),
+          card("what"),
+          card("what"),
+          card("who"),
+          card("outcome"),
+        ),
         { usedKeys: [], firstRound: true },
       ),
     ).toEqual([repeated("what"), repeated("what")]);
@@ -153,7 +166,11 @@ describe("reasonsToRefuseSharpenCards", () => {
   it("row 14: a card with a key reason still counts for the first-round check", () => {
     expect(
       reasonsToRefuseSharpenCards(
-        cardsOf(card("who"), card("what"), card("outcome", { recommendedChoice: 5 })),
+        cardsOf(
+          card("who"),
+          card("what"),
+          card("outcome", { recommendedChoice: 5 }),
+        ),
         { usedKeys: ["who"], firstRound: true },
       ),
     ).toEqual([used("who"), choice("outcome", 5)]);
@@ -275,7 +292,9 @@ describe("reasonsToRefuseSharpenRewrite", () => {
     expect(inner.length).toBe(2001);
     const idea = ` ${inner} `;
     expect(idea.length).toBe(2003);
-    expect(refuseRewrite(idea, "what", "outcome")).toEqual([lengthReason(2001)]);
+    expect(refuseRewrite(idea, "what", "outcome")).toEqual([
+      lengthReason(2001),
+    ]);
   });
 
   it("row 17d: a too-long idea equal to the current one gets both reasons", () => {
@@ -290,7 +309,11 @@ describe("reasonsToRefuseSharpenRewrite", () => {
 
   it("row 18: the same idea up to case, spaces and full stop is refused", () => {
     expect(
-      refuseRewrite("  decide how to evaluate eight repos  ", "what", "outcome"),
+      refuseRewrite(
+        "  decide how to evaluate eight repos  ",
+        "what",
+        "outcome",
+      ),
     ).toEqual([SAME_IDEA]);
   });
 
@@ -422,9 +445,10 @@ describe("the sharpening prompts and their checks", () => {
     const max = Number(range![1]);
     expect(max).toBe(MAX_SHARPENING_CARDS);
 
-    const keyLine = /^Give each card its own key, and use none of these: (.+)\.$/.exec(
-      lineStarting(laterPrompt, "Give each card its own key"),
-    );
+    const keyLine =
+      /^Give each card its own key, and use none of these: (.+)\.$/.exec(
+        lineStarting(laterPrompt, "Give each card its own key"),
+      );
     expect(keyLine).not.toBeNull();
     const promptKeys = keyLine![1]!.split(", ");
     expect(promptKeys).toEqual(laterRequest.usedKeys);
@@ -440,7 +464,9 @@ describe("the sharpening prompts and their checks", () => {
       cards: SharpenCardsResult["cards"],
       options: { usedKeys: string[]; firstRound: boolean },
     ) => {
-      expect(resultSchemas["sharpen-cards"].safeParse({ cards }).success).toBe(true);
+      expect(resultSchemas["sharpen-cards"].safeParse({ cards }).success).toBe(
+        true,
+      );
       expect(reasonsToRefuseSharpenCards({ cards }, options)).toEqual([]);
     };
     const first = { usedKeys: firstRequest.usedKeys, firstRound: true };
@@ -493,9 +519,10 @@ describe("the sharpening prompts and their checks", () => {
 
   it("every rewrite shape the rewrite prompt describes passes the check", () => {
     const keysIn = (prompt: string) => {
-      const match = /^Name each of these keys exactly once in uses: (.*)\.$/.exec(
-        lineStarting(prompt, "Name each of these keys exactly once in uses:"),
-      );
+      const match =
+        /^Name each of these keys exactly once in uses: (.*)\.$/.exec(
+          lineStarting(prompt, "Name each of these keys exactly once in uses:"),
+        );
       expect(match).not.toBeNull();
       return match![1]!.split(", ");
     };
@@ -509,8 +536,18 @@ describe("the sharpening prompts and their checks", () => {
 
     const allSettling = aSharpenRewriteRequest({
       answers: [
-        { key: "what", title: "What gets built?", kind: "accepted-recommendation", text: "A tracker" },
-        { key: "outcome", title: "What exists?", kind: "own-answer", text: "Plans followed" },
+        {
+          key: "what",
+          title: "What gets built?",
+          kind: "accepted-recommendation",
+          text: "A tracker",
+        },
+        {
+          key: "outcome",
+          title: "What exists?",
+          kind: "own-answer",
+          text: "Plans followed",
+        },
       ],
     });
     const oneUnknown = aSharpenRewriteRequest();
@@ -557,7 +594,10 @@ describe("the Sharpening depth and level sections", () => {
       task: "## Your task: direction cards",
       build: (extra: Partial<InterviewContext>) => {
         const request = aSharpenCardsRequest();
-        return buildPrompt({ ...request, context: { ...request.context, ...extra } });
+        return buildPrompt({
+          ...request,
+          context: { ...request.context, ...extra },
+        });
       },
     },
     {
@@ -565,7 +605,10 @@ describe("the Sharpening depth and level sections", () => {
       task: "## Your task: rewrite the idea",
       build: (extra: Partial<InterviewContext>) => {
         const request = aSharpenRewriteRequest();
-        return buildPrompt({ ...request, context: { ...request.context, ...extra } });
+        return buildPrompt({
+          ...request,
+          context: { ...request.context, ...extra },
+        });
       },
     },
   ];
@@ -625,7 +668,9 @@ describe("the Sharpening depth and level sections", () => {
 
   for (const depth of DEPTHS) {
     it(`P7: the propose-round prompt at ${depth} carries no Sharpening depth section`, () => {
-      const prompt = buildPrompt(aProposeRoundRequest({ context: aContext({ depth }) }));
+      const prompt = buildPrompt(
+        aProposeRoundRequest({ context: aContext({ depth }) }),
+      );
       for (const section of Object.values(SHARPEN_DEPTH_SECTIONS)) {
         expect(prompt).not.toContain(section);
       }
@@ -639,7 +684,10 @@ describe("the Sharpening depth and level sections", () => {
           direction: "what",
           choices: [
             { label: "One", rationale: "The first option." },
-            { label: LEAVE_IT_TO_THE_BUILDER, rationale: "The builder decides." },
+            {
+              label: LEAVE_IT_TO_THE_BUILDER,
+              rationale: "The builder decides.",
+            },
           ],
           recommendedChoice: 1,
         }),
@@ -654,7 +702,12 @@ describe("the Sharpening depth and level sections", () => {
       reasonsToRefuseSharpenRewrite(
         aSharpenRewriteResult({
           idea: NEW_IDEA,
-          uses: [{ cardKey: "sharpen-what", how: "Leaves the choice to the builder." }],
+          uses: [
+            {
+              cardKey: "sharpen-what",
+              how: "Leaves the choice to the builder.",
+            },
+          ],
         }),
         {
           currentIdea: CURRENT_IDEA,

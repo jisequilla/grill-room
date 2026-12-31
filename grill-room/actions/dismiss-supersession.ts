@@ -26,10 +26,10 @@ export default defineAction({
 
     const kind = pendingProposal(row)?.kind;
     if (kind !== "answered-by" && kind !== "replacement") {
-      fail(
-        `"${row.questionTitle}" has no supersession to dismiss.`,
-        { errorCode: "no-supersession", statusCode: 409 },
-      );
+      fail(`"${row.questionTitle}" has no supersession to dismiss.`, {
+        errorCode: "no-supersession",
+        statusCode: 409,
+      });
     }
 
     const [session] = await db

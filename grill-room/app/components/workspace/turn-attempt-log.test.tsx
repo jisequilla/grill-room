@@ -158,7 +158,10 @@ describe("TurnAttemptLog", () => {
       turn(
         [
           run([attempt({ kind: "schema-invalid", reason: "Bad shape." })]),
-          run([attempt({ kind: "success" })], { manualRetry: true, runNumber: 2 }),
+          run([attempt({ kind: "success" })], {
+            manualRetry: true,
+            runNumber: 2,
+          }),
         ],
         { completedAt: null, totalElapsedMs: null, outcome: null },
       ),
@@ -183,7 +186,10 @@ describe("TurnAttemptLog", () => {
       turn(
         [
           run([attempt({ kind: "rate-limit", reason: "Spent." })]),
-          run([attempt({ kind: "success" })], { manualRetry: true, runNumber: 2 }),
+          run([attempt({ kind: "success" })], {
+            manualRetry: true,
+            runNumber: 2,
+          }),
         ],
         { completedAt: null, totalElapsedMs: null, outcome: null },
       ),
@@ -198,7 +204,10 @@ describe("TurnAttemptLog", () => {
       turn(
         [
           run([
-            attempt({ kind: "rate-limit", reason: "The subscription pool is spent." }),
+            attempt({
+              kind: "rate-limit",
+              reason: "The subscription pool is spent.",
+            }),
             attempt({ kind: "error", reason: "failed: The turn died." }),
           ]),
         ],
@@ -210,7 +219,9 @@ describe("TurnAttemptLog", () => {
     expect(attr(rows[0]!, "data-attempt-kind")).toBe("rate-limit");
     expect(attr(rows[1]!, "data-attempt-kind")).toBe("error");
 
-    const rateLimitTag = /<span[^>]*data-kind="rate-limit"[^>]*>/.exec(html)?.[0];
+    const rateLimitTag = /<span[^>]*data-kind="rate-limit"[^>]*>/.exec(
+      html,
+    )?.[0];
     const errorTag = /<span[^>]*data-kind="error"[^>]*>/.exec(html)?.[0];
     expect(rateLimitTag).toBeTruthy();
     expect(errorTag).toBeTruthy();
@@ -227,7 +238,10 @@ describe("TurnAttemptLog", () => {
     const finished = render(
       turn([
         run([
-          attempt({ kind: "resume-fallback", reason: "No conversation found." }),
+          attempt({
+            kind: "resume-fallback",
+            reason: "No conversation found.",
+          }),
           attempt({ kind: "tree-rule-refusal", reason: "Off frontier." }),
           attempt({ kind: "success" }),
         ]),
@@ -241,7 +255,10 @@ describe("TurnAttemptLog", () => {
       turn(
         [
           run([
-            attempt({ kind: "resume-fallback", reason: "No conversation found." }),
+            attempt({
+              kind: "resume-fallback",
+              reason: "No conversation found.",
+            }),
             attempt({ kind: "tree-rule-refusal", reason: "Off frontier." }),
             runningAttempt(),
           ]),
@@ -285,7 +302,9 @@ describe("TurnAttemptLog", () => {
       expect(html).not.toContain('data-kind="interrupted"');
       // The live duration is `m:ss` computed against the real clock, not the
       // fixed "—" placeholder an interrupted attempt renders.
-      const duration = /data-testid="attempt-duration">([^<]*)</.exec(html)?.[1];
+      const duration = /data-testid="attempt-duration">([^<]*)</.exec(
+        html,
+      )?.[1];
       expect(duration).toMatch(/^\d+:\d{2}$/);
     });
 
@@ -302,7 +321,9 @@ describe("TurnAttemptLog", () => {
       expect(tagClass).toContain("bg-muted");
       expect(tagClass).not.toMatch(/amber|destructive|orange|violet|emerald/);
       // No live ticking: a fixed placeholder instead of a duration.
-      const duration = /data-testid="attempt-duration">([^<]*)</.exec(html)?.[1];
+      const duration = /data-testid="attempt-duration">([^<]*)</.exec(
+        html,
+      )?.[1];
       expect(duration).toBe("—");
     });
   });

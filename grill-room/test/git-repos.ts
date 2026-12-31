@@ -14,7 +14,13 @@
  * they compare equal to what `git rev-parse --show-toplevel` returns.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -72,7 +78,9 @@ export function useTempGitRepos() {
   });
 
   function tempFolder(): string {
-    const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-test-")));
+    const folder = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "grill-room-test-")),
+    );
     created.push(folder);
     return folder;
   }
@@ -93,7 +101,8 @@ export function useTempGitRepos() {
         "README.md": "# fixture\n",
         ...options.files,
       };
-      if (options.gitignore !== undefined) files[".gitignore"] = options.gitignore;
+      if (options.gitignore !== undefined)
+        files[".gitignore"] = options.gitignore;
       writeFiles(root, files);
       if (options.commit !== false) {
         git(root, ["add", "-A"]);

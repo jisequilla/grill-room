@@ -121,9 +121,7 @@ test("accepting a replaced-decision proposal removes it and marks the decision r
   const sessionId = await answerBothRoundsToReplacement(page, request);
 
   const done = page.getByTestId("done-proposed-panel");
-  const row = done
-    .getByTestId("replaced-decisions")
-    .getByTestId("replacement");
+  const row = done.getByTestId("replaced-decisions").getByTestId("replacement");
   await row.getByTestId("accept-replacement").click();
 
   await expect(done.getByTestId("replaced-decisions")).toHaveCount(0);
@@ -139,9 +137,7 @@ test("dismissing a replaced-decision proposal removes it without marking the dec
   const sessionId = await answerBothRoundsToReplacement(page, request);
 
   const done = page.getByTestId("done-proposed-panel");
-  const row = done
-    .getByTestId("replaced-decisions")
-    .getByTestId("replacement");
+  const row = done.getByTestId("replaced-decisions").getByTestId("replacement");
   await row.getByTestId("dismiss-replacement").click();
 
   await expect(done.getByTestId("replaced-decisions")).toHaveCount(0);

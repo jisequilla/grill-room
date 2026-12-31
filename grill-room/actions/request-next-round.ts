@@ -14,7 +14,6 @@ import type {
 } from "../server/interviewer/index.js";
 import { increasingTimestamps } from "../server/ordering.js";
 import { getTechnicalLevel } from "../server/owner-profiles.js";
-import { DEFAULT_TECHNICAL_LEVEL } from "../shared/session-constants.js";
 import {
   currentReadiness,
   sessionHasRounds,
@@ -40,6 +39,7 @@ import {
   type DecisionRow,
   type KeyedTreeDecision,
 } from "../server/tree.js";
+import type { AttemptRecorder } from "../server/turn-recorder.js";
 import {
   askUntilAccepted,
   decisionSnapshots,
@@ -51,7 +51,7 @@ import {
   runTurn,
   TurnRejected,
 } from "../server/turn.js";
-import type { AttemptRecorder } from "../server/turn-recorder.js";
+import { DEFAULT_TECHNICAL_LEVEL } from "../shared/session-constants.js";
 import getCurrentRound from "./get-current-round.js";
 
 type SessionRow = typeof schema.sessions.$inferSelect;
@@ -70,7 +70,8 @@ function toKeyedTreeDecision(row: DecisionRow): KeyedTreeDecision {
 function pendingUserAddedDecisions(rows: DecisionRow[]): UserAddedDecision[] {
   return rows
     .filter(
-      (row) => row.introducedBy === "user" && row.awaitingPlacementSince != null,
+      (row) =>
+        row.introducedBy === "user" && row.awaitingPlacementSince != null,
     )
     .map((row) => ({
       key: portKey(row),
@@ -213,9 +214,7 @@ export default defineAction({
     // The session the round opens on: re-read on a first request, so a depth
     // queued before the interview started is settled here, whether or not a
     // proposal turn ran.
-    const opening = startedWithoutRound
-      ? await settlePendingDepth()
-      : session;
+    const opening = startedWithoutRound ? await settlePendingDepth() : session;
 
     if (pending.length === 0) return getCurrentRound.run({ sessionId });
 
@@ -489,7 +488,10 @@ export default defineAction({
     async function store(
       result: ProposeRoundResult,
       conversationId: string,
-    ): Promise<{ conversationId: string; failure: SupersessionFailure | null }> {
+    ): Promise<{
+      conversationId: string;
+      failure: SupersessionFailure | null;
+    }> {
       const now = new Date().toISOString();
       // Distinct, increasing timestamps: the tree and the one-at-a-time queue
       // are read back in `createdAt` order, and a tie would make it

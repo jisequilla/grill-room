@@ -90,7 +90,9 @@ export default defineAction({
     // discovers an unknown decision halfway through has already spent several
     // interviewer turns on a list the user got wrong.
     const resolved: ReopenBatchItem[] = items.map((item) => {
-      const id = item.decisionId ?? (item.decisionKey ? byKey.get(item.decisionKey) : undefined);
+      const id =
+        item.decisionId ??
+        (item.decisionKey ? byKey.get(item.decisionKey) : undefined);
 
       if (!id || !byId.has(id)) {
         fail(

@@ -34,7 +34,9 @@ function git(repo: string, args: string[]): void {
 
 /** A throwaway git repository with one commit, real-pathed as `register-project` reports it. */
 function createProjectRepo(): string {
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-handoff-bundle-paths-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-handoff-bundle-paths-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -69,7 +71,9 @@ test("shows brief links as the planned bundle path, and follows the export slug"
   // ---- Session list -> create a session ---------------------------------
   await page.goto("/");
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
 
   await page.getByLabel("Title").fill("Handoff bundle paths e2e");
   await page
@@ -80,7 +84,8 @@ test("shows brief links as the planned bundle path, and follows the export slug"
 
   await page.waitForURL(/\/sessions\/[^/]+$/);
   const sessionIdMatch = /\/sessions\/([^/]+)$/.exec(page.url());
-  if (!sessionIdMatch) throw new Error(`Could not read a session id off ${page.url()}`);
+  if (!sessionIdMatch)
+    throw new Error(`Could not read a session id off ${page.url()}`);
   const sessionId = sessionIdMatch[1]!;
 
   const project = await registerProject(request, {
@@ -95,10 +100,17 @@ test("shows brief links as the planned bundle path, and follows the export slug"
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -116,7 +128,9 @@ test("shows brief links as the planned bundle path, and follows the export slug"
   await page.getByRole("link", { name: "Open the output" }).click();
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
   await page.getByTestId("break-into-tickets").click();
   await expect(page.getByTestId("ticket-row-2")).toBeVisible();
 
@@ -126,21 +140,33 @@ test("shows brief links as the planned bundle path, and follows the export slug"
   await expect(view).toBeVisible({ timeout: 15_000 });
 
   // ---- 1. The viewer shows the planned bundle path, not the raw token ---
-  await expect(view).toContainText(/\.scratch\/[^\s]*handoff-bundle-paths-e2e\/briefs\/01-/);
-  await expect(view).toContainText(/docs\/specs\/[^\s]*handoff-bundle-paths-e2e\/spec\.md/);
+  await expect(view).toContainText(
+    /\.scratch\/[^\s]*handoff-bundle-paths-e2e\/briefs\/01-/,
+  );
+  await expect(view).toContainText(
+    /docs\/specs\/[^\s]*handoff-bundle-paths-e2e\/spec\.md/,
+  );
   await expect(view).not.toContainText(/\.scratch\/[^\s]*\/spec\.md/);
   await expect(view).not.toContainText("{{BUNDLE}}");
   await expect(view).not.toContainText("{{DOCS}}");
   await expect(view).not.toContainText("](briefs/");
-  await expect(handoff).toContainText("Bundle paths are shown as the export below would write them");
-  await expect(handoff).toContainText(/in \.scratch\/[^\s]*handoff-bundle-paths-e2e and docs\/specs\/[^\s]*handoff-bundle-paths-e2e\./);
+  await expect(handoff).toContainText(
+    "Bundle paths are shown as the export below would write them",
+  );
+  await expect(handoff).toContainText(
+    /in \.scratch\/[^\s]*handoff-bundle-paths-e2e and docs\/specs\/[^\s]*handoff-bundle-paths-e2e\./,
+  );
 
   // ---- 2. Following the export slug moves the path -----------------------
   const exportSection = page.getByTestId("output-export-section");
   const slugInput = exportSection.getByTestId("export-slug-input");
   await slugInput.fill("renamed-bundle");
-  await expect(view).toContainText(/\.scratch\/[^\s]*renamed-bundle\/briefs\/01-/);
-  await expect(view).toContainText(/docs\/specs\/[^\s]*renamed-bundle\/spec\.md/);
+  await expect(view).toContainText(
+    /\.scratch\/[^\s]*renamed-bundle\/briefs\/01-/,
+  );
+  await expect(view).toContainText(
+    /docs\/specs\/[^\s]*renamed-bundle\/spec\.md/,
+  );
 
   // ---- 3. A blank slug: no current plan, the viewer shows the token again
   await slugInput.fill("");
@@ -150,6 +176,10 @@ test("shows brief links as the planned bundle path, and follows the export slug"
 
   // ---- 4. Edit mode still shows the stored token -------------------------
   await handoff.getByTestId("edit-handoff").click();
-  await expect(handoff.getByTestId("handoff-editor")).toHaveValue(/\{\{BUNDLE\}\}\/briefs\/01-/);
-  await expect(handoff.getByTestId("handoff-editor")).toHaveValue(/\{\{DOCS\}\}\/spec\.md/);
+  await expect(handoff.getByTestId("handoff-editor")).toHaveValue(
+    /\{\{BUNDLE\}\}\/briefs\/01-/,
+  );
+  await expect(handoff.getByTestId("handoff-editor")).toHaveValue(
+    /\{\{DOCS\}\}\/spec\.md/,
+  );
 });

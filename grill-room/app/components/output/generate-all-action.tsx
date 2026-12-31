@@ -84,10 +84,15 @@ export function GenerateAllAction({
   const ticketsCurrent = ticketsData?.ticketsCurrent ?? false;
 
   const busy =
-    working || running || breakIntoTickets.isPending || generateHandoff.isPending;
+    working ||
+    running ||
+    breakIntoTickets.isPending ||
+    generateHandoff.isPending;
 
   /** Generates the handoff; returns whether it landed (false pauses on the overwrite dialog). */
-  async function generateHandoffStep(overwriteEdits: boolean): Promise<boolean> {
+  async function generateHandoffStep(
+    overwriteEdits: boolean,
+  ): Promise<boolean> {
     try {
       await generateHandoff.mutateAsync({ sessionId, overwriteEdits });
       return true;
@@ -140,7 +145,10 @@ export function GenerateAllAction({
   if (!spec) return null;
 
   return (
-    <div className="flex flex-col items-start gap-1.5" data-testid="generate-all-section">
+    <div
+      className="flex flex-col items-start gap-1.5"
+      data-testid="generate-all-section"
+    >
       <Button
         type="button"
         variant="outline"
@@ -149,12 +157,21 @@ export function GenerateAllAction({
         onClick={() => void run()}
         data-testid="generate-all"
       >
-        {busy ? <Spinner className="size-4" /> : <IconSparkles className="size-4" />}
+        {busy ? (
+          <Spinner className="size-4" />
+        ) : (
+          <IconSparkles className="size-4" />
+        )}
         {t(busy ? "output.generatingAll" : "output.generateAll")}
       </Button>
-      <p className="text-xs text-muted-foreground">{t("output.generateAllHint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("output.generateAllHint")}
+      </p>
       {blockedMessage ? (
-        <p className="text-xs text-destructive" data-testid="generate-all-blocked">
+        <p
+          className="text-xs text-destructive"
+          data-testid="generate-all-blocked"
+        >
           {blockedMessage}
         </p>
       ) : null}
@@ -162,8 +179,12 @@ export function GenerateAllAction({
       <AlertDialog open={confirmOverwrite} onOpenChange={setConfirmOverwrite}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("output.regenerateHandoffTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("output.regenerateHandoffDescription")}</AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("output.regenerateHandoffTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("output.regenerateHandoffDescription")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("workspace.cancel")}</AlertDialogCancel>

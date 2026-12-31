@@ -9,7 +9,10 @@ import {
   type PreviousRepoDecision,
   type ScoutProjectResult,
 } from "../server/interviewer/index.js";
-import { collectProjectFacts, lastExportFolders } from "../server/project-facts.js";
+import {
+  collectProjectFacts,
+  lastExportFolders,
+} from "../server/project-facts.js";
 import { failWithProjectFactsRefusal } from "../server/project-refusal.js";
 import { getProject, type Project } from "../server/projects.js";
 import {
@@ -54,7 +57,8 @@ async function applyRescoutDrift(input: {
 }): Promise<void> {
   const db = getDb();
   for (const entry of input.previousDecisions) {
-    if (!input.keptKeys.has(entry.key) || entry.change === "unchanged") continue;
+    if (!input.keptKeys.has(entry.key) || entry.change === "unchanged")
+      continue;
 
     const [decision] = await db
       .select({ id: schema.decisions.id })
@@ -98,7 +102,10 @@ export async function scoutProjectCore(input: {
 }): Promise<ScoutReportWithStaleness | null> {
   const { session, project } = input;
 
-  const collected = await collectProjectFacts(project.rootPath, lastExportFolders(session));
+  const collected = await collectProjectFacts(
+    project.rootPath,
+    lastExportFolders(session),
+  );
   if ("refusal" in collected) failWithProjectFactsRefusal(collected.refusal);
   const { facts } = collected;
 
@@ -122,7 +129,9 @@ export async function scoutProjectCore(input: {
     ...keptFromTree,
     ...droppedOrUndecided,
   ];
-  const previousDecisionKeys = previousDecisions.map((decision) => decision.key);
+  const previousDecisionKeys = previousDecisions.map(
+    (decision) => decision.key,
+  );
   // What each non-kept key was decided as before this run, so it keeps that
   // disposition on the new report instead of reverting to `undecided`. A
   // kept key is never carried this way: it is not report-tracked, it lives
@@ -131,7 +140,9 @@ export async function scoutProjectCore(input: {
     Object.fromEntries(
       droppedOrUndecided.map((decision) => [
         decision.key,
-        decision.disposition === "proposed" ? "undecided" : decision.disposition,
+        decision.disposition === "proposed"
+          ? "undecided"
+          : decision.disposition,
       ]),
     );
   // The previous report's own proposal content, by key, for a non-kept

@@ -89,7 +89,7 @@ What the CLI enforces:
 - **The directory.** There is no flag that scopes a single tool to a path.
   Confinement comes from `--restricted`, which limits the file tools to the
   working directories — the child's `cwd` (the folder) plus `--add-dir`, which
-  names the same folder. Without `--restricted`, `--add-dir` only *widens*.
+  names the same folder. Without `--restricted`, `--add-dir` only _widens_.
 - **Permission escalation.** `--permission-prompts none` denies anything that
   would prompt rather than waiting on a terminal nobody is watching. No
   `--permission-mode` is passed, so nothing is pre-granted.

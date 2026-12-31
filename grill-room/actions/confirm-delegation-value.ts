@@ -30,17 +30,24 @@ export default defineAction({
       .limit(1);
     if (!session) fail(`Session not found: ${sessionId}`, { statusCode: 404 });
 
-    const project = session.projectId ? await getProject(session.projectId) : undefined;
+    const project = session.projectId
+      ? await getProject(session.projectId)
+      : undefined;
     if (!project) {
-      fail("This session has no project to confirm a delegation value for. Choose a project first.", {
-        errorCode: "no-project",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no project to confirm a delegation value for. Choose a project first.",
+        {
+          errorCode: "no-project",
+          statusCode: 409,
+        },
+      );
     }
 
     const grounding = await currentBriefGrounding(sessionId);
     const proposed = grounding?.result.delegationProposals;
-    const entry = pendingForProject(project, proposed).find((pending) => pending.slot === slot);
+    const entry = pendingForProject(project, proposed).find(
+      (pending) => pending.slot === slot,
+    );
     if (!entry) {
       fail(`The ${slot} slot has no pending proposal to confirm.`, {
         errorCode: "no-pending-proposal",
@@ -59,7 +66,10 @@ export default defineAction({
         maxTicketsInFlight = entry.proposal.value;
         break;
       case "pruneCommand":
-        values.pruneCommand = { command: entry.proposal.command, citation: entry.proposal.citation };
+        values.pruneCommand = {
+          command: entry.proposal.command,
+          citation: entry.proposal.citation,
+        };
         break;
       case "reviewRule":
         values.reviewRule = { citation: entry.proposal.citation };

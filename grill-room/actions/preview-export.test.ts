@@ -61,7 +61,10 @@ function commitMore(root: string): void {
 
 async function insertTicket(
   sessionId: string,
-  overrides: Partial<typeof schema.tickets.$inferInsert> & { number: number; slug: string },
+  overrides: Partial<typeof schema.tickets.$inferInsert> & {
+    number: number;
+    slug: string;
+  },
 ) {
   const now = new Date().toISOString();
   const id = overrides.id ?? randomUUID();
@@ -88,9 +91,15 @@ async function insertSpec(sessionId: string) {
     .values({
       id: randomUUID(),
       sessionId,
-      markdown: ["## Problem Statement", "", "A settled idea.", "", "## Solution", "", "A workspace."].join(
-        "\n",
-      ),
+      markdown: [
+        "## Problem Statement",
+        "",
+        "A settled idea.",
+        "",
+        "## Solution",
+        "",
+        "A workspace.",
+      ].join("\n"),
       current: true,
       ticketsGeneratedAt: now,
       createdAt: now,
@@ -116,7 +125,10 @@ async function aSessionWithHandoff() {
     idea: "A local app that grills me about an idea until it is decided.",
     projectId: project.id,
   });
-  const blockerId = await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
+  const blockerId = await insertTicket(session.id, {
+    number: 1,
+    slug: "build-the-workspace",
+  });
   await insertTicket(session.id, {
     number: 2,
     slug: "store-on-disk",
@@ -160,7 +172,11 @@ describe("preview-export: brief grounding state", () => {
     // to apply, but that is not "grounded": groundedBriefs must stay empty,
     // and every brief must be listed as ungrounded with reason no-grounding.
     expect(preview.groundedBriefs).toEqual([]);
-    expect(preview.ungroundedBriefs.map((entry: { ticket: number }) => entry.ticket).sort()).toEqual([1, 2]);
+    expect(
+      preview.ungroundedBriefs
+        .map((entry: { ticket: number }) => entry.ticket)
+        .sort(),
+    ).toEqual([1, 2]);
     for (const entry of preview.ungroundedBriefs) {
       expect(entry.reason).toBe("no-grounding");
     }
@@ -184,7 +200,10 @@ describe("preview-export: brief grounding state", () => {
 
     // Removing ticket 2's blocker changes the handoff's fingerprint without
     // regenerating the handoff or moving HEAD.
-    await setTicketBlockedBy.run({ ticketId: await ticketIdFor(session.id, 2), blockedBy: [] });
+    await setTicketBlockedBy.run({
+      ticketId: await ticketIdFor(session.id, 2),
+      blockedBy: [],
+    });
 
     const preview = await previewExport.run({ sessionId: session.id });
 
@@ -252,7 +271,9 @@ describe("preview-export: delegation proposals", () => {
   it("lists nothing without a grounding", async () => {
     const { session } = await aSessionWithHandoff();
 
-    expect((await previewExport.run({ sessionId: session.id })).delegationProposals).toEqual([]);
+    expect(
+      (await previewExport.run({ sessionId: session.id })).delegationProposals,
+    ).toEqual([]);
   });
 
   it("still lists them from a stale grounding", async () => {
@@ -260,14 +281,19 @@ describe("preview-export: delegation proposals", () => {
     const base = aHandoffScoutResult();
     await groundNow(session.id, root, {
       ...base,
-      delegationProposals: { ...base.delegationProposals, reviewRule: { citation: "CLAUDE.md:3" } },
+      delegationProposals: {
+        ...base.delegationProposals,
+        reviewRule: { citation: "CLAUDE.md:3" },
+      },
     });
     commitMore(root);
 
     const preview = await previewExport.run({ sessionId: session.id });
 
     expect(preview.groundingState).toBe("stale");
-    expect(preview.delegationProposals.map((entry) => entry.slot)).toEqual(["reviewRule"]);
+    expect(preview.delegationProposals.map((entry) => entry.slot)).toEqual([
+      "reviewRule",
+    ]);
   });
 });
 
@@ -289,40 +315,67 @@ describe("preview-export: rule conflicts", () => {
         ticket.number === 2
           ? {
               ...ticket,
-              rules: [{ citation: CONFLICT.citation, statement: CONFLICT.statement, requiredFiles }],
+              rules: [
+                {
+                  citation: CONFLICT.citation,
+                  statement: CONFLICT.statement,
+                  requiredFiles,
+                },
+              ],
             }
           : ticket,
       ),
     };
   }
 
-  const conflicting = () => withRuleOnTicketTwo(["src/ingest/queue.ts", ...CONFLICT.missingFiles]);
+  const conflicting = () =>
+    withRuleOnTicketTwo(["src/ingest/queue.ts", ...CONFLICT.missingFiles]);
 
   async function theBaseline(sessionId: string) {
-    const { exportBlocked, exportBlockedReason } = await previewExport.run({ sessionId });
+    const { exportBlocked, exportBlockedReason } = await previewExport.run({
+      sessionId,
+    });
     return { exportBlocked, exportBlockedReason };
   }
 
   it("is empty with no handoff", async () => {
     const root = repos.create();
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" });
-    const session = await createSession.run({ title: "No handoff", idea: "An idea.", projectId: project.id });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+    });
+    const session = await createSession.run({
+      title: "No handoff",
+      idea: "An idea.",
+      projectId: project.id,
+    });
     await insertSpec(session.id);
 
-    expect((await previewExport.run({ sessionId: session.id })).ruleConflicts).toEqual([]);
+    expect(
+      (await previewExport.run({ sessionId: session.id })).ruleConflicts,
+    ).toEqual([]);
   });
 
   it("is empty with a handoff and no grounding", async () => {
     const { session } = await aSessionWithHandoff();
 
-    expect((await previewExport.run({ sessionId: session.id })).ruleConflicts).toEqual([]);
+    expect(
+      (await previewExport.run({ sessionId: session.id })).ruleConflicts,
+    ).toEqual([]);
   });
 
   it("is empty for a grounding with no conflict", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withRuleOnTicketTwo(["src/ingest/queue.ts"]));
+    await groundNow(
+      session.id,
+      root,
+      withRuleOnTicketTwo(["src/ingest/queue.ts"]),
+    );
 
-    expect((await previewExport.run({ sessionId: session.id })).ruleConflicts).toEqual([]);
+    expect(
+      (await previewExport.run({ sessionId: session.id })).ruleConflicts,
+    ).toEqual([]);
   });
 
   it("lists a conflict on ticket 2 with its title; export stays as without it", async () => {
@@ -332,27 +385,38 @@ describe("preview-export: rule conflicts", () => {
 
     const preview = await previewExport.run({ sessionId: session.id });
 
-    expect(preview.ruleConflicts).toEqual([{ ticket: 2, title: "Ticket 2", ...CONFLICT }]);
-    expect({ exportBlocked: preview.exportBlocked, exportBlockedReason: preview.exportBlockedReason }).toEqual(
-      baseline,
-    );
+    expect(preview.ruleConflicts).toEqual([
+      { ticket: 2, title: "Ticket 2", ...CONFLICT },
+    ]);
+    expect({
+      exportBlocked: preview.exportBlocked,
+      exportBlockedReason: preview.exportBlockedReason,
+    }).toEqual(baseline);
   });
 
   it("lists the same conflict when ticket 2's brief is hand-edited", async () => {
     const { root, session } = await aSessionWithHandoff();
     await updateHandoff.run({
       sessionId: session.id,
-      briefs: [{ ticketNumber: 2, markdown: "# Brief 02: Hand-edited\n\nWritten by hand.\n" }],
+      briefs: [
+        {
+          ticketNumber: 2,
+          markdown: "# Brief 02: Hand-edited\n\nWritten by hand.\n",
+        },
+      ],
     });
     const baseline = await theBaseline(session.id);
     await groundNow(session.id, root, conflicting());
 
     const preview = await previewExport.run({ sessionId: session.id });
 
-    expect(preview.ruleConflicts).toEqual([{ ticket: 2, title: "Ticket 2", ...CONFLICT }]);
-    expect({ exportBlocked: preview.exportBlocked, exportBlockedReason: preview.exportBlockedReason }).toEqual(
-      baseline,
-    );
+    expect(preview.ruleConflicts).toEqual([
+      { ticket: 2, title: "Ticket 2", ...CONFLICT },
+    ]);
+    expect({
+      exportBlocked: preview.exportBlocked,
+      exportBlockedReason: preview.exportBlockedReason,
+    }).toEqual(baseline);
   });
 
   it("lists the same conflict from a stale grounding", async () => {
@@ -364,10 +428,13 @@ describe("preview-export: rule conflicts", () => {
     const preview = await previewExport.run({ sessionId: session.id });
 
     expect(preview.groundingState).toBe("stale");
-    expect(preview.ruleConflicts).toEqual([{ ticket: 2, title: "Ticket 2", ...CONFLICT }]);
-    expect({ exportBlocked: preview.exportBlocked, exportBlockedReason: preview.exportBlockedReason }).toEqual(
-      baseline,
-    );
+    expect(preview.ruleConflicts).toEqual([
+      { ticket: 2, title: "Ticket 2", ...CONFLICT },
+    ]);
+    expect({
+      exportBlocked: preview.exportBlocked,
+      exportBlockedReason: preview.exportBlockedReason,
+    }).toEqual(baseline);
   });
 });
 
@@ -383,7 +450,13 @@ describe("preview-export: accepted rule conflicts", () => {
         ticket.number === 2
           ? {
               ...ticket,
-              rules: [{ citation: CITATION, statement: "Docs follow the code.", requiredFiles: ["docs/actions.md"] }],
+              rules: [
+                {
+                  citation: CITATION,
+                  statement: "Docs follow the code.",
+                  requiredFiles: ["docs/actions.md"],
+                },
+              ],
             }
           : ticket,
       ),
@@ -418,7 +491,10 @@ describe("preview-export: accepted rule conflicts", () => {
         reason: "Docs are regenerated.",
       },
     ]);
-    expect({ exportBlocked: after.exportBlocked, exportBlockedReason: after.exportBlockedReason }).toEqual({
+    expect({
+      exportBlocked: after.exportBlocked,
+      exportBlockedReason: after.exportBlockedReason,
+    }).toEqual({
       exportBlocked: before.exportBlocked,
       exportBlockedReason: before.exportBlockedReason,
     });
@@ -427,7 +503,10 @@ describe("preview-export: accepted rule conflicts", () => {
   it("is empty with no waiver", async () => {
     const { root, session } = await aSessionWithHandoff();
     await groundNow(session.id, root, withClaim());
-    expect((await previewExport.run({ sessionId: session.id })).acceptedRuleConflicts).toEqual([]);
+    expect(
+      (await previewExport.run({ sessionId: session.id }))
+        .acceptedRuleConflicts,
+    ).toEqual([]);
   });
 });
 
@@ -465,7 +544,9 @@ describe("preview-export: two roots", () => {
     // The working bundle folder already exists; the durable one does not.
     const { root, session } = await aTwoRootSession({
       prepare: async (root) => {
-        await fs.mkdir(path.join(root, ".scratch", "grill-room"), { recursive: true });
+        await fs.mkdir(path.join(root, ".scratch", "grill-room"), {
+          recursive: true,
+        });
       },
     });
     const durableBundleDir = path.join(root, "docs", "specs", "grill-room");
@@ -504,7 +585,9 @@ describe("preview-export: two roots", () => {
     });
 
     const preview = await previewExport.run({ sessionId: session.id });
-    expect(preview.durableBundlePath).toBe(path.join(root, "docs", "specs", "grill-room"));
+    expect(preview.durableBundlePath).toBe(
+      path.join(root, "docs", "specs", "grill-room"),
+    );
     // The working folder is not ignored, so the working bundle path stays repo-relative.
     expect(preview.bundlePath).toBe(".scratch/grill-room");
   });
@@ -515,7 +598,11 @@ describe("preview-export: two roots", () => {
     ["tracked" | "ignored", string | undefined, (root: string) => string]
   > = [
     ["tracked", ".scratch/\n", () => "docs/specs/grill-room"],
-    ["ignored", undefined, (root) => path.join(root, "docs", "specs", "grill-room")],
+    [
+      "ignored",
+      undefined,
+      (root) => path.join(root, "docs", "specs", "grill-room"),
+    ],
   ];
 
   it.each(symlinkCases)(
@@ -527,7 +614,10 @@ describe("preview-export: two roots", () => {
         prepare: async (root) => {
           await fs.mkdir(path.join(root, "real-specs"));
           await fs.mkdir(path.join(root, "docs"));
-          await fs.symlink(path.join(root, "real-specs"), path.join(root, "docs", "specs"));
+          await fs.symlink(
+            path.join(root, "real-specs"),
+            path.join(root, "docs", "specs"),
+          );
         },
       });
 
@@ -560,7 +650,8 @@ describe("preview-export: durable folder ignored", () => {
     });
     await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
     await insertSpec(session.id);
-    if (options.handoff !== false) await generateHandoff.run({ sessionId: session.id });
+    if (options.handoff !== false)
+      await generateHandoff.run({ sessionId: session.id });
     return { root, session };
   }
 
@@ -589,7 +680,10 @@ describe("preview-export: durable folder ignored", () => {
       prepare: async (root) => {
         await fs.mkdir(path.join(root, "real-specs"));
         await fs.mkdir(path.join(root, "docs"));
-        await fs.symlink(path.join(root, "real-specs"), path.join(root, "docs", "specs"));
+        await fs.symlink(
+          path.join(root, "real-specs"),
+          path.join(root, "docs", "specs"),
+        );
       },
     });
 
@@ -601,7 +695,10 @@ describe("preview-export: durable folder ignored", () => {
   });
 
   it("names the handoff reason first and still reports durableFolderIgnored: true", async () => {
-    const { session } = await aSessionIn({ gitignore: "docs/specs/\n", handoff: false });
+    const { session } = await aSessionIn({
+      gitignore: "docs/specs/\n",
+      handoff: false,
+    });
 
     const preview = await previewExport.run({ sessionId: session.id });
 
@@ -613,16 +710,27 @@ describe("preview-export: durable folder ignored", () => {
   it("measures the durable bundle folder: a rule for docs/specs/a/ refuses slug a and lets slug b through", async () => {
     const { session } = await aSessionIn({ gitignore: "docs/specs/a/\n" });
 
-    const refused = await previewExport.run({ sessionId: session.id, slug: "a" });
+    const refused = await previewExport.run({
+      sessionId: session.id,
+      slug: "a",
+    });
     expect(refused.exportBlockedReason).toBe("durable-folder-ignored");
-    await expect(exportSession.run({ sessionId: session.id, slug: "a" })).rejects.toMatchObject({
+    await expect(
+      exportSession.run({ sessionId: session.id, slug: "a" }),
+    ).rejects.toMatchObject({
       errorCode: "durable-folder-ignored",
     });
 
-    const allowed = await previewExport.run({ sessionId: session.id, slug: "b" });
+    const allowed = await previewExport.run({
+      sessionId: session.id,
+      slug: "b",
+    });
     expect(allowed.exportBlockedReason).toBeNull();
     expect(allowed.durableFolderIgnored).toBe(false);
-    const result = await exportSession.run({ sessionId: session.id, slug: "b" });
+    const result = await exportSession.run({
+      sessionId: session.id,
+      slug: "b",
+    });
     expect(result.written.length).toBeGreaterThan(0);
   });
 });
@@ -662,7 +770,10 @@ describe("preview-export: retired export", () => {
   it("retired with reexportRetired true: still reported retired, but not blocked", async () => {
     const { session } = await aRetiredSession();
 
-    const preview = await previewExport.run({ sessionId: session.id, reexportRetired: true });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      reexportRetired: true,
+    });
 
     expect(preview.exportRetired).toBe(true);
     expect(preview.retiredWorkingFolder).toBe(".scratch/grill-room");
@@ -683,7 +794,10 @@ describe("preview-export: retired export", () => {
   it("retired, a different slug: still blocked export-retired", async () => {
     const { session } = await aRetiredSession();
 
-    const preview = await previewExport.run({ sessionId: session.id, slug: "another" });
+    const preview = await previewExport.run({
+      sessionId: session.id,
+      slug: "another",
+    });
 
     expect(preview.exportRetired).toBe(true);
     expect(preview.exportBlockedReason).toBe("export-retired");
@@ -696,19 +810,27 @@ describe("preview-export: adrSuggestionsWithoutTickets", () => {
   const WARNING = [{ key: "storage-engine", title: "Title of storage-engine" }];
 
   async function theGate(sessionId: string) {
-    const { exportBlocked, exportBlockedReason } = await previewExport.run({ sessionId });
+    const { exportBlocked, exportBlockedReason } = await previewExport.run({
+      sessionId,
+    });
     return { exportBlocked, exportBlockedReason };
   }
 
   /** The gate once flagging gave a session with current tickets an ADR ticket: the handoff no longer matches. */
-  const STALE_GATE = { exportBlocked: true, exportBlockedReason: "handoff-stale" };
+  const STALE_GATE = {
+    exportBlocked: true,
+    exportBlockedReason: "handoff-stale",
+  };
 
   /**
    * A settled, unflagged decision, then the gate as it reads, then the same
    * decision flagged: the warning changes, and the gate changes only as
    * `gateAfterFlagging` says (by default not at all).
    */
-  async function flaggingChangesOnlyTheWarning(sessionId: string, gateAfterFlagging?: typeof STALE_GATE) {
+  async function flaggingChangesOnlyTheWarning(
+    sessionId: string,
+    gateAfterFlagging?: typeof STALE_GATE,
+  ) {
     const now = new Date().toISOString();
     const decisionId = randomUUID();
     await getDb().insert(schema.decisions).values({
@@ -726,7 +848,11 @@ describe("preview-export: adrSuggestionsWithoutTickets", () => {
     expect(unflagged.adrSuggestionsWithoutTickets).toEqual([]);
     const gate = await theGate(sessionId);
 
-    await setAdrWorthy.run({ decisionId, adrWorthy: true, consequences: "Commits us to a file." });
+    await setAdrWorthy.run({
+      decisionId,
+      adrWorthy: true,
+      consequences: "Commits us to a file.",
+    });
 
     const flagged = await previewExport.run({ sessionId });
     expect({
@@ -736,11 +862,22 @@ describe("preview-export: adrSuggestionsWithoutTickets", () => {
     return flagged.adrSuggestionsWithoutTickets;
   }
 
-  async function listTicketBy(sessionId: string, number: number, keys: string[] | null) {
+  async function listTicketBy(
+    sessionId: string,
+    number: number,
+    keys: string[] | null,
+  ) {
     await getDb()
       .update(schema.tickets)
-      .set({ implementsDecisionsJson: keys === null ? null : JSON.stringify(keys) })
-      .where(and(eq(schema.tickets.sessionId, sessionId), eq(schema.tickets.number, number)));
+      .set({
+        implementsDecisionsJson: keys === null ? null : JSON.stringify(keys),
+      })
+      .where(
+        and(
+          eq(schema.tickets.sessionId, sessionId),
+          eq(schema.tickets.number, number),
+        ),
+      );
   }
 
   it("none flagged: empty", async () => {
@@ -752,26 +889,35 @@ describe("preview-export: adrSuggestionsWithoutTickets", () => {
   it("flagged with a ticket listing it: empty", async () => {
     const { session } = await aSessionWithHandoff();
     await listTicketBy(session.id, 2, ["storage-engine"]);
-    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual([]);
+    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual(
+      [],
+    );
   });
 
   it("flagged with no ticket listing it: warned", async () => {
     const { session } = await aSessionWithHandoff();
     await listTicketBy(session.id, 2, ["something-else"]);
-    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual(WARNING);
+    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual(
+      WARNING,
+    );
   });
 
   it("flagged with tickets not current: warned, and the export is gated as without the flag", async () => {
     const { session } = await aSessionWithHandoff();
     await listTicketBy(session.id, 2, ["storage-engine"]);
     const later = new Date(Date.now() + 60_000).toISOString();
-    await getDb().update(schema.specs).set({ updatedAt: later }).where(eq(schema.specs.sessionId, session.id));
+    await getDb()
+      .update(schema.specs)
+      .set({ updatedAt: later })
+      .where(eq(schema.specs.sessionId, session.id));
     expect(await flaggingChangesOnlyTheWarning(session.id)).toEqual(WARNING);
   });
 
   it("flagged with no tickets at all: warned", async () => {
     const { session } = await aSessionWithHandoff();
-    await getDb().delete(schema.tickets).where(eq(schema.tickets.sessionId, session.id));
+    await getDb()
+      .delete(schema.tickets)
+      .where(eq(schema.tickets.sessionId, session.id));
     expect(await flaggingChangesOnlyTheWarning(session.id)).toEqual(WARNING);
   });
 
@@ -779,6 +925,8 @@ describe("preview-export: adrSuggestionsWithoutTickets", () => {
     const { session } = await aSessionWithHandoff();
     await listTicketBy(session.id, 1, null);
     await listTicketBy(session.id, 2, null);
-    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual(WARNING);
+    expect(await flaggingChangesOnlyTheWarning(session.id, STALE_GATE)).toEqual(
+      WARNING,
+    );
   });
 });

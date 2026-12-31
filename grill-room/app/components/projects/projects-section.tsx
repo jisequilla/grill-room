@@ -1,5 +1,10 @@
 import { useActionQuery } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import type {
+  DeliveryRecipe,
+  ProjectTrackerKind,
+  ProjectVisibility,
+} from "@shared/session-constants";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -13,12 +18,6 @@ import {
   VISIBILITY_LABEL_KEY,
   type Project,
 } from "@/lib/projects";
-
-import type {
-  DeliveryRecipe,
-  ProjectTrackerKind,
-  ProjectVisibility,
-} from "@shared/session-constants";
 
 import { ProjectFormDialog } from "./project-form-dialog";
 
@@ -39,9 +38,16 @@ export function ProjectsSection() {
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-sm font-medium">{t("projects.heading")}</h2>
-          <p className="text-xs leading-5 text-muted-foreground">{t("projects.description")}</p>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {t("projects.description")}
+          </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => openForm(null)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => openForm(null)}
+        >
           <IconPlus className="size-4" />
           {t("projects.add")}
         </Button>
@@ -56,7 +62,9 @@ export function ProjectsSection() {
         ) : !projects || projects.length === 0 ? (
           <div className="px-5 py-6 text-center">
             <p className="text-sm font-medium">{t("projects.empty")}</p>
-            <p className="text-xs text-muted-foreground">{t("projects.emptyDescription")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("projects.emptyDescription")}
+            </p>
           </div>
         ) : (
           <ul className="divide-y">
@@ -84,13 +92,25 @@ export function ProjectsSection() {
                       {project.verifyCommand}
                     </Badge>
                     <Badge variant="outline">
-                      {t(TRACKER_KIND_LABEL_KEY[project.trackerKind as ProjectTrackerKind])}
+                      {t(
+                        TRACKER_KIND_LABEL_KEY[
+                          project.trackerKind as ProjectTrackerKind
+                        ],
+                      )}
                     </Badge>
                     <Badge variant="outline">
-                      {t(VISIBILITY_LABEL_KEY[project.visibility as ProjectVisibility])}
+                      {t(
+                        VISIBILITY_LABEL_KEY[
+                          project.visibility as ProjectVisibility
+                        ],
+                      )}
                     </Badge>
                     <Badge variant="outline" data-testid="project-recipe-badge">
-                      {t(DELIVERY_RECIPE_LABEL_KEY[project.deliveryRecipe as DeliveryRecipe])}
+                      {t(
+                        DELIVERY_RECIPE_LABEL_KEY[
+                          project.deliveryRecipe as DeliveryRecipe
+                        ],
+                      )}
                     </Badge>
                     {project.adversarialReview ? null : (
                       <span

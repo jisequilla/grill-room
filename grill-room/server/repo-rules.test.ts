@@ -5,13 +5,18 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useTempGitRepos } from "../test/git-repos.js";
-import { collectRuleSources, rulesForFiles, type RuleSource } from "./repo-rules.js";
+import {
+  collectRuleSources,
+  rulesForFiles,
+  type RuleSource,
+} from "./repo-rules.js";
 
 const repos = useTempGitRepos();
 const outsideFolders: string[] = [];
 
 afterEach(() => {
-  for (const folder of outsideFolders.splice(0)) fs.rmSync(folder, { recursive: true, force: true });
+  for (const folder of outsideFolders.splice(0))
+    fs.rmSync(folder, { recursive: true, force: true });
 });
 
 function repo(files: Record<string, string>): string {
@@ -66,10 +71,15 @@ describe("collectRuleSources", () => {
 
   it("leaves out a rule symlinked to a file outside the repository", () => {
     const root = repo({ ".claude/rules/keep.txt": "x\n" });
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "repo-rules-outside-"));
+    const outside = fs.mkdtempSync(
+      path.join(os.tmpdir(), "repo-rules-outside-"),
+    );
     outsideFolders.push(outside);
     fs.writeFileSync(path.join(outside, "x.md"), "x\n");
-    fs.symlinkSync(path.join(outside, "x.md"), path.join(root, ".claude/rules/x.md"));
+    fs.symlinkSync(
+      path.join(outside, "x.md"),
+      path.join(root, ".claude/rules/x.md"),
+    );
     expect(pathsOf(root)).toEqual([]);
   });
 
@@ -92,7 +102,10 @@ describe("collectRuleSources", () => {
   });
 
   it("does not follow a symlinked folder inside .claude/rules", () => {
-    const root = repo({ "elsewhere/c.md": "c\n", ".claude/rules/keep.txt": "k\n" });
+    const root = repo({
+      "elsewhere/c.md": "c\n",
+      ".claude/rules/keep.txt": "k\n",
+    });
     fs.symlinkSync("../../elsewhere", path.join(root, ".claude/rules/sub"));
     expect(pathsOf(root)).toEqual([]);
   });
@@ -112,7 +125,9 @@ describe("collectRuleSources", () => {
 
   it("leaves out .claude/rules when it links to a folder outside the repository", () => {
     const root = repo({ "CLAUDE.md": "c\n" });
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "repo-rules-outside-"));
+    const outside = fs.mkdtempSync(
+      path.join(os.tmpdir(), "repo-rules-outside-"),
+    );
     outsideFolders.push(outside);
     fs.writeFileSync(path.join(outside, "a.md"), "a\n");
     fs.mkdirSync(path.join(root, ".claude"));
@@ -157,14 +172,15 @@ describe("paths: frontmatter", () => {
   });
 
   it("reads a flow list with a trailing comment", () => {
-    expect(globsOf('---\npaths: ["src/**/*.{ts,tsx}", "x"] # c\n---\n')).toEqual([
-      "src/**/*.{ts,tsx}",
-      "x",
-    ]);
+    expect(
+      globsOf('---\npaths: ["src/**/*.{ts,tsx}", "x"] # c\n---\n'),
+    ).toEqual(["src/**/*.{ts,tsx}", "x"]);
   });
 
   it("drops empty items and ignores comments in a list", () => {
-    expect(globsOf('---\npaths:\n  - "a/**"  # why\n  - ""\n---\n')).toEqual(["a/**"]);
+    expect(globsOf('---\npaths:\n  - "a/**"  # why\n  - ""\n---\n')).toEqual([
+      "a/**",
+    ]);
   });
 
   it("keeps a comma-separated string as one glob", () => {
@@ -192,7 +208,9 @@ describe("paths: frontmatter", () => {
   });
 
   it("reads CRLF line endings", () => {
-    expect(globsOf("---\r\npaths:\r\n  - web/**\r\n---\r\n")).toEqual(["web/**"]);
+    expect(globsOf("---\r\npaths:\r\n  - web/**\r\n---\r\n")).toEqual([
+      "web/**",
+    ]);
   });
 
   it("ignores a leading byte order mark", () => {
@@ -231,10 +249,16 @@ describe("rulesForFiles", () => {
 
   it("matches ngine-monitor's versioning rule to a consumers migration", () => {
     expect(
-      rulesForFiles([claude, versioning], ["consumers/db-writer/migrations/001.sql", "docs/x.md"]),
+      rulesForFiles(
+        [claude, versioning],
+        ["consumers/db-writer/migrations/001.sql", "docs/x.md"],
+      ),
     ).toEqual({
       globMatched: [
-        { path: ".claude/rules/versioning.md", files: ["consumers/db-writer/migrations/001.sql"] },
+        {
+          path: ".claude/rules/versioning.md",
+          files: ["consumers/db-writer/migrations/001.sql"],
+        },
       ],
       unconditional: ["CLAUDE.md"],
     });
@@ -256,17 +280,28 @@ describe("rulesForFiles", () => {
 
   it("expands braces and carries only the matched files", () => {
     expect(
-      rulesForFiles([source("r.md", ["src/**/*.{ts,tsx}"])], ["src/a/b.tsx", "src/c.css"]),
-    ).toEqual({ globMatched: [{ path: "r.md", files: ["src/a/b.tsx"] }], unconditional: [] });
+      rulesForFiles(
+        [source("r.md", ["src/**/*.{ts,tsx}"])],
+        ["src/a/b.tsx", "src/c.css"],
+      ),
+    ).toEqual({
+      globMatched: [{ path: "r.md", files: ["src/a/b.tsx"] }],
+      unconditional: [],
+    });
   });
 
   it("does not match VERSION against web/VERSION", () => {
-    expect(rulesForFiles([source("r.md", ["VERSION"])], ["web/VERSION"]).globMatched).toEqual([]);
+    expect(
+      rulesForFiles([source("r.md", ["VERSION"])], ["web/VERSION"]).globMatched,
+    ).toEqual([]);
   });
 
   it("lists two matching sources in order, each with the file", () => {
     expect(
-      rulesForFiles([source("r.md", ["a/**"]), source("s.md", ["a/x.ts"])], ["a/x.ts"]).globMatched,
+      rulesForFiles(
+        [source("r.md", ["a/**"]), source("s.md", ["a/x.ts"])],
+        ["a/x.ts"],
+      ).globMatched,
     ).toEqual([
       { path: "r.md", files: ["a/x.ts"] },
       { path: "s.md", files: ["a/x.ts"] },
@@ -275,18 +310,23 @@ describe("rulesForFiles", () => {
 
   it("lets ** cover dot-paths", () => {
     expect(
-      rulesForFiles([source("r.md", ["web/**/*"])], ["web/.env.example", "web/src/a.ts"]).globMatched,
+      rulesForFiles(
+        [source("r.md", ["web/**/*"])],
+        ["web/.env.example", "web/src/a.ts"],
+      ).globMatched,
     ).toEqual([{ path: "r.md", files: ["web/.env.example", "web/src/a.ts"] }]);
   });
 
   it("drops a leading ./ from a glob", () => {
-    expect(rulesForFiles([source("r.md", ["./src/**"])], ["src/a.ts"]).globMatched).toEqual([
-      { path: "r.md", files: ["src/a.ts"] },
-    ]);
+    expect(
+      rulesForFiles([source("r.md", ["./src/**"])], ["src/a.ts"]).globMatched,
+    ).toEqual([{ path: "r.md", files: ["src/a.ts"] }]);
   });
 
   it("is case-sensitive", () => {
-    expect(rulesForFiles([source("r.md", ["src/**"])], ["SRC/a.ts"]).globMatched).toEqual([]);
+    expect(
+      rulesForFiles([source("r.md", ["src/**"])], ["SRC/a.ts"]).globMatched,
+    ).toEqual([]);
   });
 
   it("treats empty globs as unconditional", () => {
@@ -297,15 +337,19 @@ describe("rulesForFiles", () => {
   });
 
   it("passes a leading ! unchanged, so picomatch reads it as negation", () => {
-    expect(rulesForFiles([source("r.md", ["!src/**"])], ["a.ts"]).globMatched).toEqual([
-      { path: "r.md", files: ["a.ts"] },
-    ]);
+    expect(
+      rulesForFiles([source("r.md", ["!src/**"])], ["a.ts"]).globMatched,
+    ).toEqual([{ path: "r.md", files: ["a.ts"] }]);
   });
 
   it("keeps the sources' order in both lists", () => {
     expect(
       rulesForFiles(
-        [source("v.md", ["a/**"]), source("CLAUDE.md", null), source("w.md", ["a/**"])],
+        [
+          source("v.md", ["a/**"]),
+          source("CLAUDE.md", null),
+          source("w.md", ["a/**"]),
+        ],
         ["a/x"],
       ),
     ).toEqual({

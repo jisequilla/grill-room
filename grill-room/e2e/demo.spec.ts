@@ -141,7 +141,10 @@ test("demo: the whole app, from idea to export", async ({ page, request }) => {
       has: page.locator(`[data-key="${key}"]`),
     });
 
-  for (const key of ["decisions-md-beside-spec", "decisions-md-content-shape"]) {
+  for (const key of [
+    "decisions-md-beside-spec",
+    "decisions-md-content-shape",
+  ]) {
     const row = scoutPanel.locator(
       `[data-testid="scout-decision"][data-key="${key}"]`,
     );
@@ -289,7 +292,9 @@ test("demo: the whole app, from idea to export", async ({ page, request }) => {
   await acceptCard(
     "How the next scout is kept from reading Unresolved items as decisions",
   );
-  await acceptCard("Exactly which states land in Unresolved, and what each line shows");
+  await acceptCard(
+    "Exactly which states land in Unresolved, and what each line shows",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
   await expect(doneHeading).toBeVisible({ timeout: 30_000 });

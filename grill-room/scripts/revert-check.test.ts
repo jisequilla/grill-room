@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { afterEach, describe, expect, it } from "vitest";
 
 import { repoPath } from "../test/repo-root.js";
@@ -228,29 +229,21 @@ describe("scripts/revert-check.sh", () => {
     expect(read(work, "src/a.ts")).toBe("branch\n");
   });
 
-  it(
-    "row 8: SIGTERM kills the test's whole process group and re-applies",
-    async () => {
-      const { code, elapsed, sleepAlive, work } = await interrupt("SIGTERM");
-      expect(code).toBe(143);
-      expect(elapsed).toBeLessThan(10_000);
-      expect(read(work, "src/a.ts")).toBe("branch\n");
-      expect(sleepAlive).toBe(false);
-    },
-    20_000,
-  );
+  it("row 8: SIGTERM kills the test's whole process group and re-applies", async () => {
+    const { code, elapsed, sleepAlive, work } = await interrupt("SIGTERM");
+    expect(code).toBe(143);
+    expect(elapsed).toBeLessThan(10_000);
+    expect(read(work, "src/a.ts")).toBe("branch\n");
+    expect(sleepAlive).toBe(false);
+  }, 20_000);
 
-  it(
-    "row 8b: SIGINT kills the test's whole process group and re-applies",
-    async () => {
-      const { code, elapsed, sleepAlive, work } = await interrupt("SIGINT");
-      expect(code).toBe(130);
-      expect(elapsed).toBeLessThan(10_000);
-      expect(read(work, "src/a.ts")).toBe("branch\n");
-      expect(sleepAlive).toBe(false);
-    },
-    20_000,
-  );
+  it("row 8b: SIGINT kills the test's whole process group and re-applies", async () => {
+    const { code, elapsed, sleepAlive, work } = await interrupt("SIGINT");
+    expect(code).toBe(130);
+    expect(elapsed).toBeLessThan(10_000);
+    expect(read(work, "src/a.ts")).toBe("branch\n");
+    expect(sleepAlive).toBe(false);
+  }, 20_000);
 
   it("row 9: test files stay in place while the source is reverted", () => {
     const { work } = makeFixture();
@@ -268,68 +261,60 @@ describe("scripts/revert-check.sh", () => {
     expect(existsSync(join(work, "ran"))).toBe(false);
   });
 
-  it(
-    "row 11: a TERM during the revert still re-applies the source",
-    async () => {
-      const { work } = makeFixture();
-      const shims = tempFolder("revert-shim-");
-      const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-      const shim = join(shims, "git");
-      const marker = join(shims, "revert-started");
-      writeFileSync(
-        shim,
-        `#!/usr/bin/env bash\nif [ "$1" = apply ] && [ "$2" = -R ]; then touch ${marker}; sleep 2; fi\nexec ${realGit} "$@"\n`,
-      );
-      chmodSync(shim, 0o755);
-      const child = spawn(SCRIPT, ["touch ran"], {
-        cwd: work,
-        env: { ...process.env, PATH: `${shims}:${process.env.PATH}` },
-        stdio: "ignore",
-      });
-      const exited = new Promise<number | null>((resolve) => {
-        child.on("exit", (code) => resolve(code));
-      });
-      try {
-        await waitFor(() => existsSync(marker), 10_000);
-        child.kill("SIGTERM");
-        expect(await exited).toBe(143);
-        expect(read(work, "src/a.ts")).toBe("branch\n");
-        expect(status(work)).toBe("");
-      } finally {
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill("SIGKILL");
-        }
+  it("row 11: a TERM during the revert still re-applies the source", async () => {
+    const { work } = makeFixture();
+    const shims = tempFolder("revert-shim-");
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const shim = join(shims, "git");
+    const marker = join(shims, "revert-started");
+    writeFileSync(
+      shim,
+      `#!/usr/bin/env bash\nif [ "$1" = apply ] && [ "$2" = -R ]; then touch ${marker}; sleep 2; fi\nexec ${realGit} "$@"\n`,
+    );
+    chmodSync(shim, 0o755);
+    const child = spawn(SCRIPT, ["touch ran"], {
+      cwd: work,
+      env: { ...process.env, PATH: `${shims}:${process.env.PATH}` },
+      stdio: "ignore",
+    });
+    const exited = new Promise<number | null>((resolve) => {
+      child.on("exit", (code) => resolve(code));
+    });
+    try {
+      await waitFor(() => existsSync(marker), 10_000);
+      child.kill("SIGTERM");
+      expect(await exited).toBe(143);
+      expect(read(work, "src/a.ts")).toBe("branch\n");
+      expect(status(work)).toBe("");
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
       }
-    },
-    20_000,
-  );
+    }
+  }, 20_000);
 
-  it(
-    "row 11b: a TERM after the test dirtied the tree makes the re-apply fail with exit 4",
-    async () => {
-      const { work } = makeFixture();
-      const markers = tempFolder("revert-marker-");
-      const marker = join(markers, "test-started");
-      const child = spawn(
-        SCRIPT,
-        [`echo x >> src/a.ts; touch ${marker}; sleep 5`],
-        { cwd: work, stdio: "ignore" },
-      );
-      const exited = new Promise<number | null>((resolve) => {
-        child.on("exit", (code) => resolve(code));
-      });
-      try {
-        await waitFor(() => existsSync(marker), 10_000);
-        child.kill("SIGTERM");
-        expect(await exited).toBe(4);
-      } finally {
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill("SIGKILL");
-        }
+  it("row 11b: a TERM after the test dirtied the tree makes the re-apply fail with exit 4", async () => {
+    const { work } = makeFixture();
+    const markers = tempFolder("revert-marker-");
+    const marker = join(markers, "test-started");
+    const child = spawn(
+      SCRIPT,
+      [`echo x >> src/a.ts; touch ${marker}; sleep 5`],
+      { cwd: work, stdio: "ignore" },
+    );
+    const exited = new Promise<number | null>((resolve) => {
+      child.on("exit", (code) => resolve(code));
+    });
+    try {
+      await waitFor(() => existsSync(marker), 10_000);
+      child.kill("SIGTERM");
+      expect(await exited).toBe(4);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
       }
-    },
-    20_000,
-  );
+    }
+  }, 20_000);
 
   it("row 12: the temporary patch file is removed on exit", () => {
     const { work } = makeFixture();
@@ -344,7 +329,9 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 13: a test-*.sh file stays in place while the source is reverted", () => {
-    const { work } = makeFixture({ extra: { "scripts/test-check.sh": ["test-main\n", "test-branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "scripts/test-check.sh": ["test-main\n", "test-branch\n"] },
+    });
     const result = run(work, "cat scripts/test-check.sh; cat src/a.ts");
     expect(result.stdout).toBe("test-branch\nmain\n");
     expect(result.status).toBe(0);
@@ -352,7 +339,10 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 14: a PR changing only a test-*.sh file is test-only", () => {
-    const { work } = makeFixture({ testOnly: true, extra: { "scripts/test-check.sh": ["test-main\n", "test-branch\n"] } });
+    const { work } = makeFixture({
+      testOnly: true,
+      extra: { "scripts/test-check.sh": ["test-main\n", "test-branch\n"] },
+    });
     const result = run(work, "touch ran");
     expect(result.stdout).toBe("test-only PR: no source to revert\n");
     expect(result.status).toBe(0);
@@ -360,7 +350,9 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 15: a test- file that is not a shell script is reverted", () => {
-    const { work } = makeFixture({ extra: { "src/test-helper.ts": ["main\n", "branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "src/test-helper.ts": ["main\n", "branch\n"] },
+    });
     const result = run(work, "cat src/test-helper.ts");
     expect(result.stdout).toBe("main\n");
     expect(result.status).toBe(0);
@@ -368,7 +360,9 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 16: test- inside the file name is reverted", () => {
-    const { work } = makeFixture({ extra: { "scripts/latest-check.sh": ["main\n", "branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "scripts/latest-check.sh": ["main\n", "branch\n"] },
+    });
     const result = run(work, "cat scripts/latest-check.sh");
     expect(result.stdout).toBe("main\n");
     expect(result.status).toBe(0);
@@ -376,7 +370,9 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 17: a test- folder name does not keep its files", () => {
-    const { work } = makeFixture({ extra: { "scripts/test-dir/check.sh": ["main\n", "branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "scripts/test-dir/check.sh": ["main\n", "branch\n"] },
+    });
     const result = run(work, "cat scripts/test-dir/check.sh");
     expect(result.stdout).toBe("main\n");
     expect(result.status).toBe(0);
@@ -384,14 +380,18 @@ describe("scripts/revert-check.sh", () => {
   });
 
   it("row 18: a test-*.sh file at the repository root stays in place", () => {
-    const { work } = makeFixture({ extra: { "test-check.sh": ["test-main\n", "test-branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "test-check.sh": ["test-main\n", "test-branch\n"] },
+    });
     const result = run(work, "cat test-check.sh");
     expect(result.stdout).toBe("test-branch\n");
     expect(result.status).toBe(0);
   });
 
   it("row 19: a name that does not end in .sh is reverted", () => {
-    const { work } = makeFixture({ extra: { "scripts/test-check.sh.bak": ["main\n", "branch\n"] } });
+    const { work } = makeFixture({
+      extra: { "scripts/test-check.sh.bak": ["main\n", "branch\n"] },
+    });
     const result = run(work, "cat scripts/test-check.sh.bak");
     expect(result.stdout).toBe("main\n");
     expect(result.status).toBe(0);

@@ -65,7 +65,9 @@ function git(root: string, args: string[]): void {
 }
 
 function lines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 const BROKER_STATEMENT =
@@ -178,7 +180,8 @@ async function answerOpenRound(sessionId: string, answer: string) {
 
 function proposeRequests(requests: readonly InterviewerRequest[]) {
   return requests.filter(
-    (request): request is ProposeRoundRequest => request.kind === "propose-round",
+    (request): request is ProposeRoundRequest =>
+      request.kind === "propose-round",
   );
 }
 
@@ -224,7 +227,10 @@ describe("keep-repo-decision", () => {
 
   it("is never offered by the frontier, and a proposed round cannot re-ask it", async () => {
     const { session } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
 
     const interviewer = scriptInterviewer([
       // Re-proposing the kept decision's key is refused and sent back...
@@ -263,7 +269,9 @@ describe("keep-repo-decision", () => {
     expect(requests[2]!.rejectionReason).toContain(
       'asks the same question as "no-message-broker"',
     );
-    expect(round.round!.decisions.map((card) => card.key)).toEqual(["alerting"]);
+    expect(round.round!.decisions.map((card) => card.key)).toEqual([
+      "alerting",
+    ]);
 
     // The interviewer saw it as settled, from the repo, with its citation.
     const snapshot = requests[0]!.context.decisions.find(
@@ -291,7 +299,10 @@ describe("keep-repo-decision", () => {
 
   it("refuses to keep a key twice rather than duplicating it", async () => {
     const { session } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
 
     await expect(
       keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" }),
@@ -361,7 +372,10 @@ describe("keep-repo-decision", () => {
 
   it("lets an interviewer-proposed decision depend on it, and a reopen stales that dependent", async () => {
     const { session } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
 
     const interviewer = scriptInterviewer([
       // Depends on the repo decision and is asked at once: it is settled.
@@ -421,7 +435,9 @@ describe("drop-repo-decision", () => {
       "no-message-broker": "undecided",
       "postgres-only": "dropped",
     });
-    expect((await getTree.run({ sessionId: session.id })).decisions).toEqual([]);
+    expect((await getTree.run({ sessionId: session.id })).decisions).toEqual(
+      [],
+    );
 
     const interviewer = scriptInterviewer([aProposal("alerting")]);
     await requestNextRound.run({ sessionId: session.id });
@@ -445,8 +461,12 @@ describe("drop-repo-decision", () => {
 
     const prompt = buildPrompt(request!);
     expect(prompt).toContain("## The project");
-    expect(prompt).toContain(`The scout report is current, read at commit ${report.commitRead}`);
-    expect(prompt).toContain("(partial) Ingest lag is measured but never alerted on.");
+    expect(prompt).toContain(
+      `The scout report is current, read at commit ${report.commitRead}`,
+    );
+    expect(prompt).toContain(
+      "(partial) Ingest lag is measured but never alerted on.",
+    );
     expect(prompt).toContain(
       `[postgres-only] (inferred, cited at src/ingest/metrics.ts:1-2) Postgres only: ${POSTGRES_STATEMENT}`,
     );
@@ -454,7 +474,10 @@ describe("drop-repo-decision", () => {
 
   it("refuses to drop a proposal already kept in the tree", async () => {
     const { session } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
 
     await expect(
       dropRepoDecision.run({ sessionId: session.id, key: "no-message-broker" }),
@@ -539,7 +562,10 @@ describe("project context on every turn", () => {
 
   it("is carried by every turn kind, and spec synthesis receives the repo decisions the interview reopened", async () => {
     const { session, report } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
     await dropRepoDecision.run({ sessionId: session.id, key: "postgres-only" });
 
     const expectedContext = {
@@ -550,9 +576,12 @@ describe("project context on every turn", () => {
     };
 
     const interviewer = scriptInterviewer([
-      { kind: "assess-readiness", result: anAssessReadinessResult({
-        evidence: [ideaEvidence("when ingest falls behind")],
-      }) },
+      {
+        kind: "assess-readiness",
+        result: anAssessReadinessResult({
+          evidence: [ideaEvidence("when ingest falls behind")],
+        }),
+      },
       {
         kind: "propose-round",
         result: {
@@ -588,7 +617,12 @@ describe("project context on every turn", () => {
       nothingMore,
       {
         kind: "find-superseded",
-        result: { supersessions: [], replacements: [], deferrals: [], restatements: [] },
+        result: {
+          supersessions: [],
+          replacements: [],
+          deferrals: [],
+          restatements: [],
+        },
       },
       {
         kind: "review-stale",
@@ -634,7 +668,13 @@ describe("project context on every turn", () => {
         kind: "break-into-tickets",
         result: {
           tickets: [
-            { number: 1, slug: "alerts", title: "Alerts", body: "Build it.", blockedBy: [] },
+            {
+              number: 1,
+              slug: "alerts",
+              title: "Alerts",
+              body: "Build it.",
+              blockedBy: [],
+            },
           ],
         },
       },
@@ -645,7 +685,9 @@ describe("project context on every turn", () => {
 
     // Settle "alerting" and leave "channel" a loose end for the supersession check.
     const open = await getCurrentRound.run({ sessionId: session.id });
-    const cards = new Map(open.round!.decisions.map((card) => [card.key, card]));
+    const cards = new Map(
+      open.round!.decisions.map((card) => [card.key, card]),
+    );
     await saveDraftAnswer.run({
       decisionId: cards.get("alerting")!.id,
       answerKind: "own-answer",
@@ -722,7 +764,10 @@ describe("project context on every turn", () => {
 
   it("gives spec synthesis no reopened repo decisions while every repo decision holds its repo answer", async () => {
     const { session } = await aScoutedSession();
-    await keepRepoDecision.run({ sessionId: session.id, key: "no-message-broker" });
+    await keepRepoDecision.run({
+      sessionId: session.id,
+      key: "no-message-broker",
+    });
     await getDb()
       .update(schema.sessions)
       .set({ state: "confirmed" })

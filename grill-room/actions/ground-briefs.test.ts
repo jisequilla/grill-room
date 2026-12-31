@@ -24,7 +24,10 @@ import {
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
 import { buildPrompt } from "../server/interviewer/prompt.js";
-import { aHandoffScoutResult, NO_DELEGATION_PROPOSALS } from "../server/interviewer/test-fixtures.js";
+import {
+  aHandoffScoutResult,
+  NO_DELEGATION_PROPOSALS,
+} from "../server/interviewer/test-fixtures.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { useTempGitRepos } from "../test/git-repos.js";
@@ -78,7 +81,9 @@ function git(root: string, args: string[]): void {
 }
 
 function lines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /** A repo holding every file `aHandoffScoutResult()` cites or edits, at the lengths it cites. */
@@ -157,7 +162,10 @@ function ticketsTurn(tickets: TicketSpec[]): ScriptedTurn {
   };
 }
 
-const TWO_TICKETS: TicketSpec[] = [{ number: 1 }, { number: 2, blockedBy: [1] }];
+const TWO_TICKETS: TicketSpec[] = [
+  { number: 1 },
+  { number: 2, blockedBy: [1] },
+];
 
 /**
  * A confirmed session in a fixture project, with a spec, tickets and a
@@ -216,7 +224,11 @@ async function flagADecision(sessionId: string): Promise<string> {
     createdAt: now,
     updatedAt: now,
   });
-  await setAdrWorthy.run({ decisionId, adrWorthy: true, consequences: "Commits us to a table." });
+  await setAdrWorthy.run({
+    decisionId,
+    adrWorthy: true,
+    consequences: "Commits us to a table.",
+  });
   return decisionId;
 }
 
@@ -224,9 +236,12 @@ async function getHandoffStale(sessionId: string) {
   return (await getHandoff.run({ sessionId })).handoff!;
 }
 
-function scoutRequests(requests: readonly { kind: string }[]): HandoffScoutRequest[] {
+function scoutRequests(
+  requests: readonly { kind: string }[],
+): HandoffScoutRequest[] {
   return requests.filter(
-    (request): request is HandoffScoutRequest => request.kind === "handoff-scout",
+    (request): request is HandoffScoutRequest =>
+      request.kind === "handoff-scout",
   );
 }
 
@@ -285,11 +300,26 @@ describe("ground-briefs", () => {
       projectRoot: root,
       specMarkdown: withDepthSentence(SPEC_MARKDOWN, "first-working-version"),
       tickets: [
-        { number: 1, title: "Ticket 1", body: "Do the work of ticket 1.", blockedBy: [] },
-        { number: 2, title: "Ticket 2", body: "Do the work of ticket 2.", blockedBy: [1] },
+        {
+          number: 1,
+          title: "Ticket 1",
+          body: "Do the work of ticket 1.",
+          blockedBy: [],
+        },
+        {
+          number: 2,
+          title: "Ticket 2",
+          body: "Do the work of ticket 2.",
+          blockedBy: [1],
+        },
       ],
       rejectionReason: null,
-      context: { idea: session.idea, title: session.title, model: "sonnet", conversationId: null },
+      context: {
+        idea: session.idea,
+        title: session.title,
+        model: "sonnet",
+        conversationId: null,
+      },
     });
 
     const handoffRow = (
@@ -338,7 +368,12 @@ describe("ground-briefs", () => {
       ]),
     );
     expect(request!.factPack.namedDocs).toEqual([
-      { paths: ["CLAUDE.md"], lines: ["# Agent instructions"], cutLines: [], truncated: false },
+      {
+        paths: ["CLAUDE.md"],
+        lines: ["# Agent instructions"],
+        cutLines: [],
+        truncated: false,
+      },
     ]);
     expect(request!.factPack.verifyCommand).not.toBeNull();
   });
@@ -364,9 +399,15 @@ describe("ground-briefs", () => {
     await groundBriefs.run({ sessionId: session.id });
 
     const read = await getBriefGrounding.run({ sessionId: session.id });
-    expect(read.grounding!.result.tickets[0]!.rules).toEqual(scripted.tickets[0]!.rules);
-    expect(read.grounding!.result.tickets[0]!.twoLensReview).toEqual({ citation: "CLAUDE.md:1" });
-    expect(read.grounding!.result.delegationProposals).toEqual(scripted.delegationProposals);
+    expect(read.grounding!.result.tickets[0]!.rules).toEqual(
+      scripted.tickets[0]!.rules,
+    );
+    expect(read.grounding!.result.tickets[0]!.twoLensReview).toEqual({
+      citation: "CLAUDE.md:1",
+    });
+    expect(read.grounding!.result.delegationProposals).toEqual(
+      scripted.delegationProposals,
+    );
   });
 
   it("an accepted grounding with proposals leaves the project's delegation columns and cap unchanged", async () => {
@@ -385,7 +426,9 @@ describe("ground-briefs", () => {
     await groundBriefs.run({ sessionId: session.id });
 
     const stored = await getBriefGrounding.run({ sessionId: session.id });
-    expect(stored.grounding!.result.delegationProposals).toEqual(scripted.delegationProposals);
+    expect(stored.grounding!.result.delegationProposals).toEqual(
+      scripted.delegationProposals,
+    );
     const after = await getProject.run({ id: projectId });
     expect(after.delegationValuesJson).toBeNull();
     expect(after.delegationProposalsJson).toBeNull();
@@ -400,7 +443,8 @@ describe("ground-briefs", () => {
         "src/ingest/queue.ts": lines(10),
         "docs/adr/0003-queue.md": lines(9),
         "CLAUDE.md": "# Agent instructions\n",
-        ".claude/rules/versioning.md": '---\npaths: ["src/ingest/queue.ts"]\n---\nBump the version.\nKeep the changelog.\n',
+        ".claude/rules/versioning.md":
+          '---\npaths: ["src/ingest/queue.ts"]\n---\nBump the version.\nKeep the changelog.\n',
       },
       gitignore: "dist/\n",
     });
@@ -427,8 +471,12 @@ describe("ground-briefs", () => {
       "Ticket 2 changes `src/ingest/queue.ts`, which .claude/rules/versioning.md's paths: globs match, but its rules has no entry citing .claude/rules/versioning.md;",
     );
     const read = await getBriefGrounding.run({ sessionId: session.id });
-    expect(grounded.grounding!.result.tickets[1]!.rules).toEqual(answered.tickets[1]!.rules);
-    expect(read.grounding!.result.tickets[1]!.rules).toEqual(answered.tickets[1]!.rules);
+    expect(grounded.grounding!.result.tickets[1]!.rules).toEqual(
+      answered.tickets[1]!.rules,
+    );
+    expect(read.grounding!.result.tickets[1]!.rules).toEqual(
+      answered.tickets[1]!.rules,
+    );
   });
 
   it("leaves the session's last export folder out of the fact pack", async () => {
@@ -448,7 +496,10 @@ describe("ground-briefs", () => {
     const { session } = await aSessionWithHandoff({ root });
     await getDb()
       .update(schema.sessions)
-      .set({ lastDurableExportFolder: "docs/specs/out", lastWorkingExportFolder: ".scratch/out" })
+      .set({
+        lastDurableExportFolder: "docs/specs/out",
+        lastWorkingExportFolder: ".scratch/out",
+      })
       .where(eq(schema.sessions.id, session.id));
     const interviewer = scriptInterviewer([
       { kind: "handoff-scout", result: aHandoffScoutResult() },
@@ -458,18 +509,24 @@ describe("ground-briefs", () => {
 
     const [request] = scoutRequests(interviewer.requests);
     expect(request!.factPack.trackedFiles).toContain("src/ingest/queue.ts");
-    expect(request!.factPack.trackedFiles.some((file) => file.startsWith(".scratch/out/"))).toBe(
-      false,
-    );
     expect(
-      request!.factPack.trackedFiles.some((file) => file.startsWith("docs/specs/out/")),
+      request!.factPack.trackedFiles.some((file) =>
+        file.startsWith(".scratch/out/"),
+      ),
+    ).toBe(false);
+    expect(
+      request!.factPack.trackedFiles.some((file) =>
+        file.startsWith("docs/specs/out/"),
+      ),
     ).toBe(false);
     expect(request!.facts.decisionFiles).toEqual([]);
   });
 
   it("replaces the earlier grounding on a re-run", async () => {
     const { session } = await aSessionWithHandoff();
-    scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+    scriptInterviewer([
+      { kind: "handoff-scout", result: aHandoffScoutResult() },
+    ]);
     const first = await groundBriefs.run({ sessionId: session.id });
 
     const second = withTicket(1, (ticket) => {
@@ -479,26 +536,42 @@ describe("ground-briefs", () => {
     const rerun = await groundBriefs.run({ sessionId: session.id });
 
     expect(rerun.grounding!.id).not.toBe(first.grounding!.id);
-    expect((await getBriefGrounding.run({ sessionId: session.id })).grounding!.result).toEqual({ ...second, rulesRead: true });
+    expect(
+      (await getBriefGrounding.run({ sessionId: session.id })).grounding!
+        .result,
+    ).toEqual({ ...second, rulesRead: true });
     expect(await getDb().select().from(schema.briefGroundings)).toHaveLength(1);
   });
 
   it("marks a stored grounding as having read the rule sources", async () => {
     const { session } = await aSessionWithHandoff();
-    scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+    scriptInterviewer([
+      { kind: "handoff-scout", result: aHandoffScoutResult() },
+    ]);
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
     expect(grounded.grounding!.result.rulesRead).toBe(true);
-    expect((await getBriefGrounding.run({ sessionId: session.id })).grounding!.result.rulesRead).toBe(true);
+    expect(
+      (await getBriefGrounding.run({ sessionId: session.id })).grounding!.result
+        .rulesRead,
+    ).toBe(true);
   });
 
   it("overwrites a scripted rulesRead of false with true", async () => {
     const { session } = await aSessionWithHandoff();
-    scriptInterviewer([{ kind: "handoff-scout", result: { ...aHandoffScoutResult(), rulesRead: false } }]);
+    scriptInterviewer([
+      {
+        kind: "handoff-scout",
+        result: { ...aHandoffScoutResult(), rulesRead: false },
+      },
+    ]);
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
     expect(grounded.grounding!.result.rulesRead).toBe(true);
-    expect((await getBriefGrounding.run({ sessionId: session.id })).grounding!.result.rulesRead).toBe(true);
+    expect(
+      (await getBriefGrounding.run({ sessionId: session.id })).grounding!.result
+        .rulesRead,
+    ).toBe(true);
   });
 
   it("accepts a ticket that changes no files, and so lists no proving test", async () => {
@@ -506,7 +579,9 @@ describe("ground-briefs", () => {
     const spike = withTicket(1, (ticket) => {
       ticket.filesToChange = [];
     });
-    expect(spike.tickets[0]!.provedBy.testPath).toBe("src/ingest/lag-alert.test.ts");
+    expect(spike.tickets[0]!.provedBy.testPath).toBe(
+      "src/ingest/lag-alert.test.ts",
+    );
     spike.tickets[1]!.buildsOn[0] = {
       ...spike.tickets[1]!.buildsOn[0]!,
       citation: "src/ingest/metrics.ts:1",
@@ -521,11 +596,16 @@ describe("ground-briefs", () => {
 
   it("records the turn as handoff-scout on sonnet for a session on another model", async () => {
     const { session } = await aSessionWithHandoff({ model: "fable" });
-    scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+    scriptInterviewer([
+      { kind: "handoff-scout", result: aHandoffScoutResult() },
+    ]);
 
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
-    const latest = await findLatestTurn({ sessionId: session.id, turnKind: "handoff-scout" });
+    const latest = await findLatestTurn({
+      sessionId: session.id,
+      turnKind: "handoff-scout",
+    });
     expect(latest).not.toBeNull();
     const turn = await getTurn.run({ turnId: latest!.id });
     expect(turn).toMatchObject({
@@ -541,14 +621,20 @@ describe("ground-briefs", () => {
   it("clamps a citation range past the file's end and accepts it at once", async () => {
     const { session } = await aSessionWithHandoff();
     const raw = withTicket(1, (ticket) => {
-      ticket.facts = [{ statement: "Queue ADR.", citation: "docs/adr/0003-queue.md:5-10" }];
+      ticket.facts = [
+        { statement: "Queue ADR.", citation: "docs/adr/0003-queue.md:5-10" },
+      ];
     });
-    const interviewer = scriptInterviewer([{ kind: "handoff-scout", result: raw }]);
+    const interviewer = scriptInterviewer([
+      { kind: "handoff-scout", result: raw },
+    ]);
 
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
     expect(scoutRequests(interviewer.requests)).toHaveLength(1);
-    const stored = grounded.grounding!.result.tickets.find((ticket) => ticket.number === 1)!;
+    const stored = grounded.grounding!.result.tickets.find(
+      (ticket) => ticket.number === 1,
+    )!;
     expect(stored.facts[0]!.citation).toBe("docs/adr/0003-queue.md:5-9");
   });
 
@@ -556,7 +642,9 @@ describe("ground-briefs", () => {
     const { session } = await aSessionWithHandoff();
     const refused = withTicket(1, (ticket) => {
       ticket.buildsOnFiles = ["src/alerts.ts:1"];
-      ticket.facts = [{ statement: "Queue ADR.", citation: "docs/adr/0003-queue.md:5-10" }];
+      ticket.facts = [
+        { statement: "Queue ADR.", citation: "docs/adr/0003-queue.md:5-10" },
+      ];
     });
     const interviewer = scriptInterviewer([
       { kind: "handoff-scout", result: refused },
@@ -567,11 +655,13 @@ describe("ground-briefs", () => {
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(2);
-    const shown = requests[1]!.previousResult!.tickets.find((ticket) => ticket.number === 1)!;
+    const shown = requests[1]!.previousResult!.tickets.find(
+      (ticket) => ticket.number === 1,
+    )!;
     expect(shown.facts[0]!.citation).toBe("docs/adr/0003-queue.md:5-9");
-    expect(refused.tickets.find((ticket) => ticket.number === 1)!.facts[0]!.citation).toBe(
-      "docs/adr/0003-queue.md:5-10",
-    );
+    expect(
+      refused.tickets.find((ticket) => ticket.number === 1)!.facts[0]!.citation,
+    ).toBe("docs/adr/0003-queue.md:5-10");
   });
 
   it("clamps a buildsOnFiles entry and a buildsOn citation that run past the file's end", async () => {
@@ -584,12 +674,16 @@ describe("ground-briefs", () => {
         createdPath: null,
       };
     });
-    const interviewer = scriptInterviewer([{ kind: "handoff-scout", result: raw }]);
+    const interviewer = scriptInterviewer([
+      { kind: "handoff-scout", result: raw },
+    ]);
 
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
     expect(scoutRequests(interviewer.requests)).toHaveLength(1);
-    const stored = grounded.grounding!.result.tickets.find((ticket) => ticket.number === 2)!;
+    const stored = grounded.grounding!.result.tickets.find(
+      (ticket) => ticket.number === 2,
+    )!;
     expect(stored.buildsOnFiles).toEqual(["src/ingest/metrics.ts:25-30"]);
     expect(stored.buildsOn[0]!.citation).toBe("src/ingest/queue.ts:4-10");
     const rawTicket = raw.tickets.find((ticket) => ticket.number === 2)!;
@@ -614,10 +708,17 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.facts = [{ statement: "Queue ADR.", citation: "docs/adr/0003-queue.md:10-12" }];
+          ticket.facts = [
+            {
+              statement: "Queue ADR.",
+              citation: "docs/adr/0003-queue.md:10-12",
+            },
+          ];
         }),
       );
-      expect(reason).toMatch(/cites line 12, but docs\/adr\/0003-queue\.md has 9 lines/);
+      expect(reason).toMatch(
+        /cites line 12, but docs\/adr\/0003-queue\.md has 9 lines/,
+      );
     });
 
     it("a citation-form dependency to a missing file", async () => {
@@ -632,7 +733,9 @@ describe("ground-briefs", () => {
           };
         }),
       );
-      expect(reason).toMatch(/cites src\/ingest\/lag-alert\.ts, which does not exist/);
+      expect(reason).toMatch(
+        /cites src\/ingest\/lag-alert\.ts, which does not exist/,
+      );
     });
 
     it("an edit of a missing file", async () => {
@@ -640,7 +743,9 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(2, (ticket) => {
-          ticket.filesToChange = [{ path: "src/ingest/broker.ts", change: "edit" }];
+          ticket.filesToChange = [
+            { path: "src/ingest/broker.ts", change: "edit" },
+          ];
         }),
       );
       expect(reason).toMatch(
@@ -653,10 +758,15 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: "dist/lag-alert.js", change: "create" });
+          ticket.filesToChange.push({
+            path: "dist/lag-alert.js",
+            change: "create",
+          });
         }),
       );
-      expect(reason).toMatch(/Ticket 1 marks dist\/lag-alert\.js as create, but git ignores that path/);
+      expect(reason).toMatch(
+        /Ticket 1 marks dist\/lag-alert\.js as create, but git ignores that path/,
+      );
     });
 
     it("a create inside an ignored path that git prints quoted", async () => {
@@ -670,8 +780,12 @@ describe("ground-briefs", () => {
           );
         }),
       );
-      expect(reason).toContain("Ticket 1 marks dist/é.js as create, but git ignores that path");
-      expect(reason).toContain('Ticket 1 marks dist/a"b.js as create, but git ignores that path');
+      expect(reason).toContain(
+        "Ticket 1 marks dist/é.js as create, but git ignores that path",
+      );
+      expect(reason).toContain(
+        'Ticket 1 marks dist/a"b.js as create, but git ignores that path',
+      );
     });
 
     it("a create inside .git", async () => {
@@ -679,7 +793,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: ".git/hooks/pre-commit", change: "create" });
+          ticket.filesToChange.push({
+            path: ".git/hooks/pre-commit",
+            change: "create",
+          });
         }),
       );
       expect(reason).toMatch(
@@ -695,7 +812,9 @@ describe("ground-briefs", () => {
           ticket.filesToChange.push({ path: ".git/config", change: "edit" });
         }),
       );
-      expect(reason).toMatch(/Ticket 1 marks \.git\/config as edit, but it is inside a \.git folder/);
+      expect(reason).toMatch(
+        /Ticket 1 marks \.git\/config as edit, but it is inside a \.git folder/,
+      );
     });
 
     it("a blocker with no buildsOn entry", async () => {
@@ -724,7 +843,9 @@ describe("ground-briefs", () => {
 
     it("a create outside the root, through a symlink", async () => {
       const root = aFixtureRepo();
-      const outside = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-outside-")));
+      const outside = realpathSync(
+        mkdtempSync(path.join(os.tmpdir(), "grill-room-outside-")),
+      );
       outsideFolders.push(outside);
       symlinkSync(outside, path.join(root, "linked"));
       const { session } = await aSessionWithHandoff({ root });
@@ -732,7 +853,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: "linked/escape.ts", change: "create" });
+          ticket.filesToChange.push({
+            path: "linked/escape.ts",
+            change: "create",
+          });
         }),
       );
       expect(reason).toMatch(
@@ -749,7 +873,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: "linked/new.ts", change: "create" });
+          ticket.filesToChange.push({
+            path: "linked/new.ts",
+            change: "create",
+          });
         }),
       );
       expect(reason).toContain(
@@ -760,13 +887,19 @@ describe("ground-briefs", () => {
     it("a create under a nested symlinked folder names the shallowest link", async () => {
       const root = aFixtureRepo();
       mkdirSync(path.join(root, "src", "real"), { recursive: true });
-      symlinkSync(path.join(root, "src", "real"), path.join(root, "src", "linked"));
+      symlinkSync(
+        path.join(root, "src", "real"),
+        path.join(root, "src", "linked"),
+      );
       const { session } = await aSessionWithHandoff({ root });
 
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: "src/linked/deep/new.ts", change: "create" });
+          ticket.filesToChange.push({
+            path: "src/linked/deep/new.ts",
+            change: "create",
+          });
         }),
       );
       expect(reason).toContain(
@@ -834,7 +967,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(1, (ticket) => {
-          ticket.filesToChange.push({ path: "src/ingest/queue.ts", change: "create" });
+          ticket.filesToChange.push({
+            path: "src/ingest/queue.ts",
+            change: "create",
+          });
         }),
       );
       expect(reason).toMatch(
@@ -871,7 +1007,9 @@ describe("ground-briefs", () => {
         delegationProposals: NO_DELEGATION_PROPOSALS,
         tickets: [aHandoffScoutResult().tickets[0]!],
       });
-      expect(reason).toMatch(/Ticket 2 is missing; report every ticket of the handoff \(1, 2\) exactly once/);
+      expect(reason).toMatch(
+        /Ticket 2 is missing; report every ticket of the handoff \(1, 2\) exactly once/,
+      );
     });
 
     it("a ticket reported twice, or one the handoff does not have", async () => {
@@ -890,7 +1028,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(2, (ticket) => {
-          ticket.buildsOn[0] = { ...ticket.buildsOn[0]!, createdPath: "src/ingest/alert-rules.ts" };
+          ticket.buildsOn[0] = {
+            ...ticket.buildsOn[0]!,
+            createdPath: "src/ingest/alert-rules.ts",
+          };
         }),
       );
       expect(reason).toMatch(
@@ -903,7 +1044,11 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(2, (ticket) => {
-          ticket.buildsOn[0] = { ...ticket.buildsOn[0]!, citation: null, createdPath: null };
+          ticket.buildsOn[0] = {
+            ...ticket.buildsOn[0]!,
+            citation: null,
+            createdPath: null,
+          };
         }),
       );
       expect(reason).toMatch(
@@ -916,7 +1061,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(2, (ticket) => {
-          ticket.buildsOn[0] = { ...ticket.buildsOn[0]!, citation: "src/ingest/metrics.ts:1" };
+          ticket.buildsOn[0] = {
+            ...ticket.buildsOn[0]!,
+            citation: "src/ingest/metrics.ts:1",
+          };
         }),
       );
       expect(reason).toMatch(
@@ -983,7 +1131,10 @@ describe("ground-briefs", () => {
       const reason = await refusedThenAccepted(
         session.id,
         withTicket(2, (ticket) => {
-          ticket.provedBy = { ...ticket.provedBy, testPath: "src/ingest/metrics.test.ts" };
+          ticket.provedBy = {
+            ...ticket.provedBy,
+            testPath: "src/ingest/metrics.test.ts",
+          };
         }),
       );
       expect(reason).toMatch(
@@ -997,7 +1148,10 @@ describe("ground-briefs", () => {
         session.id,
         withTicket(1, (ticket) => {
           ticket.filesToChange.push({ path: "~/notes.ts", change: "create" });
-          ticket.provedBy = { ...ticket.provedBy, testPath: "../elsewhere.test.ts" };
+          ticket.provedBy = {
+            ...ticket.provedBy,
+            testPath: "../elsewhere.test.ts",
+          };
         }),
       );
       expect(reason).toContain(
@@ -1013,7 +1167,11 @@ describe("ground-briefs", () => {
     it.each([
       ["a create that steps out of the repo", "../escape.ts", "create"],
       ["an edit of an absolute path", "/etc/hosts", "edit"],
-      ["an edit that steps out of the repo midway", "src/../../etc/passwd", "edit"],
+      [
+        "an edit that steps out of the repo midway",
+        "src/../../etc/passwd",
+        "edit",
+      ],
     ] as const)("%s", async (_label, escaping, change) => {
       const { session } = await aSessionWithHandoff();
       const reason = await refusedThenAccepted(
@@ -1063,19 +1221,33 @@ describe("ground-briefs", () => {
     expect(requests[1]!.rejectionReason).toMatch(
       /Ticket 2's buildsOn on ticket 1 says neither where it lives nor where ticket 1 puts it/,
     );
-    expect(grounded.grounding).toMatchObject({ result: aHandoffScoutResult(), current: true });
-    const latest = await findLatestTurn({ sessionId: session.id, turnKind: "handoff-scout" });
-    expect((await getTurn.run({ turnId: latest!.id })).outcome).toBe("succeeded");
+    expect(grounded.grounding).toMatchObject({
+      result: aHandoffScoutResult(),
+      current: true,
+    });
+    const latest = await findLatestTurn({
+      sessionId: session.id,
+      turnKind: "handoff-scout",
+    });
+    expect((await getTurn.run({ turnId: latest!.id })).outcome).toBe(
+      "succeeded",
+    );
   });
 
   it("converges when a retry changes only the refused entry: a test file two tickets created becomes the later one's edit", async () => {
     // The second real grounding run's split: ticket 1 creates the code and
     // its test file, and ticket 3, blocked by 1, extends that test file.
     const { session } = await aSessionWithHandoff({
-      tickets: [{ number: 1 }, { number: 2, blockedBy: [1] }, { number: 3, blockedBy: [1] }],
+      tickets: [
+        { number: 1 },
+        { number: 2, blockedBy: [1] },
+        { number: 3, blockedBy: [1] },
+      ],
     });
     const testFile = "src/ingest/lag-alert.test.ts";
-    const ticket3 = (change: "create" | "edit"): HandoffScoutResult["tickets"][number] => ({
+    const ticket3 = (
+      change: "create" | "edit",
+    ): HandoffScoutResult["tickets"][number] => ({
       number: 3,
       filesToChange: [{ path: testFile, change }],
       reach: [],
@@ -1119,16 +1291,31 @@ describe("ground-briefs", () => {
     expect(requests[1]!.rejectionReason).toBe(reason);
 
     const retryPrompt = buildPrompt(requests[1]!);
-    expect(retryPrompt).toContain(`## Your previous answer was rejected\n\n${reason}`);
     expect(retryPrompt).toContain(
-      ["```json", JSON.stringify(requests[1]!.previousResult, null, 2), "```"].join("\n"),
+      `## Your previous answer was rejected\n\n${reason}`,
     );
-    expect(retryPrompt).toContain("- Keep every entry the reasons do not name exactly as it is in your");
-    expect(retryPrompt).toContain("- Change only the entries the reasons name.");
-    expect(retryPrompt).toContain("- Do not re-read files already read for your previous answer unless a");
+    expect(retryPrompt).toContain(
+      [
+        "```json",
+        JSON.stringify(requests[1]!.previousResult, null, 2),
+        "```",
+      ].join("\n"),
+    );
+    expect(retryPrompt).toContain(
+      "- Keep every entry the reasons do not name exactly as it is in your",
+    );
+    expect(retryPrompt).toContain(
+      "- Change only the entries the reasons name.",
+    );
+    expect(retryPrompt).toContain(
+      "- Do not re-read files already read for your previous answer unless a",
+    );
     expect(retryPrompt).not.toContain("Do not repeat the rejected structure.");
 
-    expect(grounded.grounding).toMatchObject({ result: accepted, current: true });
+    expect(grounded.grounding).toMatchObject({
+      result: accepted,
+      current: true,
+    });
     const read = await getBriefGrounding.run({ sessionId: session.id });
     expect(read.grounding!.result).toEqual({ ...accepted, rulesRead: true });
   });
@@ -1162,12 +1349,16 @@ describe("ground-briefs", () => {
     expect(requests[1]!.rejectionReason).toBe(
       "Ticket 1 declares a reach for `lagThreshld`, which no tracked file contains; a reach is for a symbol that exists in the repository today. Spell it as the code does, or drop the reach.",
     );
-    expect(requests[1]!.previousResult!.tickets[0]!.reach).toEqual([{ symbol: "lagThreshld" }]);
+    expect(requests[1]!.previousResult!.tickets[0]!.reach).toEqual([
+      { symbol: "lagThreshld" },
+    ]);
     expect(grounded.grounding!.result.tickets[0]!.reach).toEqual([
       { symbol: "lagThreshold", files: 2 },
     ]);
     const read = await getBriefGrounding.run({ sessionId: session.id });
-    expect(read.grounding!.result.tickets[0]!.reach).toEqual([{ symbol: "lagThreshold", files: 2 }]);
+    expect(read.grounding!.result.tickets[0]!.reach).toEqual([
+      { symbol: "lagThreshold", files: 2 },
+    ]);
   });
 
   it("accepts a dependency on what a blocker adds to a file it edits", async () => {
@@ -1199,10 +1390,14 @@ describe("ground-briefs", () => {
       { kind: "handoff-scout", result: refused },
     ]);
 
-    await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      groundBriefs.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "invalid-brief-grounding",
     });
-    expect((await getBriefGrounding.run({ sessionId: session.id })).grounding).toBeNull();
+    expect(
+      (await getBriefGrounding.run({ sessionId: session.id })).grounding,
+    ).toBeNull();
     expect(await getSession.run({ id: session.id })).toMatchObject({
       turnStatus: "failed",
       turnErrorCode: "invalid-brief-grounding",
@@ -1212,14 +1407,18 @@ describe("ground-briefs", () => {
   describe("staleness", () => {
     it("goes stale with head-moved after a new commit", async () => {
       const { root, session } = await aSessionWithHandoff();
-      scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+      scriptInterviewer([
+        { kind: "handoff-scout", result: aHandoffScoutResult() },
+      ]);
       await groundBriefs.run({ sessionId: session.id });
 
       writeFileSync(path.join(root, "NOTES.md"), "A new file.\n");
       git(root, ["add", "NOTES.md"]);
       git(root, ["commit", "-q", "-m", "Add notes"]);
 
-      expect((await getBriefGrounding.run({ sessionId: session.id })).grounding).toMatchObject({
+      expect(
+        (await getBriefGrounding.run({ sessionId: session.id })).grounding,
+      ).toMatchObject({
         current: false,
         staleReason: "head-moved",
       });
@@ -1227,12 +1426,19 @@ describe("ground-briefs", () => {
 
     it("goes stale with handoff-changed after a ticket edit", async () => {
       const { session } = await aSessionWithHandoff();
-      scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+      scriptInterviewer([
+        { kind: "handoff-scout", result: aHandoffScoutResult() },
+      ]);
       await groundBriefs.run({ sessionId: session.id });
 
-      await setTicketBlockedBy.run({ ticketId: await ticketId(session.id, 2), blockedBy: [] });
+      await setTicketBlockedBy.run({
+        ticketId: await ticketId(session.id, 2),
+        blockedBy: [],
+      });
 
-      expect((await getBriefGrounding.run({ sessionId: session.id })).grounding).toMatchObject({
+      expect(
+        (await getBriefGrounding.run({ sessionId: session.id })).grounding,
+      ).toMatchObject({
         current: false,
         staleReason: "handoff-changed",
       });
@@ -1240,7 +1446,9 @@ describe("ground-briefs", () => {
       // Regenerating the handoff does not bring the grounding back: it was
       // made for the tickets as they were.
       await generateHandoff.run({ sessionId: session.id });
-      expect((await getBriefGrounding.run({ sessionId: session.id })).grounding).toMatchObject({
+      expect(
+        (await getBriefGrounding.run({ sessionId: session.id })).grounding,
+      ).toMatchObject({
         current: false,
         staleReason: "handoff-changed",
       });
@@ -1250,30 +1458,53 @@ describe("ground-briefs", () => {
   describe("the ADR ticket", () => {
     it("flagging a decision leaves the grounding current", async () => {
       const { session } = await aSessionWithHandoff();
-      scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+      scriptInterviewer([
+        { kind: "handoff-scout", result: aHandoffScoutResult() },
+      ]);
       await groundBriefs.run({ sessionId: session.id });
-      const stateOf = async () => (await getBriefGrounding.run({ sessionId: session.id })).grounding;
-      expect(await stateOf()).toMatchObject({ current: true, staleReason: null });
+      const stateOf = async () =>
+        (await getBriefGrounding.run({ sessionId: session.id })).grounding;
+      expect(await stateOf()).toMatchObject({
+        current: true,
+        staleReason: null,
+      });
 
       const decisionId = await flagADecision(session.id);
-      expect(await stateOf()).toMatchObject({ current: true, staleReason: null });
+      expect(await stateOf()).toMatchObject({
+        current: true,
+        staleReason: null,
+      });
       expect((await getHandoffStale(session.id)).stale).toBe(true);
 
       await generateHandoff.run({ sessionId: session.id });
-      expect(await stateOf()).toMatchObject({ current: true, staleReason: null });
+      expect(await stateOf()).toMatchObject({
+        current: true,
+        staleReason: null,
+      });
 
       await setAdrWorthy.run({ decisionId, adrWorthy: false });
-      expect(await stateOf()).toMatchObject({ current: true, staleReason: null });
+      expect(await stateOf()).toMatchObject({
+        current: true,
+        staleReason: null,
+      });
 
-      await setTicketBlockedBy.run({ ticketId: await ticketId(session.id, 2), blockedBy: [] });
-      expect(await stateOf()).toMatchObject({ current: false, staleReason: "handoff-changed" });
+      await setTicketBlockedBy.run({
+        ticketId: await ticketId(session.id, 2),
+        blockedBy: [],
+      });
+      expect(await stateOf()).toMatchObject({
+        current: false,
+        staleReason: "handoff-changed",
+      });
     });
 
     it("is not grounded", async () => {
       const { session } = await aSessionWithHandoff();
       await flagADecision(session.id);
       await generateHandoff.run({ sessionId: session.id });
-      const interviewer = scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+      const interviewer = scriptInterviewer([
+        { kind: "handoff-scout", result: aHandoffScoutResult() },
+      ]);
 
       await groundBriefs.run({ sessionId: session.id });
 
@@ -1285,11 +1516,15 @@ describe("ground-briefs", () => {
       const { session } = await aSessionWithHandoff();
       await flagADecision(session.id);
       await generateHandoff.run({ sessionId: session.id });
-      scriptInterviewer([{ kind: "handoff-scout", result: aHandoffScoutResult() }]);
+      scriptInterviewer([
+        { kind: "handoff-scout", result: aHandoffScoutResult() },
+      ]);
 
       await groundBriefs.run({ sessionId: session.id });
 
-      expect((await getBriefGrounding.run({ sessionId: session.id })).grounding).toMatchObject({
+      expect(
+        (await getBriefGrounding.run({ sessionId: session.id })).grounding,
+      ).toMatchObject({
         current: true,
         staleReason: null,
       });
@@ -1304,7 +1539,9 @@ describe("ground-briefs", () => {
       });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "no-project",
       });
       expect(interviewer.requests).toHaveLength(0);
@@ -1315,11 +1552,18 @@ describe("ground-briefs", () => {
       rmSync(path.join(root, ".git"), { recursive: true, force: true });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "not-a-repo",
       });
       expect(interviewer.requests).toHaveLength(0);
-      expect(await findLatestTurn({ sessionId: session.id, turnKind: "handoff-scout" })).toBeNull();
+      expect(
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "handoff-scout",
+        }),
+      ).toBeNull();
     });
 
     it("refuses a session with no handoff", async () => {
@@ -1336,7 +1580,9 @@ describe("ground-briefs", () => {
       });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "handoff-missing",
       });
       expect(interviewer.requests).toHaveLength(0);
@@ -1344,10 +1590,15 @@ describe("ground-briefs", () => {
 
     it("refuses a stale handoff", async () => {
       const { session } = await aSessionWithHandoff();
-      await setTicketBlockedBy.run({ ticketId: await ticketId(session.id, 2), blockedBy: [] });
+      await setTicketBlockedBy.run({
+        ticketId: await ticketId(session.id, 2),
+        blockedBy: [],
+      });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "handoff-stale",
       });
       expect(interviewer.requests).toHaveLength(0);
@@ -1361,28 +1612,43 @@ describe("ground-briefs", () => {
         .where(eq(schema.sessions.id, session.id));
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "turn-working",
       });
       expect(interviewer.requests).toHaveLength(0);
     });
 
     it("refuses more tickets than one turn can ground", async () => {
-      const tickets = Array.from({ length: MAX_HANDOFF_SCOUT_TICKETS + 1 }, (_, index) => ({
-        number: index + 1,
-      }));
+      const tickets = Array.from(
+        { length: MAX_HANDOFF_SCOUT_TICKETS + 1 },
+        (_, index) => ({
+          number: index + 1,
+        }),
+      );
       const { session } = await aSessionWithHandoff({ tickets });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "too-many-tickets",
       });
       expect(interviewer.requests).toHaveLength(0);
-      expect(await findLatestTurn({ sessionId: session.id, turnKind: "handoff-scout" })).toBeNull();
+      expect(
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "handoff-scout",
+        }),
+      ).toBeNull();
     });
 
     it("refuses a ticket with more blockers than a grounded ticket can name", async () => {
-      const blockers = Array.from({ length: MAX_HANDOFF_SCOUT_BUILDS_ON + 1 }, (_, index) => index + 1);
+      const blockers = Array.from(
+        { length: MAX_HANDOFF_SCOUT_BUILDS_ON + 1 },
+        (_, index) => index + 1,
+      );
       const tickets = [
         ...blockers.map((number) => ({ number })),
         { number: blockers.length + 1, blockedBy: blockers },
@@ -1390,11 +1656,18 @@ describe("ground-briefs", () => {
       const { session } = await aSessionWithHandoff({ tickets });
       const interviewer = scriptInterviewer([]);
 
-      await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+      await expect(
+        groundBriefs.run({ sessionId: session.id }),
+      ).rejects.toMatchObject({
         errorCode: "too-many-blockers",
       });
       expect(interviewer.requests).toHaveLength(0);
-      expect(await findLatestTurn({ sessionId: session.id, turnKind: "handoff-scout" })).toBeNull();
+      expect(
+        await findLatestTurn({
+          sessionId: session.id,
+          turnKind: "handoff-scout",
+        }),
+      ).toBeNull();
     });
 
     it("refuses an unknown session", async () => {
@@ -1427,32 +1700,51 @@ describe("gates are not grounded", () => {
     const { session } = await aSessionWithHandoff({
       tickets: [{ number: 1 }, gate(2, [1]), { number: 3, blockedBy: [2] }],
     });
-    const interviewer = scriptInterviewer([{ kind: "handoff-scout", result: groundingFor(3) }]);
+    const interviewer = scriptInterviewer([
+      { kind: "handoff-scout", result: groundingFor(3) },
+    ]);
 
     const grounded = await groundBriefs.run({ sessionId: session.id });
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(1);
-    expect(requests[0]!.tickets.map((ticket) => [ticket.number, ticket.blockedBy])).toEqual([
+    expect(
+      requests[0]!.tickets.map((ticket) => [ticket.number, ticket.blockedBy]),
+    ).toEqual([
       [1, []],
       [3, [1]],
     ]);
-    expect(grounded.grounding).toMatchObject({ result: groundingFor(3), current: true });
+    expect(grounded.grounding).toMatchObject({
+      result: groundingFor(3),
+      current: true,
+    });
   });
 
   it("accepts a grounding for a build ticket blocked only by a gate, with no buildsOn at all", async () => {
     const { session } = await aSessionWithHandoff({
-      tickets: [{ number: 1 }, gate(2), { number: 3, blockedBy: [1, 2] }, { number: 4, blockedBy: [2] }],
+      tickets: [
+        { number: 1 },
+        gate(2),
+        { number: 3, blockedBy: [1, 2] },
+        { number: 4, blockedBy: [2] },
+      ],
     });
     const result = groundingFor(3);
-    result.tickets.push({ ...aHandoffScoutResult().tickets[0]!, number: 4, filesToChange: [], buildsOn: [] });
+    result.tickets.push({
+      ...aHandoffScoutResult().tickets[0]!,
+      number: 4,
+      filesToChange: [],
+      buildsOn: [],
+    });
     const interviewer = scriptInterviewer([{ kind: "handoff-scout", result }]);
 
     await groundBriefs.run({ sessionId: session.id });
 
     const requests = scoutRequests(interviewer.requests);
     expect(requests).toHaveLength(1);
-    expect(requests[0]!.tickets.map((ticket) => [ticket.number, ticket.blockedBy])).toEqual([
+    expect(
+      requests[0]!.tickets.map((ticket) => [ticket.number, ticket.blockedBy]),
+    ).toEqual([
       [1, []],
       [3, [1]],
       [4, []],
@@ -1460,7 +1752,10 @@ describe("gates are not grounded", () => {
   });
 
   it("counts a ticket's blockers through its gates for too-many-blockers", async () => {
-    const builds = Array.from({ length: MAX_HANDOFF_SCOUT_BUILDS_ON + 1 }, (_, index) => index + 1);
+    const builds = Array.from(
+      { length: MAX_HANDOFF_SCOUT_BUILDS_ON + 1 },
+      (_, index) => index + 1,
+    );
     const gateNumber = builds.length + 1;
     const { session } = await aSessionWithHandoff({
       tickets: [
@@ -1471,14 +1766,19 @@ describe("gates are not grounded", () => {
     });
     const interviewer = scriptInterviewer([]);
 
-    await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      groundBriefs.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "too-many-blockers",
     });
     expect(interviewer.requests).toHaveLength(0);
   });
 
   it("counts a gate neither as a ticket nor as a blocker of its own", async () => {
-    const builds = Array.from({ length: MAX_HANDOFF_SCOUT_BUILDS_ON }, (_, index) => index + 1);
+    const builds = Array.from(
+      { length: MAX_HANDOFF_SCOUT_BUILDS_ON },
+      (_, index) => index + 1,
+    );
     const gateNumber = builds.length + 1;
     const { session } = await aSessionWithHandoff({
       tickets: [
@@ -1493,12 +1793,16 @@ describe("gates are not grounded", () => {
       { kind: "handoff-scout", invalidResult: { unexpected: true } },
     ]);
 
-    await expect(groundBriefs.run({ sessionId: session.id })).rejects.toMatchObject({
+    await expect(
+      groundBriefs.run({ sessionId: session.id }),
+    ).rejects.toMatchObject({
       errorCode: "malformed-output",
     });
 
     const [request] = scoutRequests(interviewer.requests);
-    expect(request!.tickets.map((ticket) => ticket.number)).not.toContain(gateNumber);
+    expect(request!.tickets.map((ticket) => ticket.number)).not.toContain(
+      gateNumber,
+    );
     expect(request!.tickets[request!.tickets.length - 1]).toMatchObject({
       number: gateNumber + 1,
       blockedBy: builds,
@@ -1518,8 +1822,8 @@ describe("get-brief-grounding", () => {
   });
 
   it("refuses an unknown session", async () => {
-    await expect(getBriefGrounding.run({ sessionId: "missing" })).rejects.toThrow(
-      "Session not found: missing",
-    );
+    await expect(
+      getBriefGrounding.run({ sessionId: "missing" }),
+    ).rejects.toThrow("Session not found: missing");
   });
 });

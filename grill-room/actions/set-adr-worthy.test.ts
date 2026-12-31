@@ -41,7 +41,9 @@ async function insertDecision(
 /** A settled decision of the given kind in a fresh session. */
 async function aSettled(
   kind: "accepted-recommendation" | "own-answer" | "repo-established",
-  overrides: Partial<Omit<typeof schema.decisions.$inferInsert, "id" | "key">> = {},
+  overrides: Partial<
+    Omit<typeof schema.decisions.$inferInsert, "id" | "key">
+  > = {},
 ) {
   const session = await aSession();
   await insertDecision(session.id, {
@@ -69,7 +71,10 @@ async function expectRefused(
   statusCode: number,
 ) {
   const before = await stored(input.decisionId);
-  await expect(setAdrWorthy.run(input)).rejects.toMatchObject({ errorCode, statusCode });
+  await expect(setAdrWorthy.run(input)).rejects.toMatchObject({
+    errorCode,
+    statusCode,
+  });
   expect(await stored(input.decisionId)).toEqual(before);
 }
 
@@ -83,7 +88,11 @@ describe("set-adr-worthy", () => {
       adrWorthy: true,
       consequences: "  Costs X.  ",
     });
-    expect(view).toMatchObject({ id: "d-1", adrWorthy: true, consequences: "Costs X." });
+    expect(view).toMatchObject({
+      id: "d-1",
+      adrWorthy: true,
+      consequences: "Costs X.",
+    });
     const row = await stored();
     expect(row.adrWorthy).toBe(true);
     expect(row.consequences).toBe("Costs X.");
@@ -99,7 +108,11 @@ describe("set-adr-worthy", () => {
 
   it("flags a kept repo decision", async () => {
     await aSettled("repo-established", { introducedBy: "repo" });
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: true, consequences: "Costs Y." });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: true,
+      consequences: "Costs Y.",
+    });
     const row = await stored();
     expect(row.adrWorthy).toBe(true);
     expect(row.consequences).toBe("Costs Y.");
@@ -115,13 +128,21 @@ describe("set-adr-worthy", () => {
 
   it("replaces the consequences of a flagged decision", async () => {
     await aSettled("own-answer", { adrWorthy: true, consequences: "Costs X." });
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: true, consequences: "Costs Z." });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: true,
+      consequences: "Costs Z.",
+    });
     expect((await stored()).consequences).toBe("Costs Z.");
   });
 
   it("refuses flagging with no consequences stored or given", async () => {
     await aSettled("own-answer");
-    await expectRefused({ decisionId: "d-1", adrWorthy: true }, "consequences-required", 400);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true },
+      "consequences-required",
+      400,
+    );
   });
 
   it("refuses flagging with blank consequences", async () => {
@@ -135,7 +156,11 @@ describe("set-adr-worthy", () => {
 
   it("a blank edit while unflagging clears the consequences", async () => {
     await aSettled("own-answer", { adrWorthy: true, consequences: "Costs X." });
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: false, consequences: "   " });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: false,
+      consequences: "   ",
+    });
     const row = await stored();
     expect(row.adrWorthy).toBe(false);
     expect(row.consequences).toBeNull();
@@ -143,7 +168,11 @@ describe("set-adr-worthy", () => {
 
   it("stores an edit of the consequences whatever the flag", async () => {
     await aSettled("own-answer", { adrWorthy: true, consequences: "Costs X." });
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: false, consequences: "  Costs Q.  " });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: false,
+      consequences: "  Costs Q.  ",
+    });
     const row = await stored();
     expect(row.adrWorthy).toBe(false);
     expect(row.consequences).toBe("Costs Q.");
@@ -152,7 +181,11 @@ describe("set-adr-worthy", () => {
   it("refuses an open decision as not settled, before asking for consequences", async () => {
     const session = await aSession();
     await insertDecision(session.id, { id: "d-1", key: "k-1" });
-    await expectRefused({ decisionId: "d-1", adrWorthy: true }, "decision-not-settled", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("works while the session's turn is working", async () => {
@@ -161,12 +194,19 @@ describe("set-adr-worthy", () => {
       .update(schema.sessions)
       .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
       .where(eq(schema.sessions.id, session.id));
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: true, consequences: "Costs X." });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: true,
+      consequences: "Costs X.",
+    });
     expect((await stored()).adrWorthy).toBe(true);
   });
 
   it("refuses a dispositioned decision", async () => {
-    await aSettled("own-answer", { answerKind: "dispositioned", dispositionTarget: "out-of-scope" });
+    await aSettled("own-answer", {
+      answerKind: "dispositioned",
+      dispositionTarget: "out-of-scope",
+    });
     await expectRefused(
       { decisionId: "d-1", adrWorthy: true, consequences: "Costs X." },
       "decision-not-settled",
@@ -194,7 +234,11 @@ describe("set-adr-worthy", () => {
       key: "k-1",
       dependsOnJson: JSON.stringify(["d-base"]),
     });
-    await expectRefused({ decisionId: "d-1", adrWorthy: true, consequences: "X." }, "decision-not-settled", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true, consequences: "X." },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("refuses a stale decision", async () => {
@@ -216,22 +260,40 @@ describe("set-adr-worthy", () => {
       dependsOnJson: JSON.stringify(["d-base"]),
     });
     await reopenDecision.run({ decisionId: "d-base" });
-    await expectRefused({ decisionId: "d-1", adrWorthy: true, consequences: "X." }, "decision-not-settled", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true, consequences: "X." },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("refuses an unplaced decision", async () => {
     const session = await aSession();
-    const added = await addDecision.run({ sessionId: session.id, title: "Offline mode?" });
-    await expectRefused({ decisionId: added.id, adrWorthy: true, consequences: "X." }, "decision-not-settled", 409);
+    const added = await addDecision.run({
+      sessionId: session.id,
+      title: "Offline mode?",
+    });
+    await expectRefused(
+      { decisionId: added.id, adrWorthy: true, consequences: "X." },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("refuses a withdrawn decision", async () => {
     await aSettled("own-answer", { withdrawnAt: new Date().toISOString() });
-    await expectRefused({ decisionId: "d-1", adrWorthy: true, consequences: "X." }, "decision-not-settled", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true, consequences: "X." },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("refuses a decision a later one replaced", async () => {
-    const session = await aSettled("own-answer", { replacedById: "d-2", replacedReason: "Newer" });
+    const session = await aSettled("own-answer", {
+      replacedById: "d-2",
+      replacedReason: "Newer",
+    });
     await insertDecision(session.id, {
       id: "d-2",
       key: "k-2",
@@ -239,12 +301,20 @@ describe("set-adr-worthy", () => {
       currentAnswer: "Newer",
       settledAt: new Date().toISOString(),
     });
-    await expectRefused({ decisionId: "d-1", adrWorthy: true, consequences: "X." }, "decision-replaced", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: true, consequences: "X." },
+      "decision-replaced",
+      409,
+    );
   });
 
   it("answers 404 for a missing decision", async () => {
     await expect(
-      setAdrWorthy.run({ decisionId: "nope", adrWorthy: true, consequences: "X." }),
+      setAdrWorthy.run({
+        decisionId: "nope",
+        adrWorthy: true,
+        consequences: "X.",
+      }),
     ).rejects.toMatchObject({ statusCode: 404 });
   });
 
@@ -263,13 +333,21 @@ describe("set-adr-worthy", () => {
 
   it("reopening a flagged decision keeps its flag and consequences", async () => {
     const session = await aSettled("own-answer");
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: true, consequences: "Costs X." });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: true,
+      consequences: "Costs X.",
+    });
     await reopenDecision.run({ decisionId: "d-1" });
     const tree = await getTree.run({ sessionId: session.id });
     const view = tree.decisions.find((d) => d.id === "d-1");
     expect(view).toMatchObject({ adrWorthy: true, consequences: "Costs X." });
     expect(view?.state).not.toBe("settled");
-    await expectRefused({ decisionId: "d-1", adrWorthy: false }, "decision-not-settled", 409);
+    await expectRefused(
+      { decisionId: "d-1", adrWorthy: false },
+      "decision-not-settled",
+      409,
+    );
   });
 
   it("flagging changes nothing but the flag and consequences", async () => {
@@ -297,18 +375,35 @@ describe("set-adr-worthy", () => {
       restatementNotes: "Dropped a note",
       restatementReason: "Fixed typos",
     });
-    const strip = ({ adrWorthy, consequences, ...rest }: Record<string, unknown>) => rest;
-    const stripRow = ({ adrWorthy, consequences, updatedAt, ...rest }: Record<string, unknown>) => rest;
+    const strip = ({
+      adrWorthy,
+      consequences,
+      ...rest
+    }: Record<string, unknown>) => rest;
+    const stripRow = ({
+      adrWorthy,
+      consequences,
+      updatedAt,
+      ...rest
+    }: Record<string, unknown>) => rest;
     const view = async () =>
-      (await getTree.run({ sessionId: session.id })).decisions.find((d) => d.id === "d-1")!;
+      (await getTree.run({ sessionId: session.id })).decisions.find(
+        (d) => d.id === "d-1",
+      )!;
     const before = await view();
     const rowBefore = await stored();
     const historyBefore = await getDb().select().from(schema.decisionHistory);
 
-    await setAdrWorthy.run({ decisionId: "d-1", adrWorthy: true, consequences: "Costs X." });
+    await setAdrWorthy.run({
+      decisionId: "d-1",
+      adrWorthy: true,
+      consequences: "Costs X.",
+    });
 
     expect(strip(await view())).toEqual(strip(before));
     expect(stripRow(await stored())).toEqual(stripRow(rowBefore));
-    expect(await getDb().select().from(schema.decisionHistory)).toEqual(historyBefore);
+    expect(await getDb().select().from(schema.decisionHistory)).toEqual(
+      historyBefore,
+    );
   });
 });

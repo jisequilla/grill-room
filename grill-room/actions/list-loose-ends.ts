@@ -3,7 +3,11 @@ import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
-import { classifyLooseEnds, describeDecisions, treeFacts } from "../server/tree.js";
+import {
+  classifyLooseEnds,
+  describeDecisions,
+  treeFacts,
+} from "../server/tree.js";
 
 export default defineAction({
   description:

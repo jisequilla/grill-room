@@ -3,6 +3,7 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import { TICKET_STATUSES, type TicketStatus } from "@shared/session-constants";
 import { IconCheck, IconChevronRight, IconCopy } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -28,9 +29,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { TICKET_STATUS_LABEL_KEY } from "@/lib/ticket-labels";
 
-import { TICKET_STATUSES, type TicketStatus } from "@shared/session-constants";
-
-type BuildSummaryResult = AgentNativeActionRegistry["get-build-summary"]["result"];
+type BuildSummaryResult =
+  AgentNativeActionRegistry["get-build-summary"]["result"];
 type BuildRecordRow = BuildSummaryResult["records"][number];
 
 /** The documented `pnpm action` invocation, with this ticket's own identity filled in. */
@@ -134,7 +134,9 @@ export function BuildRecordForm({
 
   const { mutate, isPending } = useActionMutation("set-build-record", {
     onError: (error: unknown) => {
-      toast.error(actionErrorMessage(error) ?? t("output.buildRecordSaveFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("output.buildRecordSaveFailed"),
+      );
     },
   });
 
@@ -156,7 +158,11 @@ export function BuildRecordForm({
   const idPrefix = `build-record-${row.ticket.number}`;
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="rounded-xl border"
+    >
       <CollapsibleTrigger
         className="flex w-full items-center gap-2.5 px-4 py-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         data-testid={`build-record-trigger-${row.ticket.number}`}
@@ -171,7 +177,9 @@ export function BuildRecordForm({
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {row.ticket.title}
         </span>
-        <Badge variant="outline">{t(TICKET_STATUS_LABEL_KEY[row.ticket.status])}</Badge>
+        <Badge variant="outline">
+          {t(TICKET_STATUS_LABEL_KEY[row.ticket.status])}
+        </Badge>
         {record ? (
           <Badge variant={record.firstAttemptPassed ? "outline" : "secondary"}>
             {record.model}
@@ -202,7 +210,9 @@ export function BuildRecordForm({
               </Label>
               <Select
                 value={ticketStatus}
-                onValueChange={(value) => setTicketStatus(value as TicketStatus)}
+                onValueChange={(value) =>
+                  setTicketStatus(value as TicketStatus)
+                }
               >
                 <SelectTrigger id={`${idPrefix}-status`}>
                   <SelectValue />
@@ -273,7 +283,9 @@ export function BuildRecordForm({
             data-testid={`build-record-save-${row.ticket.number}`}
           >
             {isPending && <Spinner className="size-4" />}
-            {t(isPending ? "output.buildRecordSaving" : "output.buildRecordSave")}
+            {t(
+              isPending ? "output.buildRecordSaving" : "output.buildRecordSave",
+            )}
           </Button>
         </form>
 

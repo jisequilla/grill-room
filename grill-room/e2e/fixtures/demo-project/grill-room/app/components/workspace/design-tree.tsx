@@ -2,14 +2,14 @@ import { useT } from "@agent-native/core/client/i18n";
 import { IconGitBranch } from "@tabler/icons-react";
 
 import {
-  DecisionStateBadge,
-  LooseEndBadge,
-} from "@/components/workspace/decision-state-badge";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  DecisionStateBadge,
+  LooseEndBadge,
+} from "@/components/workspace/decision-state-badge";
 import { isLooseEnd, type TreeDecision } from "@/lib/decisions";
 import { buildTreeOutline, type OutlineRow } from "@/lib/tree-outline";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,11 @@ function RepoBadge({ repo }: { repo: RepoOrigin }) {
           data-citation={repo.citation}
         >
           <IconGitBranch className="size-3" />
-          {t(repo.source === "recorded" ? "workspace.repoRecorded" : "workspace.repoInferred")}
+          {t(
+            repo.source === "recorded"
+              ? "workspace.repoRecorded"
+              : "workspace.repoInferred",
+          )}
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">

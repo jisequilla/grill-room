@@ -3,6 +3,7 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import { SESSION_MODELS, type SessionModel } from "@shared/session-constants";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,8 +16,6 @@ import {
 } from "@/components/ui/select";
 import { actionErrorCode, actionErrorDetails } from "@/lib/decisions";
 import { MODEL_LABEL_KEY } from "@/lib/session-labels";
-
-import { SESSION_MODELS, type SessionModel } from "@shared/session-constants";
 
 /**
  * The session header's model label: a select over the supported models while
@@ -48,7 +47,9 @@ export function SessionModelControl({
       const code = actionErrorCode(error);
       if (code === "model-locked") {
         const details = actionErrorDetails(error);
-        const recordedModel = details?.recordedModel as SessionModel | undefined;
+        const recordedModel = details?.recordedModel as
+          | SessionModel
+          | undefined;
         // A stale tab just learned the session locked underneath it: say so
         // in a toast, and drop straight to the static text a fresh load
         // would show.

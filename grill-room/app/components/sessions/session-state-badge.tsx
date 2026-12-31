@@ -1,8 +1,7 @@
 import { useT } from "@agent-native/core/client/i18n";
+import type { SessionState } from "@shared/session-constants";
 
 import { Badge } from "@/components/ui/badge";
-
-import type { SessionState } from "@shared/session-constants";
 
 const VARIANT_BY_STATE: Record<
   SessionState,

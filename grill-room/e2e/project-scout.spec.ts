@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -38,7 +44,9 @@ function git(repo: string, args: string[]): void {
 }
 
 function numberedLines(count: number): string {
-  return Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  return (
+    Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n") + "\n"
+  );
 }
 
 /**
@@ -80,7 +88,8 @@ test.describe("project scout", () => {
   const extraRepos: string[] = [];
 
   test.afterAll(() => {
-    for (const root of [repoRoot, ...extraRepos]) rmSync(root, { recursive: true, force: true });
+    for (const root of [repoRoot, ...extraRepos])
+      rmSync(root, { recursive: true, force: true });
   });
 
   /**
@@ -123,10 +132,9 @@ test.describe("project scout", () => {
     await expect(readinessPanel).toBeVisible();
     await readinessPanel.getByTestId("readiness-assess").click();
 
-    await expect(readinessPanel.getByTestId("readiness-verdict")).toHaveAttribute(
-      "data-verdict",
-      "ready",
-    );
+    await expect(
+      readinessPanel.getByTestId("readiness-verdict"),
+    ).toHaveAttribute("data-verdict", "ready");
 
     // ---- The scout panel now shows facts, current state and both proposals
     await expect(scoutPanel.getByTestId("scout-facts")).toBeVisible();
@@ -144,7 +152,9 @@ test.describe("project scout", () => {
       '[data-testid="scout-decision"][data-key="agent-instructions-exist"]',
     );
     await expect(keep).toContainText("No message broker");
-    await expect(drop).toContainText("The repo already documents agent conventions");
+    await expect(drop).toContainText(
+      "The repo already documents agent conventions",
+    );
 
     // ---- Keep one proposal, drop the other ---------------------------------
     await keep.getByTestId("scout-decision-keep").click();
@@ -163,16 +173,25 @@ test.describe("project scout", () => {
     const marker = keptRow.getByTestId("repo-marker");
     await expect(marker).toBeVisible();
     await expect(marker).toHaveAttribute("data-source", "recorded");
-    await expect(marker).toHaveAttribute("data-citation", "docs/adr/0003-queue.md:5-9");
+    await expect(marker).toHaveAttribute(
+      "data-citation",
+      "docs/adr/0003-queue.md:5-9",
+    );
 
     // The dropped proposal never enters the tree.
     await expect(
-      treeRows.filter({ hasText: "The repo already documents agent conventions" }),
+      treeRows.filter({
+        hasText: "The repo already documents agent conventions",
+      }),
     ).toHaveCount(0);
 
     // ---- Start the interview: the first round never re-asks the kept one --
-    await expect(readinessPanel.getByTestId("readiness-reassess")).toBeVisible();
-    await page.getByRole("button", { name: "Start the interview", exact: true }).click();
+    await expect(
+      readinessPanel.getByTestId("readiness-reassess"),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Start the interview", exact: true })
+      .click();
 
     const cards = page.getByTestId("round-card");
     await expect(cards).toHaveCount(1);

@@ -113,7 +113,9 @@ const HEADING_READ_BYTES = 64 * 1024;
 
 function isInside(parent: string, child: string): boolean {
   const relative = path.relative(parent, child);
-  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  return (
+    relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
+  );
 }
 
 function readHeadings(file: string): string[] {
@@ -147,7 +149,11 @@ export function detectAdrConvention(
 ): AdrConvention | null {
   if (decisionsFolder === null) return null;
   const folder = path.join(root, decisionsFolder);
-  const nothing: AdrConvention = { folder: decisionsFolder, numbering: null, template: null };
+  const nothing: AdrConvention = {
+    folder: decisionsFolder,
+    numbering: null,
+    template: null,
+  };
 
   let names: string[];
   try {
@@ -170,24 +176,39 @@ export function detectAdrConvention(
     .flatMap((name) => {
       const match = NUMBERED_ADR_NAME.exec(name);
       return match
-        ? [{ name, prefix: match[1] ?? "", value: Number(match[2]), digits: match[2].length }]
+        ? [
+            {
+              name,
+              prefix: match[1] ?? "",
+              value: Number(match[2]),
+              digits: match[2].length,
+            },
+          ]
         : [];
     });
 
   let numbering: AdrConvention["numbering"] = null;
   let highest: (typeof numbered)[number] | undefined;
-  if (numbered.length > 0 && numbered.every((file) => file.prefix === numbered[0].prefix)) {
-    highest = numbered.reduce((best, file) => (file.value > best.value ? file : best));
+  if (
+    numbered.length > 0 &&
+    numbered.every((file) => file.prefix === numbered[0].prefix)
+  ) {
+    highest = numbered.reduce((best, file) =>
+      file.value > best.value ? file : best,
+    );
     numbering = {
       prefix: highest.prefix,
       width: highest.digits,
-      nextNumber: highest.prefix + String(highest.value + 1).padStart(highest.digits, "0"),
+      nextNumber:
+        highest.prefix +
+        String(highest.value + 1).padStart(highest.digits, "0"),
       example: highest.name,
     };
   }
 
   const sourceName =
-    names.find((name) => /template/i.test(name)) ?? (numbering ? highest?.name : undefined);
+    names.find((name) => /template/i.test(name)) ??
+    (numbering ? highest?.name : undefined);
   let template: AdrConvention["template"] = null;
   if (sourceName !== undefined) {
     const headings = readHeadings(path.join(folder, sourceName));
@@ -262,40 +283,58 @@ export async function collectProjectFacts(
   root: string,
   excludeFolders: readonly string[] = [],
 ): Promise<{ facts: ProjectServerFacts } | Refused> {
-  const insideWorkTree = await runGit(root, ["rev-parse", "--is-inside-work-tree"]);
-  if (insideWorkTree.exitCode !== 0 || insideWorkTree.stdout.trim() !== "true") {
+  const insideWorkTree = await runGit(root, [
+    "rev-parse",
+    "--is-inside-work-tree",
+  ]);
+  if (
+    insideWorkTree.exitCode !== 0 ||
+    insideWorkTree.stdout.trim() !== "true"
+  ) {
     const reason = insideWorkTree.stderr.trim().split("\n")[0];
     return refuse(
       `The project root is not a git repository: ${root}${reason ? ` (${reason})` : ""}`,
     );
   }
 
-  const [headCommitResult, headBranchResult, statusResult, logResult, remoteResult, lsFilesResult] =
-    await Promise.all([
-      runGit(root, ["rev-parse", "HEAD"]),
-      runGit(root, ["rev-parse", "--abbrev-ref", "HEAD"]),
-      runGit(root, ["status", "--porcelain"]),
-      runGit(root, ["log", "-n", "10", "--format=%s"]),
-      runGit(root, ["remote", "-v"]),
-      runGit(root, ["ls-files", "--", "decisions.md", "**/decisions.md"]),
-    ]);
+  const [
+    headCommitResult,
+    headBranchResult,
+    statusResult,
+    logResult,
+    remoteResult,
+    lsFilesResult,
+  ] = await Promise.all([
+    runGit(root, ["rev-parse", "HEAD"]),
+    runGit(root, ["rev-parse", "--abbrev-ref", "HEAD"]),
+    runGit(root, ["status", "--porcelain"]),
+    runGit(root, ["log", "-n", "10", "--format=%s"]),
+    runGit(root, ["remote", "-v"]),
+    runGit(root, ["ls-files", "--", "decisions.md", "**/decisions.md"]),
+  ]);
 
-  const headCommit = headCommitResult.exitCode === 0 ? headCommitResult.stdout.trim() : null;
-  const headBranch = headBranchResult.exitCode === 0 ? headBranchResult.stdout.trim() : null;
+  const headCommit =
+    headCommitResult.exitCode === 0 ? headCommitResult.stdout.trim() : null;
+  const headBranch =
+    headBranchResult.exitCode === 0 ? headBranchResult.stdout.trim() : null;
   const dirty = statusResult.stdout.trim().length > 0;
   const recentCommitSubjects =
     logResult.exitCode === 0 ? parseCommitSubjects(logResult.stdout) : [];
   const remotes = parseRemotes(remoteResult.stdout);
 
   const hasAgentInstructions =
-    fileExists(path.join(root, "CLAUDE.md")) || fileExists(path.join(root, "AGENTS.md"));
+    fileExists(path.join(root, "CLAUDE.md")) ||
+    fileExists(path.join(root, "AGENTS.md"));
   const decisionsFolder = findDecisionsFolder(root);
   const hasRulesFolder = directoryExists(path.join(root, ".claude", "rules"));
 
   const trackedDecisionFiles =
     lsFilesResult.exitCode === 0 ? parseTrackedPaths(lsFilesResult.stdout) : [];
   const decisionFiles = trackedDecisionFiles
-    .filter((filePath) => !excludeFolders.some((folder) => isUnderFolder(filePath, folder)))
+    .filter(
+      (filePath) =>
+        !excludeFolders.some((folder) => isUnderFolder(filePath, folder)),
+    )
     .sort();
 
   return {
@@ -323,7 +362,8 @@ export function lastExportFolders(session: {
   lastDurableExportFolder: string | null;
   lastWorkingExportFolder: string | null;
 }): string[] {
-  return [session.lastDurableExportFolder, session.lastWorkingExportFolder].filter(
-    (folder): folder is string => folder !== null,
-  );
+  return [
+    session.lastDurableExportFolder,
+    session.lastWorkingExportFolder,
+  ].filter((folder): folder is string => folder !== null);
 }

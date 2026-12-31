@@ -101,7 +101,11 @@ describe("links", () => {
       "see [the spec](spec.md) now",
       [
         { type: "text", value: "see " },
-        { type: "link", href: "spec.md", children: [{ type: "text", value: "the spec" }] },
+        {
+          type: "link",
+          href: "spec.md",
+          children: [{ type: "text", value: "the spec" }],
+        },
         { type: "text", value: " now" },
       ],
     ],
@@ -123,7 +127,13 @@ describe("links", () => {
       [
         {
           type: "strong",
-          children: [{ type: "link", href: "y", children: [{ type: "text", value: "x" }] }],
+          children: [
+            {
+              type: "link",
+              href: "y",
+              children: [{ type: "text", value: "x" }],
+            },
+          ],
         },
       ],
     ],
@@ -138,7 +148,13 @@ describe("links", () => {
     ["[a [b]](c)", [{ type: "text", value: "[a [b]](c)" }]],
     [
       "[site](https://example.com)",
-      [{ type: "link", href: "https://example.com", children: [{ type: "text", value: "site" }] }],
+      [
+        {
+          type: "link",
+          href: "https://example.com",
+          children: [{ type: "text", value: "site" }],
+        },
+      ],
     ],
     [
       "[`npm` docs](https://docs.npmjs.com/cli)",
@@ -156,7 +172,11 @@ describe("links", () => {
     [
       "[x](javascript:alert(1))",
       [
-        { type: "link", href: "javascript:alert(1", children: [{ type: "text", value: "x" }] },
+        {
+          type: "link",
+          href: "javascript:alert(1",
+          children: [{ type: "text", value: "x" }],
+        },
         { type: "text", value: ")" },
       ],
     ],

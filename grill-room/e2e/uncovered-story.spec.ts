@@ -5,7 +5,12 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { chooseScenario, createSession, registerProject, setSessionProject } from "./support";
+import {
+  chooseScenario,
+  createSession,
+  registerProject,
+  setSessionProject,
+} from "./support";
 
 /** Variables that would point git at the repository running the tests instead. */
 const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
@@ -34,7 +39,9 @@ function git(repo: string, args: string[]): void {
 
 /** A throwaway repository with one commit, for the session to hand off into. */
 function createProjectRepo(): string {
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-story-project-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-story-project-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -60,7 +67,10 @@ test.afterEach(() => {
   rmSync(repoRoot, { recursive: true, force: true });
 });
 
-test("the handoff lists a story no ticket implements", async ({ page, request }) => {
+test("the handoff lists a story no ticket implements", async ({
+  page,
+  request,
+}) => {
   const sessionId = await createSession(page, {
     title: "Uncovered story e2e",
     idea: "A workspace whose data lives on disk.",
@@ -79,11 +89,18 @@ test("the handoff lists a story no ticket implements", async ({ page, request })
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -102,10 +119,14 @@ test("the handoff lists a story no ticket implements", async ({ page, request })
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
 
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
 
   await page.getByTestId("break-into-tickets").click();
-  await expect(page.getByTestId("ticket-row-2")).toContainText("Store the data on disk");
+  await expect(page.getByTestId("ticket-row-2")).toContainText(
+    "Store the data on disk",
+  );
 
   // ---- The handoff names the story no ticket implements -----------------
   const handoffSection = page.getByTestId("output-handoff-section");

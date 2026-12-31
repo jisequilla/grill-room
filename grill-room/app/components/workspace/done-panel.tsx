@@ -14,14 +14,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { DeferralProposals } from "@/components/workspace/deferral-proposals";
 import { LooseEndList } from "@/components/workspace/loose-end-list";
 import { Markdown } from "@/components/workspace/markdown";
 import { ReplacedDecisions } from "@/components/workspace/replaced-decisions";
 import { RestatementProposals } from "@/components/workspace/restatement-proposals";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode, type TreeDecision } from "@/lib/decisions";
 
 /** The interviewer's closing summary, which is the thing being confirmed. */
@@ -40,9 +43,7 @@ function Summary({
     <section className="rounded-xl border bg-card px-5 py-4">
       <div className="flex items-center gap-2 pb-2.5 text-muted-foreground">
         {icon}
-        <h3 className="text-xs font-medium tracking-wide uppercase">
-          {title}
-        </h3>
+        <h3 className="text-xs font-medium tracking-wide uppercase">{title}</h3>
       </div>
       {summary?.trim() ? (
         <Markdown
@@ -188,9 +189,15 @@ export function DoneProposedPanel({
         <TurnAttemptLog turn={turn} />
       </section>
 
-      <ReplacedDecisions decisions={decisions} onOpenDecision={onOpenDecision} />
+      <ReplacedDecisions
+        decisions={decisions}
+        onOpenDecision={onOpenDecision}
+      />
 
-      <DeferralProposals decisions={decisions} onOpenDecision={onOpenDecision} />
+      <DeferralProposals
+        decisions={decisions}
+        onOpenDecision={onOpenDecision}
+      />
 
       <RestatementProposals
         decisions={decisions}
@@ -232,9 +239,7 @@ export function ConfirmedPanel({
   return (
     <div className="space-y-5" data-testid="confirmed-panel">
       <Summary
-        icon={
-          <IconCircleCheck className="size-4 text-settled" />
-        }
+        icon={<IconCircleCheck className="size-4 text-settled" />}
         title={t("workspace.confirmedTitle")}
         summary={doneSummary}
       />

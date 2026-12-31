@@ -19,7 +19,8 @@ function files(
 ): PlannedFile[] {
   return specs.map(({ relativePath, edited = false }) => {
     const root = DURABLE.has(relativePath) ? "durable" : "working";
-    const folder = root === "durable" ? "docs/specs/feature" : ".scratch/feature";
+    const folder =
+      root === "durable" ? "docs/specs/feature" : ".scratch/feature";
     return {
       path: `/repo/${folder}/${relativePath}`,
       root,
@@ -113,14 +114,17 @@ describe("ExportFileList", () => {
     ]);
 
     const byBundlePath = render(planned, new Set(["spec.md", "HANDOFF.md"]));
-    expect(item(byBundlePath, "/repo/docs/specs/feature/spec.md")).not.toContain(
-      'data-state="checked"',
-    );
-    expect(item(byBundlePath, "/repo/.scratch/feature/HANDOFF.md")).not.toContain(
-      'data-state="checked"',
-    );
+    expect(
+      item(byBundlePath, "/repo/docs/specs/feature/spec.md"),
+    ).not.toContain('data-state="checked"');
+    expect(
+      item(byBundlePath, "/repo/.scratch/feature/HANDOFF.md"),
+    ).not.toContain('data-state="checked"');
 
-    const byRootPath = render(planned, new Set([".scratch/feature/HANDOFF.md"]));
+    const byRootPath = render(
+      planned,
+      new Set([".scratch/feature/HANDOFF.md"]),
+    );
     expect(item(byRootPath, "/repo/docs/specs/feature/spec.md")).not.toContain(
       'data-state="checked"',
     );

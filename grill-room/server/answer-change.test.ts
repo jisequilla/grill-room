@@ -1,9 +1,16 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
-import { defer, moveSetAside, reword, settle, unsettle, withdraw } from "./answer-change.js";
+import { getDb, schema, useTestDatabase } from "../test/db.js";
+import {
+  defer,
+  moveSetAside,
+  reword,
+  settle,
+  unsettle,
+  withdraw,
+} from "./answer-change.js";
 import { picksLeaveItToTheBuilder } from "./tree.js";
 
 /**
@@ -29,7 +36,9 @@ vi.mock("./db/index.js", async (importOriginal) => {
   // while the database starts: its members are passed through untouched.
   const bind = (target: object, prop: string | symbol) => {
     const value = Reflect.get(target, prop);
-    return typeof value === "function" && typeof target !== "function" ? value.bind(target) : value;
+    return typeof value === "function" && typeof target !== "function"
+      ? value.bind(target)
+      : value;
   };
   const name = (table: unknown) =>
     (
@@ -44,13 +53,22 @@ vi.mock("./db/index.js", async (importOriginal) => {
   const recordingTx = (tx: object) =>
     new Proxy(tx, {
       get(inner, prop) {
-        if (typeof prop !== "string" || !QUERIES.has(prop)) return bind(inner, prop);
+        if (typeof prop !== "string" || !QUERIES.has(prop))
+          return bind(inner, prop);
         return (...args: unknown[]) => {
-          spy.inside.push(prop === "select" ? "select" : `${prop} ${name(args[0])}`);
-          if (spy.failSpecUpdate && prop === "update" && args[0] === original.schema.specs) {
+          spy.inside.push(
+            prop === "select" ? "select" : `${prop} ${name(args[0])}`,
+          );
+          if (
+            spy.failSpecUpdate &&
+            prop === "update" &&
+            args[0] === original.schema.specs
+          ) {
             throw new Error("spec update failed");
           }
-          return (Reflect.get(inner, prop) as (...a: unknown[]) => unknown).apply(inner, args);
+          return (
+            Reflect.get(inner, prop) as (...a: unknown[]) => unknown
+          ).apply(inner, args);
         };
       },
     });
@@ -60,15 +78,18 @@ vi.mock("./db/index.js", async (importOriginal) => {
     return new Proxy(db, {
       get(target, prop) {
         if (prop === "transaction") {
-          return (callback: (tx: unknown) => Promise<unknown>, ...rest: unknown[]) => {
+          return (
+            callback: (tx: unknown) => Promise<unknown>,
+            ...rest: unknown[]
+          ) => {
             spy.transactions += 1;
-            return (target.transaction as (...args: unknown[]) => Promise<unknown>)(
-              (tx: object) => callback(recordingTx(tx)),
-              ...rest,
-            );
+            return (
+              target.transaction as (...args: unknown[]) => Promise<unknown>
+            )((tx: object) => callback(recordingTx(tx)), ...rest);
           };
         }
-        if (typeof prop === "string" && QUERIES.has(prop)) spy.outside.push(prop);
+        if (typeof prop === "string" && QUERIES.has(prop))
+          spy.outside.push(prop);
         return bind(target, prop);
       },
     });
@@ -86,11 +107,21 @@ const Y = "decision-y";
 const Z = "decision-z";
 const N = "decision-n";
 /** The decisions F's links name: U, U2, V, V2, W, and Q for row 2. */
-const OTHERS = ["decision-u", "decision-u2", "decision-v", "decision-v2", "decision-w", "decision-q"];
+const OTHERS = [
+  "decision-u",
+  "decision-u2",
+  "decision-v",
+  "decision-v2",
+  "decision-w",
+  "decision-q",
+];
 
 type DecisionInsert = typeof schema.decisions.$inferInsert;
 
-function decision(id: string, overrides: Partial<DecisionInsert> = {}): DecisionInsert {
+function decision(
+  id: string,
+  overrides: Partial<DecisionInsert> = {},
+): DecisionInsert {
   return {
     id,
     sessionId: S,
@@ -137,9 +168,15 @@ async function fixture(
     });
   }
   // The links name real rows: every link column references a decision.
-  await db
-    .insert(schema.decisions)
-    .values(OTHERS.map((id) => decision(id, { currentAnswer: `${id} answer`, answerKind: "own-answer", settledAt: T0 })));
+  await db.insert(schema.decisions).values(
+    OTHERS.map((id) =>
+      decision(id, {
+        currentAnswer: `${id} answer`,
+        answerKind: "own-answer",
+        settledAt: T0,
+      }),
+    ),
+  );
   await db.insert(schema.decisions).values([
     decision(X, {
       currentAnswer: "A",
@@ -200,7 +237,10 @@ async function specs() {
 }
 
 async function sessionRow() {
-  const [found] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, S));
+  const [found] = await getDb()
+    .select()
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, S));
   return found!;
 }
 
@@ -208,7 +248,10 @@ async function sessionRow() {
 async function everything() {
   const db = getDb();
   return {
-    decisions: await db.select().from(schema.decisions).orderBy(schema.decisions.id),
+    decisions: await db
+      .select()
+      .from(schema.decisions)
+      .orderBy(schema.decisions.id),
     history: await db.select().from(schema.decisionHistory),
     specs: await db.select().from(schema.specs),
     sessions: await db.select().from(schema.sessions),
@@ -225,7 +268,11 @@ const OWN_PROPOSALS_CLEARED = {
   supersessionReason: null,
 };
 
-const LINKS_CLEARED = { settledById: null, replacedById: null, replacedReason: null };
+const LINKS_CLEARED = {
+  settledById: null,
+  replacedById: null,
+  replacedReason: null,
+};
 
 async function expectYAndZCleared() {
   expect(await row(Y)).toMatchObject({
@@ -233,7 +280,10 @@ async function expectYAndZCleared() {
     supersessionAnswer: null,
     supersessionReason: null,
   });
-  expect(await row(Z)).toMatchObject({ replacedById: null, replacedReason: null });
+  expect(await row(Z)).toMatchObject({
+    replacedById: null,
+    replacedReason: null,
+  });
 }
 
 async function expectNUnchanged() {
@@ -251,7 +301,11 @@ async function expectSpecNotCurrent() {
 }
 
 async function expectSessionUntouched(state = "done-proposed") {
-  expect(await sessionRow()).toMatchObject({ state, doneSummary: "Nothing left.", updatedAt: T0 });
+  expect(await sessionRow()).toMatchObject({
+    state,
+    doneSummary: "Nothing left.",
+    updatedAt: T0,
+  });
 }
 
 describe("answer change", () => {
@@ -266,15 +320,19 @@ describe("answer change", () => {
 
   it("throws for a decision id that does not exist", async () => {
     await fixture();
-    await expect(settle("missing", { answer: "B", kind: "own-answer" }, { now: T2 })).rejects.toThrow(
-      "Decision not found: missing",
-    );
+    await expect(
+      settle("missing", { answer: "B", kind: "own-answer" }, { now: T2 }),
+    ).rejects.toThrow("Decision not found: missing");
   });
 
   it("row 1: settle writes the answer, clears proposals and links, records history, withdraws claims and marks the spec", async () => {
     await fixture();
 
-    const written = await settle(X, { answer: "B", kind: "own-answer" }, { now: T2 });
+    const written = await settle(
+      X,
+      { answer: "B", kind: "own-answer" },
+      { now: T2 },
+    );
 
     expect(written).toEqual(await row(X));
     expect(written).toMatchObject({
@@ -331,7 +389,11 @@ describe("answer change", () => {
   it("row 3: settle with a kind that does not settle leaves settledAt null", async () => {
     await fixture();
 
-    const written = await settle(X, { answer: "B", kind: "unknown" }, { now: T2 });
+    const written = await settle(
+      X,
+      { answer: "B", kind: "unknown" },
+      { now: T2 },
+    );
 
     expect(written).toMatchObject({ answerKind: "unknown", settledAt: null });
   });
@@ -351,7 +413,11 @@ describe("answer change", () => {
   it("row 5: settle as another kind drops the disposition target", async () => {
     await fixture({ x: DISPOSITIONED });
 
-    const written = await settle(X, { answer: "B", kind: "own-answer" }, { now: T2 });
+    const written = await settle(
+      X,
+      { answer: "B", kind: "own-answer" },
+      { now: T2 },
+    );
 
     expect(written).toMatchObject({ dispositionTarget: null });
   });
@@ -370,7 +436,12 @@ describe("answer change", () => {
       ...LINKS_CLEARED,
     });
     expect(await historyOf(X)).toMatchObject([
-      { answer: "A", answerKind: "accepted-recommendation", interviewerReason: "later", operatorNotes: null },
+      {
+        answer: "A",
+        answerKind: "accepted-recommendation",
+        interviewerReason: "later",
+        operatorNotes: null,
+      },
     ]);
     await expectYAndZCleared();
     await expectNUnchanged();
@@ -388,7 +459,11 @@ describe("answer change", () => {
   it("row 8: reword replaces the text, keeps links and replaced-by records, and withdraws only supersessions", async () => {
     await fixture();
 
-    const written = await reword(X, { text: "A2", notes: "" }, { now: T2, reason: "tidy" });
+    const written = await reword(
+      X,
+      { text: "A2", notes: "" },
+      { now: T2, reason: "tidy" },
+    );
 
     expect(written).toMatchObject({
       currentAnswer: "A2",
@@ -401,14 +476,22 @@ describe("answer change", () => {
       replacedReason: "r",
     });
     expect(await historyOf(X)).toMatchObject([
-      { answer: "A", answerKind: "accepted-recommendation", interviewerReason: "tidy", operatorNotes: "" },
+      {
+        answer: "A",
+        answerKind: "accepted-recommendation",
+        interviewerReason: "tidy",
+        operatorNotes: "",
+      },
     ]);
     expect(await row(Y)).toMatchObject({
       supersededById: null,
       supersessionAnswer: null,
       supersessionReason: null,
     });
-    expect(await row(Z)).toMatchObject({ replacedById: X, replacedReason: "z" });
+    expect(await row(Z)).toMatchObject({
+      replacedById: X,
+      replacedReason: "z",
+    });
     await expectNUnchanged();
     await expectSpecNotCurrent();
   });
@@ -428,7 +511,12 @@ describe("answer change", () => {
       ...LINKS_CLEARED,
     });
     expect(await historyOf(X)).toMatchObject([
-      { answer: "A", answerKind: "accepted-recommendation", interviewerReason: null, operatorNotes: null },
+      {
+        answer: "A",
+        answerKind: "accepted-recommendation",
+        interviewerReason: null,
+        operatorNotes: null,
+      },
     ]);
     await expectYAndZCleared();
     await expectNUnchanged();
@@ -475,7 +563,12 @@ describe("answer change", () => {
       ...LINKS_CLEARED,
     });
     expect(await historyOf(X)).toMatchObject([
-      { answer: "A", answerKind: "dispositioned", interviewerReason: "pushed back", operatorNotes: null },
+      {
+        answer: "A",
+        answerKind: "dispositioned",
+        interviewerReason: "pushed back",
+        operatorNotes: null,
+      },
     ]);
     await expectYAndZCleared();
     await expectNUnchanged();
@@ -503,7 +596,9 @@ describe("answer change", () => {
 
     await settle(X, { answer: "A", kind: "own-answer" }, { now: T2 });
 
-    expect(await historyOf(X)).toMatchObject([{ answer: null, answerKind: "unknown" }]);
+    expect(await historyOf(X)).toMatchObject([
+      { answer: null, answerKind: "unknown" },
+    ]);
   });
 
   it("row 17: answer text with no kind is still a prior answer", async () => {
@@ -511,7 +606,9 @@ describe("answer change", () => {
 
     await settle(X, { answer: "B", kind: "own-answer" }, { now: T2 });
 
-    expect(await historyOf(X)).toMatchObject([{ answer: "A", answerKind: null }]);
+    expect(await historyOf(X)).toMatchObject([
+      { answer: "A", answerKind: null },
+    ]);
   });
 
   it("row 18: marks the spec not current in an interviewing session", async () => {
@@ -575,7 +672,11 @@ describe("answer change", () => {
             return tx.delete(table);
           }) as typeof tx.delete,
         };
-        await settle(X, { answer: "B", kind: "own-answer" }, { now: T2, db: recording });
+        await settle(
+          X,
+          { answer: "B", kind: "own-answer" },
+          { now: T2, db: recording },
+        );
         throw new Error("caller failed");
       }),
     ).rejects.toThrow("caller failed");
@@ -616,9 +717,9 @@ describe("answer change", () => {
     spy.active = true;
     spy.failSpecUpdate = true;
 
-    await expect(settle(X, { answer: "B", kind: "own-answer" }, { now: T2 })).rejects.toThrow(
-      "spec update failed",
-    );
+    await expect(
+      settle(X, { answer: "B", kind: "own-answer" }, { now: T2 }),
+    ).rejects.toThrow("spec update failed");
 
     spy.active = false;
     expect(await everything()).toEqual(before);
@@ -640,18 +741,18 @@ describe("answer change", () => {
     await fixture();
     const before = await everything();
 
-    await expect(settle(X, { answer: "B", kind: "dispositioned" }, { now: T2 })).rejects.toThrow(
-      /disposition target/,
-    );
+    await expect(
+      settle(X, { answer: "B", kind: "dispositioned" }, { now: T2 }),
+    ).rejects.toThrow(/disposition target/);
 
     expect(await everything()).toEqual(before);
   });
 
   it("moveSetAside throws for a decision id that does not exist", async () => {
     await fixture();
-    await expect(moveSetAside("missing", "builders-call", { now: T2 })).rejects.toThrow(
-      "Decision not found: missing",
-    );
+    await expect(
+      moveSetAside("missing", "builders-call", { now: T2 }),
+    ).rejects.toThrow("Decision not found: missing");
   });
 
   it("moveSetAside opens one transaction without a handle, and none of its own inside a caller's", async () => {
@@ -663,7 +764,9 @@ describe("answer change", () => {
     expect(spy.outside).toEqual([]);
 
     spy.transactions = 0;
-    await getDb().transaction((tx) => moveSetAside(X, "open-question", { now: T2, db: tx }));
+    await getDb().transaction((tx) =>
+      moveSetAside(X, "open-question", { now: T2, db: tx }),
+    );
     spy.active = false;
     expect(spy.transactions).toBe(1);
   });
@@ -692,29 +795,48 @@ describe("choosing the builder's call by picking Leave it to the builder", () =>
 
   it("B2: an own answer equal to the Leave-it label, trimmed, picks it", () => {
     expect(
-      picksLeaveItToTheBuilder(withRecommendation(1), "own-answer", " Leave it to the builder "),
+      picksLeaveItToTheBuilder(
+        withRecommendation(1),
+        "own-answer",
+        " Leave it to the builder ",
+      ),
     ).toBe(true);
   });
 
   it("B3: accepting or picking another choice does not", () => {
     expect(
-      picksLeaveItToTheBuilder(withRecommendation(0), "accepted-recommendation", "Postgres fits."),
+      picksLeaveItToTheBuilder(
+        withRecommendation(0),
+        "accepted-recommendation",
+        "Postgres fits.",
+      ),
     ).toBe(false);
-    expect(picksLeaveItToTheBuilder(withRecommendation(1), "own-answer", "Use Postgres")).toBe(
-      false,
-    );
+    expect(
+      picksLeaveItToTheBuilder(
+        withRecommendation(1),
+        "own-answer",
+        "Use Postgres",
+      ),
+    ).toBe(false);
   });
 
   it("B4: labels match exactly and case-sensitively, never by containment", () => {
     expect(
       picksLeaveItToTheBuilder(
-        { ...choices(["Use Postgres", "Leave it to the builder to decide"]), recommendedChoice: 1 },
+        {
+          ...choices(["Use Postgres", "Leave it to the builder to decide"]),
+          recommendedChoice: 1,
+        },
         "accepted-recommendation",
         "Reasoning",
       ),
     ).toBe(false);
     expect(
-      picksLeaveItToTheBuilder(withRecommendation(1), "own-answer", "leave it to the builder"),
+      picksLeaveItToTheBuilder(
+        withRecommendation(1),
+        "own-answer",
+        "leave it to the builder",
+      ),
     ).toBe(false);
   });
 
@@ -729,22 +851,31 @@ describe("choosing the builder's call by picking Leave it to the builder", () =>
   });
 
   it("B5: an own answer with no text never picks it", () => {
-    expect(picksLeaveItToTheBuilder(withRecommendation(1), "own-answer", null)).toBe(false);
+    expect(
+      picksLeaveItToTheBuilder(withRecommendation(1), "own-answer", null),
+    ).toBe(false);
   });
 
   it.each(["unknown", "deferred", "pushed-back"] as const)(
     "B6: a %s steering move is never a builder's call",
     (kind) => {
-      expect(picksLeaveItToTheBuilder(withRecommendation(1), kind, LEAVE_IT_TO_THE_BUILDER)).toBe(
-        false,
-      );
+      expect(
+        picksLeaveItToTheBuilder(
+          withRecommendation(1),
+          kind,
+          LEAVE_IT_TO_THE_BUILDER,
+        ),
+      ).toBe(false);
     },
   );
 
   it("B10: an own answer matches any offered Leave-it choice, not only the recommended one", () => {
     expect(
       picksLeaveItToTheBuilder(
-        { ...choices([LEAVE_IT_TO_THE_BUILDER, "Use Postgres"]), recommendedChoice: 1 },
+        {
+          ...choices([LEAVE_IT_TO_THE_BUILDER, "Use Postgres"]),
+          recommendedChoice: 1,
+        },
         "own-answer",
         LEAVE_IT_TO_THE_BUILDER,
       ),
@@ -756,8 +887,12 @@ describe("choosing the builder's call by picking Leave it to the builder", () =>
       ...choices(["Use Postgres", " Leave it to the builder "]),
       recommendedChoice: 1,
     };
-    expect(picksLeaveItToTheBuilder(padded, "accepted-recommendation", "Reasoning")).toBe(true);
-    expect(picksLeaveItToTheBuilder(padded, "own-answer", LEAVE_IT_TO_THE_BUILDER)).toBe(true);
+    expect(
+      picksLeaveItToTheBuilder(padded, "accepted-recommendation", "Reasoning"),
+    ).toBe(true);
+    expect(
+      picksLeaveItToTheBuilder(padded, "own-answer", LEAVE_IT_TO_THE_BUILDER),
+    ).toBe(true);
   });
 
   it("B12: an accepted recommendation with no recommended choice never scans the choices", () => {
@@ -784,7 +919,11 @@ describe("choosing the builder's call by picking Leave it to the builder", () =>
     it("B7: accepting the Leave-it recommendation records a builder's call", async () => {
       await fixture({ x: frontier });
 
-      await settle(X, { answer: "R", kind: "accepted-recommendation" }, { now: T2 });
+      await settle(
+        X,
+        { answer: "R", kind: "accepted-recommendation" },
+        { now: T2 },
+      );
 
       expect(await row(X)).toMatchObject({
         answerKind: "dispositioned",
@@ -797,7 +936,11 @@ describe("choosing the builder's call by picking Leave it to the builder", () =>
     it("B8: an ordinary own answer is written as given", async () => {
       await fixture({ x: frontier });
 
-      await settle(X, { answer: "Use Postgres", kind: "own-answer" }, { now: T2 });
+      await settle(
+        X,
+        { answer: "Use Postgres", kind: "own-answer" },
+        { now: T2 },
+      );
 
       expect(await row(X)).toMatchObject({
         answerKind: "own-answer",

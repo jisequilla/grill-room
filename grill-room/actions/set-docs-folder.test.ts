@@ -16,7 +16,9 @@ import requestNextRound from "./request-next-round.js";
 import setDocsFolder from "./set-docs-folder.js";
 
 /** The directory holding this app's own source, which a docs folder must not contain. */
-const APP_DIRECTORY = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+const APP_DIRECTORY = path.resolve(
+  fileURLToPath(new URL("..", import.meta.url)),
+);
 
 let scratch: string;
 
@@ -107,7 +109,10 @@ describe("set-docs-folder", () => {
     const session = await aSession();
 
     await expect(
-      setDocsFolder.run({ sessionId: session.id, folder: path.parse(scratch).root }),
+      setDocsFolder.run({
+        sessionId: session.id,
+        folder: path.parse(scratch).root,
+      }),
     ).rejects.toMatchObject({ errorCode: "folder-is-root" });
   });
 

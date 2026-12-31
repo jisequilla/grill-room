@@ -21,9 +21,9 @@ import { randomUUID } from "node:crypto";
 
 import { eq } from "@agent-native/core/db/schema";
 
+import { DEFAULT_TECHNICAL_LEVEL } from "../shared/session-constants.js";
 import { unsettle } from "./answer-change.js";
 import { getDb, schema } from "./db/index.js";
-import { DEFAULT_TECHNICAL_LEVEL } from "../shared/session-constants.js";
 import { getInterviewer } from "./interviewer/index.js";
 import type { ReviewStaleResult } from "./interviewer/index.js";
 import { getTechnicalLevel } from "./owner-profiles.js";
@@ -37,6 +37,7 @@ import {
   treeFacts,
   type TreeDecision,
 } from "./tree.js";
+import type { AttemptRecorder } from "./turn-recorder.js";
 import {
   askUntilAccepted,
   decisionSnapshots,
@@ -46,7 +47,6 @@ import {
   runTurn,
   TurnRejected,
 } from "./turn.js";
-import type { AttemptRecorder } from "./turn-recorder.js";
 
 /** One review turn's worth of work: a reopened decision and what it put in doubt. */
 export interface DueStaleReview {
@@ -203,7 +203,11 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
 
       // Each turn takes its group out of the stale set, so the list shrinks;
       // the bound only stops a pathological tree from looping.
-      for (let guard = rows.length + 1; due.length > 0 && guard > 0; guard -= 1) {
+      for (
+        let guard = rows.length + 1;
+        due.length > 0 && guard > 0;
+        guard -= 1
+      ) {
         const turn = await reviewOne(
           due[0] as DueStaleReview,
           conversationId,
@@ -310,7 +314,9 @@ export async function runDueStaleReviews(sessionId: string): Promise<void> {
         ),
     });
 
-    const gaps = [...new Set(giveUpGaps(accepted.result).map((gap) => gap.key))];
+    const gaps = [
+      ...new Set(giveUpGaps(accepted.result).map((gap) => gap.key)),
+    ];
     if (gaps.length > 0) await recorder?.noted(giveUpGapNote(gaps));
     return accepted;
   }

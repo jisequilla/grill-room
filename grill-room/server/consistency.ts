@@ -36,7 +36,16 @@ import type {
   ConsistencyTicket,
 } from "./interviewer/index.js";
 import { numberRanges, ticketsAreCurrent } from "./tickets.js";
-import { type DerivedDecisionState, deriveTreeStates, treeFacts } from "./tree.js";
+import {
+  type DerivedDecisionState,
+  deriveTreeStates,
+  treeFacts,
+} from "./tree.js";
+import {
+  startTurnRecorder,
+  TURN_SUCCEEDED,
+  type TurnRecorder,
+} from "./turn-recorder.js";
 import {
   askUntilAccepted,
   decisionSnapshots,
@@ -46,11 +55,6 @@ import {
   runTurn,
   TurnRejected,
 } from "./turn.js";
-import {
-  startTurnRecorder,
-  TURN_SUCCEEDED,
-  type TurnRecorder,
-} from "./turn-recorder.js";
 
 /** A session, as a consistency check needs it. */
 type ConsistencySession = typeof schema.sessions.$inferSelect;
@@ -87,12 +91,15 @@ export const SPEC_SECTION_END = /^#{1,2}[ \t]/;
  * written after `## `, and the lines after it up to the next level-1 or
  * level-2 heading. A `###` heading stays inside its section.
  */
-export function specSections(markdown: string): { name: string; text: string }[] {
+export function specSections(
+  markdown: string,
+): { name: string; text: string }[] {
   const lines = markdown.split(/\r?\n/);
   const sections: { name: string; text: string }[] = [];
   let current: { name: string; lines: string[] } | null = null;
   const close = () => {
-    if (current) sections.push({ name: current.name, text: current.lines.join("\n") });
+    if (current)
+      sections.push({ name: current.name, text: current.lines.join("\n") });
     current = null;
   };
   for (const line of lines) {
@@ -130,7 +137,9 @@ function placeReasons(
 
   if (place.artefact === "spec") {
     if (place.section === null || place.ticket !== null) {
-      return [`${subject}: text in the spec needs \`section\` set and \`ticket\` null.`];
+      return [
+        `${subject}: text in the spec needs \`section\` set and \`ticket\` null.`,
+      ];
     }
     const text = sectionText(facts.specMarkdown, place.section);
     const reasons: string[] = [];
@@ -148,9 +157,13 @@ function placeReasons(
   }
 
   if (place.ticket === null || place.section !== null) {
-    return [`${subject}: text in a ticket needs \`ticket\` set and \`section\` null.`];
+    return [
+      `${subject}: text in a ticket needs \`ticket\` set and \`section\` null.`,
+    ];
   }
-  const ticket = facts.tickets.find((candidate) => candidate.number === place.ticket);
+  const ticket = facts.tickets.find(
+    (candidate) => candidate.number === place.ticket,
+  );
   const reasons: string[] = [];
   if (!ticket) {
     reasons.push(
@@ -175,14 +188,22 @@ function sameFinding(a: ConsistencyFinding, b: ConsistencyFinding): boolean {
   const [bFirst, bSecond] = orderedSides(b);
   if (placeKey(aFirst) !== placeKey(bFirst)) return false;
   // A contradiction is its pair of sides; every other kind is its `at`.
-  return a.kind !== "spec-ticket-contradiction" || placeKey(aSecond) === placeKey(bSecond);
+  return (
+    a.kind !== "spec-ticket-contradiction" ||
+    placeKey(aSecond) === placeKey(bSecond)
+  );
 }
 
 /** A place as a comparable key: where it is, and its quote normalised. */
 function placeKey(place: ConsistencyPlace | null): string {
   return place === null
     ? "null"
-    : JSON.stringify([place.artefact, place.section, place.ticket, normaliseQuote(place.quote)]);
+    : JSON.stringify([
+        place.artefact,
+        place.section,
+        place.ticket,
+        normaliseQuote(place.quote),
+      ]);
 }
 
 /**
@@ -218,7 +239,9 @@ export function consistencyReasons(
     const subject = `Finding ${n}`;
     const reasons = placeReasons(finding.at, subject, facts);
     if (finding.against !== null) {
-      reasons.push(...placeReasons(finding.against, `${subject}'s \`against\``, facts));
+      reasons.push(
+        ...placeReasons(finding.against, `${subject}'s \`against\``, facts),
+      );
     }
 
     if (finding.kind === "spec-ticket-contradiction") {
@@ -227,27 +250,38 @@ export function consistencyReasons(
           `${subject} is a spec-ticket-contradiction, so \`against\` must give the other side.`,
         );
       } else if (finding.at.artefact === finding.against.artefact) {
-        reasons.push(`${subject} must have one side in the spec and the other in a ticket.`);
+        reasons.push(
+          `${subject} must have one side in the spec and the other in a ticket.`,
+        );
       }
     } else if (finding.against !== null) {
-      reasons.push(`${subject} is of kind ${finding.kind}, so \`against\` must be null.`);
+      reasons.push(
+        `${subject} is of kind ${finding.kind}, so \`against\` must be null.`,
+      );
     }
 
-    if (finding.decisionKey !== null && !facts.settledKeys.includes(finding.decisionKey)) {
+    if (
+      finding.decisionKey !== null &&
+      !facts.settledKeys.includes(finding.decisionKey)
+    ) {
       reasons.push(
         `${subject} names decision "${finding.decisionKey}", which is not a settled decision of this tree. Give a settled decision's key, or null.`,
       );
     }
 
     if (!finding.question.trim().endsWith("?")) {
-      reasons.push(`${subject}'s question must be one question to the owner, ending with "?".`);
+      reasons.push(
+        `${subject}'s question must be one question to the owner, ending with "?".`,
+      );
     }
 
     const earlier = result.findings
       .slice(0, index)
       .findIndex((candidate) => sameFinding(candidate, finding));
     if (earlier !== -1) {
-      reasons.push(`${subject} repeats finding ${earlier + 1}. Report each finding once.`);
+      reasons.push(
+        `${subject} repeats finding ${earlier + 1}. Report each finding once.`,
+      );
     }
 
     return reasons;
@@ -270,7 +304,9 @@ export function keepValidFindings(
   );
   return {
     result: {
-      findings: result.findings.filter((_, index) => reasons[index]!.length === 0),
+      findings: result.findings.filter(
+        (_, index) => reasons[index]!.length === 0,
+      ),
     },
     dropped:
       dropped.length === 0
@@ -297,7 +333,9 @@ function matchKey(finding: {
 }
 
 /** Every ticket of the session, in number order, as the check reads it. */
-async function consistencyTickets(sessionId: string): Promise<ConsistencyTicket[]> {
+async function consistencyTickets(
+  sessionId: string,
+): Promise<ConsistencyTicket[]> {
   const rows = await getDb()
     .select()
     .from(schema.tickets)
@@ -346,7 +384,9 @@ async function scan(
       body,
       waitsFor,
     })),
-    settledKeys: rows.filter((row) => states.get(row.id) === "settled").map(portKey),
+    settledKeys: rows
+      .filter((row) => states.get(row.id) === "settled")
+      .map(portKey),
   };
 
   const interviewer = getInterviewer();
@@ -386,7 +426,9 @@ async function scan(
     // On the last attempt nothing refuses the result: the valid findings are
     // kept and the invalid ones dropped below.
     reasonsToRefuse: (result) =>
-      attemptsAsked > MAX_TURN_RETRIES ? [] : consistencyReasons(result, facts).flat(),
+      attemptsAsked > MAX_TURN_RETRIES
+        ? []
+        : consistencyReasons(result, facts).flat(),
     exhausted: (lastReason) =>
       new TurnRejected(
         "invalid-consistency",
@@ -394,7 +436,10 @@ async function scan(
       ),
   });
 
-  const kept = keepValidFindings(accepted.result, consistencyReasons(accepted.result, facts));
+  const kept = keepValidFindings(
+    accepted.result,
+    consistencyReasons(accepted.result, facts),
+  );
   if (kept.dropped) await recorder?.noted(kept.dropped);
 
   const earlier = await db
@@ -408,7 +453,9 @@ async function scan(
         matchKey({
           kind: row.kind,
           at: JSON.parse(row.atJson) as ConsistencyPlace,
-          against: row.againstJson ? (JSON.parse(row.againstJson) as ConsistencyPlace) : null,
+          against: row.againstJson
+            ? (JSON.parse(row.againstJson) as ConsistencyPlace)
+            : null,
         }),
       ),
   );
@@ -429,7 +476,9 @@ async function scan(
           againstJson: finding.against ? JSON.stringify(finding.against) : null,
           question: finding.question,
           decisionKey: finding.decisionKey,
-          status: dismissed.has(matchKey(finding)) ? ("dismissed" as const) : ("open" as const),
+          status: dismissed.has(matchKey(finding))
+            ? ("dismissed" as const)
+            : ("open" as const),
           createdAt: now,
           updatedAt: now,
         })),
@@ -453,7 +502,11 @@ async function scan(
  * The message a skipped check leaves on the session, or the refusal of an
  * on-demand check, when the breakdown has more tickets than one check covers.
  */
-export function tooManyTicketsMessage(count: number, cap: number, skipped: boolean): string {
+export function tooManyTicketsMessage(
+  count: number,
+  cap: number,
+  skipped: boolean,
+): string {
   return skipped
     ? `The breakdown has ${count} tickets; one consistency check covers at most ${cap}, so the check was skipped.`
     : `The breakdown has ${count} tickets; one consistency check covers at most ${cap}.`;
@@ -584,7 +637,9 @@ export function decisionBody(card: {
     `Kind: ${card.kind}`,
     decisionBodyPlace(card.at),
     ...(card.against ? [decisionBodyPlace(card.against)] : []),
-    ...(card.decisionKey !== null ? [`Came from decision: ${card.decisionKey}`] : []),
+    ...(card.decisionKey !== null
+      ? [`Came from decision: ${card.decisionKey}`]
+      : []),
   ].join("\n");
 }
 
@@ -707,7 +762,9 @@ export async function listConsistencyFindings(
       number: row.number,
       kind: row.kind,
       at: JSON.parse(row.atJson) as ConsistencyPlace,
-      against: row.againstJson ? (JSON.parse(row.againstJson) as ConsistencyPlace) : null,
+      against: row.againstJson
+        ? (JSON.parse(row.againstJson) as ConsistencyPlace)
+        : null,
       question: row.question,
       decisionKey: row.decisionKey,
       status: row.status,

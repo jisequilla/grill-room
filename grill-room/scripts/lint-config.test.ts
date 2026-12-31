@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { repoPath } from "../test/repo-root.js";
@@ -59,22 +60,18 @@ describe("oxlint adoption", () => {
     expect(pkg.devDependencies["oxlint-tsgolint"]).toBe("7.0.2004");
   });
 
-  it(
-    "the rule catches a discarded type parameter",
-    () => {
-      const discarded = lintFixture(
-        "export function first<T>(x: T): number { return 1; }\n",
-      );
-      expect(discarded.status).not.toBe(0);
-      expect(discarded.stdout + discarded.stderr).toContain(
-        "no-unnecessary-type-parameters",
-      );
+  it("the rule catches a discarded type parameter", () => {
+    const discarded = lintFixture(
+      "export function first<T>(x: T): number { return 1; }\n",
+    );
+    expect(discarded.status).not.toBe(0);
+    expect(discarded.stdout + discarded.stderr).toContain(
+      "no-unnecessary-type-parameters",
+    );
 
-      const linked = lintFixture(
-        "export function same<T>(x: T): T { return x; }\n",
-      );
-      expect(linked.status).toBe(0);
-    },
-    30_000,
-  );
+    const linked = lintFixture(
+      "export function same<T>(x: T): T { return x; }\n",
+    );
+    expect(linked.status).toBe(0);
+  }, 30_000);
 });

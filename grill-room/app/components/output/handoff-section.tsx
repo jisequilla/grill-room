@@ -4,8 +4,16 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
-import { BUNDLE_TOKEN, DOCS_TOKEN, fillBundlePath } from "@shared/bundle-tokens";
-import { IconFileDescription, IconPencil, IconRefresh } from "@tabler/icons-react";
+import {
+  BUNDLE_TOKEN,
+  DOCS_TOKEN,
+  fillBundlePath,
+} from "@shared/bundle-tokens";
+import {
+  IconFileDescription,
+  IconPencil,
+  IconRefresh,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -73,7 +81,10 @@ function briefKey(ticketNumber: number): string {
 
 function documentText(handoff: Handoff, key: string): string {
   if (key === HANDOFF_DOC) return handoff.markdown;
-  return handoff.briefs.find((brief) => briefKey(brief.ticketNumber) === key)?.markdown ?? "";
+  return (
+    handoff.briefs.find((brief) => briefKey(brief.ticketNumber) === key)
+      ?.markdown ?? ""
+  );
 }
 
 /**
@@ -125,7 +136,9 @@ export function HandoffSection({
         setConfirmOverwrite(true);
         return;
       }
-      toast.error(actionErrorMessage(error) ?? t("output.handoffGenerateFailed"));
+      toast.error(
+        actionErrorMessage(error) ?? t("output.handoffGenerateFailed"),
+      );
     },
   });
 
@@ -158,7 +171,9 @@ export function HandoffSection({
   const outdatedPaths =
     handoff && !handoff.stale
       ? handoff.briefs
-          .filter((brief) => handoff.outdatedBriefs.includes(brief.ticketNumber))
+          .filter((brief) =>
+            handoff.outdatedBriefs.includes(brief.ticketNumber),
+          )
           .map((brief) => brief.relativePath)
       : [];
 
@@ -168,8 +183,14 @@ export function HandoffSection({
       update.mutate({ sessionId, markdown: draft });
       return;
     }
-    const brief = handoff?.briefs.find((candidate) => briefKey(candidate.ticketNumber) === selected);
-    if (brief) update.mutate({ sessionId, briefs: [{ ticketNumber: brief.ticketNumber, markdown: draft }] });
+    const brief = handoff?.briefs.find(
+      (candidate) => briefKey(candidate.ticketNumber) === selected,
+    );
+    if (brief)
+      update.mutate({
+        sessionId,
+        briefs: [{ ticketNumber: brief.ticketNumber, markdown: draft }],
+      });
   }
 
   const activeKey =
@@ -211,7 +232,9 @@ export function HandoffSection({
       {!handoff ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
           <IconFileDescription className="size-6 text-muted-foreground" />
-          <h3 className="text-base font-medium">{t("output.handoffEmptyTitle")}</h3>
+          <h3 className="text-base font-medium">
+            {t("output.handoffEmptyTitle")}
+          </h3>
           <p className="max-w-sm text-sm text-muted-foreground">
             {reason ?? t("output.handoffEmptyDescription")}
           </p>
@@ -222,7 +245,11 @@ export function HandoffSection({
             data-testid="generate-handoff"
           >
             {generate.isPending && <Spinner className="size-4" />}
-            {t(generate.isPending ? "output.generatingHandoff" : "output.generateHandoff")}
+            {t(
+              generate.isPending
+                ? "output.generatingHandoff"
+                : "output.generateHandoff",
+            )}
           </Button>
         </div>
       ) : (
@@ -233,7 +260,10 @@ export function HandoffSection({
             </p>
           ) : null}
           {outdatedPaths.length > 0 ? (
-            <p className="text-xs text-owed" data-testid="handoff-outdated-edits">
+            <p
+              className="text-xs text-owed"
+              data-testid="handoff-outdated-edits"
+            >
               {t("output.handoffOutdatedEdits", {
                 count: outdatedPaths.length,
                 briefs: outdatedPaths.join(", "),
@@ -243,7 +273,9 @@ export function HandoffSection({
 
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="w-full max-w-xs space-y-1.5">
-              <Label htmlFor="handoff-document">{t("output.handoffDocumentLabel")}</Label>
+              <Label htmlFor="handoff-document">
+                {t("output.handoffDocumentLabel")}
+              </Label>
               <Select
                 value={activeKey}
                 onValueChange={(value) => {
@@ -251,13 +283,19 @@ export function HandoffSection({
                   setDraft(null);
                 }}
               >
-                <SelectTrigger id="handoff-document" data-testid="handoff-document">
+                <SelectTrigger
+                  id="handoff-document"
+                  data-testid="handoff-document"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={HANDOFF_DOC}>HANDOFF.md</SelectItem>
                   {handoff.briefs.map((brief) => (
-                    <SelectItem key={brief.ticketNumber} value={briefKey(brief.ticketNumber)}>
+                    <SelectItem
+                      key={brief.ticketNumber}
+                      value={briefKey(brief.ticketNumber)}
+                    >
                       {brief.relativePath}
                     </SelectItem>
                   ))}
@@ -286,8 +324,16 @@ export function HandoffSection({
                 onClick={() => generate.mutate({ sessionId })}
                 data-testid="regenerate-handoff"
               >
-                {generate.isPending ? <Spinner className="size-4" /> : <IconRefresh className="size-4" />}
-                {t(generate.isPending ? "output.generatingHandoff" : "output.regenerateHandoff")}
+                {generate.isPending ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <IconRefresh className="size-4" />
+                )}
+                {t(
+                  generate.isPending
+                    ? "output.generatingHandoff"
+                    : "output.regenerateHandoff",
+                )}
               </Button>
               {handoff.editedAt ? (
                 <Button
@@ -305,9 +351,16 @@ export function HandoffSection({
           </div>
 
           {draft === null ? (
-            <div className="rounded-xl border bg-card px-5 py-4" data-testid="handoff-document-view">
+            <div
+              className="rounded-xl border bg-card px-5 py-4"
+              data-testid="handoff-document-view"
+            >
               <Markdown
-                text={viewedDocumentText(documentText(handoff, activeKey), bundlePath, docsPath)}
+                text={viewedDocumentText(
+                  documentText(handoff, activeKey),
+                  bundlePath,
+                  docsPath,
+                )}
                 className="text-sm leading-relaxed text-foreground"
               />
             </div>
@@ -321,11 +374,27 @@ export function HandoffSection({
                 data-testid="handoff-editor"
               />
               <div className="flex gap-2">
-                <Button type="button" size="sm" disabled={busy} onClick={save} data-testid="save-handoff">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={save}
+                  data-testid="save-handoff"
+                >
                   {update.isPending && <Spinner className="size-4" />}
-                  {t(update.isPending ? "output.handoffSaving" : "output.handoffSave")}
+                  {t(
+                    update.isPending
+                      ? "output.handoffSaving"
+                      : "output.handoffSave",
+                  )}
                 </Button>
-                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(null)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setDraft(null)}
+                >
                   {t("workspace.cancel")}
                 </Button>
               </div>
@@ -334,7 +403,10 @@ export function HandoffSection({
 
           <p className="text-xs text-muted-foreground">
             {bundlePath === null || docsPath === null
-              ? t("output.handoffBundleHint", { token: BUNDLE_TOKEN, docsToken: DOCS_TOKEN })
+              ? t("output.handoffBundleHint", {
+                  token: BUNDLE_TOKEN,
+                  docsToken: DOCS_TOKEN,
+                })
               : t("output.handoffBundleShownHint", {
                   path: bundlePath,
                   docsPath,
@@ -348,14 +420,20 @@ export function HandoffSection({
       <AlertDialog open={confirmOverwrite} onOpenChange={setConfirmOverwrite}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("output.regenerateHandoffTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("output.regenerateHandoffDescription")}</AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("output.regenerateHandoffTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("output.regenerateHandoffDescription")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("workspace.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
-              onClick={() => generate.mutate({ sessionId, overwriteEdits: true })}
+              onClick={() =>
+                generate.mutate({ sessionId, overwriteEdits: true })
+              }
               data-testid="confirm-regenerate-handoff"
             >
               {t("output.regenerateHandoffConfirm")}

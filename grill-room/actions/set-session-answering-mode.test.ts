@@ -43,7 +43,10 @@ describe("set-session-answering-mode", () => {
 
   it("throws for a session id that does not exist", async () => {
     await expect(
-      setSessionAnsweringMode.run({ id: "missing", answeringMode: "whole-round" }),
+      setSessionAnsweringMode.run({
+        id: "missing",
+        answeringMode: "whole-round",
+      }),
     ).rejects.toThrow("Session not found: missing");
   });
 });

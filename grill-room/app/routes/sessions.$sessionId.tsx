@@ -31,11 +31,14 @@ import {
   ExploreSheet,
 } from "@/components/workspace/explore-panel";
 import { HeaderOverflowMenu } from "@/components/workspace/header-overflow-menu";
-import { ReadinessPanel, ScoutReportPanel } from "@/components/workspace/readiness-panel";
+import {
+  ReadinessPanel,
+  ScoutReportPanel,
+} from "@/components/workspace/readiness-panel";
 import { RoundHistory } from "@/components/workspace/round-history";
 import { RoundPanel, roundsExist } from "@/components/workspace/round-panel";
-import { SessionIdea } from "@/components/workspace/session-idea";
 import { SessionDepthLevelControl } from "@/components/workspace/session-depth-level-control";
+import { SessionIdea } from "@/components/workspace/session-idea";
 import { SessionModelControl } from "@/components/workspace/session-model-control";
 import { TreeFooter } from "@/components/workspace/tree-footer";
 import { TreeSheet, TreeSheetTrigger } from "@/components/workspace/tree-sheet";
@@ -380,7 +383,8 @@ export default function SessionWorkspaceRoute() {
   // pending state, another tab's through polling once `activeTurn` catches
   // up.
   const scoutTurnWorking =
-    scoutProject.isPending || (working && activeTurn?.turnKind === "scout-project");
+    scoutProject.isPending ||
+    (working && activeTurn?.turnKind === "scout-project");
   const readinessTurnWorking =
     assessReadiness.isPending ||
     (working && activeTurn?.turnKind === "assess-readiness");

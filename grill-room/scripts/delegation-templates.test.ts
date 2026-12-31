@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { repoPath } from "../test/repo-root.js";
@@ -44,7 +45,7 @@ const BUILDER_PLANTED_BULLET =
   "- **Prove a planted-bug line by planting it.** When an acceptance line names a planted bug, do not use the Revert block for it. Commit the change first. Then apply that edit in your working tree without committing it, run the line's test and confirm it fails on its own assertion, then undo the edit with `git checkout -- <file>` and run the test again. The Evidence entry quotes the planted edit as a diff, the red run and the green run.";
 
 const BUILDER_SCREENSHOT_LINE =
-  "  - Take \"before\" by running your screenshot script as the Revert block's test command, and \"after\" by running it again once the block finishes.";
+  '  - Take "before" by running your screenshot script as the Revert block\'s test command, and "after" by running it again once the block finishes.';
 
 const revertBlockOf = (text: string): string => {
   const lines = text.split("\n");
@@ -195,7 +196,10 @@ describe("Revert paragraph", () => {
 describe("Revert failure bullet", () => {
   it("builder.md and fix.md name the printed line", () => {
     for (const text of [BUILDER, FIX]) {
-      const line = lineStarting(text, "- If the script prints `git apply -R failed`");
+      const line = lineStarting(
+        text,
+        "- If the script prints `git apply -R failed`",
+      );
       expect(line).toBe(FAILURE_BULLET);
     }
   });
@@ -218,7 +222,9 @@ describe("fix.md", () => {
     const lines = FIX.split("\n");
     const h = lines.indexOf("## Verify, push and report");
     expect(h).toBeGreaterThan(-1);
-    expect(lines.filter((l) => l === "## Verify, push and report")).toHaveLength(1);
+    expect(
+      lines.filter((l) => l === "## Verify, push and report"),
+    ).toHaveLength(1);
     expect(lines.slice(h, h + 3)).toEqual([
       "## Verify, push and report",
       "",
@@ -248,14 +254,15 @@ describe("reviewer.md", () => {
     const firstBullet = afterHeading.findIndex((l) => l.startsWith("- "));
     const fromFirstBullet = afterHeading.slice(firstBullet);
     const listEnd = fromFirstBullet.findIndex((l) => !l.startsWith("- "));
-    const bullets = listEnd === -1 ? fromFirstBullet : fromFirstBullet.slice(0, listEnd);
+    const bullets =
+      listEnd === -1 ? fromFirstBullet : fromFirstBullet.slice(0, listEnd);
     expect(bullets).toEqual([
       "- A quoted command wrapped in its own parentheses, such as `(cd grill-room && pnpm exec vitest --run scripts/x.test.ts)`, is used without them: `cd grill-room && pnpm exec vitest --run scripts/x.test.ts`.",
       "- A quoted command that already contains `cd grill-room &&` with no parentheses around it is used as quoted.",
       "- A quoted command whose paths start with `grill-room/`, such as `pnpm exec vitest --run grill-room/scripts/x.test.ts`, becomes `cd grill-room && pnpm exec vitest --run scripts/x.test.ts`, with the prefix stripped.",
       "- A quoted command that runs a script at the repository root, such as `bash scripts/test-gen-wave.sh` or `python3 scripts/gen-wave.py`, is used as quoted (it runs from the worktree root, where `scripts/` is).",
       "- Any other quoted command whose paths have no `grill-room/` prefix, such as `pnpm exec vitest --run scripts/x.test.ts`, becomes `cd grill-room && <command>`.",
-      "- When the entry quotes no command, use `cd grill-room && pnpm exec vitest --run <test file without a leading grill-room/> -t \"<test name>\"`.",
+      '- When the entry quotes no command, use `cd grill-room && pnpm exec vitest --run <test file without a leading grill-room/> -t "<test name>"`.',
     ]);
   });
 
@@ -268,14 +275,20 @@ describe("reviewer.md", () => {
   it("the git apply failure bullets", () => {
     const branch = "origin/{" + "{branch}}";
     expect(
-      lines.find((l) => l.startsWith("- If the block prints `git apply -R failed`, stop the re-run")),
+      lines.find((l) =>
+        l.startsWith(
+          "- If the block prints `git apply -R failed`, stop the re-run",
+        ),
+      ),
     ).toBe(
       "- If the block prints `git apply -R failed`, stop the re-run: remove the scratch worktree with `git worktree remove --force <folder>` (the tree may be left modified, and then a plain remove exits 128), create a fresh one in a new folder that keeps the `rv<pr>-r<round>-<lens>` naming with a `-2` suffix, detached at `" +
         branch +
         "`, and run the block once more. If it fails again, record a `blocker` whose `claim` quotes the error and whose `evidence` is the block with that command. Never rebuild the change by hand.",
     );
     expect(
-      lines.find((l) => l.startsWith("- If the block prints `git apply failed`, do the same")),
+      lines.find((l) =>
+        l.startsWith("- If the block prints `git apply failed`, do the same"),
+      ),
     ).toBe(
       "- If the block prints `git apply failed`, do the same: a fresh worktree, one more try, then a `blocker` whose `claim` quotes the error and whose `evidence` is the block with that command.",
     );
@@ -283,7 +296,10 @@ describe("reviewer.md", () => {
 
   it("the Revert paragraph", () => {
     expect(
-      lineStarting(REVIEWER, "Put the Evidence entry's test command in place of the marker"),
+      lineStarting(
+        REVIEWER,
+        "Put the Evidence entry's test command in place of the marker",
+      ),
     ).toBe(REVIEWER_PARAGRAPH);
   });
 
@@ -317,9 +333,7 @@ describe("reviewer.md", () => {
   });
 
   it("the no-scope pointer", () => {
-    expect(
-      lines.find((l) => l.startsWith("   A `status` of `no-scope`")),
-    ).toBe(
+    expect(lines.find((l) => l.startsWith("   A `status` of `no-scope`"))).toBe(
       "   A `status` of `no-scope` means nothing was mutated (the no-scope row above).",
     );
   });

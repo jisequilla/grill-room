@@ -122,7 +122,10 @@ export function validateTicketSet(
 
   const countByNumber = new Map<number, number>();
   for (const ticket of tickets) {
-    countByNumber.set(ticket.number, (countByNumber.get(ticket.number) ?? 0) + 1);
+    countByNumber.set(
+      ticket.number,
+      (countByNumber.get(ticket.number) ?? 0) + 1,
+    );
   }
   const duplicateNumbers = [...countByNumber.entries()]
     .filter(([, count]) => count > 1)
@@ -186,9 +189,7 @@ export function validateTicketSet(
   const byNumber = new Map(tickets.map((ticket) => [ticket.number, ticket]));
   const cyclic = numbersOnCycles(byNumber).sort((a, b) => a - b);
   if (cyclic.length > 0) {
-    reasons.push(
-      `These tickets form a blocking cycle: ${cyclic.join(", ")}.`,
-    );
+    reasons.push(`These tickets form a blocking cycle: ${cyclic.join(", ")}.`);
   }
 
   if (reasons.length === 0 && greenfield) {
@@ -228,7 +229,9 @@ function gateReasons(tickets: readonly ProposedTicket[]): string[] {
     if (
       ticket.kind === "gate" &&
       !tickets.some(
-        (other) => other.number !== ticket.number && other.blockedBy.includes(ticket.number),
+        (other) =>
+          other.number !== ticket.number &&
+          other.blockedBy.includes(ticket.number),
       )
     ) {
       reasons.push(
@@ -245,7 +248,9 @@ function isOneLine(text: string | null): boolean {
 }
 
 /** What a ticket's `waitsFor` is stored as: trimmed, and null when blank. */
-export function storedWaitsFor(ticket: { waitsFor: string | null }): string | null {
+export function storedWaitsFor(ticket: {
+  waitsFor: string | null;
+}): string | null {
   const trimmed = ticket.waitsFor?.trim() ?? "";
   return trimmed === "" ? null : trimmed;
 }
@@ -276,7 +281,11 @@ function greenfieldReasons(
     reasons.push(
       "Ticket 1 is a gate. This repository has no commits yet, so ticket 1 must be a build ticket that sets up the verify command.",
     );
-  } else if (first && !verifyCommand.includes("`") && !first.body.includes(`\`${verifyCommand}\``)) {
+  } else if (
+    first &&
+    !verifyCommand.includes("`") &&
+    !first.body.includes(`\`${verifyCommand}\``)
+  ) {
     reasons.push(
       `Ticket 1 does not name the verify command. This repository has no commits yet, so ticket 1 sets that command up, and its body must name it in its acceptance, written as inline code: \`${verifyCommand}\`.`,
     );
@@ -284,7 +293,11 @@ function greenfieldReasons(
 
   const tickets = [...byNumber.values()];
   for (const number of [...byNumber.keys()].sort((a, b) => a - b)) {
-    if (number !== 1 && byNumber.get(number)!.kind !== "gate" && !upstreamOf(tickets, number).has(1)) {
+    if (
+      number !== 1 &&
+      byNumber.get(number)!.kind !== "gate" &&
+      !upstreamOf(tickets, number).has(1)
+    ) {
       reasons.push(
         `Ticket ${number} does not depend on ticket 1. This repository has no commits yet and ticket 1 sets up the verify command, so every other ticket must list 1 in its \`blockedBy\`, directly or through another ticket's \`blockedBy\`.`,
       );
@@ -309,7 +322,8 @@ export function upstreamOf(
   while (pending.length > 0) {
     const current = pending.pop()!;
     for (const blocker of byNumber.get(current)?.blockedBy ?? []) {
-      if (blocker === number || upstream.has(blocker) || !byNumber.has(blocker)) continue;
+      if (blocker === number || upstream.has(blocker) || !byNumber.has(blocker))
+        continue;
       upstream.add(blocker);
       pending.push(blocker);
     }
@@ -366,7 +380,8 @@ export function computeWaves(
     const blockers = (byNumber.get(number)?.blockedBy ?? []).filter((blocker) =>
       byNumber.has(blocker),
     );
-    const wave = blockers.length === 0 ? 1 : 1 + Math.max(...blockers.map(waveOf));
+    const wave =
+      blockers.length === 0 ? 1 : 1 + Math.max(...blockers.map(waveOf));
     waveByNumber.set(number, wave);
     return wave;
   }
@@ -464,22 +479,38 @@ export function separateOverlaps(
   const members: number[][] = [];
   const implicitEdges: ImplicitEdge[] = [];
 
-  const waiting = new Map([...blockersOf].map(([number, blockers]) => [number, blockers.length]));
-  const ready = [...waiting].filter(([, count]) => count === 0).map(([number]) => number);
+  const waiting = new Map(
+    [...blockersOf].map(([number, blockers]) => [number, blockers.length]),
+  );
+  const ready = [...waiting]
+    .filter(([, count]) => count === 0)
+    .map(([number]) => number);
   while (ready.length > 0) {
     ready.sort((a, b) => a - b);
     const number = ready.shift()!;
 
     const blockers = blockersOf.get(number)!;
-    const start = blockers.length === 0 ? 1 : 1 + Math.max(...blockers.map((b) => waveOf.get(b)!));
+    const start =
+      blockers.length === 0
+        ? 1
+        : 1 + Math.max(...blockers.map((b) => waveOf.get(b)!));
     let wave = start;
-    while ((members[wave - 1] ?? []).some((other) => sharedPaths(number, other).length > 0)) {
+    while (
+      (members[wave - 1] ?? []).some(
+        (other) => sharedPaths(number, other).length > 0,
+      )
+    ) {
       wave += 1;
     }
     if (wave > start) {
       for (const other of members[wave - 2]!) {
         const shared = sharedPaths(number, other);
-        if (shared.length > 0) implicitEdges.push({ ticket: number, waitsFor: other, sharedPaths: shared });
+        if (shared.length > 0)
+          implicitEdges.push({
+            ticket: number,
+            waitsFor: other,
+            sharedPaths: shared,
+          });
       }
     }
     waveOf.set(number, wave);
@@ -555,9 +586,7 @@ export interface TicketView {
 }
 
 /** Stored rows, ordered by number, with `blockedBy` resolved from ids back to ticket numbers. */
-export function describeTickets(
-  rows: readonly StoredTicket[],
-): TicketView[] {
+export function describeTickets(rows: readonly StoredTicket[]): TicketView[] {
   const numberById = new Map(rows.map((row) => [row.id, row.number]));
 
   return [...rows]
@@ -576,7 +605,9 @@ export function describeTickets(
       kind: row.kind,
       waitsFor: row.waitsFor,
       implements: parseImplements(row.implementsJson),
-      implementsDecisions: parseImplementsDecisions(row.implementsDecisionsJson),
+      implementsDecisions: parseImplementsDecisions(
+        row.implementsDecisionsJson,
+      ),
       consumes: parseConsumes(row.consumesJson),
       produces: parseProduces(row.producesJson),
       unproduced: parseUnproduced(row.unproducedJson),
@@ -599,7 +630,8 @@ export function parseImplements(json: string | null): number[] | null {
   }
   if (!Array.isArray(parsed)) return [];
   return parsed.filter(
-    (value): value is number => typeof value === "number" && Number.isInteger(value) && value > 0,
+    (value): value is number =>
+      typeof value === "number" && Number.isInteger(value) && value > 0,
   );
 }
 
@@ -617,7 +649,9 @@ export function parseImplementsDecisions(json: string | null): string[] | null {
     return [];
   }
   if (!Array.isArray(parsed)) return [];
-  return parsed.filter((value): value is string => typeof value === "string" && value !== "");
+  return parsed.filter(
+    (value): value is string => typeof value === "string" && value !== "",
+  );
 }
 
 function parseJsonArray(json: string): unknown[] {
@@ -666,12 +700,15 @@ export function parseConsumes(json: string | null): TicketConsume[] | null {
 export function parseProduces(json: string | null): string[] | null {
   if (json === null) return null;
   return parseJsonArray(json).filter(
-    (value): value is string => typeof value === "string" && value.trim() !== "",
+    (value): value is string =>
+      typeof value === "string" && value.trim() !== "",
   );
 }
 
 /** A stored `unproducedJson` read back: null for a NULL column, otherwise the well-formed `{item, from, reason}` entries. */
-export function parseUnproduced(json: string | null): Omit<InputGap, "ticket">[] | null {
+export function parseUnproduced(
+  json: string | null,
+): Omit<InputGap, "ticket">[] | null {
   if (json === null) return null;
   return parseJsonArray(json).flatMap((entry) =>
     isRecord(entry) &&
@@ -680,7 +717,13 @@ export function parseUnproduced(json: string | null): Omit<InputGap, "ticket">[]
     isConsumeSource(entry.from) &&
     typeof entry.reason === "string" &&
     GAP_REASONS.includes(entry.reason)
-      ? [{ item: entry.item, from: entry.from, reason: entry.reason as GapReason }]
+      ? [
+          {
+            item: entry.item,
+            from: entry.from,
+            reason: entry.reason as GapReason,
+          },
+        ]
       : [],
   );
 }
@@ -700,7 +743,9 @@ export function citability(
   if (
     decision.state !== "settled" ||
     !decision.answer ||
-    !["accepted-recommendation", "own-answer", "repo-established"].includes(decision.answer.kind)
+    !["accepted-recommendation", "own-answer", "repo-established"].includes(
+      decision.answer.kind,
+    )
   ) {
     return "not-settled";
   }
@@ -717,7 +762,10 @@ function citedKey(decision: Pick<DecisionView, "id" | "key">): string {
 
 /** The keys of the decisions a ticket may cite, in the decisions' order. */
 export function citableDecisionKeys(
-  decisions: readonly Pick<DecisionView, "id" | "key" | "state" | "answer" | "replacedBy">[],
+  decisions: readonly Pick<
+    DecisionView,
+    "id" | "key" | "state" | "answer" | "replacedBy"
+  >[],
 ): string[] {
   return decisions.filter((d) => citability(d) === "citable").map(citedKey);
 }
@@ -730,10 +778,15 @@ export function citableDecisionKeys(
  */
 export function decisionReasons(
   tickets: readonly ProposedTicket[],
-  decisions: readonly Pick<DecisionView, "id" | "key" | "state" | "answer" | "replacedBy">[],
+  decisions: readonly Pick<
+    DecisionView,
+    "id" | "key" | "state" | "answer" | "replacedBy"
+  >[],
 ): string[] {
   if (citableDecisionKeys(decisions).length === 0) return [];
-  const byKey = new Map(decisions.map((decision) => [citedKey(decision), decision]));
+  const byKey = new Map(
+    decisions.map((decision) => [citedKey(decision), decision]),
+  );
   const reasons: string[] = [];
 
   for (const ticket of [...tickets].sort((a, b) => a.number - b.number)) {
@@ -820,8 +873,11 @@ export function numberRanges(numbers: readonly number[]): string {
   let index = 0;
   while (index < sorted.length) {
     let end = index;
-    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end]! + 1) end += 1;
-    pieces.push(end > index ? `${sorted[index]}-${sorted[end]}` : `${sorted[index]}`);
+    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end]! + 1)
+      end += 1;
+    pieces.push(
+      end > index ? `${sorted[index]}-${sorted[end]}` : `${sorted[index]}`,
+    );
     index = end + 1;
   }
   return pieces.join(", ");
@@ -833,7 +889,9 @@ export function uncoveredStories<Story extends { number: number }>(
   stories: readonly Story[],
 ): Story[] {
   const covered = new Set(
-    tickets.filter((ticket) => ticket.kind !== "gate").flatMap((ticket) => ticket.implements),
+    tickets
+      .filter((ticket) => ticket.kind !== "gate")
+      .flatMap((ticket) => ticket.implements),
   );
   return stories
     .filter((story) => !covered.has(story.number))
@@ -870,7 +928,9 @@ export function storyReasons(
       }
       continue;
     }
-    const unknown = storedImplements(ticket.implements).filter((number) => !known.has(number));
+    const unknown = storedImplements(ticket.implements).filter(
+      (number) => !known.has(number),
+    );
     if (unknown.length > 0) {
       reasons.push(
         `Ticket ${ticket.number} implements ${storiesPhrase(unknown)}, which the spec does not have. The spec's user stories are ${numberRanges(stories)}.`,
@@ -901,22 +961,34 @@ export function storyReasons(
  * the path shows. Null when the edges form a cycle.
  */
 export function longestChain(
-  tickets: readonly { number: number; blockedBy: readonly number[]; kind?: TicketKind }[],
+  tickets: readonly {
+    number: number;
+    blockedBy: readonly number[];
+    kind?: TicketKind;
+  }[],
   extraEdges: readonly { ticket: number; waitsFor: number }[] = [],
 ): { length: number; chain: number[] } | null {
   const byNumber = new Map<number, { blockedBy: number[]; gate: boolean }>();
   for (const ticket of tickets) {
-    byNumber.set(ticket.number, { blockedBy: [], gate: ticket.kind === "gate" });
+    byNumber.set(ticket.number, {
+      blockedBy: [],
+      gate: ticket.kind === "gate",
+    });
   }
   for (const ticket of tickets) {
     const blockers = byNumber.get(ticket.number)!.blockedBy;
     for (const blocker of ticket.blockedBy) {
-      if (byNumber.has(blocker) && !blockers.includes(blocker)) blockers.push(blocker);
+      if (byNumber.has(blocker) && !blockers.includes(blocker))
+        blockers.push(blocker);
     }
   }
   for (const edge of extraEdges) {
     const blockers = byNumber.get(edge.ticket)?.blockedBy;
-    if (blockers && byNumber.has(edge.waitsFor) && !blockers.includes(edge.waitsFor)) {
+    if (
+      blockers &&
+      byNumber.has(edge.waitsFor) &&
+      !blockers.includes(edge.waitsFor)
+    ) {
       blockers.push(edge.waitsFor);
     }
   }
@@ -952,7 +1024,8 @@ export function longestChain(
     const [next] = [...byNumber.get(current)!.blockedBy].sort((a, b) => {
       const byDepth = depthOf(b) - depthOf(a);
       if (byDepth !== 0) return byDepth;
-      const byGate = Number(byNumber.get(b)!.gate) - Number(byNumber.get(a)!.gate);
+      const byGate =
+        Number(byNumber.get(b)!.gate) - Number(byNumber.get(a)!.gate);
       if (byGate !== 0) return byGate;
       return a - b;
     });
@@ -977,7 +1050,9 @@ function longChainOf(
   const limit = chainLimit(builds);
   if (found.length <= limit) return null;
   const gates = new Set(
-    tickets.filter((ticket) => ticket.kind === "gate").map((ticket) => ticket.number),
+    tickets
+      .filter((ticket) => ticket.kind === "gate")
+      .map((ticket) => ticket.number),
   );
   const path = found.chain
     .map((number) => (gates.has(number) ? `gate ${number}` : `${number}`))
@@ -1038,7 +1113,9 @@ function withoutDotSlash(item: string): string {
 }
 
 function hasDuplicateNumbers(tickets: readonly { number: number }[]): boolean {
-  return new Set(tickets.map((ticket) => ticket.number)).size !== tickets.length;
+  return (
+    new Set(tickets.map((ticket) => ticket.number)).size !== tickets.length
+  );
 }
 
 /** The reason a numbered source fails before upstream is looked at, or null. */
@@ -1051,7 +1128,9 @@ function numberedSourceReason(
   const source = byNumber.get(from);
   if (!source || from === ticket.number) return "unknown-ticket";
   const wanted = normalizeItem(item);
-  const produced = (source.produces ?? []).some((entry) => normalizeItem(entry) === wanted);
+  const produced = (source.produces ?? []).some(
+    (entry) => normalizeItem(entry) === wanted,
+  );
   return produced ? null : "not-produced";
 }
 
@@ -1068,7 +1147,8 @@ export function isUpstreamGap(
   const item = entry.item.trim();
   if (item === "" || typeof entry.from !== "number") return false;
   const byNumber = new Map(tickets.map((other) => [other.number, other]));
-  if (numberedSourceReason(byNumber, ticket, entry.from, item) !== null) return false;
+  if (numberedSourceReason(byNumber, ticket, entry.from, item) !== null)
+    return false;
   return !upstreamOf(tickets, ticket.number).has(entry.from);
 }
 
@@ -1119,7 +1199,8 @@ export function unresolvedInputs(
       if (stored.reason === "not-upstream") continue;
       const gap: InputGap = { ticket: ticket.number, ...stored };
       const index = consumes.findIndex(
-        (entry) => entry.item.trim() === stored.item && entry.from === stored.from,
+        (entry) =>
+          entry.item.trim() === stored.item && entry.from === stored.from,
       );
       if (index === -1) unmatched.push(gap);
       else placed.push({ index, gap });
@@ -1184,7 +1265,8 @@ export function unproducedInputs(
           numberedSourceReason(byNumber, ticket, entry.from, item) ??
           (isUpstreamGap(tickets, ticket, entry) ? "not-upstream" : null);
       }
-      if (reason !== null) gaps.push({ ticket: ticket.number, item, from: entry.from, reason });
+      if (reason !== null)
+        gaps.push({ ticket: ticket.number, item, from: entry.from, reason });
     }
   }
   return gaps;
@@ -1214,7 +1296,7 @@ export function unproducedReason(gaps: readonly InputGap[]): string {
       `- ticket ${gap.ticket} consumes ${JSON.stringify(gap.item)} (from: ${JSON.stringify(gap.from)}): ${gapWhy(gap)}`,
   );
   return [
-    "Some tickets consume inputs that are unresolved. For each line, add a ticket that produces it, name the ticket that does in `from` (it must be upstream through `blockedBy`), copy that ticket's `produces` wording exactly, or, for a file that exists, use `\"repo\"` with its tracked path:",
+    'Some tickets consume inputs that are unresolved. For each line, add a ticket that produces it, name the ticket that does in `from` (it must be upstream through `blockedBy`), copy that ticket\'s `produces` wording exactly, or, for a file that exists, use `"repo"` with its tracked path:',
     ...lines,
   ].join("\n");
 }
@@ -1223,7 +1305,10 @@ export function unproducedReason(gaps: readonly InputGap[]): string {
 export function unproducedNote(gaps: readonly InputGap[]): string | null {
   if (gaps.length === 0) return null;
   const entries = gaps
-    .map((gap) => `ticket ${gap.ticket} ${JSON.stringify(gap.item)} (${gapWhy(gap)})`)
+    .map(
+      (gap) =>
+        `ticket ${gap.ticket} ${JSON.stringify(gap.item)} (${gapWhy(gap)})`,
+    )
     .join(", ");
   return `Accepted with ${gaps.length} unresolved ${gaps.length === 1 ? "input" : "inputs"}: ${entries}.`;
 }

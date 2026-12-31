@@ -23,7 +23,9 @@ export function BuildRecordsSection({ sessionId }: { sessionId: string }) {
   if (isLoading || !data) {
     return (
       <section className="space-y-3">
-        <h2 className="text-sm font-medium">{t("output.buildRecordsHeading")}</h2>
+        <h2 className="text-sm font-medium">
+          {t("output.buildRecordsHeading")}
+        </h2>
         <Skeleton className="h-32 w-full rounded-xl" />
       </section>
     );
@@ -39,10 +41,22 @@ export function BuildRecordsSection({ sessionId }: { sessionId: string }) {
       <h2 className="text-sm font-medium">{t("output.buildRecordsHeading")}</h2>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SummaryStat label={t("output.buildSummaryTickets")} value={data.tickets} />
-        <SummaryStat label={t("output.buildSummaryRecorded")} value={data.recorded} />
-        <SummaryStat label={t("output.buildSummaryPassRate")} value={passRate} />
-        <SummaryStat label={t("output.buildSummaryEscalated")} value={data.escalated} />
+        <SummaryStat
+          label={t("output.buildSummaryTickets")}
+          value={data.tickets}
+        />
+        <SummaryStat
+          label={t("output.buildSummaryRecorded")}
+          value={data.recorded}
+        />
+        <SummaryStat
+          label={t("output.buildSummaryPassRate")}
+          value={passRate}
+        />
+        <SummaryStat
+          label={t("output.buildSummaryEscalated")}
+          value={data.escalated}
+        />
       </div>
 
       {data.byModel.length > 0 ? (
@@ -91,7 +105,11 @@ export function BuildRecordsSection({ sessionId }: { sessionId: string }) {
 
       <div className="space-y-2">
         {data.records.map((row) => (
-          <BuildRecordForm key={row.ticket.number} sessionId={sessionId} row={row} />
+          <BuildRecordForm
+            key={row.ticket.number}
+            sessionId={sessionId}
+            row={row}
+          />
         ))}
       </div>
     </section>

@@ -3,19 +3,16 @@ import { useT } from "@agent-native/core/client/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
-type VisibilityReport = AgentNativeActionRegistry["get-export-visibility"]["result"];
+type VisibilityReport =
+  AgentNativeActionRegistry["get-export-visibility"]["result"];
 type ClassifiedFile = VisibilityReport["files"][number];
 
 /** A file's git standing, on a canvas that is otherwise neutral: tracked is calm, unchecked is a neutral unknown, the other two want attention. */
 const CLASS_BY_VISIBILITY: Record<ClassifiedFile["visibility"], string> = {
-  tracked:
-    "border-settled/25 bg-settled/10 text-settled",
-  ignored:
-    "border-unplaced/30 bg-unplaced/15 text-unplaced",
-  untracked:
-    "border-owed/30 bg-owed/15 text-owed",
-  unchecked:
-    "border-dashed border-unplaced/50 bg-transparent text-unplaced",
+  tracked: "border-settled/25 bg-settled/10 text-settled",
+  ignored: "border-unplaced/30 bg-unplaced/15 text-unplaced",
+  untracked: "border-owed/30 bg-owed/15 text-owed",
+  unchecked: "border-dashed border-unplaced/50 bg-transparent text-unplaced",
 };
 
 const VISIBILITY_LABEL_KEY: Record<ClassifiedFile["visibility"], string> = {
@@ -25,7 +22,11 @@ const VISIBILITY_LABEL_KEY: Record<ClassifiedFile["visibility"], string> = {
   unchecked: "output.visibilityUnchecked",
 };
 
-function VisibilityBadge({ visibility }: { visibility: ClassifiedFile["visibility"] }) {
+function VisibilityBadge({
+  visibility,
+}: {
+  visibility: ClassifiedFile["visibility"];
+}) {
   const t = useT();
   return (
     <span
@@ -50,7 +51,11 @@ function VisibilityBadge({ visibility }: { visibility: ClassifiedFile["visibilit
  * with real paths and commands already filled in, so its warning and remedy
  * text is shown as-is rather than run through translation.
  */
-export function ExportVisibilityReport({ report }: { report: VisibilityReport }) {
+export function ExportVisibilityReport({
+  report,
+}: {
+  report: VisibilityReport;
+}) {
   const t = useT();
 
   return (
@@ -74,7 +79,9 @@ export function ExportVisibilityReport({ report }: { report: VisibilityReport })
             <p className="text-sm">{report.warning}</p>
             {report.untrackedRemedy ? (
               <div className="space-y-1">
-                <p className="text-xs font-medium">{t("output.visibilityUntrackedRemedyHeading")}</p>
+                <p className="text-xs font-medium">
+                  {t("output.visibilityUntrackedRemedyHeading")}
+                </p>
                 <pre
                   className="overflow-x-auto rounded-md bg-muted/60 p-2 font-mono text-xs whitespace-pre-wrap"
                   data-testid="export-visibility-untracked-remedy"
@@ -85,7 +92,9 @@ export function ExportVisibilityReport({ report }: { report: VisibilityReport })
             ) : null}
             {report.ignoredRemedy ? (
               <div className="space-y-1">
-                <p className="text-xs font-medium">{t("output.visibilityIgnoredRemedyHeading")}</p>
+                <p className="text-xs font-medium">
+                  {t("output.visibilityIgnoredRemedyHeading")}
+                </p>
                 <pre
                   className="overflow-x-auto rounded-md bg-muted/60 p-2 font-mono text-xs whitespace-pre-wrap"
                   data-testid="export-visibility-ignored-remedy"

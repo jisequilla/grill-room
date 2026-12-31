@@ -14,11 +14,17 @@ const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 function setGitConfig(root: string, key: string, value: string): void {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of INHERITED_REPO_VARIABLES) delete env[name];
-  execFileSync("git", ["-C", root, "config", key, value], { env, stdio: "ignore" });
+  execFileSync("git", ["-C", root, "config", key, value], {
+    env,
+    stdio: "ignore",
+  });
 }
 
-function expectOk(result: Awaited<ReturnType<typeof checkIgnored>>): Map<string, boolean> {
-  if (result.status !== "ok") throw new Error(`expected status "ok", got ${result.status}`);
+function expectOk(
+  result: Awaited<ReturnType<typeof checkIgnored>>,
+): Map<string, boolean> {
+  if (result.status !== "ok")
+    throw new Error(`expected status "ok", got ${result.status}`);
   return result.ignored;
 }
 
@@ -37,7 +43,9 @@ describe("excludesPath", () => {
 
   it("splits on the line-number field, not by counting colons, so a source path containing colons still parses", () => {
     expect(excludesPath("some:weird:path/.gitignore:3:dist/")).toBe(true);
-    expect(excludesPath("some:weird:path/.gitignore:3:!dist/keep.js")).toBe(false);
+    expect(excludesPath("some:weird:path/.gitignore:3:!dist/keep.js")).toBe(
+      false,
+    );
   });
 
   it("fails safe (treats as excluded) when a line doesn't fit the expected shape", () => {
@@ -54,7 +62,9 @@ describe("checkIgnored", () => {
   it("classifies ignored and not-ignored paths by position, in one call", async () => {
     const root = repos.create({ gitignore: "dist/\n" });
 
-    const ignored = expectOk(await checkIgnored(root, ["dist/a.js", "src/a.js"]));
+    const ignored = expectOk(
+      await checkIgnored(root, ["dist/a.js", "src/a.js"]),
+    );
 
     expect(ignored.get("dist/a.js")).toBe(true);
     expect(ignored.get("src/a.js")).toBe(false);
@@ -128,11 +138,15 @@ describe("checkIgnored", () => {
     ["core.quotePath=false", false],
   ] as const)("under %s", (_label, quotePath) => {
     it("classifies a quoted path and a negation re-include the same way", async () => {
-      const root = repos.create({ gitignore: "dist/\nkeep/*\n!keep/keep.js\n" });
+      const root = repos.create({
+        gitignore: "dist/\nkeep/*\n!keep/keep.js\n",
+      });
       setGitConfig(root, "core.quotePath", String(quotePath));
       const quotedPath = 'dist/a"b.js';
 
-      const ignored = expectOk(await checkIgnored(root, [quotedPath, "keep/keep.js"]));
+      const ignored = expectOk(
+        await checkIgnored(root, [quotedPath, "keep/keep.js"]),
+      );
 
       expect(ignored.get(quotedPath)).toBe(true);
       expect(ignored.get("keep/keep.js")).toBe(false);

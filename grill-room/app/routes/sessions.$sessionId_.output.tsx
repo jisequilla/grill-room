@@ -58,10 +58,13 @@ export default function SessionOutputRoute() {
   const [bundlePath, setBundlePath] = useState<string | null>(null);
   /** What `{{DOCS}}` becomes in that same plan: the durable bundle folder, where the spec lives. */
   const [docsPath, setDocsPath] = useState<string | null>(null);
-  const setBundlePaths = useCallback((working: string | null, durable: string | null) => {
-    setBundlePath(working);
-    setDocsPath(durable);
-  }, []);
+  const setBundlePaths = useCallback(
+    (working: string | null, durable: string | null) => {
+      setBundlePath(working);
+      setDocsPath(durable);
+    },
+    [],
+  );
 
   const startingTurn = useIsMutating() > 0;
 
@@ -164,11 +167,19 @@ export default function SessionOutputRoute() {
       />
 
       {/* Renders its own leading separator, and nothing at all without tickets. */}
-      <ConsistencySection sessionId={id} working={working} onSettled={refresh} />
+      <ConsistencySection
+        sessionId={id}
+        working={working}
+        onSettled={refresh}
+      />
 
       <Separator />
 
-      <HandoffSection sessionId={id} bundlePath={bundlePath} docsPath={docsPath} />
+      <HandoffSection
+        sessionId={id}
+        bundlePath={bundlePath}
+        docsPath={docsPath}
+      />
 
       <GroundBriefsControl
         sessionId={id}

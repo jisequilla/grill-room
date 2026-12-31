@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import type { ReadinessVerdict } from "@/components/sessions/readiness-badge";
 import {
   SessionList,
   effectiveFilter,
   filterSessions,
   nextFilter,
 } from "@/components/sessions/session-list";
-import type { ReadinessVerdict } from "@/components/sessions/readiness-badge";
 
 function session(
   id: string,
@@ -75,7 +75,9 @@ describe("SessionList", () => {
     );
 
     const byId = rows(html);
-    expect(byId.get("ready-one")).toContain('data-testid="session-readiness-badge"');
+    expect(byId.get("ready-one")).toContain(
+      'data-testid="session-readiness-badge"',
+    );
     expect(byId.get("ready-one")).toContain('data-verdict="ready"');
     expect(byId.get("not-ready-one")).toContain('data-verdict="not-ready"');
     expect(byId.get("unjudged")).toBeDefined();
@@ -117,13 +119,14 @@ describe("SessionList", () => {
   });
 
   it("renders a session whose project is not loaded with no project cell", () => {
-    const html = render([session("a", null, "p-gone")], [
-      { id: "p1", name: "Alpha" },
-    ]);
+    const html = render(
+      [session("a", null, "p-gone")],
+      [{ id: "p1", name: "Alpha" }],
+    );
 
     const row = rows(html).get("a");
     expect(row).toBeDefined();
-    expect(row).not.toContain("session-project\"");
+    expect(row).not.toContain('session-project"');
     expect(row).not.toContain("Alpha");
   });
 

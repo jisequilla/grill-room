@@ -1,4 +1,10 @@
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -6,7 +12,10 @@ import { describe, expect, it } from "vitest";
 import createSession from "../actions/create-session.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import { useTempGitRepos } from "../test/git-repos.js";
-import { aScoutProjectResult, someProjectServerFacts } from "./interviewer/test-fixtures.js";
+import {
+  aScoutProjectResult,
+  someProjectServerFacts,
+} from "./interviewer/test-fixtures.js";
 import {
   checkCitation,
   clampCitation,
@@ -23,8 +32,10 @@ function aRepo(): string {
       "src/three-lines.ts": "one\ntwo\nthree\n",
       "src/no-trailing-newline.ts": "one\ntwo",
       "src/empty.ts": "",
-      "docs/adr/0003-queue.md": Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
-      "src/ingest/metrics.ts": Array.from({ length: 30 }, () => "x").join("\n") + "\n",
+      "docs/adr/0003-queue.md":
+        Array.from({ length: 9 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
+      "src/ingest/metrics.ts":
+        Array.from({ length: 30 }, () => "x").join("\n") + "\n",
     },
   });
 }
@@ -41,8 +52,12 @@ describe("checkCitation", () => {
   it("refuses a line or range end past the file's last line", () => {
     const root = aRepo();
     expect(checkCitation(root, "src/three-lines.ts:4")).toMatch(/has 3 lines/);
-    expect(checkCitation(root, "src/three-lines.ts:2-4")).toMatch(/cites line 4/);
-    expect(checkCitation(root, "src/no-trailing-newline.ts:3")).toMatch(/has 2 lines/);
+    expect(checkCitation(root, "src/three-lines.ts:2-4")).toMatch(
+      /cites line 4/,
+    );
+    expect(checkCitation(root, "src/no-trailing-newline.ts:3")).toMatch(
+      /has 2 lines/,
+    );
     expect(checkCitation(root, "src/empty.ts:1")).toMatch(/has 0 lines/);
   });
 
@@ -59,19 +74,33 @@ describe("checkCitation", () => {
   it("refuses a path that escapes the root, lexically or through a symlink", () => {
     const outside = repos.plainFolder({ "secret.txt": "a\nb\n" });
     const root = aRepo();
-    symlinkSync(path.join(outside, "secret.txt"), path.join(root, "linked.txt"));
+    symlinkSync(
+      path.join(outside, "secret.txt"),
+      path.join(root, "linked.txt"),
+    );
     symlinkSync(outside, path.join(root, "linked-dir"));
 
-    expect(checkCitation(root, "../secret.txt:1")).toMatch(/outside the project/);
-    expect(checkCitation(root, `${outside}/secret.txt:1`)).toMatch(/outside the project/);
-    expect(checkCitation(root, "linked.txt:1")).toMatch(/leads outside the project/);
-    expect(checkCitation(root, "linked-dir/secret.txt:1")).toMatch(/leads outside the project/);
+    expect(checkCitation(root, "../secret.txt:1")).toMatch(
+      /outside the project/,
+    );
+    expect(checkCitation(root, `${outside}/secret.txt:1`)).toMatch(
+      /outside the project/,
+    );
+    expect(checkCitation(root, "linked.txt:1")).toMatch(
+      /leads outside the project/,
+    );
+    expect(checkCitation(root, "linked-dir/secret.txt:1")).toMatch(
+      /leads outside the project/,
+    );
   });
 
   it("accepts a symlink that stays inside the root", () => {
     const root = aRepo();
     mkdirSync(path.join(root, "alias"));
-    symlinkSync(path.join(root, "src", "three-lines.ts"), path.join(root, "alias", "three.ts"));
+    symlinkSync(
+      path.join(root, "src", "three-lines.ts"),
+      path.join(root, "alias", "three.ts"),
+    );
     expect(checkCitation(root, "alias/three.ts:3")).toBeNull();
   });
 
@@ -83,8 +112,12 @@ describe("checkCitation", () => {
 
   it("refuses a malformed citation", () => {
     const root = aRepo();
-    expect(checkCitation(root, "src/three-lines.ts")).toMatch(/not `path:line`/);
-    expect(checkCitation(root, "src/three-lines.ts:3-1")).toMatch(/ends before it starts/);
+    expect(checkCitation(root, "src/three-lines.ts")).toMatch(
+      /not `path:line`/,
+    );
+    expect(checkCitation(root, "src/three-lines.ts:3-1")).toMatch(
+      /ends before it starts/,
+    );
   });
 });
 
@@ -102,29 +135,46 @@ describe("reasonsToRefuseScoutReport", () => {
   it("refuses a reused proposal key", () => {
     const root = aRepo();
     const [decision] = aScoutProjectResult().proposedDecisions;
-    const result = aScoutProjectResult({ proposedDecisions: [decision!, decision!] });
+    const result = aScoutProjectResult({
+      proposedDecisions: [decision!, decision!],
+    });
     expect(
-      reasonsToRefuseScoutReport(result, { projectRoot: root, previousDecisionKeys: [] }),
-    ).toEqual([expect.stringContaining('"no-message-broker" is used more than once')]);
+      reasonsToRefuseScoutReport(result, {
+        projectRoot: root,
+        previousDecisionKeys: [],
+      }),
+    ).toEqual([
+      expect.stringContaining('"no-message-broker" is used more than once'),
+    ]);
   });
 
   it("refuses a re-run that leaves a previous decision out", () => {
     const root = aRepo();
     const result = aScoutProjectResult({
-      previousDecisions: [{ key: "kept-one", change: "unchanged", statement: null }],
+      previousDecisions: [
+        { key: "kept-one", change: "unchanged", statement: null },
+      ],
     });
     expect(
       reasonsToRefuseScoutReport(result, {
         projectRoot: root,
         previousDecisionKeys: ["kept-one", "dropped-one"],
       }),
-    ).toEqual([expect.stringContaining('previousDecisions is missing "dropped-one"')]);
+    ).toEqual([
+      expect.stringContaining('previousDecisions is missing "dropped-one"'),
+    ]);
   });
 
   it("checks current-state and proposal citations alike", () => {
     const root = aRepo();
     const result = aScoutProjectResult({
-      currentState: [{ status: "gap", summary: "Nothing yet.", citations: ["src/gone.ts:1"] }],
+      currentState: [
+        {
+          status: "gap",
+          summary: "Nothing yet.",
+          citations: ["src/gone.ts:1"],
+        },
+      ],
     });
     result.proposedDecisions[0]!.citation = "docs/adr/0003-queue.md:10";
     const reasons = reasonsToRefuseScoutReport(result, {
@@ -158,7 +208,9 @@ describe("reasonsToRefuseScoutReport", () => {
       ];
       return repos.create({
         files: {
-          [ADR_FILE]: Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") + "\n",
+          [ADR_FILE]:
+            Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") +
+            "\n",
           [DECISIONS_FILE]: decisionsMdLines.join("\n") + "\n",
         },
       });
@@ -179,7 +231,9 @@ describe("reasonsToRefuseScoutReport", () => {
         expect.stringContaining("rfc7807-problem-details-for-all-errors"),
       ]);
       expect(reasons[0]).toContain(DECISIONS_FILE);
-      expect(reasons[0]).toContain("RFC 7807 Problem Details for all error responses");
+      expect(reasons[0]).toContain(
+        "RFC 7807 Problem Details for all error responses",
+      );
     });
 
     it("refuses a proposal whose range covers the superseded line", () => {
@@ -230,7 +284,10 @@ describe("reasonsToRefuseScoutReport", () => {
       result.proposedDecisions[0]!.citation = `${ADR_FILE}:19`;
 
       expect(
-        reasonsToRefuseScoutReport(result, { projectRoot: root, previousDecisionKeys: [] }),
+        reasonsToRefuseScoutReport(result, {
+          projectRoot: root,
+          previousDecisionKeys: [],
+        }),
       ).toEqual([]);
     });
   });
@@ -260,12 +317,16 @@ describe("clampCitation", () => {
   it.skipIf(process.getuid?.() === 0)(
     "clampCitation returns an unreadable file's citation unchanged",
     () => {
-      const root = repos.create({ files: { "src/unreadable.ts": "one\ntwo\nthree\n" } });
+      const root = repos.create({
+        files: { "src/unreadable.ts": "one\ntwo\nthree\n" },
+      });
       const file = path.join(root, "src/unreadable.ts");
       chmodSync(file, 0o000);
       try {
         expect(() => readFileSync(file)).toThrow();
-        expect(clampCitation(root, "src/unreadable.ts:1-5")).toBe("src/unreadable.ts:1-5");
+        expect(clampCitation(root, "src/unreadable.ts:1-5")).toBe(
+          "src/unreadable.ts:1-5",
+        );
       } finally {
         chmodSync(file, 0o644);
       }
@@ -273,21 +334,25 @@ describe("clampCitation", () => {
   );
 
   it("never throws, even when the project root is missing", () => {
-    expect(clampCitation("/does/not/exist", "src/a.ts:1-9")).toBe("src/a.ts:1-9");
+    expect(clampCitation("/does/not/exist", "src/a.ts:1-9")).toBe(
+      "src/a.ts:1-9",
+    );
   });
 
   it("leaves every refusal of checkCitation exactly as it was", () => {
     const root = aRepo();
-    expect(checkCitation(root, clampCitation(root, "src/three-lines.ts:60"))).toMatch(
-      /cites line 60, but src\/three-lines.ts has 3 lines\./,
-    );
-    expect(checkCitation(root, clampCitation(root, "src/three-lines.ts:4-60"))).toMatch(
-      /cites line 60/,
-    );
-    expect(checkCitation(root, clampCitation(root, "src/empty.ts:1-4"))).toMatch(/has 0 lines/);
-    expect(checkCitation(root, clampCitation(root, "src/missing.ts:1-5"))).toMatch(
-      /does not exist/,
-    );
+    expect(
+      checkCitation(root, clampCitation(root, "src/three-lines.ts:60")),
+    ).toMatch(/cites line 60, but src\/three-lines.ts has 3 lines\./);
+    expect(
+      checkCitation(root, clampCitation(root, "src/three-lines.ts:4-60")),
+    ).toMatch(/cites line 60/);
+    expect(
+      checkCitation(root, clampCitation(root, "src/empty.ts:1-4")),
+    ).toMatch(/has 0 lines/);
+    expect(
+      checkCitation(root, clampCitation(root, "src/missing.ts:1-5")),
+    ).toMatch(/does not exist/);
   });
 
   it("seam: clampCitation then checkCitation accepts every range the citation rule says is cut", () => {
@@ -299,7 +364,10 @@ describe("clampCitation", () => {
       "src/no-trailing-newline.ts:1-9",
       "docs/adr/0003-queue.md:5-10",
     ]) {
-      expect(checkCitation(root, clampCitation(root, citation)), citation).toBeNull();
+      expect(
+        checkCitation(root, clampCitation(root, citation)),
+        citation,
+      ).toBeNull();
     }
   });
 });
@@ -313,10 +381,18 @@ describe("clampScoutReportCitations", () => {
 
     const clamped = clampScoutReportCitations(report, root);
 
-    expect(clamped.currentState[0]?.citations).toEqual(["src/three-lines.ts:2-3"]);
-    expect(clamped.proposedDecisions[0]?.citation).toBe("docs/adr/0003-queue.md:5-9");
-    expect(report.currentState[0]?.citations).toEqual(["src/three-lines.ts:2-9"]);
-    expect(report.proposedDecisions[0]?.citation).toBe("docs/adr/0003-queue.md:5-10");
+    expect(clamped.currentState[0]?.citations).toEqual([
+      "src/three-lines.ts:2-3",
+    ]);
+    expect(clamped.proposedDecisions[0]?.citation).toBe(
+      "docs/adr/0003-queue.md:5-9",
+    );
+    expect(report.currentState[0]?.citations).toEqual([
+      "src/three-lines.ts:2-9",
+    ]);
+    expect(report.proposedDecisions[0]?.citation).toBe(
+      "docs/adr/0003-queue.md:5-10",
+    );
   });
 });
 
@@ -332,7 +408,10 @@ describe("clampScoutReportCitations on a frozen report", () => {
   it("clampScoutReportCitations returns a new result and leaves a frozen input untouched", () => {
     const root = aRepo();
     const report = aScoutProjectResult();
-    report.currentState[0]!.citations = ["src/three-lines.ts:2-9", "src/ingest/metrics.ts:12-40"];
+    report.currentState[0]!.citations = [
+      "src/three-lines.ts:2-9",
+      "src/ingest/metrics.ts:12-40",
+    ];
     report.proposedDecisions[0]!.citation = "docs/adr/0003-queue.md:5-10";
     deepFreeze(report);
 
@@ -343,8 +422,12 @@ describe("clampScoutReportCitations on a frozen report", () => {
       "src/three-lines.ts:2-3",
       "src/ingest/metrics.ts:12-30",
     ]);
-    expect(clamped.proposedDecisions[0]?.citation).toBe("docs/adr/0003-queue.md:5-9");
-    expect(report.proposedDecisions[0]?.citation).toBe("docs/adr/0003-queue.md:5-10");
+    expect(clamped.proposedDecisions[0]?.citation).toBe(
+      "docs/adr/0003-queue.md:5-9",
+    );
+    expect(report.proposedDecisions[0]?.citation).toBe(
+      "docs/adr/0003-queue.md:5-10",
+    );
   });
 });
 

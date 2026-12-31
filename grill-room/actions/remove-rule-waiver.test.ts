@@ -51,7 +51,10 @@ function headOf(root: string): string {
 
 async function insertTicket(
   sessionId: string,
-  overrides: Partial<typeof schema.tickets.$inferInsert> & { number: number; slug: string },
+  overrides: Partial<typeof schema.tickets.$inferInsert> & {
+    number: number;
+    slug: string;
+  },
 ) {
   const now = new Date().toISOString();
   const id = overrides.id ?? randomUUID();
@@ -78,9 +81,15 @@ async function insertSpec(sessionId: string) {
     .values({
       id: randomUUID(),
       sessionId,
-      markdown: ["## Problem Statement", "", "A settled idea.", "", "## Solution", "", "A workspace."].join(
-        "\n",
-      ),
+      markdown: [
+        "## Problem Statement",
+        "",
+        "A settled idea.",
+        "",
+        "## Solution",
+        "",
+        "A workspace.",
+      ].join("\n"),
       current: true,
       ticketsGeneratedAt: now,
       createdAt: now,
@@ -106,7 +115,10 @@ async function aSessionWithHandoff() {
     idea: "A local app that grills me about an idea until it is decided.",
     projectId: project.id,
   });
-  const blockerId = await insertTicket(session.id, { number: 1, slug: "build-the-workspace" });
+  const blockerId = await insertTicket(session.id, {
+    number: 1,
+    slug: "build-the-workspace",
+  });
   await insertTicket(session.id, {
     number: 2,
     slug: "store-on-disk",
@@ -136,11 +148,14 @@ async function groundNow(
   });
 }
 
-
 type Claim = { citation: string; statement: string; requiredFiles: string[] };
 
 /** The default scout result with `claims` as the rules of ticket `ticket`; `extraFiles` widen its boundaries. */
-function withClaimsOnTicket(ticket: number, claims: Claim[], extraFiles: string[] = []): HandoffScoutResult {
+function withClaimsOnTicket(
+  ticket: number,
+  claims: Claim[],
+  extraFiles: string[] = [],
+): HandoffScoutResult {
   const base = aHandoffScoutResult();
   return {
     ...base,
@@ -150,7 +165,10 @@ function withClaimsOnTicket(ticket: number, claims: Claim[], extraFiles: string[
             ...entry,
             filesToChange: [
               ...entry.filesToChange,
-              ...extraFiles.map((file) => ({ path: file, change: "edit" as const })),
+              ...extraFiles.map((file) => ({
+                path: file,
+                change: "edit" as const,
+              })),
             ],
             rules: claims,
           }
@@ -166,13 +184,20 @@ const claim = (citation: string, requiredFiles: string[]): Claim => ({
 });
 
 async function waiverRows(sessionId: string) {
-  return getDb().select().from(schema.ruleWaivers).where(eq(schema.ruleWaivers.sessionId, sessionId));
+  return getDb()
+    .select()
+    .from(schema.ruleWaivers)
+    .where(eq(schema.ruleWaivers.sessionId, sessionId));
 }
 
 describe("remove-rule-waiver", () => {
   useTestDatabase();
 
-  async function insertWaiver(sessionId: string, ticketId: string, overrides: Partial<typeof schema.ruleWaivers.$inferInsert> = {}) {
+  async function insertWaiver(
+    sessionId: string,
+    ticketId: string,
+    overrides: Partial<typeof schema.ruleWaivers.$inferInsert> = {},
+  ) {
     const id = overrides.id ?? randomUUID();
     await getDb()
       .insert(schema.ruleWaivers)
@@ -191,7 +216,11 @@ describe("remove-rule-waiver", () => {
 
   it("deletes the waiver and returns the conflict open again", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+    );
     const { waiverId } = await waiveRuleConflict.run({
       sessionId: session.id,
       ticket: 2,
@@ -200,31 +229,57 @@ describe("remove-rule-waiver", () => {
       reason: "At release.",
     });
 
-    const result = await removeRuleWaiver.run({ sessionId: session.id, waiverId });
+    const result = await removeRuleWaiver.run({
+      sessionId: session.id,
+      waiverId,
+    });
 
     expect(result.acceptedRuleConflicts).toEqual([]);
-    expect(result.ruleConflicts.map((each) => each.citation)).toEqual(["AGENTS.md:10"]);
+    expect(result.ruleConflicts.map((each) => each.citation)).toEqual([
+      "AGENTS.md:10",
+    ]);
     expect(await waiverRows(session.id)).toHaveLength(0);
   });
 
   it("deletes only the session's own waiver, and refuses an id the session does not hold", async () => {
     const first = await aSessionWithHandoff();
     const second = await aSessionWithHandoff();
-    const firstWaiver = await insertWaiver(first.session.id, await ticketIdFor(first.session.id, 2));
-    const secondWaiver = await insertWaiver(second.session.id, await ticketIdFor(second.session.id, 2));
+    const firstWaiver = await insertWaiver(
+      first.session.id,
+      await ticketIdFor(first.session.id, 2),
+    );
+    const secondWaiver = await insertWaiver(
+      second.session.id,
+      await ticketIdFor(second.session.id, 2),
+    );
 
-    await expect(removeRuleWaiver.run({ sessionId: first.session.id, waiverId: secondWaiver })).rejects.toMatchObject({
+    await expect(
+      removeRuleWaiver.run({
+        sessionId: first.session.id,
+        waiverId: secondWaiver,
+      }),
+    ).rejects.toMatchObject({
       errorCode: "waiver-not-found",
       statusCode: 404,
     });
-    await expect(removeRuleWaiver.run({ sessionId: first.session.id, waiverId: "unknown" })).rejects.toMatchObject({
+    await expect(
+      removeRuleWaiver.run({
+        sessionId: first.session.id,
+        waiverId: "unknown",
+      }),
+    ).rejects.toMatchObject({
       errorCode: "waiver-not-found",
       statusCode: 404,
     });
     expect(await getDb().select().from(schema.ruleWaivers)).toHaveLength(2);
 
-    await removeRuleWaiver.run({ sessionId: first.session.id, waiverId: firstWaiver });
-    expect((await getDb().select().from(schema.ruleWaivers)).map((row) => row.id)).toEqual([secondWaiver]);
+    await removeRuleWaiver.run({
+      sessionId: first.session.id,
+      waiverId: firstWaiver,
+    });
+    expect(
+      (await getDb().select().from(schema.ruleWaivers)).map((row) => row.id),
+    ).toEqual([secondWaiver]);
   });
 
   it("refuses an unknown session with 404, not as an unknown waiver", async () => {
@@ -240,25 +295,52 @@ describe("remove-rule-waiver", () => {
 
   it("removes a lapsed waiver", async () => {
     const { root, session } = await aSessionWithHandoff();
-    await groundNow(session.id, root, withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]));
-    const waiverId = await insertWaiver(session.id, await ticketIdFor(session.id, 2), {
-      missingFilesJson: JSON.stringify(["docs/other.md"]),
+    await groundNow(
+      session.id,
+      root,
+      withClaimsOnTicket(2, [claim("AGENTS.md:10", ["docs/a.md"])]),
+    );
+    const waiverId = await insertWaiver(
+      session.id,
+      await ticketIdFor(session.id, 2),
+      {
+        missingFilesJson: JSON.stringify(["docs/other.md"]),
+      },
+    );
+
+    const result = await removeRuleWaiver.run({
+      sessionId: session.id,
+      waiverId,
     });
 
-    const result = await removeRuleWaiver.run({ sessionId: session.id, waiverId });
-
-    expect(result.ruleConflicts.map((each) => each.citation)).toEqual(["AGENTS.md:10"]);
+    expect(result.ruleConflicts.map((each) => each.citation)).toEqual([
+      "AGENTS.md:10",
+    ]);
     expect(await waiverRows(session.id)).toHaveLength(0);
   });
 
   it("deletes the row and returns both lists empty when the session has no handoff", async () => {
     const root = repos.create();
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" });
-    const session = await createSession.run({ title: "No handoff", idea: "An idea.", projectId: project.id });
-    const ticketId = await insertTicket(session.id, { number: 1, slug: "only" });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+    });
+    const session = await createSession.run({
+      title: "No handoff",
+      idea: "An idea.",
+      projectId: project.id,
+    });
+    const ticketId = await insertTicket(session.id, {
+      number: 1,
+      slug: "only",
+    });
     const waiverId = await insertWaiver(session.id, ticketId);
 
-    const result = await removeRuleWaiver.run({ sessionId: session.id, waiverId });
+    const result = await removeRuleWaiver.run({
+      sessionId: session.id,
+      waiverId,
+    });
 
     expect(result).toEqual({ ruleConflicts: [], acceptedRuleConflicts: [] });
     expect(await waiverRows(session.id)).toHaveLength(0);
@@ -266,10 +348,19 @@ describe("remove-rule-waiver", () => {
 
   it("deletes the row and returns both lists empty when the handoff source cannot load", async () => {
     const { session } = await aSessionWithHandoff();
-    const waiverId = await insertWaiver(session.id, await ticketIdFor(session.id, 2));
-    await getDb().update(schema.sessions).set({ projectId: null }).where(eq(schema.sessions.id, session.id));
+    const waiverId = await insertWaiver(
+      session.id,
+      await ticketIdFor(session.id, 2),
+    );
+    await getDb()
+      .update(schema.sessions)
+      .set({ projectId: null })
+      .where(eq(schema.sessions.id, session.id));
 
-    const result = await removeRuleWaiver.run({ sessionId: session.id, waiverId });
+    const result = await removeRuleWaiver.run({
+      sessionId: session.id,
+      waiverId,
+    });
 
     expect(result).toEqual({ ruleConflicts: [], acceptedRuleConflicts: [] });
     expect(await waiverRows(session.id)).toHaveLength(0);

@@ -32,7 +32,9 @@ export default defineAction({
       ...row,
       modelLocked: isModelLocked(row),
       exportRetired: retirement.retired,
-      retiredWorkingFolder: retirement.retired ? retirement.workingFolder : null,
+      retiredWorkingFolder: retirement.retired
+        ? retirement.workingFolder
+        : null,
       technicalLevel: await getTechnicalLevel(row.ownerId),
     };
   },

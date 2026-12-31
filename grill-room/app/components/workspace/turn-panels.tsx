@@ -181,9 +181,7 @@ export function TurnFailedPanel({
       <div className="flex flex-col items-center gap-3 text-center">
         <IconAlertTriangle
           className={
-            isRateLimit
-              ? "size-6 text-owed"
-              : "size-6 text-destructive"
+            isRateLimit ? "size-6 text-owed" : "size-6 text-destructive"
           }
         />
         <h3 className="text-base font-medium">{headline}</h3>

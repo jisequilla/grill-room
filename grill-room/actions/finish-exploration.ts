@@ -11,7 +11,9 @@ export default defineAction({
     withoutSummary: z
       .boolean()
       .default(false)
-      .describe("End it without a new summary. Only right after the summary failed."),
+      .describe(
+        "End it without a new summary. Only right after the summary failed.",
+      ),
   }),
   run: ({ decisionId, withoutSummary }) =>
     finishExploration(decisionId, withoutSummary),

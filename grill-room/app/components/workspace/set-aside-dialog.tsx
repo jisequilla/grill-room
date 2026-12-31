@@ -3,6 +3,7 @@ import {
   useActionMutation,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import type { DecisionDispositionTarget } from "@shared/session-constants";
 import { IconArchive } from "@tabler/icons-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -21,8 +22,6 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-
-import type { DecisionDispositionTarget } from "@shared/session-constants";
 
 export const SET_ASIDE_TARGETS: readonly {
   value: DecisionDispositionTarget;
@@ -140,7 +139,11 @@ export function SetAsideDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setOpen(false)}
+            >
               {t("workspace.cancel")}
             </Button>
             <Button type="submit" disabled={target === null || isPending}>

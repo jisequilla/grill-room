@@ -2,7 +2,10 @@ import { defineAction, fail } from "@agent-native/core/action";
 import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
-import { runConsistencyTurn, tooManyTicketsMessage } from "../server/consistency.js";
+import {
+  runConsistencyTurn,
+  tooManyTicketsMessage,
+} from "../server/consistency.js";
 import { getDb, schema } from "../server/db/index.js";
 import { MAX_HANDOFF_SCOUT_TICKETS } from "../server/interviewer/index.js";
 import { ticketsAreCurrent } from "../server/tickets.js";
@@ -45,10 +48,13 @@ export default defineAction({
       .limit(1);
 
     if (!spec) {
-      fail("This session has no spec yet. Synthesize one and break it into tickets first.", {
-        errorCode: "spec-missing",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no spec yet. Synthesize one and break it into tickets first.",
+        {
+          errorCode: "spec-missing",
+          statusCode: 409,
+        },
+      );
     }
 
     const tickets = await db
@@ -57,10 +63,13 @@ export default defineAction({
       .where(eq(schema.tickets.sessionId, sessionId));
 
     if (tickets.length === 0) {
-      fail("This session has no tickets yet. Break the spec into tickets first.", {
-        errorCode: "no-tickets",
-        statusCode: 409,
-      });
+      fail(
+        "This session has no tickets yet. Break the spec into tickets first.",
+        {
+          errorCode: "no-tickets",
+          statusCode: 409,
+        },
+      );
     }
 
     if (!ticketsAreCurrent(spec)) {
@@ -71,10 +80,13 @@ export default defineAction({
     }
 
     if (tickets.length > MAX_HANDOFF_SCOUT_TICKETS) {
-      fail(tooManyTicketsMessage(tickets.length, MAX_HANDOFF_SCOUT_TICKETS, false), {
-        errorCode: "too-many-tickets",
-        statusCode: 409,
-      });
+      fail(
+        tooManyTicketsMessage(tickets.length, MAX_HANDOFF_SCOUT_TICKETS, false),
+        {
+          errorCode: "too-many-tickets",
+          statusCode: 409,
+        },
+      );
     }
 
     await runConsistencyTurn(sessionId);

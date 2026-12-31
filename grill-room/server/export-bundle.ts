@@ -171,7 +171,10 @@ import {
   type BriefGroundingWithStaleness,
 } from "./brief-grounding.js";
 import { getDb, schema } from "./db/index.js";
-import { pendingForProject, type PendingDelegationProposal } from "./delegation-values.js";
+import {
+  pendingForProject,
+  type PendingDelegationProposal,
+} from "./delegation-values.js";
 import {
   adrWorthyDecisions,
   applySlugPattern,
@@ -218,7 +221,11 @@ import {
 import { getProject, measuredVisibility } from "./projects.js";
 import { currentReadiness, readinessOverride } from "./readiness.js";
 import { currentScoutReport } from "./scout-report.js";
-import { describeTickets, separateOverlaps, ticketsAreCurrent } from "./tickets.js";
+import {
+  describeTickets,
+  separateOverlaps,
+  ticketsAreCurrent,
+} from "./tickets.js";
 import { describeDecisions, describeHistoryEntry } from "./tree.js";
 
 const NO_TICKETS_REASON = "This session has no tickets to export.";
@@ -240,7 +247,11 @@ export type BriefGroundingState = "absent" | "current" | "stale";
  * already reflects, so it can appear in a preview too, not only after a real
  * export writes (or, here, declines to write) the file.
  */
-export type UngroundedBriefReason = "edited" | "no-grounding" | "not-covered" | "kept";
+export type UngroundedBriefReason =
+  | "edited"
+  | "no-grounding"
+  | "not-covered"
+  | "kept";
 
 /** A brief this plan does not write grounded, and why. */
 export interface UngroundedBrief {
@@ -379,23 +390,39 @@ export interface ExportBundlePlan {
   adrSuggestionsWithoutTickets: { key: string; title: string }[];
 }
 
-export type PreviewAcceptedRuleConflict = PreviewRuleConflict & { waiverId: string; reason: string };
+export type PreviewAcceptedRuleConflict = PreviewRuleConflict & {
+  waiverId: string;
+  reason: string;
+};
 
 /** The preview's two conflict lists, with each entry's ticket title added. */
 export function ruleConflictLists(
   source: HandoffSource,
   grounding: HandoffGrounding | null,
-): { ruleConflicts: PreviewRuleConflict[]; acceptedRuleConflicts: PreviewAcceptedRuleConflict[] } {
-  const titleOf = (ticket: number) => source.tickets.find((candidate) => candidate.number === ticket)?.title ?? "";
+): {
+  ruleConflicts: PreviewRuleConflict[];
+  acceptedRuleConflicts: PreviewAcceptedRuleConflict[];
+} {
+  const titleOf = (ticket: number) =>
+    source.tickets.find((candidate) => candidate.number === ticket)?.title ??
+    "";
   const { open, accepted } = partitionRuleConflicts(source, grounding);
   return {
-    ruleConflicts: open.map((conflict) => ({ ...conflict, title: titleOf(conflict.ticket) })),
-    acceptedRuleConflicts: accepted.map((conflict) => ({ ...conflict, title: titleOf(conflict.ticket) })),
+    ruleConflicts: open.map((conflict) => ({
+      ...conflict,
+      title: titleOf(conflict.ticket),
+    })),
+    acceptedRuleConflicts: accepted.map((conflict) => ({
+      ...conflict,
+      title: titleOf(conflict.ticket),
+    })),
   };
 }
 
 /** The grounding as the renderers take it. */
-export function handoffGroundingOf(grounding: BriefGroundingWithStaleness | null): HandoffGrounding | null {
+export function handoffGroundingOf(
+  grounding: BriefGroundingWithStaleness | null,
+): HandoffGrounding | null {
   return grounding
     ? {
         tickets: grounding.result.tickets,
@@ -409,14 +436,18 @@ export function handoffGroundingOf(grounding: BriefGroundingWithStaleness | null
 }
 
 /** The session's conflict lists, both empty with no handoff or no loadable source. */
-export async function loadRuleConflictLists(
-  sessionId: string,
-): Promise<{ ruleConflicts: PreviewRuleConflict[]; acceptedRuleConflicts: PreviewAcceptedRuleConflict[] }> {
+export async function loadRuleConflictLists(sessionId: string): Promise<{
+  ruleConflicts: PreviewRuleConflict[];
+  acceptedRuleConflicts: PreviewAcceptedRuleConflict[];
+}> {
   const empty = { ruleConflicts: [], acceptedRuleConflicts: [] };
   if (!(await getHandoffRow(sessionId))) return empty;
   const loaded = await loadHandoffSource(sessionId);
   if (!("source" in loaded)) return empty;
-  return ruleConflictLists(loaded.source, handoffGroundingOf(await currentBriefGrounding(sessionId)));
+  return ruleConflictLists(
+    loaded.source,
+    handoffGroundingOf(await currentBriefGrounding(sessionId)),
+  );
 }
 
 /** One rule conflict, as the preview lists it. */
@@ -490,9 +521,13 @@ async function realLocation(target: string): Promise<string> {
   }
 }
 
-async function assertContained(targets: readonly string[], realRoot: string): Promise<void> {
+async function assertContained(
+  targets: readonly string[],
+  realRoot: string,
+): Promise<void> {
   for (const target of targets) {
-    if (!isStrictlyInside(await realLocation(target), realRoot)) refuseOutsideRoot(target);
+    if (!isStrictlyInside(await realLocation(target), realRoot))
+      refuseOutsideRoot(target);
   }
 }
 
@@ -525,7 +560,8 @@ export async function exportRetirement(
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
     .limit(1);
-  if (!session?.projectId || session.lastDurableExportFolder === null) return notRetired;
+  if (!session?.projectId || session.lastDurableExportFolder === null)
+    return notRetired;
   const project = await getProject(session.projectId);
   if (!project) return notRetired;
 
@@ -533,7 +569,11 @@ export async function exportRetirement(
   try {
     manifest = parseExportManifest(
       await fs.readFile(
-        path.join(project.rootPath, session.lastDurableExportFolder, EXPORT_MANIFEST_FILE),
+        path.join(
+          project.rootPath,
+          session.lastDurableExportFolder,
+          EXPORT_MANIFEST_FILE,
+        ),
         "utf8",
       ),
     );
@@ -551,7 +591,8 @@ export async function exportRetirement(
   }
 
   const workingFolder = manifest.otherRootFolder;
-  if (path.isAbsolute(workingFolder) || workingFolder.includes("\0")) return notRetired;
+  if (path.isAbsolute(workingFolder) || workingFolder.includes("\0"))
+    return notRetired;
   let realRoot: string;
   try {
     realRoot = await fs.realpath(project.rootPath);
@@ -565,7 +606,9 @@ export async function exportRetirement(
   try {
     await fs.lstat(workingDir);
   } catch (error) {
-    return errorCode(error) === "ENOENT" ? { retired: true, workingFolder } : { retired: false, workingFolder };
+    return errorCode(error) === "ENOENT"
+      ? { retired: true, workingFolder }
+      : { retired: false, workingFolder };
   }
   return { retired: false, workingFolder };
 }
@@ -573,9 +616,12 @@ export async function exportRetirement(
 async function directoryNames(folder: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(folder, { withFileTypes: true });
-    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    return entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
   } catch (error) {
-    if (errorCode(error) === "ENOENT" || errorCode(error) === "ENOTDIR") return [];
+    if (errorCode(error) === "ENOENT" || errorCode(error) === "ENOTDIR")
+      return [];
     throw error;
   }
 }
@@ -599,7 +645,8 @@ function bundleRelative(bundleDir: string, absolute: string): string {
  * null when it is empty, absolute, holds a NUL, or climbs out of the bundle.
  */
 function resolveInsideBundle(bundleDir: string, entry: string): string | null {
-  if (entry.length === 0 || path.isAbsolute(entry) || entry.includes("\0")) return null;
+  if (entry.length === 0 || path.isAbsolute(entry) || entry.includes("\0"))
+    return null;
   const absolute = path.resolve(bundleDir, entry);
   return isStrictlyInside(absolute, bundleDir) ? absolute : null;
 }
@@ -618,7 +665,10 @@ async function readPreviousManifest(
 ): Promise<ParsedExportManifest | null> {
   let content: string;
   try {
-    content = await fs.readFile(path.join(bundleDir, EXPORT_MANIFEST_FILE), "utf8");
+    content = await fs.readFile(
+      path.join(bundleDir, EXPORT_MANIFEST_FILE),
+      "utf8",
+    );
   } catch {
     return null;
   }
@@ -681,18 +731,24 @@ async function isEdited(
   if (previous!.version === 1) return false;
   if (entry.sha256 === null) return true;
   try {
-    return hashExportContent(await fs.readFile(absolutePath, "utf8")) !== entry.sha256;
+    return (
+      hashExportContent(await fs.readFile(absolutePath, "utf8")) !==
+      entry.sha256
+    );
   } catch {
     return true;
   }
 }
 
 function refuseOverride(override: string): never {
-  fail(`Refusing to export: the override ${override} resolves outside both bundle directories.`, {
-    errorCode: "override-outside-bundle",
-    statusCode: 400,
-    details: { path: override },
-  });
+  fail(
+    `Refusing to export: the override ${override} resolves outside both bundle directories.`,
+    {
+      errorCode: "override-outside-bundle",
+      statusCode: 400,
+      details: { path: override },
+    },
+  );
 }
 
 /**
@@ -707,14 +763,17 @@ async function resolveOverrides(
 ): Promise<Set<string>> {
   const resolved = new Set<string>();
   if (overrides.length === 0) return resolved;
-  const realBundles = await Promise.all(bundleDirs.map((bundleDir) => realLocation(bundleDir)));
+  const realBundles = await Promise.all(
+    bundleDirs.map((bundleDir) => realLocation(bundleDir)),
+  );
   for (const override of overrides) {
     const absolute = resolveInsideBundle(rootPath, override);
     if (absolute === null) refuseOverride(override);
     const real = await realLocation(absolute);
     const inside = bundleDirs.some(
       (bundleDir, index) =>
-        isStrictlyInside(absolute, bundleDir) && isStrictlyInside(real, realBundles[index]!),
+        isStrictlyInside(absolute, bundleDir) &&
+        isStrictlyInside(real, realBundles[index]!),
     );
     if (!inside) refuseOverride(override);
     resolved.add(bundleRelative(rootPath, absolute));
@@ -739,22 +798,35 @@ function checkFolderName(folderName: string): void {
     folderName === ".." ||
     /[\\/\0]/.test(folderName)
   ) {
-    fail(`The project's slug pattern produced an unusable folder name: "${folderName}"`, {
-      errorCode: "invalid-folder-name",
-      statusCode: 400,
-    });
+    fail(
+      `The project's slug pattern produced an unusable folder name: "${folderName}"`,
+      {
+        errorCode: "invalid-folder-name",
+        statusCode: 400,
+      },
+    );
   }
 }
 
 /** The files that explain the built system: written to the durable root. Everything else is working. */
-const DURABLE_FILES: ReadonlySet<string> = new Set(["spec.md", INTENT_FILE, DECISIONS_FILE]);
+const DURABLE_FILES: ReadonlySet<string> = new Set([
+  "spec.md",
+  INTENT_FILE,
+  DECISIONS_FILE,
+]);
 
 /**
  * Each planned file of one root, then its manifest, as absolute paths inside
  * `bundleDir`; refused with `path-escape` when one would land outside it.
  */
-function plannedPathsIn(bundleDir: string, content: readonly PlannedExportFile[]): string[] {
-  return [...content.map((file) => file.relativePath), EXPORT_MANIFEST_FILE].map((relativePath) => {
+function plannedPathsIn(
+  bundleDir: string,
+  content: readonly PlannedExportFile[],
+): string[] {
+  return [
+    ...content.map((file) => file.relativePath),
+    EXPORT_MANIFEST_FILE,
+  ].map((relativePath) => {
     const absolutePath = path.resolve(bundleDir, relativePath);
     if (!isStrictlyInside(absolutePath, bundleDir)) {
       fail(
@@ -825,7 +897,9 @@ async function planRoot(input: {
     scoutCommit: input.scoutCommit,
     headCommit: input.headCommit,
     planned: contentFiles,
-    keptRemovals: removals.filter((removal) => removal.kept).map((removal) => removal.relativePath),
+    keptRemovals: removals
+      .filter((removal) => removal.kept)
+      .map((removal) => removal.relativePath),
   });
   const manifestPath = input.plannedPaths[input.plannedPaths.length - 1]!;
 
@@ -854,7 +928,9 @@ async function planRoot(input: {
  * no project, no current spec, an empty slug, or any path that resolves
  * outside the real project root.
  */
-export async function planExportBundle(input: PlanExportBundleInput): Promise<ExportBundlePlan> {
+export async function planExportBundle(
+  input: PlanExportBundleInput,
+): Promise<ExportBundlePlan> {
   const db = getDb();
 
   const [session] = await db
@@ -862,7 +938,8 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     .from(schema.sessions)
     .where(eq(schema.sessions.id, input.sessionId))
     .limit(1);
-  if (!session) fail(`Session not found: ${input.sessionId}`, { statusCode: 404 });
+  if (!session)
+    fail(`Session not found: ${input.sessionId}`, { statusCode: 404 });
 
   if (!session.projectId) {
     fail("Choose the project this session exports into before exporting.", {
@@ -891,14 +968,18 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     });
   }
   if (!spec.current) {
-    fail("The spec is out of date with the design tree. Regenerate it before exporting.", {
-      errorCode: "spec-not-current",
-      statusCode: 409,
-    });
+    fail(
+      "The spec is out of date with the design tree. Regenerate it before exporting.",
+      {
+        errorCode: "spec-not-current",
+        statusCode: 409,
+      },
+    );
   }
 
   const proposedSlug = proposeSlug(session.title, session.id);
-  const slug = input.slug === undefined ? proposedSlug : sanitizeSlug(input.slug);
+  const slug =
+    input.slug === undefined ? proposedSlug : sanitizeSlug(input.slug);
   if (slug.length === 0) {
     fail("The slug needs at least one letter or digit.", {
       errorCode: "invalid-slug",
@@ -918,8 +999,14 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
 
   // One folder name for both roots, so `{seq}` and the reuse of an earlier
   // sequenced folder read the folder names of both.
-  const durableExportDir = path.resolve(project.rootPath, project.durableExportFolder);
-  const workingExportDir = path.resolve(project.rootPath, project.workingExportFolder);
+  const durableExportDir = path.resolve(
+    project.rootPath,
+    project.durableExportFolder,
+  );
+  const workingExportDir = path.resolve(
+    project.rootPath,
+    project.workingExportFolder,
+  );
   const existingNames = [
     ...(await directoryNames(durableExportDir)),
     ...(await directoryNames(workingExportDir)),
@@ -927,20 +1014,31 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   const date = formatLocalDate(input.now ?? new Date());
   const folderName =
     findSequencedFolder(project.slugPattern, { slug, date }, existingNames) ??
-    applySlugPattern(project.slugPattern, { slug, date, seq: nextSequence(existingNames) });
+    applySlugPattern(project.slugPattern, {
+      slug,
+      date,
+      seq: nextSequence(existingNames),
+    });
   checkFolderName(folderName);
 
   const bundleDir = path.join(workingExportDir, folderName);
   const bundleFolder = bundleRelative(project.rootPath, bundleDir);
   const durableBundleDir = path.join(durableExportDir, folderName);
-  const durableBundleFolder = bundleRelative(project.rootPath, durableBundleDir);
+  const durableBundleFolder = bundleRelative(
+    project.rootPath,
+    durableBundleDir,
+  );
   // The durable folder's own visibility, so `{{DOCS}}` and the wording around
   // it follow it. A durable folder git cannot classify follows the stored flag
   // silently: `visibilityUnchecked` describes the working folder only.
-  const durableMeasured = await measuredVisibility(project.rootPath, durableBundleFolder);
+  const durableMeasured = await measuredVisibility(
+    project.rootPath,
+    durableBundleFolder,
+  );
   const durableVisibility = durableMeasured ?? project.visibility;
   const durableFolderIgnored = durableMeasured === "ignored";
-  const rootRelative = (absolutePath: string) => bundleRelative(project.rootPath, absolutePath);
+  const rootRelative = (absolutePath: string) =>
+    bundleRelative(project.rootPath, absolutePath);
 
   // Measured fresh for this export only: the stored flag goes stale when an
   // ignore rule changes after registration, and nothing else looks at
@@ -960,7 +1058,10 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   // disk hash against the previous manifest and on `overridePaths`, never on
   // the content this plan renders for it, so reading these this early is
   // safe: nothing below changes what they report.
-  const durablePrevious = await readPreviousManifest(durableBundleDir, "durable");
+  const durablePrevious = await readPreviousManifest(
+    durableBundleDir,
+    "durable",
+  );
   const workingPrevious = await readPreviousManifest(bundleDir, "working");
   const overrides = await resolveOverrides(
     project.rootPath,
@@ -996,7 +1097,9 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   ]);
 
   const decisions = describeDecisions(decisionRows);
-  const suggestedIds = adrWorthyDecisions(decisions).map((decision) => decision.id);
+  const suggestedIds = adrWorthyDecisions(decisions).map(
+    (decision) => decision.id,
+  );
   const historyRows = suggestedIds.length
     ? await db
         .select()
@@ -1005,7 +1108,8 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
         .orderBy(schema.decisionHistory.recordedAt, schema.decisionHistory.id)
     : [];
   const history: Record<string, ReturnType<typeof describeHistoryEntry>[]> = {};
-  for (const row of historyRows) (history[row.decisionId] ??= []).push(describeHistoryEntry(row));
+  for (const row of historyRows)
+    (history[row.decisionId] ??= []).push(describeHistoryEntry(row));
 
   const adrTicket =
     exportTickets.length > 0
@@ -1026,7 +1130,9 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     readinessOverride: readinessOverride(session),
     scoutReport,
     history,
-    adrTicket: adrTicket ? { ...adrTicket, body: renderAdrTicketBody(adrTicket) } : null,
+    adrTicket: adrTicket
+      ? { ...adrTicket, body: renderAdrTicketBody(adrTicket) }
+      : null,
   });
 
   const handoff = (await getHandoffRow(session.id)) ?? null;
@@ -1035,29 +1141,47 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   const exportBlockedReason: ExportGateReason | null =
     gate.reason ??
     (durableFolderIgnored ? "durable-folder-ignored" : null) ??
-    (retirement.retired && input.reexportRetired !== true ? "export-retired" : null);
+    (retirement.retired && input.reexportRetired !== true
+      ? "export-retired"
+      : null);
   const grounding = await currentBriefGrounding(session.id);
   const briefGroundingState: BriefGroundingState = !grounding
     ? "absent"
     : grounding.current
       ? "current"
       : "stale";
-  const briefGroundingStaleReason = grounding && !grounding.current ? grounding.staleReason : null;
+  const briefGroundingStaleReason =
+    grounding && !grounding.current ? grounding.staleReason : null;
   const groundingForRender = handoffGroundingOf(grounding);
   const groundingCurrent = groundingForRender?.current === true;
 
   // Hoisted above the `if (handoff)` block so `preview-export` can report
   // what `{{BUNDLE}}` and `{{DOCS}}` become for this plan even before a
   // handoff exists.
-  const bundlePath = bundlePathFor(exportFacts.visibility, project.rootPath, bundleDir);
-  const durableBundlePath = bundlePathFor(durableVisibility, project.rootPath, durableBundleDir);
+  const bundlePath = bundlePathFor(
+    exportFacts.visibility,
+    project.rootPath,
+    bundleDir,
+  );
+  const durableBundlePath = bundlePathFor(
+    durableVisibility,
+    project.rootPath,
+    durableBundleDir,
+  );
 
   if (adrTicket) {
     const issuePrefix = `issues/${padTicketNumber(adrTicket.number, exportTickets.length)}-`;
     const adrFile = plan.files.find(
-      (file) => file.relativePath.startsWith(issuePrefix) && file.relativePath.includes(adrTicket.slug),
+      (file) =>
+        file.relativePath.startsWith(issuePrefix) &&
+        file.relativePath.includes(adrTicket.slug),
     );
-    if (adrFile) adrFile.content = fillBundlePath(adrFile.content, bundlePath, durableBundlePath);
+    if (adrFile)
+      adrFile.content = fillBundlePath(
+        adrFile.content,
+        bundlePath,
+        durableBundlePath,
+      );
   }
 
   const handoffFiles: { relativePath: string; content: string }[] = [];
@@ -1066,7 +1190,10 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
   // whether the hash guard will keep any brief's file.
   const groundedBriefs: number[] = [];
   const ungroundedBriefs: UngroundedBrief[] = [];
-  let previewLists: ReturnType<typeof ruleConflictLists> = { ruleConflicts: [], acceptedRuleConflicts: [] };
+  let previewLists: ReturnType<typeof ruleConflictLists> = {
+    ruleConflicts: [],
+    acceptedRuleConflicts: [],
+  };
   if (handoff) {
     // Export is the one place grounding reaches the handoff's text: it
     // applies here, not at generation time, because grounding happens after
@@ -1116,46 +1243,73 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
               number: ticket.number,
               blockedBy: ticket.blockedBy,
               files: (
-                grounding.result.tickets.find((entry) => entry.number === ticket.number)
-                  ?.filesToChange ?? []
+                grounding.result.tickets.find(
+                  (entry) => entry.number === ticket.number,
+                )?.filesToChange ?? []
               ).map((file) => file.path),
             })),
             collisionKey,
           )
         : null;
     const handoffExportFacts: ExportFacts = separated?.ok
-      ? { ...exportFacts, waves: separated.waves, implicitEdges: separated.implicitEdges }
+      ? {
+          ...exportFacts,
+          waves: separated.waves,
+          implicitEdges: separated.implicitEdges,
+        }
       : exportFacts;
 
     const briefEntries = parseBriefs(handoff.briefsJson);
     const briefFiles: { relativePath: string; content: string }[] = [];
 
     for (const brief of briefEntries) {
-      const ticket = briefSource?.tickets.find((candidate) => candidate.number === brief.ticketNumber) ?? null;
+      const ticket =
+        briefSource?.tickets.find(
+          (candidate) => candidate.number === brief.ticketNumber,
+        ) ?? null;
       const eligible =
         briefSource !== null &&
         ticket !== null &&
         (!wasEdited ||
           (brief.generatedSha256 !== undefined
             ? hashExportContent(brief.markdown) === brief.generatedSha256
-            : withDocsToken(brief.markdown) === renderBrief(briefSource, ticket)));
+            : withDocsToken(brief.markdown) ===
+              renderBrief(briefSource, ticket)));
       const covered =
-        groundingForRender?.tickets.some((entry) => entry.number === brief.ticketNumber) ?? false;
+        groundingForRender?.tickets.some(
+          (entry) => entry.number === brief.ticketNumber,
+        ) ?? false;
       const markdown =
         eligible && briefSource !== null && ticket !== null
-          ? renderBrief(briefSource, ticket, { grounding: groundingForRender }, exportFacts)
+          ? renderBrief(
+              briefSource,
+              ticket,
+              { grounding: groundingForRender },
+              exportFacts,
+            )
           : brief.markdown;
 
       if (!eligible) {
         ungroundedBriefs.push({ ticket: brief.ticketNumber, reason: "edited" });
       } else if (!groundingForRender) {
-        ungroundedBriefs.push({ ticket: brief.ticketNumber, reason: "no-grounding" });
+        ungroundedBriefs.push({
+          ticket: brief.ticketNumber,
+          reason: "no-grounding",
+        });
       } else if (!covered) {
-        ungroundedBriefs.push({ ticket: brief.ticketNumber, reason: "not-covered" });
+        ungroundedBriefs.push({
+          ticket: brief.ticketNumber,
+          reason: "not-covered",
+        });
       } else {
         const briefAbsolutePath = path.resolve(bundleDir, brief.relativePath);
-        const briefEditedOnDisk = await isEdited(briefAbsolutePath, brief.relativePath, workingPrevious);
-        const briefKept = briefEditedOnDisk && !overrides.has(rootRelative(briefAbsolutePath));
+        const briefEditedOnDisk = await isEdited(
+          briefAbsolutePath,
+          brief.relativePath,
+          workingPrevious,
+        );
+        const briefKept =
+          briefEditedOnDisk && !overrides.has(rootRelative(briefAbsolutePath));
         if (briefKept) {
           ungroundedBriefs.push({ ticket: brief.ticketNumber, reason: "kept" });
         } else {
@@ -1163,7 +1317,10 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
         }
       }
 
-      briefFiles.push({ relativePath: brief.relativePath, content: fillBundlePath(markdown, bundlePath, durableBundlePath) });
+      briefFiles.push({
+        relativePath: brief.relativePath,
+        content: fillBundlePath(markdown, bundlePath, durableBundlePath),
+      });
     }
 
     // HANDOFF.md may say "the briefs are grounded" only once every brief this
@@ -1175,17 +1332,25 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     // hash guard at this point, computed per brief in the loop above, before
     // this decision is made — never after, or a brief the guard kept could
     // still count as grounded here.
-    const allBriefsGrounded = briefEntries.length > 0 && ungroundedBriefs.length === 0;
+    const allBriefsGrounded =
+      briefEntries.length > 0 && ungroundedBriefs.length === 0;
     const useGroundedWording = groundingCurrent && allBriefsGrounded;
     const headerEligible =
       briefSource !== null &&
       (!wasEdited ||
         (handoff.markdownGeneratedSha256 !== null
-          ? hashExportContent(handoff.markdown) === handoff.markdownGeneratedSha256
-          : withDocsToken(handoff.markdown) === renderHandoffMarkdown(briefSource)));
+          ? hashExportContent(handoff.markdown) ===
+            handoff.markdownGeneratedSha256
+          : withDocsToken(handoff.markdown) ===
+            renderHandoffMarkdown(briefSource)));
     const headerMarkdown =
       headerEligible && briefSource !== null
-        ? renderHandoffMarkdown(briefSource, useGroundedWording, handoffExportFacts, groundingForRender)
+        ? renderHandoffMarkdown(
+            briefSource,
+            useGroundedWording,
+            handoffExportFacts,
+            groundingForRender,
+          )
         : handoff.markdown;
     handoffFiles.push({
       relativePath: HANDOFF_FILE,
@@ -1194,7 +1359,9 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     handoffFiles.push(...briefFiles);
   }
 
-  const durableContent = plan.files.filter((file) => DURABLE_FILES.has(file.relativePath));
+  const durableContent = plan.files.filter((file) =>
+    DURABLE_FILES.has(file.relativePath),
+  );
   const workingContent = [
     ...handoffFiles.slice(0, 1),
     ...plan.files.filter((file) => !DURABLE_FILES.has(file.relativePath)),
@@ -1293,7 +1460,10 @@ export async function planExportBundle(input: PlanExportBundleInput): Promise<Ex
     briefGroundingStaleReason,
     groundedBriefs,
     ungroundedBriefs,
-    delegationProposals: pendingForProject(project, grounding?.result.delegationProposals),
+    delegationProposals: pendingForProject(
+      project,
+      grounding?.result.delegationProposals,
+    ),
     ...previewLists,
     adrSuggestionsWithoutTickets: plan.adrSuggestionsWithoutTickets,
   };

@@ -5,7 +5,12 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { chooseScenario, createSession, registerProject, setSessionProject } from "./support";
+import {
+  chooseScenario,
+  createSession,
+  registerProject,
+  setSessionProject,
+} from "./support";
 
 /** Variables that would point git at the repository running the tests instead. */
 const INHERITED_REPO_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
@@ -34,7 +39,9 @@ function git(repo: string, args: string[]): void {
 
 /** A throwaway repository with one commit, for the session to hand off into. */
 function createProjectRepo(): string {
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-unproduced-project-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-unproduced-project-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -59,7 +66,10 @@ test.afterEach(() => {
   rmSync(repoRoot, { recursive: true, force: true });
 });
 
-test("the tickets page and the handoff flag an input no ticket produces", async ({ page, request }) => {
+test("the tickets page and the handoff flag an input no ticket produces", async ({
+  page,
+  request,
+}) => {
   const sessionId = await createSession(page, {
     title: "Unproduced inputs e2e",
     idea: "A workspace whose data lives on disk.",
@@ -78,11 +88,18 @@ test("the tickets page and the handoff flag an input no ticket produces", async 
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
 
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -101,18 +118,24 @@ test("the tickets page and the handoff flag an input no ticket produces", async 
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
 
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
 
   await page.getByTestId("break-into-tickets").click();
   const ticketTwo = page.getByTestId("ticket-row-2");
   await expect(ticketTwo).toContainText("Showing spans");
 
   // ---- The tickets page flags the gap on ticket 2 only ------------------
-  await expect(page.getByTestId("ticket-unresolved-2")).toHaveText("1 unresolved input");
+  await expect(page.getByTestId("ticket-unresolved-2")).toHaveText(
+    "1 unresolved input",
+  );
   await expect(page.getByTestId("ticket-unresolved-item-2-0")).toHaveText(
     'Unresolved: "spans writer" — no ticket or repository file provides it.',
   );
-  await expect(page.getByTestId("ticket-row-1").getByTestId("ticket-unresolved-1")).toHaveCount(0);
+  await expect(
+    page.getByTestId("ticket-row-1").getByTestId("ticket-unresolved-1"),
+  ).toHaveCount(0);
 
   // ---- The handoff lists it ---------------------------------------------
   const handoffSection = page.getByTestId("output-handoff-section");

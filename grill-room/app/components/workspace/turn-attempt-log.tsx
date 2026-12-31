@@ -1,4 +1,5 @@
 import { useT } from "@agent-native/core/client/i18n";
+import type { AttemptKind } from "@shared/session-constants";
 import { IconChevronRight, IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
 
@@ -10,8 +11,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useElapsed } from "@/lib/use-elapsed";
 import { cn } from "@/lib/utils";
-
-import type { AttemptKind } from "@shared/session-constants";
 
 type TurnResult = AgentNativeActionRegistry["get-turn"]["result"];
 
@@ -47,16 +46,12 @@ const KIND_LABEL_KEY: Record<AttemptKind, string> = {
  * their label, not their colour, tells them apart.
  */
 const KIND_CLASS: Record<AttemptKind, string> = {
-  "tree-rule-refusal":
-    "border-owed/30 bg-owed/15 text-owed",
-  "schema-invalid":
-    "border-destructive/30 bg-destructive/10 text-destructive",
+  "tree-rule-refusal": "border-owed/30 bg-owed/15 text-owed",
+  "schema-invalid": "border-destructive/30 bg-destructive/10 text-destructive",
   "resume-fallback": "border-border bg-muted text-muted-foreground",
-  "rate-limit":
-    "border-owed/30 bg-owed/15 text-owed",
+  "rate-limit": "border-owed/30 bg-owed/15 text-owed",
   error: "border-destructive/30 bg-destructive/10 text-destructive",
-  success:
-    "border-settled/25 bg-settled/10 text-settled",
+  success: "border-settled/25 bg-settled/10 text-settled",
 };
 
 /** The pill every kind tag shares, `KindTag`'s own and the interrupted placeholder's alike. */
@@ -89,7 +84,10 @@ function InterruptedTag() {
 
   return (
     <span
-      className={cn(TAG_BASE_CLASS, "border-border bg-muted text-muted-foreground")}
+      className={cn(
+        TAG_BASE_CLASS,
+        "border-border bg-muted text-muted-foreground",
+      )}
       data-testid="attempt-kind"
       data-kind="interrupted"
     >

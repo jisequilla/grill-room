@@ -1,4 +1,10 @@
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  DEPTHS,
+  TECHNICAL_LEVELS,
+  type Depth,
+  type TechnicalLevel,
+} from "@shared/session-constants";
 
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -8,13 +14,6 @@ import {
   TECHNICAL_LEVEL_HELP_KEY,
   TECHNICAL_LEVEL_LABEL_KEY,
 } from "@/lib/session-labels";
-
-import {
-  DEPTHS,
-  TECHNICAL_LEVELS,
-  type Depth,
-  type TechnicalLevel,
-} from "@shared/session-constants";
 
 const OPTION_CLASS =
   "h-auto w-full flex-col items-start gap-0.5 whitespace-normal px-3 py-2 text-left";

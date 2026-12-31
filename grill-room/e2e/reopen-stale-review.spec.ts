@@ -126,6 +126,8 @@ test("reopening a settled decision runs its stale review and re-asks the affecte
   await expect(cards.first()).toContainText("Poll");
   await expect(cards.first()).toContainText("Push");
 
-  const syncRow = treeRows.filter({ hasText: "How does a single page stay current?" });
+  const syncRow = treeRows.filter({
+    hasText: "How does a single page stay current?",
+  });
   await expect(syncRow).toHaveAttribute("data-state", "frontier");
 });

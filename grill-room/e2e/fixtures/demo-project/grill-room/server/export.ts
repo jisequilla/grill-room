@@ -57,7 +57,8 @@ export function parseExportManifest(content: string): string[] | null {
   }
   if (typeof parsed !== "object" || parsed === null) return null;
   const files = (parsed as { files?: unknown }).files;
-  if (!Array.isArray(files) || !files.every((file) => typeof file === "string")) return null;
+  if (!Array.isArray(files) || !files.every((file) => typeof file === "string"))
+    return null;
   return files as string[];
 }
 
@@ -146,7 +147,10 @@ export interface SlugPatternValues {
  * `{date}` and `{seq}` replaced by its value. Anything else in the pattern is
  * kept literally.
  */
-export function applySlugPattern(pattern: string, values: SlugPatternValues): string {
+export function applySlugPattern(
+  pattern: string,
+  values: SlugPatternValues,
+): string {
   return pattern
     .split("{slug}")
     .join(values.slug)
@@ -204,7 +208,10 @@ export function findSequencedFolder(
  * which also destroys `.` and `/`, so a slug like `../../evil` sanitizes down
  * to `evil` rather than escaping the bundle directory.
  */
-export function sanitizeTicketSlug(rawSlug: string, ticketNumber: number): string {
+export function sanitizeTicketSlug(
+  rawSlug: string,
+  ticketNumber: number,
+): string {
   const slug = slugify(rawSlug, 200);
   return slug.length > 0 ? slug : `ticket-${ticketNumber}`;
 }
@@ -221,12 +228,17 @@ export function padTicketNumber(number: number, totalTickets: number): string {
  * starts with a level-1 heading, in which case only the status line is
  * inserted right after it.
  */
-export function renderSpecFile(sessionTitle: string, specMarkdown: string): string {
+export function renderSpecFile(
+  sessionTitle: string,
+  specMarkdown: string,
+): string {
   const headingMatch = /^# .*(?:\r?\n|$)/.exec(specMarkdown);
 
   if (headingMatch) {
     const heading = headingMatch[0].replace(/\r?\n$/, "");
-    const rest = specMarkdown.slice(headingMatch[0].length).replace(/^\r?\n+/, "");
+    const rest = specMarkdown
+      .slice(headingMatch[0].length)
+      .replace(/^\r?\n+/, "");
     return `${heading}\n\n${STATUS_LINE}\n\n${rest}`;
   }
 
@@ -263,7 +275,10 @@ export function planExport(input: PlanExportInput): ExportPlan {
   const totalTickets = input.tickets.length;
 
   const files: PlannedExportFile[] = [
-    { relativePath: "spec.md", content: renderSpecFile(input.sessionTitle, input.specMarkdown) },
+    {
+      relativePath: "spec.md",
+      content: renderSpecFile(input.sessionTitle, input.specMarkdown),
+    },
   ];
 
   for (const ticket of input.tickets) {

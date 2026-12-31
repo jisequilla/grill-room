@@ -182,8 +182,7 @@ export async function applyReopenBatch(input: {
         break;
       }
 
-      const state =
-        deriveTreeStates(treeFacts(rows)).get(row.id) ?? "blocked";
+      const state = deriveTreeStates(treeFacts(rows)).get(row.id) ?? "blocked";
 
       progress.current = { decisionId: row.id, title: row.questionTitle };
       await writeProgress(progress);
@@ -233,13 +232,15 @@ export async function applyReopenBatch(input: {
   return { ...progress, added, failedAt };
 
   function loadDecisions() {
-    return db
-      .select()
-      .from(schema.decisions)
-      .where(eq(schema.decisions.sessionId, sessionId))
-      // `createdAt` has millisecond precision; id as a final tie-break keeps
-      // this deterministic when two decisions land in the same millisecond.
-      .orderBy(schema.decisions.createdAt, schema.decisions.id);
+    return (
+      db
+        .select()
+        .from(schema.decisions)
+        .where(eq(schema.decisions.sessionId, sessionId))
+        // `createdAt` has millisecond precision; id as a final tie-break keeps
+        // this deterministic when two decisions land in the same millisecond.
+        .orderBy(schema.decisions.createdAt, schema.decisions.id)
+    );
   }
 
   async function writeProgress(value: BatchProgress | null): Promise<void> {

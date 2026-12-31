@@ -67,7 +67,9 @@ const factsSchema = z.object({
           example: z.string(),
         })
         .nullable(),
-      template: z.object({ source: z.string(), headings: z.array(z.string()) }).nullable(),
+      template: z
+        .object({ source: z.string(), headings: z.array(z.string()) })
+        .nullable(),
     })
     .nullable()
     .default(null),
@@ -268,7 +270,8 @@ export function projectContextOf(
  */
 async function currentHead(root: string): Promise<string | null | undefined> {
   const inside = await runGit(root, ["rev-parse", "--is-inside-work-tree"]);
-  if (inside.exitCode !== 0 || inside.stdout.trim() !== "true") return undefined;
+  if (inside.exitCode !== 0 || inside.stdout.trim() !== "true")
+    return undefined;
   const head = await runGit(root, ["rev-parse", "HEAD"]);
   return head.exitCode === 0 ? head.stdout.trim() : null;
 }
@@ -413,7 +416,13 @@ export function lineCount(text: string): number {
 
 type ResolvedCitation =
   | { problem: string }
-  | { problem: null; citedPath: string; start: number; end: number; lines: number };
+  | {
+      problem: null;
+      citedPath: string;
+      start: number;
+      end: number;
+      lines: number;
+    };
 
 function resolveCitation(
   projectRoot: string,
@@ -527,7 +536,9 @@ export function clampCitation(projectRoot: string, citation: string): string {
     if (resolved.problem !== null) return citation;
     const { citedPath, start, end, lines } = resolved;
     if (end <= lines || start > lines) return citation;
-    return start === lines ? `${citedPath}:${lines}` : `${citedPath}:${start}-${lines}`;
+    return start === lines
+      ? `${citedPath}:${lines}`
+      : `${citedPath}:${start}-${lines}`;
   } catch {
     return citation;
   }
@@ -677,7 +688,9 @@ export function reasonsToRefuseScoutReport(
   }
 
   const reported = new Set(result.previousDecisions.map((entry) => entry.key));
-  const missing = input.previousDecisionKeys.filter((key) => !reported.has(key));
+  const missing = input.previousDecisionKeys.filter(
+    (key) => !reported.has(key),
+  );
   if (missing.length > 0) {
     reasons.push(
       `previousDecisions is missing ${missing.map((key) => `"${key}"`).join(", ")}; report every decision of the previous report as unchanged, changed or removed.`,

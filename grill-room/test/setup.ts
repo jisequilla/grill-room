@@ -34,7 +34,9 @@ delete process.env.AGENT_USER_EMAIL;
  * which defaults to `~/.claude/projects` — can read the developer's own files.
  * `CLAUDE_CONFIG_DIR` is cleared for the same reason.
  */
-export const TEST_HOME = mkdtempSync(path.join(tmpdir(), "grill-room-test-home-"));
+export const TEST_HOME = mkdtempSync(
+  path.join(tmpdir(), "grill-room-test-home-"),
+);
 process.env.HOME = TEST_HOME;
 delete process.env.CLAUDE_CONFIG_DIR;
 

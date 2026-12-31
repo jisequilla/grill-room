@@ -19,8 +19,13 @@ import updateProject from "./update-project.js";
 const repos = useTempGitRepos();
 
 /** Add a bare remote to a temp repo — for delivery-recipe guessing tests only, never a write the app's own read-only git wrapper allows. */
-function addRemote(root: string, url = "https://example.invalid/repo.git"): void {
-  execFileSync("git", ["-C", root, "remote", "add", "origin", url], { stdio: "ignore" });
+function addRemote(
+  root: string,
+  url = "https://example.invalid/repo.git",
+): void {
+  execFileSync("git", ["-C", root, "remote", "add", "origin", url], {
+    stdio: "ignore",
+  });
 }
 
 describe("project actions", () => {
@@ -28,7 +33,11 @@ describe("project actions", () => {
 
   async function aProject(options: Parameters<typeof repos.create>[0] = {}) {
     const root = repos.create(options);
-    return registerProject.run({ root, verifyCommand: "pnpm test", workingExportFolder: ".scratch" });
+    return registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+    });
   }
 
   it("register-project refuses with the registry's error code", async () => {
@@ -41,7 +50,11 @@ describe("project actions", () => {
     ).rejects.toMatchObject({ errorCode: "not-a-git-repo" });
 
     await expect(
-      registerProject.run({ root: repos.create(), verifyCommand: " ", workingExportFolder: ".scratch" }),
+      registerProject.run({
+        root: repos.create(),
+        verifyCommand: " ",
+        workingExportFolder: ".scratch",
+      }),
     ).rejects.toMatchObject({ errorCode: "verify-command-required" });
   });
 
@@ -139,7 +152,10 @@ describe("project actions", () => {
       adversarialReview: false,
     });
 
-    expect(updated).toMatchObject({ deliveryRecipe: "pull-request", adversarialReview: false });
+    expect(updated).toMatchObject({
+      deliveryRecipe: "pull-request",
+      adversarialReview: false,
+    });
     expect(await getProject.run({ id: project.id })).toMatchObject({
       deliveryRecipe: "pull-request",
       adversarialReview: false,
@@ -155,7 +171,9 @@ describe("project actions", () => {
     });
 
     expect(project.preflightStep).toBe(false);
-    expect(await getProject.run({ id: project.id })).toMatchObject({ preflightStep: false });
+    expect(await getProject.run({ id: project.id })).toMatchObject({
+      preflightStep: false,
+    });
   });
 
   it("register-project, update-project, get-project and list-projects round-trip the durable folder", async () => {
@@ -176,11 +194,18 @@ describe("project actions", () => {
     });
     expect(other.durableExportFolder).toBe("docs/architecture");
 
-    const updated = await updateProject.run({ id: defaulted.id, durableExportFolder: "specs" });
+    const updated = await updateProject.run({
+      id: defaulted.id,
+      durableExportFolder: "specs",
+    });
     expect(updated.durableExportFolder).toBe("specs");
-    expect((await getProject.run({ id: defaulted.id })).durableExportFolder).toBe("specs");
     expect(
-      (await listProjects.run({})).map((p) => [p.id, p.durableExportFolder]).sort(),
+      (await getProject.run({ id: defaulted.id })).durableExportFolder,
+    ).toBe("specs");
+    expect(
+      (await listProjects.run({}))
+        .map((p) => [p.id, p.durableExportFolder])
+        .sort(),
     ).toEqual(
       [
         [defaulted.id, "specs"],
@@ -189,7 +214,10 @@ describe("project actions", () => {
     );
 
     await expect(
-      updateProject.run({ id: defaulted.id, durableExportFolder: ".grill-room/specs" }),
+      updateProject.run({
+        id: defaulted.id,
+        durableExportFolder: ".grill-room/specs",
+      }),
     ).rejects.toMatchObject({ errorCode: "export-roots-overlap" });
     await expect(
       updateProject.run({ id: defaulted.id, durableExportFolder: "" }),
@@ -206,7 +234,10 @@ describe("project actions", () => {
     });
 
     expect(
-      await suggestProjectDefaults.run({ folder: root, workingExportFolder: ".scratch" }),
+      await suggestProjectDefaults.run({
+        folder: root,
+        workingExportFolder: ".scratch",
+      }),
     ).toEqual({
       root,
       name: path.basename(root),
@@ -246,7 +277,10 @@ describe("a project's declared tracker", () => {
 
   const TRACKER_PATH = "docs/agents/issue-tracker.md";
 
-  function validTrackerBlock(ticketsDir = ".scratch/tickets", commands: Record<string, string> = { claim: "bd update {id} --claim" }) {
+  function validTrackerBlock(
+    ticketsDir = ".scratch/tickets",
+    commands: Record<string, string> = { claim: "bd update {id} --claim" },
+  ) {
     const commandLines = Object.entries(commands)
       .map(([name, command]) => `  ${name}: ${command}`)
       .join("\n");
@@ -258,7 +292,10 @@ describe("a project's declared tracker", () => {
       files: { [TRACKER_PATH]: validTrackerBlock() },
     });
 
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test" });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+    });
 
     expect(project.workingExportFolder).toBe(".scratch/tickets");
     expect(project.slugPattern).toBe("{seq}-{slug}");
@@ -280,7 +317,9 @@ describe("a project's declared tracker", () => {
 
     const prose = await registerProject.run({
       root: repos.create({
-        files: { [TRACKER_PATH]: "# Issue tracker\n\nJust prose, no front matter.\n" },
+        files: {
+          [TRACKER_PATH]: "# Issue tracker\n\nJust prose, no front matter.\n",
+        },
       }),
       verifyCommand: "pnpm test",
       workingExportFolder: ".scratch",
@@ -290,7 +329,9 @@ describe("a project's declared tracker", () => {
   });
 
   it("explicit export folder and slug pattern override the tracker's pre-fill", async () => {
-    const root = repos.create({ files: { [TRACKER_PATH]: validTrackerBlock() } });
+    const root = repos.create({
+      files: { [TRACKER_PATH]: validTrackerBlock() },
+    });
 
     const project = await registerProject.run({
       root,
@@ -348,8 +389,13 @@ describe("a project's declared tracker", () => {
   });
 
   it("is not re-read by an ordinary update; refresh-project-tracker re-reads it", async () => {
-    const root = repos.create({ files: { [TRACKER_PATH]: validTrackerBlock() } });
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test" });
+    const root = repos.create({
+      files: { [TRACKER_PATH]: validTrackerBlock() },
+    });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+    });
     expect(project.workingExportFolder).toBe(".scratch/tickets");
 
     writeFileSync(
@@ -360,7 +406,10 @@ describe("a project's declared tracker", () => {
       }),
     );
 
-    const updated = await updateProject.run({ id: project.id, name: "Renamed" });
+    const updated = await updateProject.run({
+      id: project.id,
+      name: "Renamed",
+    });
     expect(updated.workingExportFolder).toBe(".scratch/tickets");
     expect(JSON.parse(updated.trackerCommandsJson!)).toEqual({
       claim: "bd update {id} --claim",
@@ -373,11 +422,15 @@ describe("a project's declared tracker", () => {
       close: "bd close {id}",
     });
 
-    expect((await getProject.run({ id: project.id })).workingExportFolder).toBe(".scratch/renamed");
+    expect((await getProject.run({ id: project.id })).workingExportFolder).toBe(
+      ".scratch/renamed",
+    );
   });
 
   it("refuses to register when the tracker's tickets_dir would overlap the durable folder", async () => {
-    const root = repos.create({ files: { [TRACKER_PATH]: validTrackerBlock("docs/specs/tickets") } });
+    const root = repos.create({
+      files: { [TRACKER_PATH]: validTrackerBlock("docs/specs/tickets") },
+    });
 
     await expect(
       registerProject.run({ root, verifyCommand: "pnpm test" }),
@@ -396,8 +449,13 @@ describe("a project's declared tracker", () => {
   });
 
   it("refresh-project-tracker reports a tickets_dir overlapping the durable folder as the diagnostic, keeping the working folder", async () => {
-    const root = repos.create({ files: { [TRACKER_PATH]: validTrackerBlock() } });
-    const project = await registerProject.run({ root, verifyCommand: "pnpm test" });
+    const root = repos.create({
+      files: { [TRACKER_PATH]: validTrackerBlock() },
+    });
+    const project = await registerProject.run({
+      root,
+      verifyCommand: "pnpm test",
+    });
     expect(project).toMatchObject({
       workingExportFolder: ".scratch/tickets",
       durableExportFolder: "docs/specs",
@@ -409,7 +467,9 @@ describe("a project's declared tracker", () => {
     const refreshed = await refreshProjectTracker.run({ id: project.id });
     expect(refreshed.workingExportFolder).toBe(".scratch/tickets");
     expect(refreshed.durableExportFolder).toBe("docs/specs");
-    expect(refreshed.trackerDiagnostic).toMatch(/working folder \(docs\).*durable folder \(docs\/specs\)/);
+    expect(refreshed.trackerDiagnostic).toMatch(
+      /working folder \(docs\).*durable folder \(docs\/specs\)/,
+    );
     expect((await getProject.run({ id: project.id })).trackerDiagnostic).toBe(
       refreshed.trackerDiagnostic,
     );
@@ -426,10 +486,13 @@ describe("a project's declared tracker", () => {
       workingExportFolder: ".scratch",
     });
 
-    expect((await getProject.run({ id: project.id })).trackerDiagnostic).toMatch(/ticket_format/);
-    expect((await listProjects.run({})).find((p) => p.id === project.id)?.trackerDiagnostic).toMatch(
-      /ticket_format/,
-    );
+    expect(
+      (await getProject.run({ id: project.id })).trackerDiagnostic,
+    ).toMatch(/ticket_format/);
+    expect(
+      (await listProjects.run({})).find((p) => p.id === project.id)
+        ?.trackerDiagnostic,
+    ).toMatch(/ticket_format/);
   });
 });
 
@@ -460,7 +523,9 @@ describe("a session's project", () => {
     });
 
     expect(session.projectId).toBe(project.id);
-    expect((await getSession.run({ id: session.id })).projectId).toBe(project.id);
+    expect((await getSession.run({ id: session.id })).projectId).toBe(
+      project.id,
+    );
   });
 
   it("refuses an unknown project at creation", async () => {
@@ -477,8 +542,13 @@ describe("a session's project", () => {
     await setSessionProject.run({ sessionId: session.id, projectId: first.id });
     expect((await getSession.run({ id: session.id })).projectId).toBe(first.id);
 
-    await setSessionProject.run({ sessionId: session.id, projectId: second.id });
-    expect((await getSession.run({ id: session.id })).projectId).toBe(second.id);
+    await setSessionProject.run({
+      sessionId: session.id,
+      projectId: second.id,
+    });
+    expect((await getSession.run({ id: session.id })).projectId).toBe(
+      second.id,
+    );
 
     await setSessionProject.run({ sessionId: session.id, projectId: null });
     expect((await getSession.run({ id: session.id })).projectId).toBeNull();

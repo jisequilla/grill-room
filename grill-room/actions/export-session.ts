@@ -3,7 +3,10 @@ import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
-import { planExportBundle, writeExportBundle } from "../server/export-bundle.js";
+import {
+  planExportBundle,
+  writeExportBundle,
+} from "../server/export-bundle.js";
 import { recordHandoffExport } from "../server/handoff.js";
 import { buildVisibilityReport } from "../server/visibility.js";
 
@@ -15,7 +18,9 @@ export default defineAction({
     slug: z
       .string()
       .min(1)
-      .describe("Slug for the bundle folder, as confirmed in the preview; sanitized before use"),
+      .describe(
+        "Slug for the bundle folder, as confirmed in the preview; sanitized before use",
+      ),
     overridePaths: z
       .array(z.string())
       .optional()
@@ -30,18 +35,25 @@ export default defineAction({
       ),
   }),
   run: async ({ sessionId, slug, overridePaths, reexportRetired }) => {
-    const plan = await planExportBundle({ sessionId, slug, overridePaths, reexportRetired });
+    const plan = await planExportBundle({
+      sessionId,
+      slug,
+      overridePaths,
+      reexportRetired,
+    });
     if (plan.exportBlockedReason) {
       const messages = {
-        "handoff-missing": "This session has no handoff yet. Generate one before exporting.",
-        "handoff-stale": "The handoff is stale. Regenerate it before exporting.",
+        "handoff-missing":
+          "This session has no handoff yet. Generate one before exporting.",
+        "handoff-stale":
+          "The handoff is stale. Regenerate it before exporting.",
         "export-retired": `The working folder ${plan.retiredWorkingFolder} from this session's last export has been deleted, so its build is done. Re-exporting puts its tickets and handoff back. Pass reexportRetired: true to export anyway.`,
         "durable-folder-ignored": `The durable folder ${plan.durableBundleFolder} is ignored by git in this repository, so the spec, intent and decisions would never reach a worktree or a later reader. Choose another durable folder in the project's settings, or stop ignoring it in .gitignore.`,
       };
-      fail(
-        messages[plan.exportBlockedReason],
-        { errorCode: plan.exportBlockedReason, statusCode: 409 },
-      );
+      fail(messages[plan.exportBlockedReason], {
+        errorCode: plan.exportBlockedReason,
+        statusCode: 409,
+      });
     }
     const { written, removed, kept } = await writeExportBundle(plan);
     await getDb()

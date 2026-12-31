@@ -14,7 +14,9 @@ export default defineAction({
       .string()
       .min(1)
       .nullable()
-      .describe("Id of a registered project; null clears the session's project"),
+      .describe(
+        "Id of a registered project; null clears the session's project",
+      ),
   }),
   run: async ({ sessionId, projectId }) => {
     const db = getDb();

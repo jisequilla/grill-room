@@ -4,15 +4,18 @@ import { defineAction, fail } from "@agent-native/core/action";
 import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
-import { getDb, schema } from "../server/db/index.js";
 import {
   normaliseQuote,
   SPEC_SECTION_END,
   SPEC_SECTION_HEADING,
   specSections,
 } from "../server/consistency.js";
+import { getDb, schema } from "../server/db/index.js";
 import { getInterviewer } from "../server/interviewer/index.js";
-import type { Depth } from "../shared/session-constants.js";
+import type {
+  ReopenedRepoDecision,
+  SynthesizeSpecResult,
+} from "../server/interviewer/index.js";
 import {
   DEPTH_SPEC_SENTENCES,
   READINESS_OVERRIDE_SENTENCE,
@@ -20,10 +23,6 @@ import {
   SUMMARY_MIN_BULLETS,
 } from "../server/interviewer/prompt.js";
 import { readinessOverride } from "../server/readiness.js";
-import type {
-  ReopenedRepoDecision,
-  SynthesizeSpecResult,
-} from "../server/interviewer/index.js";
 import { repoOrigin, type DecisionRow } from "../server/tree.js";
 import {
   askUntilAccepted,
@@ -34,6 +33,7 @@ import {
   runTurn,
   TurnRejected,
 } from "../server/turn.js";
+import type { Depth } from "../shared/session-constants.js";
 
 /**
  * The template's seven sections, each expected as its own level-2 heading
@@ -73,11 +73,15 @@ function missingSpecHeadings(markdown: string, hasSummary: boolean): string[] {
 function readinessOverrideReasons(
   sections: { name: string; text: string }[],
 ): string[] {
-  const furtherNotes = sections.find((section) => section.name === "Further Notes");
+  const furtherNotes = sections.find(
+    (section) => section.name === "Further Notes",
+  );
   if (!furtherNotes) return [];
   const sentence = normaliseQuote(READINESS_OVERRIDE_SENTENCE);
   if (normaliseQuote(furtherNotes.text).includes(sentence)) return [];
-  return [`## Further Notes must include this sentence: ${READINESS_OVERRIDE_SENTENCE}`];
+  return [
+    `## Further Notes must include this sentence: ${READINESS_OVERRIDE_SENTENCE}`,
+  ];
 }
 
 /**
@@ -91,10 +95,13 @@ export function withDepthSentence(markdown: string, depth: Depth): string {
   const lines = markdown.split(/\r?\n/);
   const start = lines.findIndex(
     (line) =>
-      SPEC_SECTION_END.test(line) && SPEC_SECTION_HEADING.exec(line)?.[1] === "Further Notes",
+      SPEC_SECTION_END.test(line) &&
+      SPEC_SECTION_HEADING.exec(line)?.[1] === "Further Notes",
   );
   if (start === -1) return markdown;
-  const next = lines.findIndex((line, index) => index > start && SPEC_SECTION_END.test(line));
+  const next = lines.findIndex(
+    (line, index) => index > start && SPEC_SECTION_END.test(line),
+  );
   const end = next === -1 ? lines.length : next;
   const sentences = new Set(Object.values(DEPTH_SPEC_SENTENCES));
   const body: string[] = [];
@@ -109,7 +116,9 @@ export function withDepthSentence(markdown: string, depth: Depth): string {
   }
   while (body.length > 0 && body[body.length - 1]!.trim() === "") body.pop();
   const section = [lines[start]!, ...body, "", DEPTH_SPEC_SENTENCES[depth]];
-  return [...lines.slice(0, start), ...section, "", ...lines.slice(end)].join("\n");
+  return [...lines.slice(0, start), ...section, "", ...lines.slice(end)].join(
+    "\n",
+  );
 }
 
 /**
@@ -126,7 +135,9 @@ export function specRefusalReasons(
   const sections = specSections(markdown);
   const summary = sections.find((section) => section.name === "Summary");
   const reasons: string[] = [];
-  const overrideReasons = readinessOverride ? readinessOverrideReasons(sections) : [];
+  const overrideReasons = readinessOverride
+    ? readinessOverrideReasons(sections)
+    : [];
 
   const missing = missingSpecHeadings(markdown, summary !== undefined);
   if (missing.length > 0) {
@@ -278,7 +289,9 @@ export default defineAction({
                 outOfScope,
                 openQuestions,
                 reopenedRepoDecisions,
-                readinessOverride: override ? { missing: override.missing } : null,
+                readinessOverride: override
+                  ? { missing: override.missing }
+                  : null,
                 rejectionReason,
               },
               observer,
@@ -332,7 +345,8 @@ export default defineAction({
       },
     });
 
-    if (!stored) fail("Failed to store the synthesized spec.", { statusCode: 500 });
+    if (!stored)
+      fail("Failed to store the synthesized spec.", { statusCode: 500 });
 
     return stored;
   },

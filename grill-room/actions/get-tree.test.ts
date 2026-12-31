@@ -265,18 +265,16 @@ describe("get-tree", () => {
       .update(schema.decisions)
       .set({ questionTitle: "What shape should this take, exactly?" })
       .where(eq(schema.decisions.id, "a"));
-    await getDb()
-      .insert(schema.decisionHistory)
-      .values({
-        id: "h1",
-        decisionId: "a",
-        questionTitle: "What shape should this take?",
-        questionBody: "The original body.",
-        answer: "A workspace",
-        answerKind: "own-answer",
-        interviewerReason: "the question needed sharpening",
-        recordedAt: "2026-01-01T12:00:00.000Z",
-      });
+    await getDb().insert(schema.decisionHistory).values({
+      id: "h1",
+      decisionId: "a",
+      questionTitle: "What shape should this take?",
+      questionBody: "The original body.",
+      answer: "A workspace",
+      answerKind: "own-answer",
+      interviewerReason: "the question needed sharpening",
+      recordedAt: "2026-01-01T12:00:00.000Z",
+    });
 
     const tree = await getTree.run({ sessionId: session.id });
     const [decision] = tree.decisions;

@@ -106,7 +106,11 @@ export function DocsFolderChip({
           className="h-7 px-2 text-xs text-muted-foreground"
           onClick={() => setOpen(true)}
         >
-          {t(docsFolder ? "workspace.docsFolderChange" : "workspace.docsFolderAdd")}
+          {t(
+            docsFolder
+              ? "workspace.docsFolderChange"
+              : "workspace.docsFolderAdd",
+          )}
         </Button>
         {docsFolder ? (
           <Button

@@ -76,7 +76,9 @@ describe("the propose-round prompt pitched to depth and level", () => {
     (level) => {
       const text = prompt("propose-round", { technicalLevel: level });
       expectOnlyLevel(text, level);
-      expect(text).toContain(`${PROPOSE_ROUND_END}\n\n${LEVEL_SECTIONS[level]}`);
+      expect(text).toContain(
+        `${PROPOSE_ROUND_END}\n\n${LEVEL_SECTIONS[level]}`,
+      );
     },
   );
 
@@ -103,9 +105,11 @@ describe("the propose-round prompt pitched to depth and level", () => {
     });
     expectOnlyDepth(nullLevel, "full-spec");
     expectOnlyLevel(nullLevel, null);
-    expect(nullLevel.endsWith(`${PROPOSE_ROUND_END}\n\n${DEPTH_SECTIONS["full-spec"]}`)).toBe(
-      true,
-    );
+    expect(
+      nullLevel.endsWith(
+        `${PROPOSE_ROUND_END}\n\n${DEPTH_SECTIONS["full-spec"]}`,
+      ),
+    ).toBe(true);
   });
 });
 
@@ -117,12 +121,19 @@ describe("the review-stale prompt pitched to level only", () => {
     });
     expectOnlyLevel(text, "not-technical");
     expectOnlyDepth(text, null);
-    expect(text.endsWith(`${REVIEW_STALE_END}\n\n${LEVEL_SECTIONS["not-technical"]}`)).toBe(true);
+    expect(
+      text.endsWith(
+        `${REVIEW_STALE_END}\n\n${LEVEL_SECTIONS["not-technical"]}`,
+      ),
+    ).toBe(true);
   });
 
   it("P3: renders today's review-stale task when the level is absent or null", () => {
     for (const technicalLevel of [undefined, null]) {
-      const text = prompt("review-stale", { depth: "full-spec", technicalLevel });
+      const text = prompt("review-stale", {
+        depth: "full-spec",
+        technicalLevel,
+      });
       for (const section of ALL_SECTIONS) expect(text).not.toContain(section);
       expect(text.endsWith(REVIEW_STALE_END)).toBe(true);
     }
@@ -139,7 +150,13 @@ describe("the prompts that are not pitched", () => {
     context,
     specMarkdown: "# Spec\n\nA spec.",
     tickets: [
-      { number: 1, title: "Build it", body: "Build it.", kind: "build", waitsFor: null },
+      {
+        number: 1,
+        title: "Build it",
+        body: "Build it.",
+        kind: "build",
+        waitsFor: null,
+      },
     ],
     previousResult: null,
     rejectionReason: null,
@@ -148,7 +165,10 @@ describe("the prompts that are not pitched", () => {
   it.each([
     ["find-superseded", () => buildPrompt(aFindSupersededRequest({ context }))],
     ["synthesize-spec", () => buildPrompt(aSynthesizeSpecRequest({ context }))],
-    ["assess-readiness", () => buildPrompt(anAssessReadinessRequest({ context }))],
+    [
+      "assess-readiness",
+      () => buildPrompt(anAssessReadinessRequest({ context })),
+    ],
     ["check-consistency", () => buildPrompt(consistency)],
   ])("P5: the %s prompt carries no depth or level section", (_kind, build) => {
     const text = build();
@@ -183,19 +203,31 @@ describe("the section texts", () => {
 
   it.each([
     ["proof-of-concept", "## How deep to grill: a proof of concept\n\n"],
-    ["first-working-version", "## How deep to grill: a first working version\n\n"],
+    [
+      "first-working-version",
+      "## How deep to grill: a first working version\n\n",
+    ],
     ["full-spec", "## How deep to grill: a full spec\n\n"],
-  ] as const)("P1: the %s depth section opens with its own heading", (depth, heading) => {
-    expect(DEPTH_SECTIONS[depth].startsWith(heading)).toBe(true);
-  });
+  ] as const)(
+    "P1: the %s depth section opens with its own heading",
+    (depth, heading) => {
+      expect(DEPTH_SECTIONS[depth].startsWith(heading)).toBe(true);
+    },
+  );
 
   it.each([
     ["builder", "## The owner's technical level: builder\n\n"],
-    ["technical-not-building", "## The owner's technical level: technical, not building\n\n"],
+    [
+      "technical-not-building",
+      "## The owner's technical level: technical, not building\n\n",
+    ],
     ["not-technical", "## The owner's technical level: not technical\n\n"],
-  ] as const)("P2: the %s level section opens with its own heading", (level, heading) => {
-    expect(LEVEL_SECTIONS[level].startsWith(heading)).toBe(true);
-  });
+  ] as const)(
+    "P2: the %s level section opens with its own heading",
+    (level, heading) => {
+      expect(LEVEL_SECTIONS[level].startsWith(heading)).toBe(true);
+    },
+  );
 
   it.each([
     [
@@ -206,10 +238,16 @@ describe("the section texts", () => {
       "first-working-version",
       "Ask about edge cases: odd inputs, empty states and failures a user would meet.",
     ],
-    ["full-spec", "Open every branch, scale, edge cases and operations included."],
-  ] as const)("P1: the %s depth section carries its own body", (depth, sentence) => {
-    expect(DEPTH_SECTIONS[depth]).toContain(sentence);
-  });
+    [
+      "full-spec",
+      "Open every branch, scale, edge cases and operations included.",
+    ],
+  ] as const)(
+    "P1: the %s depth section carries its own body",
+    (depth, sentence) => {
+      expect(DEPTH_SECTIONS[depth]).toContain(sentence);
+    },
+  );
 
   it.each([
     [
@@ -224,9 +262,12 @@ describe("the section texts", () => {
       "not-technical",
       "The owner is not technical. Write every card in plain words: no file paths, and no product or technology names in a card's title or body unless the idea itself uses them. Put every technology question as its consequences for the owner: cost, speed, lock-in, what users see.",
     ],
-  ] as const)("P2: the %s level section carries its own body", (level, sentence) => {
-    expect(LEVEL_SECTIONS[level]).toContain(sentence);
-  });
+  ] as const)(
+    "P2: the %s level section carries its own body",
+    (level, sentence) => {
+      expect(LEVEL_SECTIONS[level]).toContain(sentence);
+    },
+  );
 
   it.each([
     [
@@ -241,9 +282,12 @@ describe("the section texts", () => {
       "full-spec",
       `## How deep to grill: a full spec\n\nThe owner wants a full spec. Open every branch, scale, edge cases and operations included. Propose \`done\` only when nothing is left to the builder's guesswork. ${DONE_WHILE_ASKED_RULE}`,
     ],
-  ] as const)("P1: the %s depth section is exactly the ticket's text", (depth, text) => {
-    expect(DEPTH_SECTIONS[depth]).toBe(text);
-  });
+  ] as const)(
+    "P1: the %s depth section is exactly the ticket's text",
+    (depth, text) => {
+      expect(DEPTH_SECTIONS[depth]).toBe(text);
+    },
+  );
 
   it.each([
     [
@@ -258,9 +302,12 @@ describe("the section texts", () => {
       "not-technical",
       "## The owner's technical level: not technical\n\nThe owner is not technical. Write every card in plain words: no file paths, and no product or technology names in a card's title or body unless the idea itself uses them. Put every technology question as its consequences for the owner: cost, speed, lock-in, what users see. For a pure technology choice with no consequence the owner would see, offer a choice labelled exactly `Leave it to the builder` and point `recommendedChoice` at it. Still ask every technology question, and still show the owner every choice whose consequence they would see. Never treat your recommendation as the owner's answer: only the owner's answer settles a decision.",
     ],
-  ] as const)("P2: the %s level section is exactly the ticket's text", (level, text) => {
-    expect(LEVEL_SECTIONS[level]).toBe(text);
-  });
+  ] as const)(
+    "P2: the %s level section is exactly the ticket's text",
+    (level, text) => {
+      expect(LEVEL_SECTIONS[level]).toBe(text);
+    },
+  );
 
   it("P7: the done rule is exactly the ticket's text", () => {
     expect(DONE_WHILE_ASKED_RULE).toBe(
@@ -268,9 +315,12 @@ describe("the section texts", () => {
     );
   });
 
-  it.each(DEPTHS)("P7: the %s depth section ends with the done rule", (depth) => {
-    expect(DEPTH_SECTIONS[depth].endsWith(DONE_WHILE_ASKED_RULE)).toBe(true);
-  });
+  it.each(DEPTHS)(
+    "P7: the %s depth section ends with the done rule",
+    (depth) => {
+      expect(DEPTH_SECTIONS[depth].endsWith(DONE_WHILE_ASKED_RULE)).toBe(true);
+    },
+  );
 
   it("P8: the set-aside dialog labels the builder's call as the card choice does", () => {
     expect(messages.workspace.targetBuildersCall).toBe(LEAVE_IT_TO_THE_BUILDER);

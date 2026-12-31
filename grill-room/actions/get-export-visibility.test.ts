@@ -44,34 +44,30 @@ async function aSession(title: string, projectId?: string) {
 
 async function insertSpec(sessionId: string) {
   const now = new Date().toISOString();
-  await getDb()
-    .insert(schema.specs)
-    .values({
-      id: randomUUID(),
-      sessionId,
-      markdown: SPEC_MARKDOWN,
-      current: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+  await getDb().insert(schema.specs).values({
+    id: randomUUID(),
+    sessionId,
+    markdown: SPEC_MARKDOWN,
+    current: true,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 async function insertTicket(sessionId: string) {
   const now = new Date().toISOString();
-  await getDb()
-    .insert(schema.tickets)
-    .values({
-      id: randomUUID(),
-      sessionId,
-      number: 1,
-      slug: "the-ticket",
-      title: "The ticket",
-      body: "Do the work.",
-      status: "ready",
-      blockedByJson: "[]",
-      createdAt: now,
-      updatedAt: now,
-    });
+  await getDb().insert(schema.tickets).values({
+    id: randomUUID(),
+    sessionId,
+    number: 1,
+    slug: "the-ticket",
+    title: "The ticket",
+    body: "Do the work.",
+    status: "ready",
+    blockedByJson: "[]",
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 async function pathExists(target: string): Promise<boolean> {
@@ -106,7 +102,10 @@ describe("get-export-visibility", () => {
     const session = await aSession("Grill Room", project.id);
     await insertSpec(session.id);
 
-    const report = await getExportVisibility.run({ sessionId: session.id, slug: "grill-room" });
+    const report = await getExportVisibility.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(report.files).toEqual([
       {
@@ -120,12 +119,23 @@ describe("get-export-visibility", () => {
         visibility: "untracked",
       },
       {
-        path: path.join(root, "docs", "specs", "grill-room", ".grill-room-export.json"),
+        path: path.join(
+          root,
+          "docs",
+          "specs",
+          "grill-room",
+          ".grill-room-export.json",
+        ),
         relativePath: "docs/specs/grill-room/.grill-room-export.json",
         visibility: "untracked",
       },
       {
-        path: path.join(root, ".scratch", "grill-room", ".grill-room-export.json"),
+        path: path.join(
+          root,
+          ".scratch",
+          "grill-room",
+          ".grill-room-export.json",
+        ),
         relativePath: ".scratch/grill-room/.grill-room-export.json",
         visibility: "untracked",
       },
@@ -139,11 +149,16 @@ describe("get-export-visibility", () => {
   });
 
   it("classifies each root on its own: an ignored working folder beside an untracked durable one", async () => {
-    const { root, project } = await aProject({ files: { ".gitignore": ".scratch/\n" } });
+    const { root, project } = await aProject({
+      files: { ".gitignore": ".scratch/\n" },
+    });
     const session = await aSession("Grill Room", project.id);
     await insertSpec(session.id);
 
-    const report = await getExportVisibility.run({ sessionId: session.id, slug: "grill-room" });
+    const report = await getExportVisibility.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(
       report.files.map((file) => [file.relativePath, file.visibility]),
@@ -153,7 +168,9 @@ describe("get-export-visibility", () => {
       ["docs/specs/grill-room/.grill-room-export.json", "untracked"],
       [".scratch/grill-room/.grill-room-export.json", "ignored"],
     ]);
-    expect(report.untrackedRemedy).toContain(`git -C ${root} add docs/specs/grill-room\n`);
+    expect(report.untrackedRemedy).toContain(
+      `git -C ${root} add docs/specs/grill-room\n`,
+    );
     // Registration seeded the flag "ignored" from the working folder, which is what it judges.
     expect(report.mismatchWarning).toBeNull();
   });
@@ -165,8 +182,14 @@ describe("get-export-visibility", () => {
     await insertSpec(session.id);
     await generateHandoff.run({ sessionId: session.id });
 
-    const exported = await exportSession.run({ sessionId: session.id, slug: "grill-room" });
-    const recheck = await getExportVisibility.run({ sessionId: session.id, slug: "grill-room" });
+    const exported = await exportSession.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
+    const recheck = await getExportVisibility.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
     expect(recheck).toEqual(exported.visibility);
   });
@@ -189,9 +212,14 @@ describe("get-export-visibility", () => {
     const session = await aSession("Grill Room", project.id);
     await insertSpec(session.id);
 
-    const report = await getExportVisibility.run({ sessionId: session.id, slug: "grill-room" });
+    const report = await getExportVisibility.run({
+      sessionId: session.id,
+      slug: "grill-room",
+    });
 
-    expect(report.files.every((file) => file.visibility === "tracked")).toBe(true);
+    expect(report.files.every((file) => file.visibility === "tracked")).toBe(
+      true,
+    );
     expect(report.warning).toBeNull();
     expect(report.mismatchWarning).toBeNull();
   });

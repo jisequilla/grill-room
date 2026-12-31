@@ -66,7 +66,8 @@ const COSTLY: NonNullable<Reply["revisedJudgments"]> = {
   levelReason: "Costly, and a close call.",
 };
 
-const adds = (addedChoice: Reply["addedChoice"] = A_FILE) => aReply({ addedChoice });
+const adds = (addedChoice: Reply["addedChoice"] = A_FILE) =>
+  aReply({ addedChoice });
 const revises = (parts: Partial<typeof REVISION> = {}) =>
   aReply({ revisedRecommendation: { ...REVISION, ...parts } });
 const judges = (parts: Partial<typeof COSTLY> = {}) =>
@@ -92,7 +93,11 @@ const REVISED = {
 };
 /** What the added file leaves on `storage`. */
 const ADDED = {
-  offeredChoicesJson: JSON.stringify(["SQLite file", "Postgres", "A JSON file"]),
+  offeredChoicesJson: JSON.stringify([
+    "SQLite file",
+    "Postgres",
+    "A JSON file",
+  ]),
   choiceRationalesJson: JSON.stringify([
     "No server to run; one writer at a time.",
     "Many writers; a server to run.",
@@ -150,12 +155,17 @@ async function takeReplies(decisionId: string, count: number) {
 /** The decision before and after an exploration that got these replies. */
 async function changedBy(
   replies: Reply[],
-  { card = "storage", values = {} }: { card?: Card; values?: DecisionValues } = {},
+  {
+    card = "storage",
+    values = {},
+  }: { card?: Card; values?: DecisionValues } = {},
 ) {
   const cards = await scripted(...replies);
   await openWithReplyOwed(cards, card, values);
   const before = await decisionRow(cards[card]);
-  await expect(takeReplies(cards[card], replies.length)).resolves.toBeUndefined();
+  await expect(
+    takeReplies(cards[card], replies.length),
+  ).resolves.toBeUndefined();
   const after = await decisionRow(cards[card]);
   return { cards, before, after };
 }
@@ -245,7 +255,11 @@ describe("what a reply changes on the decision", () => {
     expectChanged(
       await changedBy([adds({ label: "  Redis ", rationale: " Fast. " })]),
       {
-        offeredChoicesJson: JSON.stringify(["SQLite file", "Postgres", "Redis"]),
+        offeredChoicesJson: JSON.stringify([
+          "SQLite file",
+          "Postgres",
+          "Redis",
+        ]),
         choiceRationalesJson: JSON.stringify([
           "No server to run; one writer at a time.",
           "Many writers; a server to run.",
@@ -284,7 +298,11 @@ describe("what a reply changes on the decision", () => {
   it("R3: a decision with no recommendation keeps an empty one", async () => {
     expectChanged(
       await changedBy([revises()], {
-        values: { recommendedAnswer: null, recommendedChoice: null, giveUp: null },
+        values: {
+          recommendedAnswer: null,
+          recommendedChoice: null,
+          giveUp: null,
+        },
       }),
       {
         ...REVISED,
@@ -360,7 +378,10 @@ describe("what a reply changes on the decision", () => {
       await saveDraft(cards.tone);
       const { cards: before } = await everything();
       expect(
-        before.find((card) => card.decisionId === cards.storage && card.roundId === cards.roundId),
+        before.find(
+          (card) =>
+            card.decisionId === cards.storage && card.roundId === cards.roundId,
+        ),
       ).toMatchObject({ draftAnswer: "Mine", draftAnswerKind: answerKind });
 
       await takeReplies(cards.storage, 1);
@@ -509,7 +530,9 @@ describe("what a reply changes on the decision", () => {
     const cards = await scripted(reply);
     await openWithReplyOwed(cards);
     const before = await everything();
-    expect((await cardRow(cards.roundId, cards.storage)).draftAnswerKind).toBeNull();
+    expect(
+      (await cardRow(cards.roundId, cards.storage)).draftAnswerKind,
+    ).toBeNull();
 
     await takeReplies(cards.storage, 1);
 
@@ -562,7 +585,12 @@ describe("what a reply changes on the decision", () => {
     ]);
     const { text, ...payload } = opening;
     expect(messages).toMatchObject([
-      { explorationId: explorations[0]!.id, seq: 0, author: "interviewer", text },
+      {
+        explorationId: explorations[0]!.id,
+        seq: 0,
+        author: "interviewer",
+        text,
+      },
     ]);
     expect(JSON.parse(messages[0]!.payloadJson!)).toEqual(payload);
   });
@@ -583,7 +611,11 @@ describe("a reply that cannot be written", () => {
   ] as const;
 
   /** Run `work` while every write of this kind to the table fails. */
-  async function whileFailing(write: string, table: string, work: () => Promise<void>) {
+  async function whileFailing(
+    write: string,
+    table: string,
+    work: () => Promise<void>,
+  ) {
     const exec = getDbExec();
     await exec.execute(
       "CREATE OR REPLACE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$",
@@ -634,13 +666,16 @@ describe("a reply that cannot be written", () => {
   it.each([
     ["X1", ...FAILING_WRITES[0]],
     ["X2", ...FAILING_WRITES[1]],
-  ])("%s: when %s fails, a reply stores nothing", async (_row, _what, write, table) => {
-    const cards = await scripted(FULL);
-    await openWithReplyOwed(cards);
-    await expectNothingStored(cards, [write, table], () =>
-      retryExplorationReply(cards.storage),
-    );
-  });
+  ])(
+    "%s: when %s fails, a reply stores nothing",
+    async (_row, _what, write, table) => {
+      const cards = await scripted(FULL);
+      await openWithReplyOwed(cards);
+      await expectNothingStored(cards, [write, table], () =>
+        retryExplorationReply(cards.storage),
+      );
+    },
+  );
 
   it.each(FAILING_WRITES)(
     "X3: when %s fails, an opening stores nothing",
@@ -676,11 +711,17 @@ async function storedReplies() {
 
 const asked = (cards: TwoCards) =>
   (cards.interviewer.requests as ExploreDecisionRequest[]).map(
-    ({ rejectionReason, previousResult }) => ({ rejectionReason, previousResult }),
+    ({ rejectionReason, previousResult }) => ({
+      rejectionReason,
+      previousResult,
+    }),
   );
 /** What the turn record says of each call. */
 async function attemptLog({ sessionId }: TwoCards) {
-  const turn = await findLatestTurn({ sessionId, turnKind: "explore-decision" });
+  const turn = await findLatestTurn({
+    sessionId,
+    turnKind: "explore-decision",
+  });
   return turn!.runs[0]!.attempts.map(({ kind, reason }) => ({ kind, reason }));
 }
 const FIRST_CALL = { rejectionReason: null, previousResult: null };
@@ -743,7 +784,10 @@ describe("what the app refuses", () => {
   });
 
   it("V2: accepts the choice the reply adds", async () => {
-    await expectAccepted({ ...prepares("A JSON file", 2), addedChoice: A_FILE });
+    await expectAccepted({
+      ...prepares("A JSON file", 2),
+      addedChoice: A_FILE,
+    });
   });
 
   it("V2: one past the choice the reply adds", async () => {
@@ -807,8 +851,13 @@ describe("what the app refuses", () => {
     expect(cards.interviewer.requests).toHaveLength(3);
     expect(after.decisions).toEqual(before.decisions);
     expect(after.messages).toEqual(before.messages);
-    expect(after.sessions[0]).toMatchObject({ turnStatus: "idle", turnErrorCode: null });
-    expect((await getExploration(cards.storage)).exploration!.replyOwed).toBe(true);
+    expect(after.sessions[0]).toMatchObject({
+      turnStatus: "idle",
+      turnErrorCode: null,
+    });
+    expect((await getExploration(cards.storage)).exploration!.replyOwed).toBe(
+      true,
+    );
   });
 
   it("V6: a refused reply is sent back with its reason, and only the next one is stored", async () => {
@@ -832,7 +881,11 @@ describe("what the app refuses", () => {
 
   it("V7: the last call lets only the give-up line through", async () => {
     const both = aReply({
-      revisedRecommendation: { ...REVISION, recommendedChoice: 2, giveUp: null },
+      revisedRecommendation: {
+        ...REVISION,
+        recommendedChoice: 2,
+        giveUp: null,
+      },
     });
     const cards = await scripted(both, both, both);
     await openWithReplyOwed(cards);
@@ -840,7 +893,9 @@ describe("what the app refuses", () => {
 
     await expectFailure(retryExplorationReply(cards.storage), ...INVALID);
 
-    expect(asked(cards)[1]!.rejectionReason).toBe(`${PAST_THE_END} ${NO_GIVE_UP}`);
+    expect(asked(cards)[1]!.rejectionReason).toBe(
+      `${PAST_THE_END} ${NO_GIVE_UP}`,
+    );
     const after = await everything();
     expect(after.decisions).toEqual(before.decisions);
     expect(after.messages).toEqual(before.messages);
@@ -891,7 +946,9 @@ describe("what the app refuses", () => {
     const cards = await twoCards({ kind: "explore-summary", result: strange });
     await openWithReplyOwed(cards);
 
-    await expect(finishExploration(cards.storage, false)).resolves.toMatchObject({
+    await expect(
+      finishExploration(cards.storage, false),
+    ).resolves.toMatchObject({
       exploration: { state: "done" },
     });
 
@@ -933,8 +990,12 @@ describe("the limit on one turn", () => {
 
   /** The number of calls made reaches `count`. */
   const reached = (calls: unknown[], count: number) =>
-    vi.waitFor(() => expect(calls).toHaveLength(count), { interval: 5, timeout: 5000 });
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    vi.waitFor(() => expect(calls).toHaveLength(count), {
+      interval: 5,
+      timeout: 5000,
+    });
+  const wait = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
 
   it("L1: a refusable reply after the limit is not sent back", async () => {
     const cards = await scripted();
@@ -1054,25 +1115,38 @@ describe("what the round's card reports", () => {
   });
 
   it("O2: a second prepared answer replaces the first", async () => {
-    expect(await answersOffered(prepares("A"), prepares("B", null))).toEqual([B, null]);
+    expect(await answersOffered(prepares("A"), prepares("B", null))).toEqual([
+      B,
+      null,
+    ]);
   });
 
   it("O3: a push-back replaces a prepared answer", async () => {
-    expect(await answersOffered(prepares("A"), pushesBack())).toEqual([null, WRONG]);
+    expect(await answersOffered(prepares("A"), pushesBack())).toEqual([
+      null,
+      WRONG,
+    ]);
   });
 
   it("O4: a prepared answer replaces a push-back", async () => {
-    expect(await answersOffered(pushesBack(), prepares("A"))).toEqual([A, null]);
+    expect(await answersOffered(pushesBack(), prepares("A"))).toEqual([
+      A,
+      null,
+    ]);
   });
 
   it("O5: a later revision drops a prepared answer", async () => {
-    expect(await answersOffered(prepares("A"), revises())).toEqual([null, null]);
+    expect(await answersOffered(prepares("A"), revises())).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it("O6: a revision keeps the prepared answer of its own message", async () => {
-    expect(
-      await answersOffered({ ...revises(), preparedAnswer: A }),
-    ).toEqual([A, null]);
+    expect(await answersOffered({ ...revises(), preparedAnswer: A })).toEqual([
+      A,
+      null,
+    ]);
   });
 
   it("O7: a finished exploration's offers stand", async () => {
@@ -1112,7 +1186,9 @@ describe("what the round's card reports", () => {
       offeredDecisions: [{ title: "Who pays?", body: "" }],
     });
 
-    await getDb().update(schema.decisionExplorations).set({ state: "archived" });
+    await getDb()
+      .update(schema.decisionExplorations)
+      .set({ state: "archived" });
 
     expect(await cardFields(cards)).toEqual({ ...NEVER_EXPLORED, ...changed });
   });
@@ -1133,7 +1209,10 @@ describe("what the round's card reports", () => {
     (await cardFields(cards)).offeredDecisions;
   /** O9's conversation, with `Who backs up the data?` then added to the tree. */
   async function oneOfTwoAdded() {
-    const cards = await exploredWith(offers(PAYS.title), offers(BACKS_UP.title));
+    const cards = await exploredWith(
+      offers(PAYS.title),
+      offers(BACKS_UP.title),
+    );
     const added = await addDecision.run({
       sessionId: cards.sessionId,
       title: BACKS_UP.title,
@@ -1143,7 +1222,10 @@ describe("what the round's card reports", () => {
   }
 
   it("O9: every decision offered stands, in order", async () => {
-    const cards = await exploredWith(offers(PAYS.title), offers(BACKS_UP.title));
+    const cards = await exploredWith(
+      offers(PAYS.title),
+      offers(BACKS_UP.title),
+    );
     expect(await offered(cards)).toEqual([PAYS, BACKS_UP]);
   });
 
@@ -1181,8 +1263,14 @@ describe("what the round's card reports", () => {
   });
 
   it("O16: titles compare without outer spaces, and with their case", async () => {
-    const cards = await exploredWith(offers(" Who pays? "), offers("who pays?"));
-    expect(await offered(cards)).toEqual([PAYS, { title: "who pays?", body: "" }]);
+    const cards = await exploredWith(
+      offers(" Who pays? "),
+      offers("who pays?"),
+    );
+    expect(await offered(cards)).toEqual([
+      PAYS,
+      { title: "who pays?", body: "" },
+    ]);
     await addDecision.run({
       sessionId: cards.sessionId,
       title: PAYS.title,
@@ -1192,7 +1280,10 @@ describe("what the round's card reports", () => {
   });
 
   it("O16: a title in the tree compares without its outer spaces", async () => {
-    const cards = await exploredWith(offers(PAYS.title), offers(BACKS_UP.title));
+    const cards = await exploredWith(
+      offers(PAYS.title),
+      offers(BACKS_UP.title),
+    );
     await setDecision(cards.tone, { questionTitle: " Who pays? " });
     expect(await offered(cards)).toEqual([BACKS_UP]);
   });
@@ -1204,7 +1295,10 @@ describe("what the round's card reports", () => {
   });
 
   it("a card never explored reports nothing of another card's exploration", async () => {
-    const cards = await exploredWith({ ...prepares("A"), offeredDecision: PAYS });
+    const cards = await exploredWith({
+      ...prepares("A"),
+      offeredDecision: PAYS,
+    });
     expect(await cardFields(cards)).toEqual({
       ...NEVER_EXPLORED,
       preparedAnswer: A,

@@ -34,7 +34,9 @@ function git(repo: string, args: string[]): void {
 
 /** A throwaway git repository with one commit, real-pathed as `register-project` reports it. */
 function createProjectRepo(): string {
-  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-handoff-regenerate-")));
+  const root = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "grill-room-e2e-handoff-regenerate-")),
+  );
   git(root, ["init", "-q"]);
   writeFileSync(path.join(root, "README.md"), "# fixture\n");
   git(root, ["add", "-A"]);
@@ -74,16 +76,21 @@ test("keeps an edited brief on regeneration, names it outdated, and replaces it 
   // ---- Session list -> create a session ---------------------------------
   await page.goto("/");
   await page.getByTestId("header-new-session").click();
-  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "New session" }),
+  ).toBeVisible();
 
   await page.getByLabel("Title").fill("Handoff regenerate e2e");
-  await page.getByLabel("Idea").fill("A session whose handoff brief is edited by hand.");
+  await page
+    .getByLabel("Idea")
+    .fill("A session whose handoff brief is edited by hand.");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await page.waitForURL(/\/sessions\/[^/]+$/);
   const sessionIdMatch = /\/sessions\/([^/]+)$/.exec(page.url());
-  if (!sessionIdMatch) throw new Error(`Could not read a session id off ${page.url()}`);
+  if (!sessionIdMatch)
+    throw new Error(`Could not read a session id off ${page.url()}`);
   const sessionId = sessionIdMatch[1]!;
 
   const project = await registerProject(request, {
@@ -98,10 +105,17 @@ test("keeps an edited brief on regeneration, names it outdated, and replaces it 
   const cards = page.getByTestId("round-card");
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole("button", { name: "Accept" }).click();
-  await cards.last().getByRole("button", { name: "I don't know", exact: true }).click();
-  await expect(page.getByTestId("round-progress")).toHaveText("2 of 2 answered");
+  await cards
+    .last()
+    .getByRole("button", { name: "I don't know", exact: true })
+    .click();
+  await expect(page.getByTestId("round-progress")).toHaveText(
+    "2 of 2 answered",
+  );
   await page.getByRole("button", { name: "Submit round" }).click();
-  await expect(page.getByText("The interviewer proposes you are done")).toBeVisible();
+  await expect(
+    page.getByText("The interviewer proposes you are done"),
+  ).toBeVisible();
 
   const looseEnd = page.getByTestId("loose-end");
   await expect(looseEnd).toHaveCount(1);
@@ -119,13 +133,17 @@ test("keeps an edited brief on regeneration, names it outdated, and replaces it 
   await page.getByRole("link", { name: "Open the output" }).click();
   await page.waitForURL(/\/sessions\/[^/]+\/output$/);
   await page.getByTestId("write-spec").click();
-  await expect(page.getByTestId("output-spec-section")).toContainText("Problem Statement");
+  await expect(page.getByTestId("output-spec-section")).toContainText(
+    "Problem Statement",
+  );
   await page.getByTestId("break-into-tickets").click();
   await expect(page.getByTestId("ticket-row-2")).toBeVisible();
 
   const handoff = page.getByTestId("output-handoff-section");
   await handoff.getByTestId("generate-handoff").click();
-  await expect(handoff.getByTestId("handoff-document-view")).toBeVisible({ timeout: 15_000 });
+  await expect(handoff.getByTestId("handoff-document-view")).toBeVisible({
+    timeout: 15_000,
+  });
 
   // ---- 1. Edit brief 2 ---------------------------------------------------
   await selectDocument(page, BRIEF_2);
@@ -146,7 +164,9 @@ test("keeps an edited brief on regeneration, names it outdated, and replaces it 
   await handoff.getByTestId("regenerate-handoff").click();
   await expect(handoff.getByTestId("handoff-stale")).toBeHidden();
   await expect(page.getByTestId("confirm-regenerate-handoff")).toHaveCount(0);
-  await expect(handoff.getByTestId("handoff-document-view")).toContainText("Keep this line.");
+  await expect(handoff.getByTestId("handoff-document-view")).toContainText(
+    "Keep this line.",
+  );
   await expect(handoff.getByTestId("handoff-outdated-edits")).toContainText(
     `${BRIEF_2} was edited by hand`,
   );

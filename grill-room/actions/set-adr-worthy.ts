@@ -56,12 +56,17 @@ export default defineAction({
     }
 
     const stored =
-      consequences === undefined ? row.consequences : consequences.trim() || null;
+      consequences === undefined
+        ? row.consequences
+        : consequences.trim() || null;
     if (adrWorthy && !stored?.trim()) {
-      fail(`Flagging "${row.questionTitle}" as ADR-worthy requires Consequences.`, {
-        errorCode: "consequences-required",
-        statusCode: 400,
-      });
+      fail(
+        `Flagging "${row.questionTitle}" as ADR-worthy requires Consequences.`,
+        {
+          errorCode: "consequences-required",
+          statusCode: 400,
+        },
+      );
     }
 
     const [updated] = await db

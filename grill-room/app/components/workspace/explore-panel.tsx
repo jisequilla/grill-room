@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { Markdown } from "@/components/workspace/markdown";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Markdown } from "@/components/workspace/markdown";
 import type { TurnStatus } from "@/lib/decisions";
 import {
   conversation,
@@ -136,10 +136,7 @@ export function ExplorePanel({
         </Button>
       </div>
 
-      <div
-        ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-y-auto"
-      >
+      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
         {exploration === undefined && request === null && !readFailed ? (
           <div className="px-4 py-3">
             <Skeleton className="h-16 w-full" />
@@ -204,7 +201,9 @@ export function ExplorePanel({
           >
             {view.unanswered ? <p>{t("workspace.exploreUnanswered")}</p> : null}
             {view.problem !== null ? (
-              <p className="break-words text-muted-foreground">{view.problem}</p>
+              <p className="break-words text-muted-foreground">
+                {view.problem}
+              </p>
             ) : null}
             {tryAgain ? (
               <div className="flex flex-wrap gap-2">
@@ -233,10 +232,7 @@ export function ExplorePanel({
             onSend();
           }}
         >
-          <Label
-            htmlFor={boxId}
-            className={compact ? "sr-only" : "text-xs"}
-          >
+          <Label htmlFor={boxId} className={compact ? "sr-only" : "text-xs"}>
             {t("workspace.exploreMessageLabel")}
           </Label>
           <Textarea

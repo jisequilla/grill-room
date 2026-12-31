@@ -4,8 +4,9 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
-import { IconRefresh, IconTicket } from "@tabler/icons-react";
 import { ticketGapLines, ticketHashLabel } from "@shared/input-gaps";
+import type { TicketStatus } from "@shared/session-constants";
+import { IconRefresh, IconTicket } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -38,11 +39,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { TurnAttemptLog, type Turn } from "@/components/workspace/turn-attempt-log";
+import {
+  TurnAttemptLog,
+  type Turn,
+} from "@/components/workspace/turn-attempt-log";
 import { actionErrorCode, actionErrorDetails } from "@/lib/decisions";
 import { TICKET_STATUS_LABEL_KEY } from "@/lib/ticket-labels";
-
-import type { TicketStatus } from "@shared/session-constants";
 
 const TURN_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -63,7 +65,10 @@ const INLINE_BLOCKED_BY_ERROR_CODES = new Set([
   "unknown-ticket-number",
 ]);
 
-const STATUS_VARIANT: Record<TicketStatus, "secondary" | "default" | "outline"> = {
+const STATUS_VARIANT: Record<
+  TicketStatus,
+  "secondary" | "default" | "outline"
+> = {
   ready: "secondary",
   "in-progress": "default",
   done: "outline",
@@ -130,7 +135,8 @@ export function TicketsSection({
     },
     onError: (error: unknown, variables) => {
       const code = actionErrorCode(error);
-      const message = actionErrorMessage(error) ?? t("output.editBlockedByFailed");
+      const message =
+        actionErrorMessage(error) ?? t("output.editBlockedByFailed");
       if (INLINE_BLOCKED_BY_ERROR_CODES.has(code ?? "")) {
         setBlockedByError({ ticketId: variables.ticketId, message });
         return;
@@ -147,7 +153,10 @@ export function TicketsSection({
     const nextBlockedBy = checked
       ? [...ticket.blockedBy, otherNumber]
       : ticket.blockedBy.filter((number) => number !== otherNumber);
-    setTicketBlockedBy.mutate({ ticketId: ticket.id, blockedBy: nextBlockedBy });
+    setTicketBlockedBy.mutate({
+      ticketId: ticket.id,
+      blockedBy: nextBlockedBy,
+    });
   }
 
   const breakIntoTickets = useActionMutation("break-into-tickets", {
@@ -208,11 +217,7 @@ export function TicketsSection({
             {t("output.ticketsEmptyTitle")}
           </h3>
           <p className="max-w-sm text-sm text-muted-foreground">
-            {t(
-              spec
-                ? "output.ticketsEmptyReady"
-                : "output.ticketsEmptyNoSpec",
-            )}
+            {t(spec ? "output.ticketsEmptyReady" : "output.ticketsEmptyNoSpec")}
           </p>
           <Button
             className="mt-1"
@@ -240,7 +245,10 @@ export function TicketsSection({
               </TableHeader>
               <TableBody>
                 {tickets.map((ticket) => (
-                  <TableRow key={ticket.id} data-testid={`ticket-row-${ticket.number}`}>
+                  <TableRow
+                    key={ticket.id}
+                    data-testid={`ticket-row-${ticket.number}`}
+                  >
                     <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {t("output.ticketNumber", { number: ticket.number })}
                     </TableCell>
@@ -322,7 +330,8 @@ export function TicketsSection({
                                 className="h-6 px-2 text-xs"
                                 disabled={
                                   setTicketBlockedBy.isPending &&
-                                  setTicketBlockedBy.variables?.ticketId === ticket.id
+                                  setTicketBlockedBy.variables?.ticketId ===
+                                    ticket.id
                                 }
                                 data-testid={`edit-blocked-by-${ticket.number}`}
                               >
@@ -340,14 +349,24 @@ export function TicketsSection({
                                   .map((other) => (
                                     <DropdownMenuCheckboxItem
                                       key={other.id}
-                                      checked={ticket.blockedBy.includes(other.number)}
-                                      onSelect={(event) => event.preventDefault()}
+                                      checked={ticket.blockedBy.includes(
+                                        other.number,
+                                      )}
+                                      onSelect={(event) =>
+                                        event.preventDefault()
+                                      }
                                       onCheckedChange={(checked) =>
-                                        toggleBlockedBy(ticket, other.number, checked === true)
+                                        toggleBlockedBy(
+                                          ticket,
+                                          other.number,
+                                          checked === true,
+                                        )
                                       }
                                       data-testid={`blocked-by-option-${ticket.number}-${other.number}`}
                                     >
-                                      {t("output.ticketNumber", { number: other.number })}{" "}
+                                      {t("output.ticketNumber", {
+                                        number: other.number,
+                                      })}{" "}
                                       {other.title}
                                     </DropdownMenuCheckboxItem>
                                   ))

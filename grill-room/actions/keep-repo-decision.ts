@@ -66,10 +66,10 @@ export async function loadRepoProposal(input: {
     (candidate) => candidate.key === key,
   );
   if (!proposal) {
-    fail(
-      `"${key}" is not a decision the session's scout report proposes.`,
-      { errorCode: "proposal-not-found", statusCode: 404 },
-    );
+    fail(`"${key}" is not a decision the session's scout report proposes.`, {
+      errorCode: "proposal-not-found",
+      statusCode: 404,
+    });
   }
 
   return { session, report, proposal };
@@ -144,7 +144,11 @@ export async function keepRepoDecisionCore(input: {
 
   if (!row) fail("Failed to add the repo decision.", { statusCode: 500 });
 
-  const dispositions = await setScoutProposalDisposition(report.id, key, "kept");
+  const dispositions = await setScoutProposalDisposition(
+    report.id,
+    key,
+    "kept",
+  );
 
   return {
     decision: describeDecisions([row])[0]!,

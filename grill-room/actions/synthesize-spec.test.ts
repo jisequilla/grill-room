@@ -1,13 +1,16 @@
 import { eq } from "@agent-native/core/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { buildPrompt, DEPTH_SPEC_SENTENCES } from "../server/interviewer/prompt.js";
-import { aSynthesizeSpecRequest } from "../server/interviewer/test-fixtures.js";
 import {
   resetInterviewer,
   scriptInterviewer,
   type ScriptedTurn,
 } from "../server/interviewer/index.js";
+import {
+  buildPrompt,
+  DEPTH_SPEC_SENTENCES,
+} from "../server/interviewer/prompt.js";
+import { aSynthesizeSpecRequest } from "../server/interviewer/test-fixtures.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
 import breakIntoTickets from "./break-into-tickets.js";
@@ -141,7 +144,9 @@ function block(heading: string, body: string[]): string[] {
 function baseSections(summaryBody: string[], summaryHeading = "## Summary") {
   return [
     block(summaryHeading, summaryBody),
-    ...TEMPLATE_SECTIONS.map((name) => block(`## ${name}`, ["", "Plain text."])),
+    ...TEMPLATE_SECTIONS.map((name) =>
+      block(`## ${name}`, ["", "Plain text."]),
+    ),
   ];
 }
 
@@ -182,7 +187,9 @@ describe("specRefusalReasons", () => {
     expect(specRefusalReasons(join(sections))).toEqual([needs(0)]);
   });
   it("row 8: counts - and * bullets alike", () => {
-    const mixed = [0, 1, 2, 3, 4, 5].map((i) => `${i % 2 === 0 ? "-" : "*"} point ${i}`);
+    const mixed = [0, 1, 2, 3, 4, 5].map(
+      (i) => `${i % 2 === 0 ? "-" : "*"} point ${i}`,
+    );
     expect(specRefusalReasons(base(mixed))).toEqual([]);
   });
   it("row 9: does not count indented bullets", () => {
@@ -241,10 +248,15 @@ describe("specRefusalReasons", () => {
   it("row 17: does not take an indented heading for the Summary section", () => {
     expect(
       specRefusalReasons(join(baseSections(bullets(6), "  ## Summary"))),
-    ).toEqual(["The spec is missing the following required section: ## Summary."]);
+    ).toEqual([
+      "The spec is missing the following required section: ## Summary.",
+    ]);
   });
   it("row 18: judges the first Summary section", () => {
-    const sections = [...baseSections(bullets(4)), block("## Summary", bullets(6))];
+    const sections = [
+      ...baseSections(bullets(4)),
+      block("## Summary", bullets(6)),
+    ];
     expect(specRefusalReasons(join(sections))).toEqual([needs(4)]);
   });
   it("row 19: names the section, not the raw heading line", () => {
@@ -290,10 +302,14 @@ describe("specRefusalReasons with a readiness override", () => {
   const override = { readinessOverride: true };
 
   it("row 11: accepts the sentence as Further Notes' line", () => {
-    expect(specRefusalReasons(baseWith("Further Notes", [SENTENCE]), override)).toEqual([]);
+    expect(
+      specRefusalReasons(baseWith("Further Notes", [SENTENCE]), override),
+    ).toEqual([]);
   });
   it("row 12: refuses Further Notes without the sentence", () => {
-    expect(specRefusalReasons(base(bullets(6)), override)).toEqual([OVERRIDE_REASON]);
+    expect(specRefusalReasons(base(bullets(6)), override)).toEqual([
+      OVERRIDE_REASON,
+    ]);
   });
   it("row 13: refuses the sentence in another section only", () => {
     expect(
@@ -305,10 +321,14 @@ describe("specRefusalReasons with a readiness override", () => {
       "The owner chose to grill this idea although",
       "readiness judged it not ready.",
     ];
-    expect(specRefusalReasons(baseWith("Further Notes", broken), override)).toEqual([]);
+    expect(
+      specRefusalReasons(baseWith("Further Notes", broken), override),
+    ).toEqual([]);
   });
   it("row 15: asks for nothing without an override", () => {
-    expect(specRefusalReasons(base(bullets(6)), { readinessOverride: false })).toEqual([]);
+    expect(
+      specRefusalReasons(base(bullets(6)), { readinessOverride: false }),
+    ).toEqual([]);
   });
   it("row 16: gives only the missing-section reason without Further Notes", () => {
     const sections = baseSections(bullets(6)).filter(
@@ -348,7 +368,10 @@ describe("the sentence the prompt asks for passes the check", () => {
     const prompt = buildPrompt(
       aSynthesizeSpecRequest({ readinessOverride: { missing: M } }),
     );
-    const match = /Further Notes must include this sentence exactly: "([^"]+)"/.exec(prompt);
+    const match =
+      /Further Notes must include this sentence exactly: "([^"]+)"/.exec(
+        prompt,
+      );
     expect(match).not.toBeNull();
 
     expect(
@@ -366,9 +389,9 @@ describe("synthesize-spec", () => {
   it("refuses a session that is not confirmed", async () => {
     const session = await aSession();
 
-    await expect(
-      synthesizeSpec.run({ sessionId: session.id }),
-    ).rejects.toThrow(/Only a confirmed session can synthesize a spec/);
+    await expect(synthesizeSpec.run({ sessionId: session.id })).rejects.toThrow(
+      /Only a confirmed session can synthesize a spec/,
+    );
   });
 
   it("refuses while a turn is working", async () => {
@@ -379,9 +402,9 @@ describe("synthesize-spec", () => {
       .set({ turnStatus: "working", turnStartedAt: new Date().toISOString() })
       .where(eq(schema.sessions.id, session.id));
 
-    await expect(
-      synthesizeSpec.run({ sessionId: session.id }),
-    ).rejects.toThrow(/interviewer is working/);
+    await expect(synthesizeSpec.run({ sessionId: session.id })).rejects.toThrow(
+      /interviewer is working/,
+    );
   });
 
   it("sends dispositioned decisions as out-of-scope and open-question entries, formatted with title, body and note", async () => {
@@ -460,9 +483,14 @@ describe("synthesize-spec", () => {
 
     await synthesizeSpec.run({ sessionId: session.id });
 
-    const request = interviewer.requests[0] as { outOfScope: string[]; openQuestions: string[] };
+    const request = interviewer.requests[0] as {
+      outOfScope: string[];
+      openQuestions: string[];
+    };
     expect(request.outOfScope).toEqual(["Offline mode? — Later."]);
-    expect(request.openQuestions).toEqual(["Which auth provider? — Depends on the platform."]);
+    expect(request.openQuestions).toEqual([
+      "Which auth provider? — Depends on the platform.",
+    ]);
   });
 
   it("rejects a spec missing a required heading and stores the corrected retry", async () => {
@@ -510,9 +538,9 @@ describe("synthesize-spec", () => {
     const bad = specTurn("## Problem Statement\n\nIncomplete.");
     const interviewer = scriptInterviewer([bad, bad, bad]);
 
-    await expect(
-      synthesizeSpec.run({ sessionId: session.id }),
-    ).rejects.toThrow(/failed its section check 3 times/);
+    await expect(synthesizeSpec.run({ sessionId: session.id })).rejects.toThrow(
+      /failed its section check 3 times/,
+    );
 
     expect(interviewer.requests).toHaveLength(3);
     expect((await getSpec.run({ sessionId: session.id })).spec).toBeNull();
@@ -547,7 +575,9 @@ describe("synthesize-spec", () => {
     expect(result.markdown).toBe(withDepthSentence(second, "proof-of-concept"));
 
     const after = await getSpec.run({ sessionId: session.id });
-    expect(after.spec?.markdown).toBe(withDepthSentence(second, "proof-of-concept"));
+    expect(after.spec?.markdown).toBe(
+      withDepthSentence(second, "proof-of-concept"),
+    );
     expect(after.ticketsCurrent).toBe(false);
   });
 
@@ -626,10 +656,13 @@ describe("synthesize-spec", () => {
 
     expect(interviewer.requests[0]!.kind).toBe("synthesize-spec");
     expect(
-      (interviewer.requests[0] as { readinessOverride?: unknown }).readinessOverride,
+      (interviewer.requests[0] as { readinessOverride?: unknown })
+        .readinessOverride,
     ).toEqual({ missing: M });
     expect(interviewer.requests[1]?.rejectionReason).toContain(OVERRIDE_REASON);
-    expect(stored.markdown).toBe(withDepthSentence(retry, "first-working-version"));
+    expect(stored.markdown).toBe(
+      withDepthSentence(retry, "first-working-version"),
+    );
   });
 
   it("A1: sends the session's depth, no technical level, and stores the spec naming its depth", async () => {
@@ -647,7 +680,9 @@ describe("synthesize-spec", () => {
     const context = interviewer.requests[0]!.context;
     expect(context.depth).toBe("proof-of-concept");
     expect("technicalLevel" in context).toBe(false);
-    expect(stored.markdown).toBe(withDepthSentence(scripted, "proof-of-concept"));
+    expect(stored.markdown).toBe(
+      withDepthSentence(scripted, "proof-of-concept"),
+    );
     expect(stored.markdown).not.toBe(scripted);
   });
 
@@ -662,8 +697,12 @@ describe("synthesize-spec", () => {
 
     const stored = await synthesizeSpec.run({ sessionId: session.id });
 
-    expect(stored.markdown).toContain(DEPTH_SPEC_SENTENCES["first-working-version"]);
-    expect(stored.markdown).not.toContain(DEPTH_SPEC_SENTENCES["proof-of-concept"]);
+    expect(stored.markdown).toContain(
+      DEPTH_SPEC_SENTENCES["first-working-version"],
+    );
+    expect(stored.markdown).not.toContain(
+      DEPTH_SPEC_SENTENCES["proof-of-concept"],
+    );
   });
 
   it("a session started without an override sends none", async () => {
@@ -674,7 +713,8 @@ describe("synthesize-spec", () => {
     await synthesizeSpec.run({ sessionId: session.id });
 
     expect(
-      (interviewer.requests[0] as { readinessOverride?: unknown }).readinessOverride,
+      (interviewer.requests[0] as { readinessOverride?: unknown })
+        .readinessOverride,
     ).toBeNull();
   });
 });
@@ -693,9 +733,9 @@ describe("get-spec", () => {
   });
 
   it("throws for a session id that does not exist", async () => {
-    await expect(
-      getSpec.run({ sessionId: "missing" }),
-    ).rejects.toThrow("Session not found: missing");
+    await expect(getSpec.run({ sessionId: "missing" })).rejects.toThrow(
+      "Session not found: missing",
+    );
   });
 
   it("reports ticketsCurrent false once a spec exists but no tickets have been generated", async () => {
@@ -704,7 +744,9 @@ describe("get-spec", () => {
     scriptInterviewer([specTurn(goodSpecMarkdown())]);
     await synthesizeSpec.run({ sessionId: session.id });
 
-    const { spec, ticketsCurrent } = await getSpec.run({ sessionId: session.id });
+    const { spec, ticketsCurrent } = await getSpec.run({
+      sessionId: session.id,
+    });
     expect(spec?.markdown).toContain("A settled idea.");
     expect(spec?.current).toBe(true);
     expect(ticketsCurrent).toBe(false);

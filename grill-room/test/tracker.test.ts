@@ -19,7 +19,9 @@ describe("readProjectTracker", () => {
   const repos = useTempGitRepos();
 
   it("reads a valid block", () => {
-    const root = repos.create({ files: { "docs/agents/issue-tracker.md": VALID_BLOCK } });
+    const root = repos.create({
+      files: { "docs/agents/issue-tracker.md": VALID_BLOCK },
+    });
 
     expect(readProjectTracker(root)).toEqual({
       kind: "valid",
@@ -62,7 +64,9 @@ commands:
 
     const result = readProjectTracker(root);
     expect(result.kind).toBe("invalid");
-    expect(result.kind === "invalid" && result.diagnostic).toMatch(/tickets_dir/);
+    expect(result.kind === "invalid" && result.diagnostic).toMatch(
+      /tickets_dir/,
+    );
   });
 
   it("is invalid, naming ticket_format, when the block is missing it", () => {
@@ -79,7 +83,9 @@ commands:
 
     const result = readProjectTracker(root);
     expect(result.kind).toBe("invalid");
-    expect(result.kind === "invalid" && result.diagnostic).toMatch(/ticket_format/);
+    expect(result.kind === "invalid" && result.diagnostic).toMatch(
+      /ticket_format/,
+    );
   });
 
   it("is invalid, naming commands, when the block is missing it", () => {
@@ -113,7 +119,9 @@ commands:
 
     const result = readProjectTracker(root);
     expect(result.kind).toBe("invalid");
-    expect(result.kind === "invalid" && result.diagnostic).toMatch(/tickets_dir/);
+    expect(result.kind === "invalid" && result.diagnostic).toMatch(
+      /tickets_dir/,
+    );
   });
 
   it("is invalid, naming tickets_dir, when it is absolute", () => {
@@ -131,6 +139,8 @@ commands:
 
     const result = readProjectTracker(root);
     expect(result.kind).toBe("invalid");
-    expect(result.kind === "invalid" && result.diagnostic).toMatch(/tickets_dir/);
+    expect(result.kind === "invalid" && result.diagnostic).toMatch(
+      /tickets_dir/,
+    );
   });
 });

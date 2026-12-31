@@ -5,7 +5,8 @@ import type {
 } from "@shared/session-constants";
 
 /** One registered project, as `list-projects` returns it. */
-export type Project = AgentNativeActionRegistry["list-projects"]["result"][number];
+export type Project =
+  AgentNativeActionRegistry["list-projects"]["result"][number];
 
 export type ProjectField =
   | "root"
@@ -20,11 +21,20 @@ export type ProjectField =
  * beside and the sentence shown there, so a refusal lands where it can be fixed.
  * A code that concerns two fields (the export roots overlapping) lists both.
  */
-export const PROJECT_ERROR: Record<string, { fields: ProjectField[]; key: string }> = {
+export const PROJECT_ERROR: Record<
+  string,
+  { fields: ProjectField[]; key: string }
+> = {
   "root-required": { fields: ["root"], key: "projects.rootRequired" },
-  "folder-not-absolute": { fields: ["root"], key: "projects.folderNotAbsolute" },
+  "folder-not-absolute": {
+    fields: ["root"],
+    key: "projects.folderNotAbsolute",
+  },
   "folder-not-found": { fields: ["root"], key: "projects.folderNotFound" },
-  "folder-not-directory": { fields: ["root"], key: "projects.folderNotDirectory" },
+  "folder-not-directory": {
+    fields: ["root"],
+    key: "projects.folderNotDirectory",
+  },
   "not-a-git-repo": { fields: ["root"], key: "projects.notAGitRepo" },
   "git-unavailable": { fields: ["root"], key: "projects.gitUnavailable" },
   "project-exists": { fields: ["root"], key: "projects.projectExists" },

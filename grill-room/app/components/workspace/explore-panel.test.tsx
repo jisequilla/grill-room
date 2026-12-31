@@ -2,7 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { ExploreColumn, ExplorePanel } from "@/components/workspace/explore-panel";
+import {
+  ExploreColumn,
+  ExplorePanel,
+} from "@/components/workspace/explore-panel";
 import type { Exploration, ExplorationProblem } from "@/lib/exploration";
 
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
@@ -168,12 +171,14 @@ function buttonState(html: string, label: string) {
 function shown(overrides: Partial<Props>) {
   const html = markup(<ExplorePanel {...props(overrides)} />);
   const textarea = /<textarea([^>]*)>/.exec(html);
-  const problems = /data-testid="explore-problem"[^>]*>(.*?)(<form|$)/s.exec(html);
+  const problems = /data-testid="explore-problem"[^>]*>(.*?)(<form|$)/s.exec(
+    html,
+  );
   const waiting = part(html, "p", "explore-waiting");
   expect(/<h4[^>]*>(.*?)<\/h4>/.exec(html)?.[1]).toBe(TITLE);
-  expect(/<button[^>]*data-testid="explore-close"[^>]*>/.exec(html)![0]).not.toMatch(
-    / disabled=/,
-  );
+  expect(
+    /<button[^>]*data-testid="explore-close"[^>]*>/.exec(html)![0],
+  ).not.toMatch(/ disabled=/);
   const says = problems
     ? [...problems[1]!.matchAll(/<p[^>]*>(.*?)<\/p>/gs)].map((match) =>
         plain(match[1]!),
@@ -400,7 +405,11 @@ describe("ExplorePanel", () => {
       working("propose-round"),
       { ...NOTHING_READ, loading: true },
     ],
-    ["that could not be read", { readFailed: true }, { ...NOTHING_READ, unread: true }],
+    [
+      "that could not be read",
+      { readFailed: true },
+      { ...NOTHING_READ, unread: true },
+    ],
     ["whose first opening is awaited", { request: start }, X1],
   ])("a conversation %s", (_row, input, expected) => {
     expect(shown({ exploration: undefined, ...input })).toEqual(expected);
@@ -422,7 +431,10 @@ describe("ExplorePanel", () => {
       waiting: WRITING,
     });
     expect(
-      shown({ request: { ...start, first: false }, ...working("explore-decision") }),
+      shown({
+        request: { ...start, first: false },
+        ...working("explore-decision"),
+      }),
     ).toEqual({ ...X3, waiting: WRITING });
     expect(shown({ request: send, ...working("explore-summary") })).toEqual({
       ...X2,
@@ -450,7 +462,10 @@ describe("ExplorePanel", () => {
       clicks[label]!();
     };
     press("Done exploring");
-    press("Try again", { exploration: null, problem: problem("start", FAILED) });
+    press("Try again", {
+      exploration: null,
+      problem: problem("start", FAILED),
+    });
     press("Try again", { exploration: OWED });
     press("Try again", { problem: problem("finish", FAILED) });
     clicks["End without a summary"]!();
@@ -479,7 +494,9 @@ describe("ExplorePanel", () => {
 
   it("a message that failed before it was saved says so over X4", () => {
     expect(
-      shown({ problem: problem("send", FAILED, { coded: false, unsent: true }) }),
+      shown({
+        problem: problem("send", FAILED, { coded: false, unsent: true }),
+      }),
     ).toEqual({ ...X4, says: [FAILED] });
   });
 
@@ -515,14 +532,18 @@ describe("ExplorePanel", () => {
     const html = markup(<ExplorePanel {...props()} />);
     expect(html).toMatch(/<ol[^>]*aria-live="polite"/);
     const id = /<textarea[^>]* id="([^"]*)"/.exec(html)![1]!;
-    expect(html).toMatch(new RegExp(`<label[^>]*for="${id}"[^>]*>Your message<`));
+    expect(html).toMatch(
+      new RegExp(`<label[^>]*for="${id}"[^>]*>Your message<`),
+    );
     expect(html).toContain(">And backups?</textarea>");
   });
 
   it("messages are read as Markdown", () => {
     const html = markup(
       <ExplorePanel
-        {...props({ exploration: exploration([["interviewer", "**Postgres**"]]) })}
+        {...props({
+          exploration: exploration([["interviewer", "**Postgres**"]]),
+        })}
       />,
     );
     expect(html).toMatch(/<strong[^>]*>Postgres<\/strong>/);
@@ -551,12 +572,16 @@ describe("ExploreColumn", () => {
     expect(plain(part(html, "button", "tree-tab")!)).toBe(
       "Design tree0 of 2 settled",
     );
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-testid="tree-tab"/);
+    expect(html).toMatch(
+      /<button[^>]*aria-expanded="false"[^>]*data-testid="tree-tab"/,
+    );
   });
 
   it("L2: the tree between the panel and its tab", () => {
     const html = column(true);
-    expect(html).toMatch(/<button[^>]*aria-expanded="true"[^>]*data-testid="tree-tab"/);
+    expect(html).toMatch(
+      /<button[^>]*aria-expanded="true"[^>]*data-testid="tree-tab"/,
+    );
     const order = ['"explore-panel"', "THE TREE", '"tree-tab"'].map((mark) =>
       html.indexOf(mark),
     );

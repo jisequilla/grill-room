@@ -1,4 +1,11 @@
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  DEFAULT_MAX_TICKETS_IN_FLIGHT,
+  DELIVERY_RECIPES,
+  MAX_TICKETS_IN_FLIGHT,
+  MIN_TICKETS_IN_FLIGHT,
+  type DeliveryRecipe,
+} from "@shared/session-constants";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,15 +17,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { DELIVERY_RECIPE_HINT_KEY, DELIVERY_RECIPE_LABEL_KEY } from "@/lib/projects";
-
 import {
-  DEFAULT_MAX_TICKETS_IN_FLIGHT,
-  DELIVERY_RECIPES,
-  MAX_TICKETS_IN_FLIGHT,
-  MIN_TICKETS_IN_FLIGHT,
-  type DeliveryRecipe,
-} from "@shared/session-constants";
+  DELIVERY_RECIPE_HINT_KEY,
+  DELIVERY_RECIPE_LABEL_KEY,
+} from "@/lib/projects";
 
 interface ProjectDeliverySettingsProps {
   deliveryRecipe: DeliveryRecipe;
@@ -58,12 +60,16 @@ interface DeliverySettingsSource {
  * delivery settings, but a caller opening the dialog for "Add project"
  * still resets this pair of fields through the same path).
  */
-export function seedDeliverySettings(project: DeliverySettingsSource | null): DeliverySettings {
+export function seedDeliverySettings(
+  project: DeliverySettingsSource | null,
+): DeliverySettings {
   return {
-    deliveryRecipe: (project?.deliveryRecipe as DeliveryRecipe | undefined) ?? "pull-request",
+    deliveryRecipe:
+      (project?.deliveryRecipe as DeliveryRecipe | undefined) ?? "pull-request",
     adversarialReview: project?.adversarialReview ?? true,
     preflightStep: project?.preflightStep ?? true,
-    maxTicketsInFlight: project?.maxTicketsInFlight ?? DEFAULT_MAX_TICKETS_IN_FLIGHT,
+    maxTicketsInFlight:
+      project?.maxTicketsInFlight ?? DEFAULT_MAX_TICKETS_IN_FLIGHT,
   };
 }
 
@@ -110,10 +116,14 @@ export function ProjectDeliverySettings({
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor="project-delivery-recipe">{t("projects.deliveryRecipeLabel")}</Label>
+        <Label htmlFor="project-delivery-recipe">
+          {t("projects.deliveryRecipeLabel")}
+        </Label>
         <Select
           value={deliveryRecipe}
-          onValueChange={(value) => onDeliveryRecipeChange(value as DeliveryRecipe)}
+          onValueChange={(value) =>
+            onDeliveryRecipeChange(value as DeliveryRecipe)
+          }
         >
           <SelectTrigger
             id="project-delivery-recipe"
@@ -138,7 +148,10 @@ export function ProjectDeliverySettings({
           {t(DELIVERY_RECIPE_HINT_KEY[deliveryRecipe])}
         </p>
         {deliveryRecipe === "pull-request" && hasRemote === false ? (
-          <p data-testid="project-delivery-recipe-warning" className="text-xs text-owed">
+          <p
+            data-testid="project-delivery-recipe-warning"
+            className="text-xs text-owed"
+          >
             {t("projects.deliveryRecipeNoRemoteWarning")}
           </p>
         ) : null}
@@ -146,8 +159,12 @@ export function ProjectDeliverySettings({
 
       <div className="flex items-start justify-between gap-4 rounded-lg border px-3.5 py-3">
         <div className="space-y-0.5">
-          <Label htmlFor="project-adversarial-review">{t("projects.adversarialReviewLabel")}</Label>
-          <p className="text-xs text-muted-foreground">{t("projects.adversarialReviewHint")}</p>
+          <Label htmlFor="project-adversarial-review">
+            {t("projects.adversarialReviewLabel")}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t("projects.adversarialReviewHint")}
+          </p>
         </div>
         <Switch
           id="project-adversarial-review"
@@ -159,8 +176,12 @@ export function ProjectDeliverySettings({
 
       <div className="flex items-start justify-between gap-4 rounded-lg border px-3.5 py-3">
         <div className="space-y-0.5">
-          <Label htmlFor="project-preflight-step">{t("projects.preflightStepLabel")}</Label>
-          <p className="text-xs text-muted-foreground">{t("projects.preflightStepHint")}</p>
+          <Label htmlFor="project-preflight-step">
+            {t("projects.preflightStepLabel")}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t("projects.preflightStepHint")}
+          </p>
         </div>
         <Switch
           id="project-preflight-step"
@@ -171,7 +192,9 @@ export function ProjectDeliverySettings({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="project-max-tickets-in-flight">{t("projects.maxTicketsInFlightLabel")}</Label>
+        <Label htmlFor="project-max-tickets-in-flight">
+          {t("projects.maxTicketsInFlightLabel")}
+        </Label>
         <Input
           id="project-max-tickets-in-flight"
           data-testid="project-max-tickets-in-flight"
@@ -188,7 +211,9 @@ export function ProjectDeliverySettings({
         <p
           id="project-max-tickets-in-flight-hint"
           className={
-            maxTicketsInFlightError ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+            maxTicketsInFlightError
+              ? "text-xs text-destructive"
+              : "text-xs text-muted-foreground"
           }
         >
           {maxTicketsInFlightError ?? t("projects.maxTicketsInFlightHint")}

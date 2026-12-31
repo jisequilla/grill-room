@@ -4,6 +4,15 @@ import {
   useActionQuery,
 } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import {
+  DEFAULT_DEPTH,
+  SESSION_ANSWERING_MODES,
+  SESSION_MODELS,
+  type Depth,
+  type SessionAnsweringMode,
+  type SessionModel,
+  type TechnicalLevel,
+} from "@shared/session-constants";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -52,16 +61,6 @@ import {
   MODEL_LABEL_KEY,
 } from "@/lib/session-labels";
 
-import {
-  DEFAULT_DEPTH,
-  SESSION_ANSWERING_MODES,
-  SESSION_MODELS,
-  type Depth,
-  type SessionAnsweringMode,
-  type SessionModel,
-  type TechnicalLevel,
-} from "@shared/session-constants";
-
 interface CreateSessionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -102,9 +101,7 @@ export function CreateSessionDialog({
   onCreated,
 }: CreateSessionDialogProps) {
   const t = useT();
-  const [form, setForm] = useState<SessionForm>(() =>
-    emptyForm(defaultModel),
-  );
+  const [form, setForm] = useState<SessionForm>(() => emptyForm(defaultModel));
   const [docsFolderError, setDocsFolderError] = useState<string | null>(null);
   const { data: projects } = useActionQuery("list-projects", {});
   const profile = useActionQuery("get-owner-profile", {});
@@ -241,8 +238,7 @@ export function CreateSessionDialog({
     "set-owner-technical-level",
   );
 
-  const canSubmit =
-    form.title.trim().length > 0 && form.idea.trim().length > 0;
+  const canSubmit = form.title.trim().length > 0 && form.idea.trim().length > 0;
 
   function handleNext(event: FormEvent) {
     event.preventDefault();
@@ -462,7 +458,10 @@ export function CreateSessionDialog({
                 onChange={(projectId) => update({ projectId })}
                 aria-describedby="session-project-hint"
               />
-              <p id="session-project-hint" className="text-xs text-muted-foreground">
+              <p
+                id="session-project-hint"
+                className="text-xs text-muted-foreground"
+              >
                 {t("projects.selectHint")}
               </p>
             </div>

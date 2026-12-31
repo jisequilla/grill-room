@@ -1,3 +1,4 @@
+import type { AttemptKind } from "./db/schema.js";
 /**
  * What a running turn writes its history through.
  *
@@ -17,7 +18,6 @@ import type {
   ModelCallObserver,
   ModelCallOutcome,
 } from "./interviewer/index.js";
-import type { AttemptKind } from "./db/schema.js";
 import {
   addRun,
   completeAttempt,

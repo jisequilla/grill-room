@@ -172,7 +172,11 @@ describe("adrSectionView draft", () => {
       lockedReasonKey: null,
       saveEnabled: true,
       showRequiredHint: false,
-      saveInput: { decisionId: "d1", adrWorthy: false, consequences: "A note." },
+      saveInput: {
+        decisionId: "d1",
+        adrWorthy: false,
+        consequences: "A note.",
+      },
     });
   });
 

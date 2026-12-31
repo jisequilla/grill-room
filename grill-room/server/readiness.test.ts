@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEPTHS } from "../shared/session-constants.js";
+import { useTempGitRepos } from "../test/git-repos.js";
 import {
   READINESS_DEPTH_BARS,
   READINESS_VERDICT_RULE,
@@ -29,7 +30,6 @@ import {
   reasonsToRefuseReadiness,
   storeReadiness,
 } from "./readiness.js";
-import { useTempGitRepos } from "../test/git-repos.js";
 
 const IDEA = "A tiny web app to track books I want to read.";
 
@@ -65,7 +65,9 @@ describe("reasonsToRefuseReadiness", () => {
       objective: "A tiny web app to track books I want to read.",
     });
     const reasons = reasonsToRefuseReadiness(result, IDEA);
-    expect(reasons).toContain("A ready verdict needs at least one evidence item.");
+    expect(reasons).toContain(
+      "A ready verdict needs at least one evidence item.",
+    );
   });
 
   it("refuses a ready verdict whose only evidence restates the objective", () => {
@@ -99,7 +101,9 @@ describe("reasonsToRefuseReadiness", () => {
   it("ignores case, whitespace and trailing punctuation when comparing", () => {
     const result = anAssessReadinessResult({
       verdict: "ready",
-      evidence: [ideaEvidence("  A TINY WEB APP TO TRACK BOOKS I WANT TO READ   ")],
+      evidence: [
+        ideaEvidence("  A TINY WEB APP TO TRACK BOOKS I WANT TO READ   "),
+      ],
       objective: "A book tracking app.",
       objectiveIsProcess: false,
       unknowns: [],
@@ -113,7 +117,9 @@ describe("reasonsToRefuseReadiness", () => {
   it("does not flag an evidence item that merely overlaps the idea's wording", () => {
     const result = anAssessReadinessResult({
       verdict: "ready",
-      evidence: [ideaEvidence("I want to read more books but lose track of my list.")],
+      evidence: [
+        ideaEvidence("I want to read more books but lose track of my list."),
+      ],
       objective: "A tiny web app to track books I want to read.",
       objectiveIsProcess: false,
       unknowns: [],
@@ -160,7 +166,9 @@ describe("reasonsToRefuseReadiness", () => {
     const repos = useTempGitRepos();
 
     it("accepts a repo item whose citation resolves in the project, whatever the verdict", () => {
-      const root = repos.create({ files: { "docs/adr/0003-queue.md": "a\nb\nc\n" } });
+      const root = repos.create({
+        files: { "docs/adr/0003-queue.md": "a\nb\nc\n" },
+      });
       const result = anAssessReadinessResult({
         verdict: "not-ready",
         evidence: [
@@ -180,25 +188,35 @@ describe("reasonsToRefuseReadiness", () => {
           { text: "Ingest runs on a queue.", source: "repo", citation: null },
         ],
       });
-      const reasons = reasonsToRefuseReadiness(result, IDEA, "/tmp/does-not-matter");
-      expect(reasons.some((reason) => reason.includes("carries no citation"))).toBe(
-        true,
+      const reasons = reasonsToRefuseReadiness(
+        result,
+        IDEA,
+        "/tmp/does-not-matter",
       );
+      expect(
+        reasons.some((reason) => reason.includes("carries no citation")),
+      ).toBe(true);
     });
 
     it("refuses a repo item when the session has no project to check it against", () => {
       const result = anAssessReadinessResult({
         verdict: "not-ready",
-        evidence: [repoEvidence("Ingest runs on a queue.", "docs/adr/0003.md:1")],
+        evidence: [
+          repoEvidence("Ingest runs on a queue.", "docs/adr/0003.md:1"),
+        ],
       });
       const reasons = reasonsToRefuseReadiness(result, IDEA, null);
       expect(
-        reasons.some((reason) => reason.includes("this session has no project")),
+        reasons.some((reason) =>
+          reason.includes("this session has no project"),
+        ),
       ).toBe(true);
     });
 
     it("refuses a repo item whose citation does not resolve in the project", () => {
-      const root = repos.create({ files: { "docs/adr/0003-queue.md": "a\nb\n" } });
+      const root = repos.create({
+        files: { "docs/adr/0003-queue.md": "a\nb\n" },
+      });
       const result = anAssessReadinessResult({
         verdict: "not-ready",
         evidence: [
@@ -206,7 +224,9 @@ describe("reasonsToRefuseReadiness", () => {
         ],
       });
       const reasons = reasonsToRefuseReadiness(result, IDEA, root);
-      expect(reasons.some((reason) => reason.includes("has 2 lines"))).toBe(true);
+      expect(reasons.some((reason) => reason.includes("has 2 lines"))).toBe(
+        true,
+      );
     });
 
     it("refuses an idea item that carries a citation", () => {
@@ -216,14 +236,20 @@ describe("reasonsToRefuseReadiness", () => {
           { text: IDEA, source: "idea", citation: "docs/adr/0003-queue.md:1" },
         ],
       });
-      const reasons = reasonsToRefuseReadiness(result, IDEA, "/tmp/does-not-matter");
+      const reasons = reasonsToRefuseReadiness(
+        result,
+        IDEA,
+        "/tmp/does-not-matter",
+      );
       expect(
         reasons.some((reason) => reason.includes("only repo evidence cites")),
       ).toBe(true);
     });
 
     it("does not flag a repo item that echoes the objective: the restatement check is idea-only", () => {
-      const root = repos.create({ files: { "docs/adr/0003-queue.md": "a\nb\nc\n" } });
+      const root = repos.create({
+        files: { "docs/adr/0003-queue.md": "a\nb\nc\n" },
+      });
       const result = anAssessReadinessResult({
         verdict: "ready",
         evidence: [
@@ -247,19 +273,30 @@ describe("reasonsToRefuseReadiness", () => {
 const ready = (over: Partial<AssessReadinessResult> = {}) =>
   anAssessReadinessResult({ verdict: "ready", ...over });
 const NO_EVIDENCE = { evidence: [] };
-const items = (n: number) => Array.from({ length: n }, (_, i) => `Unknown ${i + 1}`);
+const items = (n: number) =>
+  Array.from({ length: n }, (_, i) => `Unknown ${i + 1}`);
 const NEEDS_EVIDENCE = "A ready verdict needs at least one evidence item.";
 
 describe("reasonsToRefuseReadiness by depth", () => {
   it("C1: a proof of concept needs no evidence item", () => {
     expect(
-      reasonsToRefuseReadiness(ready({ ...NO_EVIDENCE }), IDEA, null, "proof-of-concept"),
+      reasonsToRefuseReadiness(
+        ready({ ...NO_EVIDENCE }),
+        IDEA,
+        null,
+        "proof-of-concept",
+      ),
     ).toEqual([]);
   });
 
   it("C1b: a proof of concept allows 8 unknowns", () => {
     expect(
-      reasonsToRefuseReadiness(ready({ unknowns: items(8) }), IDEA, null, "proof-of-concept"),
+      reasonsToRefuseReadiness(
+        ready({ unknowns: items(8) }),
+        IDEA,
+        null,
+        "proof-of-concept",
+      ),
     ).toEqual([]);
   });
 
@@ -298,26 +335,45 @@ describe("reasonsToRefuseReadiness by depth", () => {
 
   it("C5: a first working version still needs evidence", () => {
     expect(
-      reasonsToRefuseReadiness(ready({ ...NO_EVIDENCE }), IDEA, null, "first-working-version"),
+      reasonsToRefuseReadiness(
+        ready({ ...NO_EVIDENCE }),
+        IDEA,
+        null,
+        "first-working-version",
+      ),
     ).toEqual([NEEDS_EVIDENCE]);
   });
 
   it("C6: a full spec still needs evidence", () => {
     expect(
-      reasonsToRefuseReadiness(ready({ ...NO_EVIDENCE }), IDEA, null, "full-spec"),
+      reasonsToRefuseReadiness(
+        ready({ ...NO_EVIDENCE }),
+        IDEA,
+        null,
+        "full-spec",
+      ),
     ).toEqual([NEEDS_EVIDENCE]);
   });
 
   it("C7: a first working version keeps the cap of 5 unknowns", () => {
     expect(
-      reasonsToRefuseReadiness(ready({ unknowns: items(6) }), IDEA, null, "first-working-version"),
+      reasonsToRefuseReadiness(
+        ready({ unknowns: items(6) }),
+        IDEA,
+        null,
+        "first-working-version",
+      ),
     ).toEqual(["A ready verdict allows at most 5 unknowns; this one has 6."]);
   });
 
   it("C8: the citation checks run at a proof of concept", () => {
     expect(
       reasonsToRefuseReadiness(
-        ready({ evidence: [repoEvidence("Sessions are stored in PGlite", "server/db.ts:1")] }),
+        ready({
+          evidence: [
+            repoEvidence("Sessions are stored in PGlite", "server/db.ts:1"),
+          ],
+        }),
         IDEA,
         null,
         "proof-of-concept",
@@ -336,7 +392,9 @@ describe("reasonsToRefuseReadiness by depth", () => {
     expect(() =>
       reasonsToRefuseReadiness(result, IDEA, null, "proof-of-concept"),
     ).not.toThrow();
-    expect(reasonsToRefuseReadiness(result, IDEA, null, "proof-of-concept")).toEqual([]);
+    expect(
+      reasonsToRefuseReadiness(result, IDEA, null, "proof-of-concept"),
+    ).toEqual([]);
   });
 
   it("C10: with no depth argument, the check is a first working version's", () => {
@@ -362,7 +420,10 @@ describe("reasonsToRefuseReadiness by depth", () => {
   it("C13: the restated-goal rule does not run for a not-ready verdict", () => {
     expect(
       reasonsToRefuseReadiness(
-        anAssessReadinessResult({ verdict: "not-ready", evidence: [ideaEvidence(IDEA)] }),
+        anAssessReadinessResult({
+          verdict: "not-ready",
+          evidence: [ideaEvidence(IDEA)],
+        }),
         IDEA,
         null,
         "first-working-version",
@@ -374,7 +435,10 @@ describe("reasonsToRefuseReadiness by depth", () => {
     it("proof-of-concept: no evidence and 8 unknowns", () => {
       expect(
         reasonsToRefuseReadiness(
-          ready({ ...NO_EVIDENCE, unknowns: items(MAX_READY_UNKNOWNS_PROOF_OF_CONCEPT) }),
+          ready({
+            ...NO_EVIDENCE,
+            unknowns: items(MAX_READY_UNKNOWNS_PROOF_OF_CONCEPT),
+          }),
           IDEA,
           null,
           "proof-of-concept",
@@ -385,7 +449,12 @@ describe("reasonsToRefuseReadiness by depth", () => {
     for (const depth of ["first-working-version", "full-spec"] as const) {
       it(`${depth}: one evidence item and 5 unknowns`, () => {
         expect(
-          reasonsToRefuseReadiness(ready({ unknowns: items(MAX_READY_UNKNOWNS) }), IDEA, null, depth),
+          reasonsToRefuseReadiness(
+            ready({ unknowns: items(MAX_READY_UNKNOWNS) }),
+            IDEA,
+            null,
+            depth,
+          ),
         ).toEqual([]);
       });
     }
@@ -401,7 +470,9 @@ describe("the readiness prompt by depth", () => {
 
     it(`P1: at ${depth}, its bar sits just before the task, and no other bar`, () => {
       const text = prompt();
-      expect(text).toContain(`${READINESS_DEPTH_BARS[depth]}\n\n${TASK_HEADING}`);
+      expect(text).toContain(
+        `${READINESS_DEPTH_BARS[depth]}\n\n${TASK_HEADING}`,
+      );
       for (const other of DEPTHS.filter((d) => d !== depth)) {
         expect(text).not.toContain(READINESS_DEPTH_BARS[other]);
       }
@@ -431,17 +502,19 @@ describe("the readiness prompt by depth", () => {
   it("P3: with no depth, the project section runs straight into the task, as today", () => {
     const text = buildPrompt(anAssessReadinessRequest());
     const beforeTask = text.slice(0, text.indexOf(TASK_HEADING));
-    expect(beforeTask.endsWith(
-      [
-        "## The project",
-        "",
-        "This session has no current scout report of its project (no project is",
-        "registered, or none has been scouted yet). Every evidence item you",
-        "return must be sourced from the idea.",
-        "",
-        "",
-      ].join("\n"),
-    )).toBe(true);
+    expect(
+      beforeTask.endsWith(
+        [
+          "## The project",
+          "",
+          "This session has no current scout report of its project (no project is",
+          "registered, or none has been scouted yet). Every evidence item you",
+          "return must be sourced from the idea.",
+          "",
+          "",
+        ].join("\n"),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -454,10 +527,16 @@ describe("storeReadiness and the depth", () => {
   });
 
   it("S2: a depth is stored and read back", () => {
-    const stored = storeReadiness(IDEA, anAssessReadinessResult(), at, null, "full-spec");
-    expect(parseStoredReadiness({ idea: IDEA, readinessJson: stored })?.depth).toBe(
+    const stored = storeReadiness(
+      IDEA,
+      anAssessReadinessResult(),
+      at,
+      null,
       "full-spec",
     );
+    expect(
+      parseStoredReadiness({ idea: IDEA, readinessJson: stored })?.depth,
+    ).toBe("full-spec");
   });
 });
 
@@ -473,11 +552,16 @@ describe("clampReadinessCitations", () => {
   const repos = useTempGitRepos();
 
   it("clampReadinessCitations returns a new result and leaves a frozen input untouched", () => {
-    const root = repos.create({ files: { "docs/adr/0003-queue.md": "a\nb\nc\n" } });
+    const root = repos.create({
+      files: { "docs/adr/0003-queue.md": "a\nb\nc\n" },
+    });
     const result = anAssessReadinessResult({
       evidence: [
         ideaEvidence("Alert the on-call engineer"),
-        repoEvidence("The queue is Postgres-backed", "docs/adr/0003-queue.md:2-10"),
+        repoEvidence(
+          "The queue is Postgres-backed",
+          "docs/adr/0003-queue.md:2-10",
+        ),
       ],
     });
     deepFreeze(result);
@@ -485,7 +569,9 @@ describe("clampReadinessCitations", () => {
     const clamped = clampReadinessCitations(result, root);
 
     expect(clamped).not.toBe(result);
-    expect(clamped.evidence[0]).toEqual(ideaEvidence("Alert the on-call engineer"));
+    expect(clamped.evidence[0]).toEqual(
+      ideaEvidence("Alert the on-call engineer"),
+    );
     expect(clamped.evidence[1]!.citation).toBe("docs/adr/0003-queue.md:2-3");
     expect(result.evidence[1]!.citation).toBe("docs/adr/0003-queue.md:2-10");
   });

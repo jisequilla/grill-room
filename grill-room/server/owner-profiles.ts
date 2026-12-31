@@ -57,7 +57,10 @@ export async function setTechnicalLevel(
   userId: string,
   level: TechnicalLevel | null,
 ): Promise<void> {
-  if (level !== null && !(TECHNICAL_LEVELS as readonly string[]).includes(level)) {
+  if (
+    level !== null &&
+    !(TECHNICAL_LEVELS as readonly string[]).includes(level)
+  ) {
     throw new Error(
       `Unknown technical level ${JSON.stringify(level)}: expected one of ${TECHNICAL_LEVELS.join(", ")}, or null.`,
     );

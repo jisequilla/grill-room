@@ -38,7 +38,8 @@ test.describe("new session in a project", () => {
   });
 
   test.afterAll(() => {
-    for (const repo of repoRoots) rmSync(repo, { recursive: true, force: true });
+    for (const repo of repoRoots)
+      rmSync(repo, { recursive: true, force: true });
   });
 
   test("New session in this project pre-fills the project and keeps an unsent draft's text", async ({
@@ -64,7 +65,11 @@ test.describe("new session in a project", () => {
     const dialog = page.getByRole("dialog");
     const projectField = page.locator("#session-project");
     const openFromSidebar = async () => {
-      await page.locator("aside").getByTestId("sidebar-new-session").first().click();
+      await page
+        .locator("aside")
+        .getByTestId("sidebar-new-session")
+        .first()
+        .click();
       await expect(dialog).toBeVisible();
     };
     const cancel = async () => {
@@ -90,7 +95,10 @@ test.describe("new session in a project", () => {
 
     // Row 5: no draft, the click pre-fills the project and stores nothing.
     await page.goto(`/projects/${projectY.id}`);
-    await page.evaluate((key) => window.localStorage.removeItem(key), DRAFT_KEY);
+    await page.evaluate(
+      (key) => window.localStorage.removeItem(key),
+      DRAFT_KEY,
+    );
     await page.getByTestId("project-tab-sessions").click();
     await page.getByTestId("project-new-session").click();
     await expect(dialog).toBeVisible();
@@ -134,7 +142,10 @@ test.describe("new session in a project", () => {
 
     // Row 10: a session created from the click belongs to the project.
     const title = `In project ${suffix}`;
-    await page.evaluate((key) => window.localStorage.removeItem(key), DRAFT_KEY);
+    await page.evaluate(
+      (key) => window.localStorage.removeItem(key),
+      DRAFT_KEY,
+    );
     await page.goto(`/projects/${projectY.id}`);
     await page.getByTestId("project-new-session").click();
     await page.getByLabel("Title").fill(title);

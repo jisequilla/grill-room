@@ -3,8 +3,16 @@ import { eq } from "@agent-native/core/db/schema";
 import { z } from "zod";
 
 import { getDb, schema } from "../server/db/index.js";
-import { getProject, recipeRemoteWarning, hasGitRemote } from "../server/projects.js";
-import { describeHandoff, getHandoffRow, loadHandoffSource } from "../server/handoff.js";
+import {
+  describeHandoff,
+  getHandoffRow,
+  loadHandoffSource,
+} from "../server/handoff.js";
+import {
+  getProject,
+  recipeRemoteWarning,
+  hasGitRemote,
+} from "../server/projects.js";
 
 export default defineAction({
   description:
@@ -24,13 +32,20 @@ export default defineAction({
     const loaded = await loadHandoffSource(sessionId);
     const row = await getHandoffRow(sessionId);
 
-    const project = session.projectId ? await getProject(session.projectId) : null;
+    const project = session.projectId
+      ? await getProject(session.projectId)
+      : null;
     const recipeWarning = project
-      ? recipeRemoteWarning(project.deliveryRecipe, await hasGitRemote(project.rootPath))
+      ? recipeRemoteWarning(
+          project.deliveryRecipe,
+          await hasGitRemote(project.rootPath),
+        )
       : null;
 
     return {
-      handoff: row ? describeHandoff(row, "source" in loaded ? loaded.source : null) : null,
+      handoff: row
+        ? describeHandoff(row, "source" in loaded ? loaded.source : null)
+        : null,
       canGenerate: "source" in loaded,
       cannotGenerateReason: "refusal" in loaded ? loaded.refusal : null,
       recipeWarning,

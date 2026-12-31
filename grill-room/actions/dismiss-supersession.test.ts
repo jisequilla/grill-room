@@ -25,27 +25,31 @@ async function aPendingReplacement() {
     updatedAt: now,
   };
   // The replacing decision goes in first: the proposal column references it.
-  await getDb().insert(schema.decisions).values({
-    ...decision,
-    id: "d-location",
-    key: "storage-location",
-    questionTitle: "Which disk does the data live on?",
-    answerKind: "own-answer",
-    currentAnswer: "A synced cloud folder",
-    settledAt: "2026-09-01T00:00:02.000Z",
-  });
-  await getDb().insert(schema.decisions).values({
-    ...decision,
-    id: "d-storage",
-    key: "storage",
-    questionTitle: "Where does the data live?",
-    answerKind: "own-answer",
-    currentAnswer: "On disk",
-    settledAt: "2026-09-01T00:00:01.000Z",
-    supersededById: "d-location",
-    supersessionReason: "Storage moved into a synced cloud folder.",
-    proposalKind: "replacement",
-  });
+  await getDb()
+    .insert(schema.decisions)
+    .values({
+      ...decision,
+      id: "d-location",
+      key: "storage-location",
+      questionTitle: "Which disk does the data live on?",
+      answerKind: "own-answer",
+      currentAnswer: "A synced cloud folder",
+      settledAt: "2026-09-01T00:00:02.000Z",
+    });
+  await getDb()
+    .insert(schema.decisions)
+    .values({
+      ...decision,
+      id: "d-storage",
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      answerKind: "own-answer",
+      currentAnswer: "On disk",
+      settledAt: "2026-09-01T00:00:01.000Z",
+      supersededById: "d-location",
+      supersessionReason: "Storage moved into a synced cloud folder.",
+      proposalKind: "replacement",
+    });
 }
 
 function readDecision(id: string) {
@@ -179,10 +183,7 @@ async function readSpec() {
 }
 
 /** Expects the turn lock to refuse the call, writing nothing. */
-async function expectTurnLockRefusal(
-  run: () => unknown,
-  message: string,
-) {
+async function expectTurnLockRefusal(run: () => unknown, message: string) {
   const decisionsBefore = await getDb().select().from(schema.decisions);
   const specBefore = await readSpec();
 
@@ -194,7 +195,9 @@ async function expectTurnLockRefusal(
   });
   await expect(refusal).rejects.toThrow(message);
   expect(await getDb().select().from(schema.decisionHistory)).toEqual([]);
-  expect(await getDb().select().from(schema.decisions)).toEqual(decisionsBefore);
+  expect(await getDb().select().from(schema.decisions)).toEqual(
+    decisionsBefore,
+  );
   expect(await readSpec()).toEqual(specBefore);
 }
 
@@ -346,7 +349,10 @@ describe("dismiss-supersession", () => {
 
       await expect(
         dismissSupersession.run({ decisionId: "d-x" }),
-      ).rejects.toMatchObject({ errorCode: "no-supersession", statusCode: 409 });
+      ).rejects.toMatchObject({
+        errorCode: "no-supersession",
+        statusCode: 409,
+      });
       expect(await readDecision("d-x")).toEqual(before);
     },
   );

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+import { withBundleToken } from "../shared/bundle-tokens.js";
 import {
   type DelegationProposals,
   type DelegationValues,
   serializeDelegationProposals,
   serializeDelegationValues,
 } from "./delegation-values.js";
+import {
+  hashExportContent,
+  READINESS_OVERRIDE_SENTENCE,
+  renderIntentFile,
+} from "./export.js";
 import {
   adrTicketFor,
   BUNDLE_TOKEN,
@@ -31,10 +37,8 @@ import {
   ruleConflicts,
   withDocsToken,
 } from "./handoff.js";
-import { hashExportContent, READINESS_OVERRIDE_SENTENCE, renderIntentFile } from "./export.js";
-import type { AdrConvention } from "./project-facts.js";
-import { withBundleToken } from "../shared/bundle-tokens.js";
 import { consistencyFindingsResult } from "./interviewer/fake.js";
+import type { AdrConvention } from "./project-facts.js";
 
 const ROOT = "/repos/target";
 
@@ -72,7 +76,9 @@ const FIXTURE_SPEC = [
  * given out of number order on purpose (wave 1 = [1, 3], wave 2 = [2]) so the
  * rendered order can only come from the waves.
  */
-function aSource(overrides: Partial<HandoffSource["project"]> = {}): HandoffSource {
+function aSource(
+  overrides: Partial<HandoffSource["project"]> = {},
+): HandoffSource {
   return {
     session: {
       id: "session-123",
@@ -85,9 +91,30 @@ function aSource(overrides: Partial<HandoffSource["project"]> = {}): HandoffSour
       markdown: FIXTURE_SPEC,
     },
     tickets: [
-      { id: "t1", number: 1, slug: "register-projects", title: "Register projects", body: "Build the registry.", blockedBy: [] },
-      { id: "t2", number: 2, slug: "export-bundle", title: "Export the bundle", body: "Write the bundle.", blockedBy: [1] },
-      { id: "t3", number: 3, slug: "slug-proposal", title: "Propose a slug", body: "Propose it.", blockedBy: [] },
+      {
+        id: "t1",
+        number: 1,
+        slug: "register-projects",
+        title: "Register projects",
+        body: "Build the registry.",
+        blockedBy: [],
+      },
+      {
+        id: "t2",
+        number: 2,
+        slug: "export-bundle",
+        title: "Export the bundle",
+        body: "Write the bundle.",
+        blockedBy: [1],
+      },
+      {
+        id: "t3",
+        number: 3,
+        slug: "slug-proposal",
+        title: "Propose a slug",
+        body: "Propose it.",
+        blockedBy: [],
+      },
     ],
     waves: [[1, 3], [2]],
     project: {
@@ -105,7 +132,8 @@ function aSource(overrides: Partial<HandoffSource["project"]> = {}): HandoffSour
   };
 }
 
-const PAYMENT_ACCOUNT = "A live account on the payment platform, with API keys issued.";
+const PAYMENT_ACCOUNT =
+  "A live account on the payment platform, with API keys issued.";
 
 /**
  * Like {@link aSource}, with a gate: 01 and 03 are build tickets, 02 is a
@@ -120,7 +148,14 @@ function aSourceWithGate(
   return {
     ...base,
     tickets: [
-      { id: "t1", number: 1, slug: "register-projects", title: "Register projects", body: "Build the registry.", blockedBy: [] },
+      {
+        id: "t1",
+        number: 1,
+        slug: "register-projects",
+        title: "Register projects",
+        body: "Build the registry.",
+        blockedBy: [],
+      },
       {
         id: "t2",
         number: 2,
@@ -131,7 +166,16 @@ function aSourceWithGate(
         kind: "gate",
         waitsFor: PAYMENT_ACCOUNT,
       },
-      { id: "t3", number: 3, slug: "export-bundle", title: "Export the bundle", body: "Write the bundle.", blockedBy: [1, 2], kind: "build", waitsFor: null },
+      {
+        id: "t3",
+        number: 3,
+        slug: "export-bundle",
+        title: "Export the bundle",
+        body: "Write the bundle.",
+        blockedBy: [1, 2],
+        kind: "build",
+        waitsFor: null,
+      },
     ],
     waves: gateBlockedBy.length > 0 ? [[1], [2], [3]] : [[1, 2], [3]],
   };
@@ -164,15 +208,21 @@ describe("HANDOFF.md", () => {
     expect(markdown).toMatchSnapshot();
     expect(markdown).toContain("relative to the repository root");
     expect(markdown).toContain(`git add ${DOCS_TOKEN} ${BUNDLE_TOKEN}`);
-    expect(markdown).toContain("Commit and push again whenever the bundle is re-exported.");
+    expect(markdown).toContain(
+      "Commit and push again whenever the bundle is re-exported.",
+    );
     expect(markdown).not.toContain("never reaches a worktree");
   });
 
   it("renders the ignored variant", () => {
     const { markdown } = renderHandoff(aSource({ visibility: "ignored" }));
     expect(markdown).toMatchSnapshot();
-    expect(markdown).toContain(`Paths below are absolute, into the main checkout at \`${ROOT}\``);
-    expect(markdown).toContain("must read the spec, their ticket and their brief by absolute path");
+    expect(markdown).toContain(
+      `Paths below are absolute, into the main checkout at \`${ROOT}\``,
+    );
+    expect(markdown).toContain(
+      "must read the spec, their ticket and their brief by absolute path",
+    );
     expect(markdown).not.toContain("git add");
   });
 
@@ -204,7 +254,10 @@ describe("HANDOFF.md", () => {
     const withSpec = renderHandoff(aSource()).markdown;
     expect(withSpec.startsWith(opening)).toBe(true);
 
-    const noHeadings = { ...aSource(), spec: { ...aSource().spec, markdown: "## Problem\n\nA spec." } };
+    const noHeadings = {
+      ...aSource(),
+      spec: { ...aSource().spec, markdown: "## Problem\n\nA spec." },
+    };
     const withoutSpec = renderHandoff(noHeadings).markdown;
     const specSections = [
       "## Problem Statement",
@@ -218,9 +271,11 @@ describe("HANDOFF.md", () => {
       "",
     ].join("\n");
     expect(withSpec.replace(specSections, "")).toBe(withoutSpec);
-    expect(withoutSpec.startsWith(
-      "# Handoff: Export anywhere\n\n## The original idea, before the interview\n\nExport a grilled session into any repository.\n\n## Where things are\n\n",
-    )).toBe(true);
+    expect(
+      withoutSpec.startsWith(
+        "# Handoff: Export anywhere\n\n## The original idea, before the interview\n\nExport a grilled session into any repository.\n\n## Where things are\n\n",
+      ),
+    ).toBe(true);
   });
 
   it("carries the session title and idea, the spec path, and the verify command", () => {
@@ -239,11 +294,15 @@ describe("HANDOFF.md", () => {
     const t3 = markdown.indexOf("**03 Propose a slug**");
     const t2 = markdown.indexOf("**02 Export the bundle** (blocked by 01)");
     expect(wave1).toBeGreaterThan(-1);
-    expect([wave1, t1, t3, wave2, t2]).toEqual([...[wave1, t1, t3, wave2, t2]].sort((a, b) => a - b));
+    expect([wave1, t1, t3, wave2, t2]).toEqual(
+      [...[wave1, t1, t3, wave2, t2]].sort((a, b) => a - b),
+    );
     expect(markdown).toContain(
       `  - Brief: [\`${BUNDLE_TOKEN}/briefs/02-export-bundle.md\`](briefs/02-export-bundle.md)`,
     );
-    expect(markdown).toContain(`  - Ticket: \`${BUNDLE_TOKEN}/issues/02-export-bundle.md\``);
+    expect(markdown).toContain(
+      `  - Ticket: \`${BUNDLE_TOKEN}/issues/02-export-bundle.md\``,
+    );
   });
 
   it("embeds the pull-request lifecycle with the verify command filled in, review on by default", () => {
@@ -253,15 +312,27 @@ describe("HANDOFF.md", () => {
     expect(markdown).toContain("naming the files the ticket builds on");
     expect(markdown).toContain("Commits only on its worktree branch");
     expect(markdown).toContain("- Runs `just verify`; it must pass.");
-    expect(markdown).toContain("stops before pushing and reports \"push pending: gh account\"");
-    expect(markdown).toContain("opens a **draft** pull request against `main` with `gh pr create --draft`");
-    expect(markdown).toContain("It never merges, and a draft is never merged by anyone.");
+    expect(markdown).toContain(
+      'stops before pushing and reports "push pending: gh account"',
+    );
+    expect(markdown).toContain(
+      "opens a **draft** pull request against `main` with `gh pr create --draft`",
+    );
+    expect(markdown).toContain(
+      "It never merges, and a draft is never merged by anyone.",
+    );
     expect(markdown).toContain("Read the PR diff (`gh pr diff <n>`)");
-    expect(markdown).toContain("re-run `just verify` yourself in the worktree, plus any browser check");
+    expect(markdown).toContain(
+      "re-run `just verify` yourself in the worktree, plus any browser check",
+    );
     expect(markdown).toContain("gh pr ready --undo <n>");
     expect(markdown).toContain("send the failure back to the same agent");
-    expect(markdown).toContain("`gh pr merge <n> --merge --delete-branch`. Never merge a draft.");
-    expect(markdown).toContain("`git pull` on local `main` and re-run `just verify`");
+    expect(markdown).toContain(
+      "`gh pr merge <n> --merge --delete-branch`. Never merge a draft.",
+    );
+    expect(markdown).toContain(
+      "`git pull` on local `main` and re-run `just verify`",
+    );
     expect(markdown).toContain("Prune merged worktrees");
     expect(markdown).not.toContain("sync-to-local-main");
   });
@@ -288,17 +359,28 @@ describe("HANDOFF.md", () => {
     expect(markdown).toContain("## Tracking with beads");
     expect(markdown).toContain("`bd update <id> --claim`");
     expect(markdown).not.toContain("Status: ready-for-agent");
-    expect(markdown).toContain("Close the ticket's bead with a comment naming the PR.");
+    expect(markdown).toContain(
+      "Close the ticket's bead with a comment naming the PR.",
+    );
   });
 
   it("cites the tracker's stored commands when present", () => {
-    const commands = JSON.stringify({ claim: "bd update {id} --claim", close: "bd close {id}" });
-    const beads = renderHandoff(aSource({ trackerKind: "beads", trackerCommandsJson: commands }));
-    expect(beads.markdown).toContain("The repository's declared tracker commands:");
+    const commands = JSON.stringify({
+      claim: "bd update {id} --claim",
+      close: "bd close {id}",
+    });
+    const beads = renderHandoff(
+      aSource({ trackerKind: "beads", trackerCommandsJson: commands }),
+    );
+    expect(beads.markdown).toContain(
+      "The repository's declared tracker commands:",
+    );
     expect(beads.markdown).toContain("- `claim`: `bd update {id} --claim`");
     expect(beads.markdown).not.toContain("`bd ready`: find work");
 
-    const markdownKind = renderHandoff(aSource({ trackerCommandsJson: commands }));
+    const markdownKind = renderHandoff(
+      aSource({ trackerCommandsJson: commands }),
+    );
     expect(markdownKind.markdown).toContain("- `close`: `bd close {id}`");
   });
 
@@ -308,7 +390,9 @@ describe("HANDOFF.md", () => {
     expect(off.markdown).not.toContain("set-build-record");
 
     const on = renderHandoff(aSource({ buildRecordLogging: true }));
-    expect(section(on.markdown, "## Build records")).toBe(buildRecordTemplate("session-123"));
+    expect(section(on.markdown, "## Build records")).toBe(
+      buildRecordTemplate("session-123"),
+    );
   });
 
   it("renders the same template for one ticket as for three", () => {
@@ -320,79 +404,123 @@ describe("HANDOFF.md", () => {
     };
     const one = renderHandoff(oneTicketSource);
 
-    expect(section(one.markdown, "## Build records")).toBe(section(three.markdown, "## Build records"));
+    expect(section(one.markdown, "## Build records")).toBe(
+      section(three.markdown, "## Build records"),
+    );
   });
 });
 
 describe("delivery recipe and the review gate", () => {
   it("renders the pull-request recipe with review on: draft PR, reviewer section, undo ready on a failed re-verify", () => {
-    const { markdown } = renderHandoff(aSource({ deliveryRecipe: "pull-request", adversarialReview: true }));
+    const { markdown } = renderHandoff(
+      aSource({ deliveryRecipe: "pull-request", adversarialReview: true }),
+    );
     expect(markdown).toMatchSnapshot();
-    expect(markdown).toContain("opens a **draft** pull request against `main` with `gh pr create --draft`");
+    expect(markdown).toContain(
+      "opens a **draft** pull request against `main` with `gh pr create --draft`",
+    );
     expect(markdown).toContain("Never merge a draft.");
-    expect(markdown).toContain('2. Send the ticket to a second, fresh-context reviewer (see "Reviewing a ticket" below)');
+    expect(markdown).toContain(
+      '2. Send the ticket to a second, fresh-context reviewer (see "Reviewing a ticket" below)',
+    );
     expect(markdown).toContain("gh pr ready --undo <n>");
     expect(markdown).toContain("## Reviewing a ticket");
     expect(markdown).toContain("never the builder's report");
     expect(markdown).toContain(
       'It posts its verdict as a pull request comment, starting "Review verdict: approved" or "Review verdict: changes requested" with each finding, then runs `gh pr ready <n>` on approval.',
     );
-    expect(markdown).toContain("After two rejected rounds, the operator decides.");
-    expect(markdown).toContain("The reviewer changes no code and never merges.");
+    expect(markdown).toContain(
+      "After two rejected rounds, the operator decides.",
+    );
+    expect(markdown).toContain(
+      "The reviewer changes no code and never merges.",
+    );
     expect(markdown).toContain("done (PR #<n>)");
   });
 
   it("renders the pull-request recipe with review off: draft PR, no reviewer anywhere", () => {
-    const { markdown } = renderHandoff(aSource({ deliveryRecipe: "pull-request", adversarialReview: false }));
+    const { markdown } = renderHandoff(
+      aSource({ deliveryRecipe: "pull-request", adversarialReview: false }),
+    );
     expect(markdown).toMatchSnapshot();
-    expect(markdown).toContain("opens a **draft** pull request against `main` with `gh pr create --draft`");
+    expect(markdown).toContain(
+      "opens a **draft** pull request against `main` with `gh pr create --draft`",
+    );
     expect(markdown).toContain("Never merge a draft.");
-    expect(markdown).toContain("Mark the pull request ready (`gh pr ready <n>`) once you are satisfied");
+    expect(markdown).toContain(
+      "Mark the pull request ready (`gh pr ready <n>`) once you are satisfied",
+    );
     expect(markdown).not.toContain("## Reviewing a ticket");
     expectNoReviewerMention(markdown);
     expect(markdown).not.toContain("Review verdict");
   });
 
   it("renders the local-merge recipe with review on: baseRef head, verdict recorded through the tracker, never a push/gh/PR/origin", () => {
-    const { markdown } = renderHandoff(aSource({ deliveryRecipe: "local-merge", adversarialReview: true }));
+    const { markdown } = renderHandoff(
+      aSource({ deliveryRecipe: "local-merge", adversarialReview: true }),
+    );
     expect(markdown).toMatchSnapshot();
     expect(markdown).toContain(
       'Add the `worktree.baseRef` key, set to `"head"`, to this repository\'s `.claude/settings.json`',
     );
-    expect(markdown).toContain("merge it into whatever settings are already there, never replace the file");
-    expect(markdown).toContain(".claude/settings.local.json` instead when this setting should stay personal");
+    expect(markdown).toContain(
+      "merge it into whatever settings are already there, never replace the file",
+    );
+    expect(markdown).toContain(
+      ".claude/settings.local.json` instead when this setting should stay personal",
+    );
     expect(markdown).toContain("keep `main` checked out in this session");
-    expect(markdown).toContain("Commit again whenever the bundle is re-exported.");
+    expect(markdown).toContain(
+      "Commit again whenever the bundle is re-exported.",
+    );
     expect(markdown).toContain(
       "Local `main` holds every change you want the next worktree to start from — commit it before delegating.",
     );
-    expect(markdown).toContain("Reports its branch name, then stops. It never merges.");
-    expect(markdown).toContain("Read the branch diff (`git diff main..<branch>`)");
-    expect(markdown).toContain('2. Send the ticket to a second, fresh-context reviewer (see "Reviewing a ticket" below)');
-    expect(markdown).toContain("Merge only approved, verified work, locally: `git merge --no-ff <branch>`.");
+    expect(markdown).toContain(
+      "Reports its branch name, then stops. It never merges.",
+    );
+    expect(markdown).toContain(
+      "Read the branch diff (`git diff main..<branch>`)",
+    );
+    expect(markdown).toContain(
+      '2. Send the ticket to a second, fresh-context reviewer (see "Reviewing a ticket" below)',
+    );
+    expect(markdown).toContain(
+      "Merge only approved, verified work, locally: `git merge --no-ff <branch>`.",
+    );
     expect(markdown).toContain("Re-run `just verify` on `main` after merging.");
     expect(markdown).toContain(
       "done (merged)` (the ticket's `## Review` section already carries the reviewer's verdict).",
     );
     expect(markdown).toContain("## Reviewing a ticket");
-    expect(markdown).toContain("it writes to neither the tracker nor the bundle");
-    expect(markdown).toContain("append a `## Review` section to the ticket file with the verdict and any findings");
+    expect(markdown).toContain(
+      "it writes to neither the tracker nor the bundle",
+    );
+    expect(markdown).toContain(
+      "append a `## Review` section to the ticket file with the verdict and any findings",
+    );
     expect(markdown.toLowerCase()).not.toContain("no remote");
     expect(markdown.toLowerCase()).not.toContain("remote");
     expectNoDeliveryMentions(markdown);
   });
 
   it("renders the local-merge recipe with review off: baseRef head, no reviewer, never a push/gh/PR/origin", () => {
-    const { markdown } = renderHandoff(aSource({ deliveryRecipe: "local-merge", adversarialReview: false }));
+    const { markdown } = renderHandoff(
+      aSource({ deliveryRecipe: "local-merge", adversarialReview: false }),
+    );
     expect(markdown).toMatchSnapshot();
     expect(markdown).toContain(
       'Add the `worktree.baseRef` key, set to `"head"`, to this repository\'s `.claude/settings.json`',
     );
-    expect(markdown).toContain(".claude/settings.local.json` instead when this setting should stay personal");
+    expect(markdown).toContain(
+      ".claude/settings.local.json` instead when this setting should stay personal",
+    );
     expect(markdown).toContain(
       "Local `main` holds every change you want the next worktree to start from — commit it before delegating.",
     );
-    expect(markdown).toContain("Merge only verified work, locally: `git merge --no-ff <branch>`.");
+    expect(markdown).toContain(
+      "Merge only verified work, locally: `git merge --no-ff <branch>`.",
+    );
     expect(markdown).toContain("Re-run `just verify` on `main` after merging.");
     expect(markdown).toContain("done (merged)`.");
     expect(markdown).not.toContain("## Reviewing a ticket");
@@ -404,7 +532,11 @@ describe("delivery recipe and the review gate", () => {
 
   it("renders the local-merge recipe with beads and review on: verdict recorded as a bead comment", () => {
     const { markdown } = renderHandoff(
-      aSource({ deliveryRecipe: "local-merge", adversarialReview: true, trackerKind: "beads" }),
+      aSource({
+        deliveryRecipe: "local-merge",
+        adversarialReview: true,
+        trackerKind: "beads",
+      }),
     );
     expect(markdown).toMatchSnapshot();
     expect(markdown).toContain("as a comment on the ticket's bead.");
@@ -422,7 +554,9 @@ const FIXTURES_RULE =
 describe("briefs", () => {
   it("renders one brief per ticket at briefs/NN-slug.md", () => {
     const { briefs } = renderHandoff(aSource());
-    expect(briefs.map((brief) => [brief.ticketNumber, brief.relativePath])).toEqual([
+    expect(
+      briefs.map((brief) => [brief.ticketNumber, brief.relativePath]),
+    ).toEqual([
       [1, "briefs/01-register-projects.md"],
       [2, "briefs/02-export-bundle.md"],
       [3, "briefs/03-slug-proposal.md"],
@@ -437,13 +571,21 @@ describe("briefs", () => {
     expect(brief).toContain("### 02 Export the bundle\n\nWrite the bundle.");
     expect(brief).toContain("Blocked by: 01");
     expect(brief).toContain("```bash\njust verify\n```");
-    expect(brief).toContain("Create and edit files only within the file boundaries above");
+    expect(brief).toContain(
+      "Create and edit files only within the file boundaries above",
+    );
     expect(brief).toContain(FIXTURES_RULE);
-    expect(brief).toContain("never commit directly on `main`, and never merge anything");
-    expect(brief).toContain("`git push -u origin HEAD`, then `gh pr create --draft` against `main`");
+    expect(brief).toContain(
+      "never commit directly on `main`, and never merge anything",
+    );
+    expect(brief).toContain(
+      "`git push -u origin HEAD`, then `gh pr create --draft` against `main`",
+    );
     expect(brief).toContain("push pending: gh account");
     expect(brief).toContain("## Report, then stop");
-    expect(brief).toContain("A separate reviewer reviews the work before any merge.");
+    expect(brief).toContain(
+      "A separate reviewer reviews the work before any merge.",
+    );
     expect(brief).toContain("Then stop. Do no further work of any kind.");
 
     for (const [heading, slot] of [
@@ -455,16 +597,23 @@ describe("briefs", () => {
       const section = brief.slice(start, brief.indexOf("\n## ", start + 1));
       expect(section).toContain(slot);
       // Only the heading, the slot marker and the italic label: nothing pre-filled.
-      expect(section.split("\n").filter((line) => line.trim().length > 0)).toHaveLength(3);
+      expect(
+        section.split("\n").filter((line) => line.trim().length > 0),
+      ).toHaveLength(3);
     }
   });
 
   it("states how to reach the bundle for each visibility", () => {
     const tracked = renderHandoff(aSource()).briefs[0]!.markdown;
-    expect(tracked).toContain("The bundle is committed in this repository, so your worktree has it.");
+    expect(tracked).toContain(
+      "The bundle is committed in this repository, so your worktree has it.",
+    );
 
-    const ignored = renderHandoff(aSource({ visibility: "ignored" })).briefs[0]!.markdown;
-    expect(ignored).toContain("so it is NOT in your worktree. Read it by absolute path from the main checkout");
+    const ignored = renderHandoff(aSource({ visibility: "ignored" })).briefs[0]!
+      .markdown;
+    expect(ignored).toContain(
+      "so it is NOT in your worktree. Read it by absolute path from the main checkout",
+    );
   });
 
   it("says a ticket with no blockers is blocked by none", () => {
@@ -474,22 +623,34 @@ describe("briefs", () => {
 
   describe("delivery recipe and the review gate", () => {
     it("renders the pull-request recipe with review on: draft PR, the reviewer marks it ready, reviewer noted before stop", () => {
-      const brief = renderHandoff(aSource({ deliveryRecipe: "pull-request", adversarialReview: true })).briefs[1]!
-        .markdown;
+      const brief = renderHandoff(
+        aSource({ deliveryRecipe: "pull-request", adversarialReview: true }),
+      ).briefs[1]!.markdown;
       expect(brief).toMatchSnapshot();
       expect(brief).toContain("Your worktree was created from `origin/main`.");
       expect(brief).toContain("## Delivery");
-      expect(brief).toContain("`git push -u origin HEAD`, then `gh pr create --draft` against `main`");
-      expect(brief).toContain("Never merge, and never mark it ready — the reviewer does that once it approves.");
-      expect(brief).toContain("- the PR URL, or \"push pending: gh account\" with your commit hash;");
-      expect(brief).toContain("A separate reviewer reviews the work before any merge.");
+      expect(brief).toContain(
+        "`git push -u origin HEAD`, then `gh pr create --draft` against `main`",
+      );
+      expect(brief).toContain(
+        "Never merge, and never mark it ready — the reviewer does that once it approves.",
+      );
+      expect(brief).toContain(
+        '- the PR URL, or "push pending: gh account" with your commit hash;',
+      );
+      expect(brief).toContain(
+        "A separate reviewer reviews the work before any merge.",
+      );
     });
 
     it("renders the pull-request recipe with review off: draft PR, the main session marks it ready, no reviewer mention", () => {
-      const brief = renderHandoff(aSource({ deliveryRecipe: "pull-request", adversarialReview: false })).briefs[1]!
-        .markdown;
+      const brief = renderHandoff(
+        aSource({ deliveryRecipe: "pull-request", adversarialReview: false }),
+      ).briefs[1]!.markdown;
       expect(brief).toMatchSnapshot();
-      expect(brief).toContain("`git push -u origin HEAD`, then `gh pr create --draft` against `main`");
+      expect(brief).toContain(
+        "`git push -u origin HEAD`, then `gh pr create --draft` against `main`",
+      );
       expect(brief).toContain(
         "Never merge, and never mark it ready — the main session does that once it is satisfied.",
       );
@@ -497,25 +658,35 @@ describe("briefs", () => {
     });
 
     it("renders the local-merge recipe with review on: worktree from the main session's current main, reviewer noted before stop, never a push/gh/PR/origin", () => {
-      const brief = renderHandoff(aSource({ deliveryRecipe: "local-merge", adversarialReview: true })).briefs[1]!
-        .markdown;
+      const brief = renderHandoff(
+        aSource({ deliveryRecipe: "local-merge", adversarialReview: true }),
+      ).briefs[1]!.markdown;
       expect(brief).toMatchSnapshot();
-      expect(brief).toContain("Your worktree was created from the main session's current `main`.");
+      expect(brief).toContain(
+        "Your worktree was created from the main session's current `main`.",
+      );
       expect(brief).toContain("## Delivery");
       expect(brief).toContain(
         "Commit your work on your worktree branch, then report its name: this project uses the local-merge recipe, so nothing you do here reaches `main` on its own.",
       );
-      expect(brief).toContain("A separate reviewer reviews the work before any merge.");
-      expect(brief).not.toContain("- the PR URL, or \"push pending: gh account\" with your commit hash;");
+      expect(brief).toContain(
+        "A separate reviewer reviews the work before any merge.",
+      );
+      expect(brief).not.toContain(
+        '- the PR URL, or "push pending: gh account" with your commit hash;',
+      );
       expect(brief.toLowerCase()).not.toContain("remote");
       expectNoDeliveryMentions(brief);
     });
 
     it("renders the local-merge recipe with review off: worktree from the main session's current main, no reviewer mention, never a push/gh/PR/origin", () => {
-      const brief = renderHandoff(aSource({ deliveryRecipe: "local-merge", adversarialReview: false })).briefs[1]!
-        .markdown;
+      const brief = renderHandoff(
+        aSource({ deliveryRecipe: "local-merge", adversarialReview: false }),
+      ).briefs[1]!.markdown;
       expect(brief).toMatchSnapshot();
-      expect(brief).toContain("Your worktree was created from the main session's current `main`.");
+      expect(brief).toContain(
+        "Your worktree was created from the main session's current `main`.",
+      );
       expect(brief).toContain(
         "Commit your work on your worktree branch, then report its name: this project uses the local-merge recipe, so nothing you do here reaches `main` on its own.",
       );
@@ -529,15 +700,22 @@ describe("briefs", () => {
 describe("bundle paths", () => {
   it("fills the bundle token with a repo-relative path when tracked and an absolute one when ignored", () => {
     const bundleDir = `${ROOT}/.scratch/export-anywhere`;
-    expect(bundlePathFor("tracked", ROOT, bundleDir)).toBe(".scratch/export-anywhere");
-    expect(bundlePathFor("ignored", ROOT, bundleDir)).toBe(bundleDir);
-    expect(fillBundlePath(`${DOCS_TOKEN}/spec.md and ${BUNDLE_TOKEN}/briefs/`, "x", "d")).toBe(
-      "d/spec.md and x/briefs/",
+    expect(bundlePathFor("tracked", ROOT, bundleDir)).toBe(
+      ".scratch/export-anywhere",
     );
+    expect(bundlePathFor("ignored", ROOT, bundleDir)).toBe(bundleDir);
+    expect(
+      fillBundlePath(
+        `${DOCS_TOKEN}/spec.md and ${BUNDLE_TOKEN}/briefs/`,
+        "x",
+        "d",
+      ),
+    ).toBe("d/spec.md and x/briefs/");
   });
 
   it("fills {{DOCS}} and moves old spec, intent and decisions paths to it", () => {
-    const fill = (markdown: string) => fillBundlePath(markdown, ".grill-room/a", "docs/specs/a");
+    const fill = (markdown: string) =>
+      fillBundlePath(markdown, ".grill-room/a", "docs/specs/a");
     expect(fill("`{{DOCS}}/spec.md`")).toBe("`docs/specs/a/spec.md`");
     expect(fill("`{{BUNDLE}}/spec.md`")).toBe("`docs/specs/a/spec.md`");
     expect(fill("`{{BUNDLE}}/intent.md` and `{{BUNDLE}}/decisions.md`")).toBe(
@@ -546,27 +724,37 @@ describe("bundle paths", () => {
     expect(fill("[{{BUNDLE}}/spec.md](x) and {{BUNDLE}}/spec.md")).toBe(
       "[docs/specs/a/spec.md](x) and docs/specs/a/spec.md",
     );
-    expect(fill("`{{BUNDLE}}/issues/01-x.md`")).toBe("`.grill-room/a/issues/01-x.md`");
+    expect(fill("`{{BUNDLE}}/issues/01-x.md`")).toBe(
+      "`.grill-room/a/issues/01-x.md`",
+    );
     expect(fill("`{{BUNDLE}}/specs.md`")).toBe("`.grill-room/a/specs.md`");
     expect(fill("`{{BUNDLE}}/spec.md.bak` and `{{BUNDLE}}/spec.mdx`")).toBe(
       "`.grill-room/a/spec.md.bak` and `.grill-room/a/spec.mdx`",
     );
     expect(fill("See {{BUNDLE}}/spec.md.")).toBe("See docs/specs/a/spec.md.");
-    expect(fill("See {{BUNDLE}}/spec.md. Then")).toBe("See docs/specs/a/spec.md. Then");
-    expect(fillBundlePath("git add {{DOCS}} {{BUNDLE}}", "/r/.grill-room/a", "/r/docs/specs/a")).toBe(
-      "git add /r/docs/specs/a /r/.grill-room/a",
+    expect(fill("See {{BUNDLE}}/spec.md. Then")).toBe(
+      "See docs/specs/a/spec.md. Then",
     );
+    expect(
+      fillBundlePath(
+        "git add {{DOCS}} {{BUNDLE}}",
+        "/r/.grill-room/a",
+        "/r/docs/specs/a",
+      ),
+    ).toBe("git add /r/docs/specs/a /r/.grill-room/a");
   });
 });
 
 describe("describeHandoffEdits", () => {
-  const withOldSpecPath = (text: string) => text.split(`${DOCS_TOKEN}/spec.md`).join(`${BUNDLE_TOKEN}/spec.md`);
+  const withOldSpecPath = (text: string) =>
+    text.split(`${DOCS_TOKEN}/spec.md`).join(`${BUNDLE_TOKEN}/spec.md`);
 
   it("an edited brief baselined on today's render in the old-token form is edited but not outdated", () => {
     const source = aSource();
     const rendered = renderHandoff(source);
     const [first, second, third] = rendered.briefs;
-    const fresh = (index: number) => renderBrief(source, source.tickets[index]!);
+    const fresh = (index: number) =>
+      renderBrief(source, source.tickets[index]!);
     expect(fresh(0)).toContain(`${DOCS_TOKEN}/spec.md`);
 
     const stored = {
@@ -575,18 +763,26 @@ describe("describeHandoffEdits", () => {
       editedAt: "2026-10-05T10:00:00.000Z",
       briefs: [
         // Baselined before {{DOCS}}: only the spec path differs from today's render.
-        { ...first!, markdown: "An edit.\n", generatedSha256: hashExportContent(withOldSpecPath(fresh(0))) },
+        {
+          ...first!,
+          markdown: "An edit.\n",
+          generatedSha256: hashExportContent(withOldSpecPath(fresh(0))),
+        },
         // Baselined on a render that differs in something else too: outdated.
         {
           ...second!,
           markdown: "An edit.\n",
-          generatedSha256: hashExportContent(withOldSpecPath(fresh(1)).replace("Step 0", "Step zero")),
+          generatedSha256: hashExportContent(
+            withOldSpecPath(fresh(1)).replace("Step 0", "Step zero"),
+          ),
         },
         // Baselined on a render that differs only in something else: outdated.
         {
           ...third!,
           markdown: "An edit.\n",
-          generatedSha256: hashExportContent(fresh(2).replace("Step 0", "Step zero")),
+          generatedSha256: hashExportContent(
+            fresh(2).replace("Step 0", "Step zero"),
+          ),
         },
       ],
     };
@@ -599,13 +795,33 @@ describe("describeHandoffEdits", () => {
 describe("parseBriefs", () => {
   it("keeps a string generatedSha256 and drops a non-string one, keeping the brief", () => {
     const json = JSON.stringify([
-      { ticketNumber: 1, relativePath: "briefs/01-a.md", markdown: "# A\n", generatedSha256: "abc" },
-      { ticketNumber: 2, relativePath: "briefs/02-b.md", markdown: "# B\n", generatedSha256: 42 },
-      { ticketNumber: 3, relativePath: "briefs/03-c.md", markdown: "# C\n", generatedSha256: null },
+      {
+        ticketNumber: 1,
+        relativePath: "briefs/01-a.md",
+        markdown: "# A\n",
+        generatedSha256: "abc",
+      },
+      {
+        ticketNumber: 2,
+        relativePath: "briefs/02-b.md",
+        markdown: "# B\n",
+        generatedSha256: 42,
+      },
+      {
+        ticketNumber: 3,
+        relativePath: "briefs/03-c.md",
+        markdown: "# C\n",
+        generatedSha256: null,
+      },
       { ticketNumber: 4, relativePath: "briefs/04-d.md", markdown: "# D\n" },
     ]);
     expect(parseBriefs(json)).toEqual([
-      { ticketNumber: 1, relativePath: "briefs/01-a.md", markdown: "# A\n", generatedSha256: "abc" },
+      {
+        ticketNumber: 1,
+        relativePath: "briefs/01-a.md",
+        markdown: "# A\n",
+        generatedSha256: "abc",
+      },
       { ticketNumber: 2, relativePath: "briefs/02-b.md", markdown: "# B\n" },
       { ticketNumber: 3, relativePath: "briefs/03-c.md", markdown: "# C\n" },
       { ticketNumber: 4, relativePath: "briefs/04-d.md", markdown: "# D\n" },
@@ -619,7 +835,10 @@ describe("handoffFingerprint", () => {
   });
 
   it("ignores the spec's text, since every write of it also moves updatedAt", () => {
-    const otherText = { ...aSource(), spec: { ...aSource().spec, markdown: "## Problem Statement\n\nOther." } };
+    const otherText = {
+      ...aSource(),
+      spec: { ...aSource().spec, markdown: "## Problem Statement\n\nOther." },
+    };
     expect(handoffFingerprint(otherText)).toBe(handoffFingerprint(aSource()));
   });
 
@@ -652,12 +871,41 @@ describe("handoffFingerprint", () => {
   it("changes with a blocker, a ticket field, the spec, or a project field the templates use", () => {
     const base = handoffFingerprint(aSource());
     const variants: HandoffSource[] = [
-      { ...aSource(), tickets: aSource().tickets.map((t) => (t.number === 3 ? { ...t, blockedBy: [1] } : t)) },
-      { ...aSource(), tickets: aSource().tickets.map((t) => (t.number === 1 ? { ...t, title: "Other" } : t)) },
-      { ...aSource(), tickets: aSource().tickets.map((t) => (t.number === 1 ? { ...t, body: "Other" } : t)) },
-      { ...aSource(), tickets: aSource().tickets.map((t) => (t.number === 1 ? { ...t, id: "t9" } : t)) },
-      { ...aSource(), spec: { ...aSource().spec, updatedAt: "2026-09-02T00:00:00.000Z" } },
-      { ...aSource(), spec: { ...aSource().spec, ticketsGeneratedAt: "2026-09-02T00:00:00.000Z" } },
+      {
+        ...aSource(),
+        tickets: aSource().tickets.map((t) =>
+          t.number === 3 ? { ...t, blockedBy: [1] } : t,
+        ),
+      },
+      {
+        ...aSource(),
+        tickets: aSource().tickets.map((t) =>
+          t.number === 1 ? { ...t, title: "Other" } : t,
+        ),
+      },
+      {
+        ...aSource(),
+        tickets: aSource().tickets.map((t) =>
+          t.number === 1 ? { ...t, body: "Other" } : t,
+        ),
+      },
+      {
+        ...aSource(),
+        tickets: aSource().tickets.map((t) =>
+          t.number === 1 ? { ...t, id: "t9" } : t,
+        ),
+      },
+      {
+        ...aSource(),
+        spec: { ...aSource().spec, updatedAt: "2026-09-02T00:00:00.000Z" },
+      },
+      {
+        ...aSource(),
+        spec: {
+          ...aSource().spec,
+          ticketsGeneratedAt: "2026-09-02T00:00:00.000Z",
+        },
+      },
       aSource({ verifyCommand: "pnpm test" }),
       aSource({ trackerKind: "beads" }),
       aSource({ buildRecordLogging: true }),
@@ -675,33 +923,54 @@ describe("handoffFingerprint", () => {
   });
 
   it("leaves the fingerprint unchanged while pre-flight is on, and changes it when it is off", () => {
-    const pinned = "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
+    const pinned =
+      "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
 
-    expect(handoffFingerprint(aSource({ preflightStep: undefined }))).toBe(pinned);
+    expect(handoffFingerprint(aSource({ preflightStep: undefined }))).toBe(
+      pinned,
+    );
     expect(handoffFingerprint(aSource({ preflightStep: true }))).toBe(pinned);
-    expect(handoffFingerprint(aSource({ preflightStep: false }))).not.toBe(pinned);
+    expect(handoffFingerprint(aSource({ preflightStep: false }))).not.toBe(
+      pinned,
+    );
   });
 
   it("hashes a project on the default in-flight cap exactly as before, and a changed cap differently", () => {
-    const pinned = "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
+    const pinned =
+      "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
 
     expect(handoffFingerprint(aSource())).toBe(pinned);
     expect(handoffFingerprint(aSource({ maxTicketsInFlight: 3 }))).toBe(pinned);
-    expect(handoffFingerprint(aSource({ maxTicketsInFlight: 2 }))).not.toBe(pinned);
+    expect(handoffFingerprint(aSource({ maxTicketsInFlight: 2 }))).not.toBe(
+      pinned,
+    );
   });
 
   it("hashes a source with no open card and a current or absent check exactly as before, and each consistency key differently", () => {
-    const pinned = "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
+    const pinned =
+      "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
 
     expect(handoffFingerprint(aSource())).toBe(pinned);
     expect(handoffFingerprint({ ...aSource(), openCards: [] })).toBe(pinned);
-    expect(handoffFingerprint({ ...aSource(), consistencyNotCurrent: false })).toBe(pinned);
     expect(
-      handoffFingerprint({ ...aSource(), openCards: [], consistencyNotCurrent: false }),
+      handoffFingerprint({ ...aSource(), consistencyNotCurrent: false }),
+    ).toBe(pinned);
+    expect(
+      handoffFingerprint({
+        ...aSource(),
+        openCards: [],
+        consistencyNotCurrent: false,
+      }),
     ).toBe(pinned);
 
-    const oneCard = handoffFingerprint({ ...aSource(), openCards: [scenarioOpenCards()[1]!] });
-    const notCurrent = handoffFingerprint({ ...aSource(), consistencyNotCurrent: true });
+    const oneCard = handoffFingerprint({
+      ...aSource(),
+      openCards: [scenarioOpenCards()[1]!],
+    });
+    const notCurrent = handoffFingerprint({
+      ...aSource(),
+      consistencyNotCurrent: true,
+    });
     expect(oneCard).not.toBe(pinned);
     expect(notCurrent).not.toBe(pinned);
     expect(notCurrent).not.toBe(oneCard);
@@ -713,7 +982,10 @@ describe("handoffFingerprint", () => {
       }),
     ).not.toBe(oneCard);
     expect(
-      handoffFingerprint({ ...aSource(), openCards: scenarioOpenCards().slice(0, 2) }),
+      handoffFingerprint({
+        ...aSource(),
+        openCards: scenarioOpenCards().slice(0, 2),
+      }),
     ).not.toBe(oneCard);
   });
 });
@@ -746,7 +1018,9 @@ describe("grounded briefs", () => {
   /** Ticket 2 is blocked by 1, so its grounding exercises a "Builds on" dependency on a created path. */
   const TICKET_2_GROUNDING = {
     number: 2,
-    filesToChange: [{ path: "server/export-bundle.ts", change: "edit" as const }],
+    filesToChange: [
+      { path: "server/export-bundle.ts", change: "edit" as const },
+    ],
     reach: [],
     buildsOnFiles: [],
     facts: [],
@@ -780,7 +1054,9 @@ describe("grounded briefs", () => {
   function section(markdown: string, heading: string): string {
     const start = markdown.indexOf(heading);
     expect(start).toBeGreaterThan(-1);
-    return markdown.slice(start, markdown.indexOf("\n## ", start + 1)).replace(/\n+$/, "");
+    return markdown
+      .slice(start, markdown.indexOf("\n## ", start + 1))
+      .replace(/\n+$/, "");
   }
 
   /**
@@ -802,7 +1078,9 @@ describe("grounded briefs", () => {
   }
 
   it("fills File boundaries and Codebase facts, and adds Builds on and Proved by, from current grounding, in that order before Rules", () => {
-    const brief = renderBrief(aSource(), ticketByNumber(2), { grounding: CURRENT_GROUNDING });
+    const brief = renderBrief(aSource(), ticketByNumber(2), {
+      grounding: CURRENT_GROUNDING,
+    });
 
     expect(groundedBlock(brief)).toBe(
       [
@@ -832,28 +1110,49 @@ describe("grounded briefs", () => {
   });
 
   it("carries the fixtures rule between the file-boundaries bullet and the git bullet when grounded", () => {
-    const brief = renderBrief(aSource(), ticketByNumber(2), { grounding: CURRENT_GROUNDING });
-    const rules = section(brief, "## Rules").split("\n").filter((line) => line.startsWith("- "));
+    const brief = renderBrief(aSource(), ticketByNumber(2), {
+      grounding: CURRENT_GROUNDING,
+    });
+    const rules = section(brief, "## Rules")
+      .split("\n")
+      .filter((line) => line.startsWith("- "));
 
-    const boundaries = rules.findIndex((line) => line.startsWith("- Create and edit files only within the file boundaries"));
-    const git = rules.findIndex((line) => line.startsWith("- Run git only inside your worktree"));
+    const boundaries = rules.findIndex((line) =>
+      line.startsWith(
+        "- Create and edit files only within the file boundaries",
+      ),
+    );
+    const git = rules.findIndex((line) =>
+      line.startsWith("- Run git only inside your worktree"),
+    );
     expect(boundaries).toBeGreaterThan(-1);
     expect(rules[boundaries + 1]).toBe(FIXTURES_RULE);
     expect(git).toBe(boundaries + 2);
   });
 
   it("prints a reach as its grep command and the count measured when grounded", () => {
-    const withReach = (reach: { symbol: string; files?: number }[], filesToChange = TICKET_2_GROUNDING.filesToChange) =>
+    const withReach = (
+      reach: { symbol: string; files?: number }[],
+      filesToChange = TICKET_2_GROUNDING.filesToChange,
+    ) =>
       renderBrief(aSource(), ticketByNumber(2), {
         grounding: {
           ...CURRENT_GROUNDING,
-          tickets: [TICKET_1_GROUNDING, { ...TICKET_2_GROUNDING, filesToChange, reach }],
+          tickets: [
+            TICKET_1_GROUNDING,
+            { ...TICKET_2_GROUNDING, filesToChange, reach },
+          ],
         },
       });
     const groupHeading =
       "Files that reference a symbol it reshapes (edit any of them as the change requires):";
 
-    expect(section(withReach([{ symbol: "exportFolder", files: 37 }]), "## File boundaries")).toBe(
+    expect(
+      section(
+        withReach([{ symbol: "exportFolder", files: 37 }]),
+        "## File boundaries",
+      ),
+    ).toBe(
       [
         "## File boundaries",
         "",
@@ -866,7 +1165,9 @@ describe("grounded briefs", () => {
         "- `exportFolder`: every file `git grep -lw exportFolder` lists from the project root (37 when grounded)",
       ].join("\n"),
     );
-    expect(section(withReach([{ symbol: "exportFolder" }]), "## File boundaries")).toBe(
+    expect(
+      section(withReach([{ symbol: "exportFolder" }]), "## File boundaries"),
+    ).toBe(
       [
         "## File boundaries",
         "",
@@ -879,7 +1180,12 @@ describe("grounded briefs", () => {
         "- `exportFolder`: every file `git grep -lw exportFolder` lists from the project root",
       ].join("\n"),
     );
-    expect(section(withReach([{ symbol: "exportFolder", files: 0 }], []), "## File boundaries")).toBe(
+    expect(
+      section(
+        withReach([{ symbol: "exportFolder", files: 0 }], []),
+        "## File boundaries",
+      ),
+    ).toBe(
       [
         "## File boundaries",
         "",
@@ -1046,7 +1352,9 @@ describe("grounded briefs", () => {
   });
 
   it("fills a ticket with no blockers: cited facts, an existing file it builds on, and no Builds on section, Proved by directly before Rules", () => {
-    const brief = renderBrief(aSource(), ticketByNumber(1), { grounding: CURRENT_GROUNDING });
+    const brief = renderBrief(aSource(), ticketByNumber(1), {
+      grounding: CURRENT_GROUNDING,
+    });
 
     expect(groundedBlock(brief)).toBe(
       [
@@ -1095,15 +1403,29 @@ describe("grounded briefs", () => {
     const brief = renderBrief(aSource(), ticketByNumber(1), { grounding });
 
     expect(section(brief, "## Proved by")).toBe(
-      ["## Proved by", "", "```bash", "cd backend && go build ./...", "```"].join("\n"),
+      [
+        "## Proved by",
+        "",
+        "```bash",
+        "cd backend && go build ./...",
+        "```",
+      ].join("\n"),
     );
     expect(brief).not.toContain("Test: ");
-    expect(brief.indexOf("## Proved by")).toBeLessThan(brief.indexOf("## Rules"));
+    expect(brief.indexOf("## Proved by")).toBeLessThan(
+      brief.indexOf("## Rules"),
+    );
   });
 
   it("renders stale grounding under one line naming an earlier version of the handoff", () => {
-    const stale: HandoffGrounding = { ...CURRENT_GROUNDING, current: false, staleReason: "handoff-changed" };
-    const brief = renderBrief(aSource(), ticketByNumber(1), { grounding: stale });
+    const stale: HandoffGrounding = {
+      ...CURRENT_GROUNDING,
+      current: false,
+      staleReason: "handoff-changed",
+    };
+    const brief = renderBrief(aSource(), ticketByNumber(1), {
+      grounding: stale,
+    });
 
     expect(section(brief, "## File boundaries")).toBe(
       [
@@ -1135,8 +1457,14 @@ describe("grounded briefs", () => {
   });
 
   it("renders stale grounding under one line naming that the repository has moved since", () => {
-    const stale: HandoffGrounding = { ...CURRENT_GROUNDING, current: false, staleReason: "head-moved" };
-    const brief = renderBrief(aSource(), ticketByNumber(1), { grounding: stale });
+    const stale: HandoffGrounding = {
+      ...CURRENT_GROUNDING,
+      current: false,
+      staleReason: "head-moved",
+    };
+    const brief = renderBrief(aSource(), ticketByNumber(1), {
+      grounding: stale,
+    });
 
     expect(section(brief, "## File boundaries")).toBe(
       [
@@ -1161,7 +1489,9 @@ describe("grounded briefs", () => {
 
   it("keeps today's slots exactly when there is no grounding", () => {
     const withoutOption = renderBrief(aSource(), ticketByNumber(2));
-    const withNullGrounding = renderBrief(aSource(), ticketByNumber(2), { grounding: null });
+    const withNullGrounding = renderBrief(aSource(), ticketByNumber(2), {
+      grounding: null,
+    });
     expect(withNullGrounding).toBe(withoutOption);
     expect(withoutOption).toContain(FILE_BOUNDARIES_SLOT);
     expect(withoutOption).toContain(CODEBASE_FACTS_SLOT);
@@ -1171,14 +1501,21 @@ describe("grounded briefs", () => {
   });
 
   it("keeps a grounding ticket's absence the same as no grounding for that ticket", () => {
-    const partial: HandoffGrounding = { ...CURRENT_GROUNDING, tickets: [TICKET_2_GROUNDING] };
-    const brief = renderBrief(aSource(), ticketByNumber(1), { grounding: partial });
+    const partial: HandoffGrounding = {
+      ...CURRENT_GROUNDING,
+      tickets: [TICKET_2_GROUNDING],
+    };
+    const brief = renderBrief(aSource(), ticketByNumber(1), {
+      grounding: partial,
+    });
     expect(brief).toContain(FILE_BOUNDARIES_SLOT);
     expect(brief).toContain(CODEBASE_FACTS_SLOT);
   });
 
   it("renderHandoff grounds every brief the grounding covers, ticket 3 (uncovered) keeping today's empty slots", () => {
-    const { briefs } = renderHandoff(aSource(), { grounding: CURRENT_GROUNDING });
+    const { briefs } = renderHandoff(aSource(), {
+      grounding: CURRENT_GROUNDING,
+    });
 
     const first = briefs.find((brief) => brief.ticketNumber === 1)!.markdown;
     expect(first).toContain("Files to create:");
@@ -1193,13 +1530,19 @@ describe("grounded briefs", () => {
   });
 
   it("HANDOFF.md tells the orchestrator to check the slots, not fill them, when grounding is current", () => {
-    const current = renderHandoff(aSource(), { grounding: CURRENT_GROUNDING }).markdown;
+    const current = renderHandoff(aSource(), {
+      grounding: CURRENT_GROUNDING,
+    }).markdown;
     expect(current).toContain("grounded and current");
     expect(current).not.toContain("Fill the brief's **File boundaries** slot");
     expect(current).not.toContain("Fill the **Codebase facts** slot");
 
     const stale = renderHandoff(aSource(), {
-      grounding: { ...CURRENT_GROUNDING, current: false, staleReason: "head-moved" },
+      grounding: {
+        ...CURRENT_GROUNDING,
+        current: false,
+        staleReason: "head-moved",
+      },
     }).markdown;
     expect(stale).toContain("Fill the brief's **File boundaries** slot");
     expect(stale).toContain("Fill the **Codebase facts** slot");
@@ -1239,22 +1582,34 @@ describe("export-time facts", () => {
 
   describe("pathsNote", () => {
     it("tracked, not greenfield: unchanged", () => {
-      const markdown = renderHandoffMarkdown(aSource(), false, { visibility: "tracked", greenfield: false });
+      const markdown = renderHandoffMarkdown(aSource(), false, {
+        visibility: "tracked",
+        greenfield: false,
+      });
       expect(markdown).toContain(TRACKED_NOTE);
       expect(markdown).toBe(renderHandoffMarkdown(aSource()));
     });
 
     it("tracked, greenfield: git will track it once committed", () => {
-      const markdown = renderHandoffMarkdown(aSource(), false, { visibility: "tracked", greenfield: true });
+      const markdown = renderHandoffMarkdown(aSource(), false, {
+        visibility: "tracked",
+        greenfield: true,
+      });
       expect(markdown).toContain(TRACKED_GREENFIELD_NOTE);
       expect(markdown).not.toContain("which git tracks");
     });
 
-    it.each([false, true])("ignored, greenfield %s: the ignored sentence", (greenfield) => {
-      const markdown = renderHandoffMarkdown(aSource(), false, { visibility: "ignored", greenfield });
-      expect(markdown).toContain(IGNORED_NOTE);
-      expect(markdown).not.toContain("which git tracks");
-    });
+    it.each([false, true])(
+      "ignored, greenfield %s: the ignored sentence",
+      (greenfield) => {
+        const markdown = renderHandoffMarkdown(aSource(), false, {
+          visibility: "ignored",
+          greenfield,
+        });
+        expect(markdown).toContain(IGNORED_NOTE);
+        expect(markdown).not.toContain("which git tracks");
+      },
+    );
 
     it.each([false, true])(
       "tracked, unchecked (greenfield %s): follows the flag, and says so",
@@ -1299,12 +1654,18 @@ describe("export-time facts", () => {
       "greenfield (%s, %s): the greenfield paragraph comes first, then the section for the effective visibility",
       (visibility, deliveryRecipe) => {
         const greenfield = beforeDelegating(
-          renderHandoffMarkdown(aSource({ deliveryRecipe, visibility: "tracked" }), false, {
-            visibility,
-            greenfield: true,
-          }),
+          renderHandoffMarkdown(
+            aSource({ deliveryRecipe, visibility: "tracked" }),
+            false,
+            {
+              visibility,
+              greenfield: true,
+            },
+          ),
         );
-        const plain = beforeDelegating(renderHandoffMarkdown(aSource({ deliveryRecipe, visibility })));
+        const plain = beforeDelegating(
+          renderHandoffMarkdown(aSource({ deliveryRecipe, visibility })),
+        );
         expect(greenfield).toBe(
           plain.replace(
             "## Before delegating the first ticket\n\n",
@@ -1312,46 +1673,71 @@ describe("export-time facts", () => {
           ),
         );
         if (deliveryRecipe === "local-merge") {
-          expect(greenfield.indexOf(GREENFIELD_PARAGRAPH)).toBeLessThan(greenfield.indexOf("worktree.baseRef"));
+          expect(greenfield.indexOf(GREENFIELD_PARAGRAPH)).toBeLessThan(
+            greenfield.indexOf("worktree.baseRef"),
+          );
         }
       },
     );
 
-    it.each(["tracked", "ignored"] as const)("not greenfield (%s): unchanged", (visibility) => {
-      const markdown = renderHandoffMarkdown(aSource({ visibility }), false, { visibility, greenfield: false });
-      expect(markdown).not.toContain(GREENFIELD_PARAGRAPH);
-      expect(markdown).toBe(renderHandoffMarkdown(aSource({ visibility })));
-    });
+    it.each(["tracked", "ignored"] as const)(
+      "not greenfield (%s): unchanged",
+      (visibility) => {
+        const markdown = renderHandoffMarkdown(aSource({ visibility }), false, {
+          visibility,
+          greenfield: false,
+        });
+        expect(markdown).not.toContain(GREENFIELD_PARAGRAPH);
+        expect(markdown).toBe(renderHandoffMarkdown(aSource({ visibility })));
+      },
+    );
   });
 
   describe("bundleAccess", () => {
     it("tracked, not greenfield: unchanged", () => {
-      const brief = briefAt(aSource(), 0, { visibility: "tracked", greenfield: false });
+      const brief = briefAt(aSource(), 0, {
+        visibility: "tracked",
+        greenfield: false,
+      });
       expect(brief).toContain(TRACKED_ACCESS);
       expect(brief).toBe(briefAt(aSource(), 0));
     });
 
     it("tracked, greenfield: the operator commits the bundle first", () => {
-      const brief = briefAt(aSource(), 0, { visibility: "tracked", greenfield: true });
+      const brief = briefAt(aSource(), 0, {
+        visibility: "tracked",
+        greenfield: true,
+      });
       expect(brief).toContain(TRACKED_GREENFIELD_ACCESS);
       expect(brief).not.toContain("The bundle is committed in this repository");
     });
 
-    it.each([false, true])("ignored, greenfield %s: the ignored sentence", (greenfield) => {
-      const brief = briefAt(aSource(), 0, { visibility: "ignored", greenfield });
-      expect(brief).toContain(IGNORED_ACCESS);
-      expect(brief).not.toContain("The bundle is committed in this repository");
-    });
+    it.each([false, true])(
+      "ignored, greenfield %s: the ignored sentence",
+      (greenfield) => {
+        const brief = briefAt(aSource(), 0, {
+          visibility: "ignored",
+          greenfield,
+        });
+        expect(brief).toContain(IGNORED_ACCESS);
+        expect(brief).not.toContain(
+          "The bundle is committed in this repository",
+        );
+      },
+    );
   });
 
   it("the facts override the stored flag, and omitting them renders from the stored flag", () => {
     const stale = aSource({ visibility: "tracked" });
-    expect(renderHandoffMarkdown(stale, false, { visibility: "ignored", greenfield: false })).toBe(
-      renderHandoffMarkdown(aSource({ visibility: "ignored" })),
-    );
-    expect(briefAt(stale, 0, { visibility: "ignored", greenfield: false })).toBe(
-      briefAt(aSource({ visibility: "ignored" }), 0),
-    );
+    expect(
+      renderHandoffMarkdown(stale, false, {
+        visibility: "ignored",
+        greenfield: false,
+      }),
+    ).toBe(renderHandoffMarkdown(aSource({ visibility: "ignored" })));
+    expect(
+      briefAt(stale, 0, { visibility: "ignored", greenfield: false }),
+    ).toBe(briefAt(aSource({ visibility: "ignored" }), 0));
   });
 
   describe("agreeing roots", () => {
@@ -1362,26 +1748,43 @@ describe("export-time facts", () => {
      */
     function beforeDocs(text: string): string {
       return withBundleToken(text)
-        .replace(`git add ${DOCS_TOKEN} ${BUNDLE_TOKEN}`, `git add ${BUNDLE_TOKEN}`)
-        .replace(`(\`${DOCS_TOKEN}\` and \`${BUNDLE_TOKEN}\`)`, `(\`${BUNDLE_TOKEN}\`)`);
+        .replace(
+          `git add ${DOCS_TOKEN} ${BUNDLE_TOKEN}`,
+          `git add ${BUNDLE_TOKEN}`,
+        )
+        .replace(
+          `(\`${DOCS_TOKEN}\` and \`${BUNDLE_TOKEN}\`)`,
+          `(\`${BUNDLE_TOKEN}\`)`,
+        );
     }
 
     const VARIANTS: readonly [string, ExportFacts][] = [
       ["tracked", { visibility: "tracked", greenfield: false }],
       ["tracked greenfield", { visibility: "tracked", greenfield: true }],
       ["ignored", { visibility: "ignored", greenfield: false }],
-      ["tracked unchecked", { visibility: "tracked", greenfield: false, visibilityUnchecked: true }],
-      ["ignored unchecked", { visibility: "ignored", greenfield: false, visibilityUnchecked: true }],
+      [
+        "tracked unchecked",
+        { visibility: "tracked", greenfield: false, visibilityUnchecked: true },
+      ],
+      [
+        "ignored unchecked",
+        { visibility: "ignored", greenfield: false, visibilityUnchecked: true },
+      ],
     ];
     const CASES = VARIANTS.flatMap(([name, facts]) =>
-      (["pull-request", "local-merge"] as const).map((recipe) => [name, recipe, facts] as const),
+      (["pull-request", "local-merge"] as const).map(
+        (recipe) => [name, recipe, facts] as const,
+      ),
     );
 
     it.each(CASES)(
       "%s, %s: HANDOFF and the brief are today's text with only the spec path, the git add line and the both-ignored sentence changed",
       (_name, deliveryRecipe, facts) => {
         const source = aSource({ deliveryRecipe });
-        const agreeing: ExportFacts = { ...facts, durableVisibility: facts.visibility };
+        const agreeing: ExportFacts = {
+          ...facts,
+          durableVisibility: facts.visibility,
+        };
 
         const handoff = renderHandoffMarkdown(source, false, agreeing);
         expect(handoff).toBe(renderHandoffMarkdown(source, false, facts));
@@ -1390,8 +1793,14 @@ describe("export-time facts", () => {
         expect(handoffBefore).toContain(`- Spec: \`${BUNDLE_TOKEN}/spec.md\``);
         expect(withDocsToken(handoffBefore)).toBe(
           handoff
-            .replace(`git add ${DOCS_TOKEN} ${BUNDLE_TOKEN}`, `git add ${BUNDLE_TOKEN}`)
-            .replace(`(\`${DOCS_TOKEN}\` and \`${BUNDLE_TOKEN}\`)`, `(\`${BUNDLE_TOKEN}\`)`),
+            .replace(
+              `git add ${DOCS_TOKEN} ${BUNDLE_TOKEN}`,
+              `git add ${BUNDLE_TOKEN}`,
+            )
+            .replace(
+              `(\`${DOCS_TOKEN}\` and \`${BUNDLE_TOKEN}\`)`,
+              `(\`${BUNDLE_TOKEN}\`)`,
+            ),
         );
 
         const brief = renderBrief(source, source.tickets[0]!, {}, agreeing);
@@ -1404,7 +1813,9 @@ describe("export-time facts", () => {
             : facts.greenfield
               ? TRACKED_GREENFIELD_ACCESS
               : TRACKED_ACCESS;
-        expect(withBundleToken(brief)).toContain(access.split(SPEC).join(`\`${BUNDLE_TOKEN}/spec.md\``));
+        expect(withBundleToken(brief)).toContain(
+          access.split(SPEC).join(`\`${BUNDLE_TOKEN}/spec.md\``),
+        );
         expect(brief).toContain(access);
       },
     );
@@ -1412,11 +1823,15 @@ describe("export-time facts", () => {
     it.each(["pull-request", "local-merge"] as const)(
       "both tracked (%s): git add names both folders",
       (deliveryRecipe) => {
-        const markdown = renderHandoffMarkdown(aSource({ deliveryRecipe }), false, {
-          visibility: "tracked",
-          greenfield: false,
-          durableVisibility: "tracked",
-        });
+        const markdown = renderHandoffMarkdown(
+          aSource({ deliveryRecipe }),
+          false,
+          {
+            visibility: "tracked",
+            greenfield: false,
+            durableVisibility: "tracked",
+          },
+        );
         expect(markdown).toContain(`\ngit add ${DOCS_TOKEN} ${BUNDLE_TOKEN}\n`);
         expect(markdown).not.toContain(`git add ${BUNDLE_TOKEN}\n`);
       },
@@ -1425,11 +1840,15 @@ describe("export-time facts", () => {
     it.each(["pull-request", "local-merge"] as const)(
       "both ignored (%s): the ignored sentence names both folders",
       (deliveryRecipe) => {
-        const markdown = renderHandoffMarkdown(aSource({ deliveryRecipe }), false, {
-          visibility: "ignored",
-          greenfield: false,
-          durableVisibility: "ignored",
-        });
+        const markdown = renderHandoffMarkdown(
+          aSource({ deliveryRecipe }),
+          false,
+          {
+            visibility: "ignored",
+            greenfield: false,
+            durableVisibility: "ignored",
+          },
+        );
         expect(markdown).toContain(
           `The bundle is ignored by git, so no worktree will ever contain it. Worktree agents must read the spec, their ticket and their brief by absolute path into this main checkout (\`${DOCS_TOKEN}\` and \`${BUNDLE_TOKEN}\`); every brief says so. Do not copy the bundle into a worktree and do not commit it.`,
         );
@@ -1439,8 +1858,16 @@ describe("export-time facts", () => {
   });
 
   describe("durable and working visibility differ", () => {
-    const DURABLE_TRACKED: ExportFacts = { visibility: "ignored", greenfield: false, durableVisibility: "tracked" };
-    const DURABLE_IGNORED: ExportFacts = { visibility: "tracked", greenfield: false, durableVisibility: "ignored" };
+    const DURABLE_TRACKED: ExportFacts = {
+      visibility: "ignored",
+      greenfield: false,
+      durableVisibility: "tracked",
+    };
+    const DURABLE_IGNORED: ExportFacts = {
+      visibility: "tracked",
+      greenfield: false,
+      durableVisibility: "ignored",
+    };
     const LOCAL_MERGE_PARAGRAPH =
       'Add the `worktree.baseRef` key, set to `"head"`, to this repository\'s `.claude/settings.json` — merge it into whatever settings are already there, never replace the file — before delegating the first ticket, and keep `main` checked out in this session for as long as you keep delegating: with this recipe, a new worktree branches from your current local `main`, so each one needs it to already hold everything merged so far. Use `.claude/settings.local.json` instead when this setting should stay personal rather than shared with the repository.';
     const SPEC_TRACKED_NOTE = `The spec lives in \`${DOCS_TOKEN}\`, which git tracks: that path is relative to the repository root.`;
@@ -1510,7 +1937,9 @@ describe("export-time facts", () => {
             row.tail,
           ].join("\n"),
         );
-        expect(renderBrief(source, source.tickets[0]!, {}, row.facts)).toContain(`\n\n${row.access}\n`);
+        expect(
+          renderBrief(source, source.tickets[0]!, {}, row.facts),
+        ).toContain(`\n\n${row.access}\n`);
       });
 
       it("local-merge: the paths note, the whole before-delegating block, and Step 0", () => {
@@ -1532,7 +1961,9 @@ describe("export-time facts", () => {
             row.tail,
           ].join("\n"),
         );
-        expect(renderBrief(source, source.tickets[0]!, {}, row.facts)).toContain(`\n\n${row.access}\n`);
+        expect(
+          renderBrief(source, source.tickets[0]!, {}, row.facts),
+        ).toContain(`\n\n${row.access}\n`);
       });
     });
 
@@ -1559,7 +1990,10 @@ describe("export-time facts", () => {
     });
 
     it("a working note git could not check is followed by the spec's sentence", () => {
-      const markdown = renderHandoffMarkdown(aSource(), false, { ...DURABLE_TRACKED, visibilityUnchecked: true });
+      const markdown = renderHandoffMarkdown(aSource(), false, {
+        ...DURABLE_TRACKED,
+        visibilityUnchecked: true,
+      });
       expect(markdown).toContain(
         `\n\nPaths below are absolute, into the main checkout at \`${ROOT}\`. The bundle lives in \`.scratch\`; git could not say at export whether it ignores that folder, so these paths follow the project's visibility flag, \`ignored\`. ${SPEC_TRACKED_NOTE}\n\n`,
       );
@@ -1571,7 +2005,8 @@ describe("export-time facts", () => {
       "This repository has no commits yet, so this command does not exist until ticket 01 sets it up. Ticket 01's acceptance includes it passing, and every other ticket waits for ticket 01.";
     const FIRST_BRIEF_LINE =
       "This repository has no commits yet: this ticket sets up `just verify`. Make it run and pass from the repository root; that is part of your acceptance.";
-    const OTHER_BRIEF_LINE = "`just verify` is established by ticket 01, which is merged before this ticket starts.";
+    const OTHER_BRIEF_LINE =
+      "`just verify` is established by ticket 01, which is merged before this ticket starts.";
     const NOT_REACHING_BRIEF_LINE =
       "`just verify` is set up by ticket 01, but this ticket does not depend on it, so it may not exist yet. If `just verify` does not run from the repository root, stop and report; do not create it yourself.";
     const ONE_NOT_REACHING_LINE =
@@ -1597,11 +2032,15 @@ describe("export-time facts", () => {
      * reach tests need a fixture where every ticket actually reaches
      * ticket 1, so they use this one instead.
      */
-    function aReachableSource(overrides: Partial<HandoffSource["project"]> = {}): HandoffSource {
+    function aReachableSource(
+      overrides: Partial<HandoffSource["project"]> = {},
+    ): HandoffSource {
       const source = aSource(overrides);
       return {
         ...source,
-        tickets: source.tickets.map((ticket) => (ticket.number === 3 ? { ...ticket, blockedBy: [2] } : ticket)),
+        tickets: source.tickets.map((ticket) =>
+          ticket.number === 3 ? { ...ticket, blockedBy: [2] } : ticket,
+        ),
         waves: [[1], [2], [3]],
       };
     }
@@ -1611,7 +2050,10 @@ describe("export-time facts", () => {
      * either, so it does not reach ticket 1; every other ticket is blocked
      * by 1.
      */
-    function aSourceWithTickets(count: number, unblocked: readonly number[] = []): HandoffSource {
+    function aSourceWithTickets(
+      count: number,
+      unblocked: readonly number[] = [],
+    ): HandoffSource {
       const tickets = Array.from({ length: count }, (_, index) => ({
         id: `t${index + 1}`,
         number: index + 1,
@@ -1631,27 +2073,42 @@ describe("export-time facts", () => {
       "HANDOFF, greenfield (%s), every ticket reaches ticket 1: the Verify command section is unchanged, then the line",
       (visibility) => {
         const greenfield = section(
-          renderHandoffMarkdown(aReachableSource(), false, { visibility, greenfield: true }),
+          renderHandoffMarkdown(aReachableSource(), false, {
+            visibility,
+            greenfield: true,
+          }),
           "## Verify command",
         );
-        const plain = section(renderHandoffMarkdown(aReachableSource()), "## Verify command");
+        const plain = section(
+          renderHandoffMarkdown(aReachableSource()),
+          "## Verify command",
+        );
         expect(greenfield).toBe(`${plain}\n\n${HANDOFF_LINE}`);
       },
     );
 
     it("HANDOFF, greenfield, one ticket does not reach ticket 1: named in its own sentence", () => {
       const greenfield = section(
-        renderHandoffMarkdown(aSource(), false, { visibility: "ignored", greenfield: true }),
+        renderHandoffMarkdown(aSource(), false, {
+          visibility: "ignored",
+          greenfield: true,
+        }),
         "## Verify command",
       );
-      const plain = section(renderHandoffMarkdown(aSource()), "## Verify command");
+      const plain = section(
+        renderHandoffMarkdown(aSource()),
+        "## Verify command",
+      );
       expect(greenfield).toBe(`${plain}\n\n${ONE_NOT_REACHING_LINE}`);
     });
 
-    it("HANDOFF, greenfield, two tickets do not reach ticket 1: joined with \"and\"", () => {
+    it('HANDOFF, greenfield, two tickets do not reach ticket 1: joined with "and"', () => {
       const source = aSourceWithTickets(5, [3, 5]);
       const greenfield = section(
-        renderHandoffMarkdown(source, false, { visibility: "ignored", greenfield: true }),
+        renderHandoffMarkdown(source, false, {
+          visibility: "ignored",
+          greenfield: true,
+        }),
         "## Verify command",
       );
       const plain = section(renderHandoffMarkdown(source), "## Verify command");
@@ -1661,24 +2118,36 @@ describe("export-time facts", () => {
     it("HANDOFF, greenfield, three or more tickets do not reach ticket 1: joined with commas", () => {
       const source = aSourceWithTickets(7, [3, 5, 7]);
       const greenfield = section(
-        renderHandoffMarkdown(source, false, { visibility: "ignored", greenfield: true }),
+        renderHandoffMarkdown(source, false, {
+          visibility: "ignored",
+          greenfield: true,
+        }),
         "## Verify command",
       );
       const plain = section(renderHandoffMarkdown(source), "## Verify command");
       expect(greenfield).toBe(`${plain}\n\n${THREE_NOT_REACHING_LINE}`);
     });
 
-    it.each(["tracked", "ignored"] as const)("HANDOFF, not greenfield (%s): unchanged", (visibility) => {
-      const markdown = renderHandoffMarkdown(aSource({ visibility }), false, { visibility, greenfield: false });
-      expect(markdown).not.toContain("does not exist until ticket");
-      expect(markdown).toBe(renderHandoffMarkdown(aSource({ visibility })));
-    });
+    it.each(["tracked", "ignored"] as const)(
+      "HANDOFF, not greenfield (%s): unchanged",
+      (visibility) => {
+        const markdown = renderHandoffMarkdown(aSource({ visibility }), false, {
+          visibility,
+          greenfield: false,
+        });
+        expect(markdown).not.toContain("does not exist until ticket");
+        expect(markdown).toBe(renderHandoffMarkdown(aSource({ visibility })));
+      },
+    );
 
     it.each(["tracked", "ignored"] as const)(
       "brief for ticket 1, greenfield (%s): the set-up line comes after the bundle-access paragraph",
       (visibility) => {
         const facts = { visibility, greenfield: true };
-        const stepZero = section(briefAt(aSource(), 0, facts), "## Step 0: confirm your base");
+        const stepZero = section(
+          briefAt(aSource(), 0, facts),
+          "## Step 0: confirm your base",
+        );
         expect(stepZero.endsWith(`\n\n${FIRST_BRIEF_LINE}`)).toBe(true);
         expect(stepZero).not.toContain("is established by ticket");
       },
@@ -1693,7 +2162,10 @@ describe("export-time facts", () => {
       "brief for another ticket that reaches ticket 1 (index %i, %s), greenfield: the command is established by ticket 01",
       (index, visibility) => {
         const facts = { visibility, greenfield: true };
-        const stepZero = section(briefAt(aReachableSource(), index, facts), "## Step 0: confirm your base");
+        const stepZero = section(
+          briefAt(aReachableSource(), index, facts),
+          "## Step 0: confirm your base",
+        );
         expect(stepZero.endsWith(`\n\n${OTHER_BRIEF_LINE}`)).toBe(true);
         expect(stepZero).not.toContain("this ticket sets up");
       },
@@ -1703,21 +2175,30 @@ describe("export-time facts", () => {
       "brief for a ticket that does not reach ticket 1 (%s), greenfield: it may not exist yet",
       (visibility) => {
         const facts = { visibility, greenfield: true };
-        const stepZero = section(briefAt(aSource(), 2, facts), "## Step 0: confirm your base");
+        const stepZero = section(
+          briefAt(aSource(), 2, facts),
+          "## Step 0: confirm your base",
+        );
         expect(stepZero.endsWith(`\n\n${NOT_REACHING_BRIEF_LINE}`)).toBe(true);
         expect(stepZero).not.toContain("this ticket sets up");
         expect(stepZero).not.toContain("is established by ticket");
       },
     );
 
-    it.each([0, 1, 2])("brief at index %i, not greenfield: unchanged", (index) => {
-      for (const visibility of ["tracked", "ignored"] as const) {
-        const brief = briefAt(aSource({ visibility }), index, { visibility, greenfield: false });
-        expect(brief).not.toContain("this ticket sets up");
-        expect(brief).not.toContain("is established by ticket");
-        expect(brief).toBe(briefAt(aSource({ visibility }), index));
-      }
-    });
+    it.each([0, 1, 2])(
+      "brief at index %i, not greenfield: unchanged",
+      (index) => {
+        for (const visibility of ["tracked", "ignored"] as const) {
+          const brief = briefAt(aSource({ visibility }), index, {
+            visibility,
+            greenfield: false,
+          });
+          expect(brief).not.toContain("this ticket sets up");
+          expect(brief).not.toContain("is established by ticket");
+          expect(brief).toBe(briefAt(aSource({ visibility }), index));
+        }
+      },
+    );
 
     it("the ticket number is padded as every other ticket reference: 001 in a set of 100", () => {
       const source = aSourceWithTickets(100);
@@ -1753,7 +2234,11 @@ describe("export-time facts", () => {
         if (ticket.number === 4) return { ...ticket, blockedBy: [3] };
         return ticket;
       });
-      const source: HandoffSource = { ...base, tickets, waves: [[1, 3], [2, 4], [5]] };
+      const source: HandoffSource = {
+        ...base,
+        tickets,
+        waves: [[1, 3], [2, 4], [5]],
+      };
       const facts = { visibility: "ignored" as const, greenfield: true };
 
       expect(renderHandoffMarkdown(source, false, facts)).toContain(
@@ -1765,8 +2250,12 @@ describe("export-time facts", () => {
       const source = aSource({ verifyCommand: "echo `date`" });
       const facts = { visibility: "ignored" as const, greenfield: true };
 
-      expect(briefAt(source, 0, facts)).toContain("this ticket sets up `` echo `date` ``.");
-      expect(briefAt(source, 1, facts)).toContain("`` echo `date` `` is established by ticket 01");
+      expect(briefAt(source, 0, facts)).toContain(
+        "this ticket sets up `` echo `date` ``.",
+      );
+      expect(briefAt(source, 1, facts)).toContain(
+        "`` echo `date` `` is established by ticket 01",
+      );
     });
 
     it("the lifecycle, report and every other part are unchanged: only the two lines differ", () => {
@@ -1781,8 +2270,12 @@ describe("export-time facts", () => {
           .replace(`\n\n${HANDOFF_LINE}`, "")
           .replace(`${GREENFIELD_PARAGRAPH}\n\n`, ""),
       ).toBe(renderHandoffMarkdown(source));
-      expect(briefAt(source, 0, facts).replace(`\n\n${FIRST_BRIEF_LINE}`, "")).toBe(briefAt(source, 0));
-      expect(briefAt(source, 1, facts).replace(`\n\n${OTHER_BRIEF_LINE}`, "")).toBe(briefAt(source, 1));
+      expect(
+        briefAt(source, 0, facts).replace(`\n\n${FIRST_BRIEF_LINE}`, ""),
+      ).toBe(briefAt(source, 0));
+      expect(
+        briefAt(source, 1, facts).replace(`\n\n${OTHER_BRIEF_LINE}`, ""),
+      ).toBe(briefAt(source, 1));
     });
   });
 });
@@ -1805,7 +2298,9 @@ describe("the waves section at export", () => {
     return section
       .split("### Wave ")
       .slice(1)
-      .map((wave) => [...wave.matchAll(/^- \*\*(\d+) /gm)].map((match) => match[1]!));
+      .map((wave) =>
+        [...wave.matchAll(/^- \*\*(\d+) /gm)].map((match) => match[1]!),
+      );
   }
 
   const plain = { visibility: "tracked" as const, greenfield: false };
@@ -1816,13 +2311,17 @@ describe("the waves section at export", () => {
         renderHandoffMarkdown(aSource(), false, {
           ...plain,
           waves: [[1], [2, 3]],
-          implicitEdges: [{ ticket: 3, waitsFor: 1, sharedPaths: ["server/export.ts"] }],
+          implicitEdges: [
+            { ticket: 3, waitsFor: 1, sharedPaths: ["server/export.ts"] },
+          ],
         }),
       );
 
-      expect(section.startsWith(
-        `## Waves\n\n${CHECKED_LINE}\n\n- Ticket 03 waits for ticket 01: both change \`server/export.ts\`.\n\n### Wave 1\n`,
-      )).toBe(true);
+      expect(
+        section.startsWith(
+          `## Waves\n\n${CHECKED_LINE}\n\n- Ticket 03 waits for ticket 01: both change \`server/export.ts\`.\n\n### Wave 1\n`,
+        ),
+      ).toBe(true);
       expect(labelsByWave(section)).toEqual([["01"], ["02", "03"]]);
       expect(section).not.toContain("was not checked");
     });
@@ -1840,7 +2339,9 @@ describe("the waves section at export", () => {
           implicitEdges: [{ ticket: 3, waitsFor: 1, sharedPaths }],
         }),
       );
-      expect(section).toContain(`\n- Ticket 03 waits for ticket 01: both change ${named}.\n`);
+      expect(section).toContain(
+        `\n- Ticket 03 waits for ticket 01: both change ${named}.\n`,
+      );
     });
 
     it("writes the edge lines in wave order, not ticket order", () => {
@@ -1874,25 +2375,38 @@ describe("the waves section at export", () => {
         tickets,
         waves: [tickets.map((ticket) => ticket.number)],
       };
-      const numbers = tickets.map((ticket) => ticket.number).filter((number) => number !== 5);
+      const numbers = tickets
+        .map((ticket) => ticket.number)
+        .filter((number) => number !== 5);
 
       const markdown = renderHandoffMarkdown(source, false, {
         ...plain,
         waves: [numbers, [5]],
-        implicitEdges: [{ ticket: 5, waitsFor: 4, sharedPaths: ["server/export.ts"] }],
+        implicitEdges: [
+          { ticket: 5, waitsFor: 4, sharedPaths: ["server/export.ts"] },
+        ],
       });
 
-      expect(markdown).toContain("\n- Ticket 005 waits for ticket 004: both change `server/export.ts`.\n");
+      expect(markdown).toContain(
+        "\n- Ticket 005 waits for ticket 004: both change `server/export.ts`.\n",
+      );
     });
 
     it("with no overlaps: the Blocked-by waves and today's text, with no added lines", () => {
       const source = aSource();
       const section = wavesOf(
-        renderHandoffMarkdown(source, false, { ...plain, waves: source.waves, implicitEdges: [] }),
+        renderHandoffMarkdown(source, false, {
+          ...plain,
+          waves: source.waves,
+          implicitEdges: [],
+        }),
       );
 
       expect(section).toBe(
-        wavesOf(renderHandoffMarkdown(source)).replace(NOT_CHECKED_LINE, CHECKED_LINE),
+        wavesOf(renderHandoffMarkdown(source)).replace(
+          NOT_CHECKED_LINE,
+          CHECKED_LINE,
+        ),
       );
       expect(section).not.toContain("waits for");
       expect(labelsByWave(section)).toEqual([["01", "03"], ["02"]]);
@@ -1903,7 +2417,9 @@ describe("the waves section at export", () => {
     it("replaces the whole parallel line with the not-checked line, and keeps the Blocked-by waves", () => {
       const section = wavesOf(renderHandoffMarkdown(aSource(), false, plain));
 
-      expect(section.startsWith(`## Waves\n\n${NOT_CHECKED_LINE}\n\n### Wave 1\n`)).toBe(true);
+      expect(
+        section.startsWith(`## Waves\n\n${NOT_CHECKED_LINE}\n\n### Wave 1\n`),
+      ).toBe(true);
       expect(section).not.toContain("do not block each other");
       expect(section).not.toContain("at most 3 at a time");
       expect(section).not.toContain("waits for");
@@ -1911,13 +2427,19 @@ describe("the waves section at export", () => {
     });
 
     it("keys off exportFacts.waves, never the grounded wording", () => {
-      const groundedWording = wavesOf(renderHandoffMarkdown(aSource(), true, plain));
+      const groundedWording = wavesOf(
+        renderHandoffMarkdown(aSource(), true, plain),
+      );
       expect(groundedWording).toContain(NOT_CHECKED_LINE);
       expect(groundedWording).not.toContain(CHECKED_LINE);
 
       const source = aSource();
       const checkedWithoutGroundedWording = wavesOf(
-        renderHandoffMarkdown(source, false, { ...plain, waves: source.waves, implicitEdges: [] }),
+        renderHandoffMarkdown(source, false, {
+          ...plain,
+          waves: source.waves,
+          implicitEdges: [],
+        }),
       );
       expect(checkedWithoutGroundedWording).toContain(CHECKED_LINE);
     });
@@ -1945,7 +2467,9 @@ describe("gates", () => {
   function withoutGates(source: HandoffSource): HandoffSource {
     return {
       ...source,
-      tickets: source.tickets.map(({ kind: _kind, waitsFor: _waitsFor, ...ticket }) => ticket),
+      tickets: source.tickets.map(
+        ({ kind: _kind, waitsFor: _waitsFor, ...ticket }) => ticket,
+      ),
     };
   }
 
@@ -1967,11 +2491,16 @@ describe("gates", () => {
     it("names a gate's own blockers after the word gate", () => {
       const markdown = renderHandoffMarkdown(aSourceWithGate({}, [1]));
 
-      expect(markdown).toContain("- **02 Payment account is live** (gate; blocked by 01)\n");
+      expect(markdown).toContain(
+        "- **02 Payment account is live** (gate; blocked by 01)\n",
+      );
     });
 
     it("leaves the Status line out on a beads tracker", () => {
-      const waves = section(renderHandoffMarkdown(aSourceWithGate({ trackerKind: "beads" })), "## Waves");
+      const waves = section(
+        renderHandoffMarkdown(aSourceWithGate({ trackerKind: "beads" })),
+        "## Waves",
+      );
 
       expect(waves).toContain(
         [
@@ -1985,25 +2514,41 @@ describe("gates", () => {
     });
 
     it("gives a gate no Brief line", () => {
-      const waves = section(renderHandoffMarkdown(aSourceWithGate()), "## Waves");
+      const waves = section(
+        renderHandoffMarkdown(aSourceWithGate()),
+        "## Waves",
+      );
 
       expect(waves).not.toContain("briefs/02-");
-      expect(waves).toContain(`  - Brief: [\`${BUNDLE_TOKEN}/briefs/01-register-projects.md\`]`);
-      expect(waves).toContain(`  - Brief: [\`${BUNDLE_TOKEN}/briefs/03-export-bundle.md\`]`);
+      expect(waves).toContain(
+        `  - Brief: [\`${BUNDLE_TOKEN}/briefs/01-register-projects.md\`]`,
+      );
+      expect(waves).toContain(
+        `  - Brief: [\`${BUNDLE_TOKEN}/briefs/03-export-bundle.md\`]`,
+      );
     });
 
     it("lists a gate among a build ticket's blockers as it does any other", () => {
       const markdown = renderHandoffMarkdown(aSourceWithGate());
 
-      expect(markdown).toContain("- **03 Export the bundle** (blocked by 01, 02)\n");
+      expect(markdown).toContain(
+        "- **03 Export the bundle** (blocked by 01, 02)\n",
+      );
     });
   });
 
   describe("the waves intro", () => {
     it("follows the not-checked intro with the gate paragraph", () => {
-      const waves = section(renderHandoffMarkdown(aSourceWithGate()), "## Waves");
+      const waves = section(
+        renderHandoffMarkdown(aSourceWithGate()),
+        "## Waves",
+      );
 
-      expect(waves.startsWith(`## Waves\n\n${NOT_CHECKED_LINE}\n\n${GATE_INTRO}\n\n### Wave 1`)).toBe(true);
+      expect(
+        waves.startsWith(
+          `## Waves\n\n${NOT_CHECKED_LINE}\n\n${GATE_INTRO}\n\n### Wave 1`,
+        ),
+      ).toBe(true);
     });
 
     it("follows the checked intro with the gate paragraph, before the implicit edges", () => {
@@ -2011,7 +2556,9 @@ describe("gates", () => {
         renderHandoffMarkdown(aSourceWithGate(), false, {
           ...plain,
           waves: [[1, 2], [3]],
-          implicitEdges: [{ ticket: 3, waitsFor: 1, sharedPaths: ["server/export.ts"] }],
+          implicitEdges: [
+            { ticket: 3, waitsFor: 1, sharedPaths: ["server/export.ts"] },
+          ],
         }),
         "## Waves",
       );
@@ -2030,21 +2577,33 @@ describe("gates", () => {
 
   describe("where things are", () => {
     it.each([
-      ["ungrounded", false, "each ready to paste as a delegation prompt once its two slots are filled"],
+      [
+        "ungrounded",
+        false,
+        "each ready to paste as a delegation prompt once its two slots are filled",
+      ],
       ["grounded", true, "grounded and ready to paste as a delegation prompt"],
-    ])("says one brief per ticket except gates, %s", (_, groundingCurrent, rest) => {
-      expect(renderHandoffMarkdown(aSourceWithGate(), groundingCurrent)).toContain(
-        `- Briefs: \`${BUNDLE_TOKEN}/briefs/\`, one per ticket except gates, ${rest}`,
-      );
-      expect(renderHandoffMarkdown(aSource(), groundingCurrent)).toContain(
-        `- Briefs: \`${BUNDLE_TOKEN}/briefs/\`, one per ticket, ${rest}`,
-      );
-    });
+    ])(
+      "says one brief per ticket except gates, %s",
+      (_, groundingCurrent, rest) => {
+        expect(
+          renderHandoffMarkdown(aSourceWithGate(), groundingCurrent),
+        ).toContain(
+          `- Briefs: \`${BUNDLE_TOKEN}/briefs/\`, one per ticket except gates, ${rest}`,
+        );
+        expect(renderHandoffMarkdown(aSource(), groundingCurrent)).toContain(
+          `- Briefs: \`${BUNDLE_TOKEN}/briefs/\`, one per ticket, ${rest}`,
+        );
+      },
+    );
   });
 
   describe("tracking", () => {
     it("gives a gate a bead too, after the first paragraph", () => {
-      const tracking = section(renderHandoffMarkdown(aSourceWithGate({ trackerKind: "beads" })), "## Tracking with beads");
+      const tracking = section(
+        renderHandoffMarkdown(aSourceWithGate({ trackerKind: "beads" })),
+        "## Tracking with beads",
+      );
 
       expect(tracking).toContain(
         [
@@ -2058,7 +2617,10 @@ describe("gates", () => {
     });
 
     it("tells a markdown tracker how a gate's Status line is met", () => {
-      const tracking = section(renderHandoffMarkdown(aSourceWithGate()), "## Tracking in this file");
+      const tracking = section(
+        renderHandoffMarkdown(aSourceWithGate()),
+        "## Tracking in this file",
+      );
 
       expect(tracking).toContain(
         [
@@ -2069,24 +2631,36 @@ describe("gates", () => {
       );
     });
 
-    it.each(["beads", "markdown"] as const)("says nothing of gates on a %s tracker without them", (trackerKind) => {
-      const markdown = renderHandoffMarkdown(aSource({ trackerKind }));
+    it.each(["beads", "markdown"] as const)(
+      "says nothing of gates on a %s tracker without them",
+      (trackerKind) => {
+        const markdown = renderHandoffMarkdown(aSource({ trackerKind }));
 
-      expect(markdown).not.toContain("A gate gets a bead too.");
-      expect(markdown).not.toContain("A gate's `Status:` line");
-    });
+        expect(markdown).not.toContain("A gate gets a bead too.");
+        expect(markdown).not.toContain("A gate's `Status:` line");
+      },
+    );
   });
 
   describe("build records", () => {
-    const ONE_GATE_LINE = "Ticket 02 is a gate and gets no build record: `set-build-record` refuses its number.";
+    const ONE_GATE_LINE =
+      "Ticket 02 is a gate and gets no build record: `set-build-record` refuses its number.";
     const TWO_GATES_LINE =
       "Tickets 02 and 04 are gates and get no build record: `set-build-record` refuses their numbers.";
     const THREE_GATES_LINE =
       "Tickets 02, 04 and 06 are gates and get no build record: `set-build-record` refuses their numbers.";
-    const PADDED_GATE_LINE = "Ticket 005 is a gate and gets no build record: `set-build-record` refuses its number.";
+    const PADDED_GATE_LINE =
+      "Ticket 005 is a gate and gets no build record: `set-build-record` refuses its number.";
 
     function buildTicket(number: number): HandoffSource["tickets"][number] {
-      return { id: `t${number}`, number, slug: `ticket-${number}`, title: `Ticket ${number}`, body: "Do it.", blockedBy: [] };
+      return {
+        id: `t${number}`,
+        number,
+        slug: `ticket-${number}`,
+        title: `Ticket ${number}`,
+        body: "Do it.",
+        blockedBy: [],
+      };
     }
 
     function gateTicket(number: number): HandoffSource["tickets"][number] {
@@ -2103,10 +2677,14 @@ describe("gates", () => {
     }
 
     it("gives the template, then names the gate that gets no record", () => {
-      const markdown = renderHandoffMarkdown(aSourceWithGate({ buildRecordLogging: true }));
+      const markdown = renderHandoffMarkdown(
+        aSourceWithGate({ buildRecordLogging: true }),
+      );
       const records = section(markdown, "## Build records");
 
-      expect(records).toBe([buildRecordTemplate("session-123"), "", ONE_GATE_LINE].join("\n"));
+      expect(records).toBe(
+        [buildRecordTemplate("session-123"), "", ONE_GATE_LINE].join("\n"),
+      );
     });
 
     it("names two gates in the plural", () => {
@@ -2115,20 +2693,37 @@ describe("gates", () => {
         tickets: [buildTicket(1), gateTicket(2), buildTicket(3), gateTicket(4)],
         waves: [[1], [2], [3], [4]],
       };
-      const records = section(renderHandoffMarkdown(source), "## Build records");
+      const records = section(
+        renderHandoffMarkdown(source),
+        "## Build records",
+      );
 
-      expect(records).toBe([buildRecordTemplate("session-123"), "", TWO_GATES_LINE].join("\n"));
+      expect(records).toBe(
+        [buildRecordTemplate("session-123"), "", TWO_GATES_LINE].join("\n"),
+      );
     });
 
     it("names three gates, joined with a final 'and'", () => {
       const source: HandoffSource = {
         ...aSource({ buildRecordLogging: true }),
-        tickets: [buildTicket(1), gateTicket(2), buildTicket(3), gateTicket(4), buildTicket(5), gateTicket(6)],
+        tickets: [
+          buildTicket(1),
+          gateTicket(2),
+          buildTicket(3),
+          gateTicket(4),
+          buildTicket(5),
+          gateTicket(6),
+        ],
         waves: [[1], [2], [3], [4], [5], [6]],
       };
-      const records = section(renderHandoffMarkdown(source), "## Build records");
+      const records = section(
+        renderHandoffMarkdown(source),
+        "## Build records",
+      );
 
-      expect(records).toBe([buildRecordTemplate("session-123"), "", THREE_GATES_LINE].join("\n"));
+      expect(records).toBe(
+        [buildRecordTemplate("session-123"), "", THREE_GATES_LINE].join("\n"),
+      );
     });
 
     it("pads a gate's number to three digits once the set holds 100 tickets", () => {
@@ -2141,56 +2736,82 @@ describe("gates", () => {
         tickets,
         waves: [tickets.map((ticket) => ticket.number)],
       };
-      const records = section(renderHandoffMarkdown(source), "## Build records");
+      const records = section(
+        renderHandoffMarkdown(source),
+        "## Build records",
+      );
 
-      expect(records).toBe([buildRecordTemplate("session-123"), "", PADDED_GATE_LINE].join("\n"));
+      expect(records).toBe(
+        [buildRecordTemplate("session-123"), "", PADDED_GATE_LINE].join("\n"),
+      );
     });
 
     it("is left out when every ticket is a gate", () => {
       const source = aSourceWithGate({ buildRecordLogging: true });
       const onlyGates: HandoffSource = {
         ...source,
-        tickets: source.tickets.map((ticket) => ({ ...ticket, kind: "gate" as const, waitsFor: PAYMENT_ACCOUNT })),
+        tickets: source.tickets.map((ticket) => ({
+          ...ticket,
+          kind: "gate" as const,
+          waitsFor: PAYMENT_ACCOUNT,
+        })),
       };
 
-      expect(renderHandoffMarkdown(onlyGates)).not.toContain("## Build records");
+      expect(renderHandoffMarkdown(onlyGates)).not.toContain(
+        "## Build records",
+      );
     });
 
-    it.each(["beads", "markdown"] as const)("renders the same template on a %s tracker", (trackerKind) => {
-      const markdown = renderHandoffMarkdown(aSource({ trackerKind, buildRecordLogging: true }));
+    it.each(["beads", "markdown"] as const)(
+      "renders the same template on a %s tracker",
+      (trackerKind) => {
+        const markdown = renderHandoffMarkdown(
+          aSource({ trackerKind, buildRecordLogging: true }),
+        );
 
-      expect(section(markdown, "## Build records")).toBe(buildRecordTemplate("session-123"));
-    });
+        expect(section(markdown, "## Build records")).toBe(
+          buildRecordTemplate("session-123"),
+        );
+      },
+    );
   });
 
   describe("the verify command in a repository with no commits yet", () => {
     it("says every other build ticket waits for ticket 01, and never names a gate as not reaching it", () => {
       const verify = section(
-        renderHandoffMarkdown(aSourceWithGate(), false, { visibility: "tracked", greenfield: true }),
+        renderHandoffMarkdown(aSourceWithGate(), false, {
+          visibility: "tracked",
+          greenfield: true,
+        }),
         "## Verify command",
       );
 
-      expect(verify.endsWith(
-        "This repository has no commits yet, so this command does not exist until ticket 01 sets it up. Ticket 01's acceptance includes it passing, and every other build ticket waits for ticket 01.",
-      )).toBe(true);
+      expect(
+        verify.endsWith(
+          "This repository has no commits yet, so this command does not exist until ticket 01 sets it up. Ticket 01's acceptance includes it passing, and every other build ticket waits for ticket 01.",
+        ),
+      ).toBe(true);
     });
   });
 
-  it.each(["## Delegation lifecycle", "## Reviewing a ticket", "## What to record per ticket"])(
-    "leaves %s unchanged",
-    (heading) => {
-      const source = aSourceWithGate({ buildRecordLogging: true });
+  it.each([
+    "## Delegation lifecycle",
+    "## Reviewing a ticket",
+    "## What to record per ticket",
+  ])("leaves %s unchanged", (heading) => {
+    const source = aSourceWithGate({ buildRecordLogging: true });
 
-      expect(section(renderHandoffMarkdown(source), heading)).toBe(
-        section(renderHandoffMarkdown(withoutGates(source)), heading),
-      );
-    },
-  );
+    expect(section(renderHandoffMarkdown(source), heading)).toBe(
+      section(renderHandoffMarkdown(withoutGates(source)), heading),
+    );
+  });
 
   it("renders no brief for a gate", () => {
     const { briefs } = renderHandoff(aSourceWithGate());
 
-    expect(briefs.map((brief) => [brief.ticketNumber, brief.relativePath])).toEqual([
+    expect(
+      briefs.map((brief) => [brief.ticketNumber, brief.relativePath]),
+    ).toEqual([
       [1, "briefs/01-register-projects.md"],
       [3, "briefs/03-export-bundle.md"],
     ]);
@@ -2200,7 +2821,11 @@ describe("gates", () => {
     /** 01 and 02 build tickets, 03 and 04 gates, 05 the brief under test. */
     function aSourceBlockedBy(blockedBy: number[]): HandoffSource {
       const base = aSource();
-      const ticket = (number: number, kind: "build" | "gate", blockers: number[] = []) => ({
+      const ticket = (
+        number: number,
+        kind: "build" | "gate",
+        blockers: number[] = [],
+      ) => ({
         id: `t${number}`,
         number,
         slug: `ticket-${number}`,
@@ -2212,16 +2837,34 @@ describe("gates", () => {
       });
       return {
         ...base,
-        tickets: [ticket(1, "build"), ticket(2, "build"), ticket(3, "gate"), ticket(4, "gate"), ticket(5, "build", blockedBy)],
+        tickets: [
+          ticket(1, "build"),
+          ticket(2, "build"),
+          ticket(3, "gate"),
+          ticket(4, "gate"),
+          ticket(5, "build", blockedBy),
+        ],
         waves: [[1, 2, 3, 4], [5]],
       };
     }
 
     it.each<[string, number[], string]>([
       ["none", [], "Blocked by: none"],
-      ["builds 01, 02", [2, 1], "Blocked by: 01, 02 (merged before this brief was delegated)"],
-      ["gate 03", [3], "Blocked by: gate 03 (met before this brief was delegated)"],
-      ["gates 03, 04", [4, 3], "Blocked by: gates 03, 04 (met before this brief was delegated)"],
+      [
+        "builds 01, 02",
+        [2, 1],
+        "Blocked by: 01, 02 (merged before this brief was delegated)",
+      ],
+      [
+        "gate 03",
+        [3],
+        "Blocked by: gate 03 (met before this brief was delegated)",
+      ],
+      [
+        "gates 03, 04",
+        [4, 3],
+        "Blocked by: gates 03, 04 (met before this brief was delegated)",
+      ],
       [
         "builds 01, 02 and gate 03",
         [3, 2, 1],
@@ -2230,7 +2873,9 @@ describe("gates", () => {
     ])("%s", (_, blockedBy, line) => {
       const source = aSourceBlockedBy(blockedBy);
 
-      expect(renderBrief(source, source.tickets[4]!).split("\n")).toContain(line);
+      expect(renderBrief(source, source.tickets[4]!).split("\n")).toContain(
+        line,
+      );
     });
   });
 });
@@ -2257,18 +2902,30 @@ describe("stories no ticket implements", () => {
     ["absent", undefined],
     ["null", null],
     ["empty", []],
-  ] as const)("renders no section when uncoveredStories is %s", (_, uncoveredStories) => {
-    const markdown = renderHandoffMarkdown({ ...aSource(), uncoveredStories });
-    expect(markdown).toBe(renderHandoffMarkdown(aSource()));
-    expect(markdown).not.toContain("## Stories no ticket implements");
-  });
+  ] as const)(
+    "renders no section when uncoveredStories is %s",
+    (_, uncoveredStories) => {
+      const markdown = renderHandoffMarkdown({
+        ...aSource(),
+        uncoveredStories,
+      });
+      expect(markdown).toBe(renderHandoffMarkdown(aSource()));
+      expect(markdown).not.toContain("## Stories no ticket implements");
+    },
+  );
 
   it("renders one bullet per story, right after Waves and before the delegation lifecycle", () => {
     const without = renderHandoffMarkdown(aSource());
-    const markdown = renderHandoffMarkdown({ ...aSource(), uncoveredStories: [STORY_4, STORY_9] });
+    const markdown = renderHandoffMarkdown({
+      ...aSource(),
+      uncoveredStories: [STORY_4, STORY_9],
+    });
 
     expect(markdown).toBe(
-      without.replace("\n\n## Delegation lifecycle", `\n\n${SECTION}\n\n## Delegation lifecycle`),
+      without.replace(
+        "\n\n## Delegation lifecycle",
+        `\n\n${SECTION}\n\n## Delegation lifecycle`,
+      ),
     );
     const waves = markdown.indexOf("## Waves");
     const section = markdown.indexOf("## Stories no ticket implements");
@@ -2279,7 +2936,10 @@ describe("stories no ticket implements", () => {
   });
 
   it("renders a single story as one bullet", () => {
-    const markdown = renderHandoffMarkdown({ ...aSource(), uncoveredStories: [STORY_4] });
+    const markdown = renderHandoffMarkdown({
+      ...aSource(),
+      uncoveredStories: [STORY_4],
+    });
     expect(markdown).toContain(
       `confirm with the owner that it needs none.\n\n- Story 4: ${STORY_4.text}\n\n## Delegation lifecycle`,
     );
@@ -2287,7 +2947,9 @@ describe("stories no ticket implements", () => {
 
   it("leaves the briefs and the fingerprint alone", () => {
     const withStories = { ...aSource(), uncoveredStories: [STORY_4] };
-    expect(renderHandoff(withStories).briefs).toEqual(renderHandoff(aSource()).briefs);
+    expect(renderHandoff(withStories).briefs).toEqual(
+      renderHandoff(aSource()).briefs,
+    );
     expect(handoffFingerprint(withStories)).toBe(handoffFingerprint(aSource()));
   });
 });
@@ -2310,7 +2972,10 @@ describe("grilled past a not-ready verdict", () => {
     });
 
     expect(markdown).toBe(
-      without.replace("\n\n## Where things are", `\n\n${SECTION}\n\n## Where things are`),
+      without.replace(
+        "\n\n## Where things are",
+        `\n\n${SECTION}\n\n## Where things are`,
+      ),
     );
     expect(markdown).not.toBe(without);
   });
@@ -2348,7 +3013,10 @@ describe("grilled past a not-ready verdict", () => {
   });
 
   it("has no list when nothing was missing", () => {
-    const markdown = renderHandoffMarkdown({ ...aSource(), readinessOverride: { missing: [] } });
+    const markdown = renderHandoffMarkdown({
+      ...aSource(),
+      readinessOverride: { missing: [] },
+    });
 
     expect(markdown).toContain(
       "## Grilled past a not-ready verdict\n\nThe owner started the interview although readiness judged the idea not ready.\n\n## Where things are",
@@ -2358,16 +3026,25 @@ describe("grilled past a not-ready verdict", () => {
   it.each([
     ["absent", undefined],
     ["null", null],
-  ] as const)("renders no section without an override (%s)", (_, readinessOverride) => {
-    const markdown = renderHandoffMarkdown({ ...aSource(), readinessOverride });
+  ] as const)(
+    "renders no section without an override (%s)",
+    (_, readinessOverride) => {
+      const markdown = renderHandoffMarkdown({
+        ...aSource(),
+        readinessOverride,
+      });
 
-    expect(markdown).toBe(renderHandoffMarkdown(aSource()));
-    expect(markdown).not.toContain("## Grilled past a not-ready verdict");
-  });
+      expect(markdown).toBe(renderHandoffMarkdown(aSource()));
+      expect(markdown).not.toContain("## Grilled past a not-ready verdict");
+    },
+  );
 
   it("leaves the fingerprint alone", () => {
     expect(
-      handoffFingerprint({ ...aSource(), readinessOverride: { missing: [MISSING] } }),
+      handoffFingerprint({
+        ...aSource(),
+        readinessOverride: { missing: [MISSING] },
+      }),
     ).toBe(handoffFingerprint(aSource()));
   });
 });
@@ -2376,7 +3053,8 @@ describe("execution plan", () => {
   const plain = { visibility: "tracked" as const, greenfield: false };
   const WHY =
     "Every ticket in flight draws on the same subscription's rate limit, and a rate-limited failure reads like a failed ticket; each one's reports also need your attention before it can merge.";
-  const UNGROUNDED = " Until the briefs are grounded, run one at a time, as Waves says.";
+  const UNGROUNDED =
+    " Until the briefs are grounded, run one at a time, as Waves says.";
 
   /** The "Execution plan" section alone, up to the next top-level heading. */
   function executionPlanOf(markdown: string): string {
@@ -2400,7 +3078,11 @@ describe("execution plan", () => {
   }
 
   function withTickets(
-    tickets: { number: number; blockedBy?: number[]; kind?: "build" | "gate" }[],
+    tickets: {
+      number: number;
+      blockedBy?: number[];
+      kind?: "build" | "gate";
+    }[],
     waves: number[][],
   ): HandoffSource {
     return {
@@ -2412,43 +3094,78 @@ describe("execution plan", () => {
         title: `Ticket ${ticket.number}`,
         body: "Build it.",
         blockedBy: ticket.blockedBy ?? [],
-        ...(ticket.kind === "gate" ? { kind: "gate" as const, waitsFor: PAYMENT_ACCOUNT } : {}),
+        ...(ticket.kind === "gate"
+          ? { kind: "gate" as const, waitsFor: PAYMENT_ACCOUNT }
+          : {}),
       })),
       waves,
     };
   }
 
   it.each<[string, HandoffSource, ExportFacts | undefined, string]>([
-    ["aSource()", aSource(), undefined, "2 build tickets, built one after another: 01 → 02."],
-    ["aSourceWithGate()", aSourceWithGate(), undefined, "2 build tickets, built one after another: 01 → 03."],
+    [
+      "aSource()",
+      aSource(),
+      undefined,
+      "2 build tickets, built one after another: 01 → 02.",
+    ],
+    [
+      "aSourceWithGate()",
+      aSourceWithGate(),
+      undefined,
+      "2 build tickets, built one after another: 01 → 03.",
+    ],
     [
       "aSourceWithGate({}, [1])",
       aSourceWithGate({}, [1]),
       undefined,
       "2 build tickets, built one after another: 01 → gate 02 → 03.",
     ],
-    ["one build ticket", withTickets([{ number: 1 }], [[1]]), undefined, "1 build ticket: 01."],
+    [
+      "one build ticket",
+      withTickets([{ number: 1 }], [[1]]),
+      undefined,
+      "1 build ticket: 01.",
+    ],
     [
       "every ticket a gate",
-      withTickets([{ number: 1, kind: "gate" }, { number: 2, kind: "gate", blockedBy: [1] }], [[1], [2]]),
+      withTickets(
+        [
+          { number: 1, kind: "gate" },
+          { number: 2, kind: "gate", blockedBy: [1] },
+        ],
+        [[1], [2]],
+      ),
       undefined,
       "no build tickets.",
     ],
     [
       "an ordering the overlap separation added",
       withTickets([{ number: 1 }, { number: 2 }, { number: 3 }], [[1, 2, 3]]),
-      { ...plain, waves: [[1, 2], [3]], implicitEdges: [{ ticket: 3, waitsFor: 1, sharedPaths: ["a.ts"] }] },
+      {
+        ...plain,
+        waves: [[1, 2], [3]],
+        implicitEdges: [{ ticket: 3, waitsFor: 1, sharedPaths: ["a.ts"] }],
+      },
       "2 build tickets, built one after another: 01 → 03.",
     ],
   ])("the longest chain line: %s", (_, source, facts, text) => {
-    expect(lineOf(renderHandoffMarkdown(source, false, facts), "- Longest chain: ")).toBe(
-      `- Longest chain: ${text}`,
-    );
+    expect(
+      lineOf(renderHandoffMarkdown(source, false, facts), "- Longest chain: "),
+    ).toBe(`- Longest chain: ${text}`);
   });
 
   it.each<[string, HandoffSource, string]>([
-    ["aSource()", aSource(), "- Wave widths, in build tickets: 2, 1 (wave 1 first)."],
-    ["aSourceWithGate()", aSourceWithGate(), "- Wave widths, in build tickets: 1, 1 (wave 1 first)."],
+    [
+      "aSource()",
+      aSource(),
+      "- Wave widths, in build tickets: 2, 1 (wave 1 first).",
+    ],
+    [
+      "aSourceWithGate()",
+      aSourceWithGate(),
+      "- Wave widths, in build tickets: 1, 1 (wave 1 first).",
+    ],
     [
       "aSourceWithGate({}, [1])",
       aSourceWithGate({}, [1]),
@@ -2459,7 +3176,10 @@ describe("execution plan", () => {
   });
 
   it("the wave widths line follows the waves the overlap separation shows", () => {
-    const source = withTickets([{ number: 1 }, { number: 2 }, { number: 3 }], [[1, 2, 3]]);
+    const source = withTickets(
+      [{ number: 1 }, { number: 2 }, { number: 3 }],
+      [[1, 2, 3]],
+    );
     const markdown = renderHandoffMarkdown(source, false, {
       ...plain,
       waves: [[1, 2], [3]],
@@ -2472,8 +3192,18 @@ describe("execution plan", () => {
   });
 
   it.each<[string, number | undefined, boolean, string]>([
-    ["absent, checked", undefined, true, `- Run at most 3 tickets at a time, even when a wave is wider. ${WHY}`],
-    ["3, checked", 3, true, `- Run at most 3 tickets at a time, even when a wave is wider. ${WHY}`],
+    [
+      "absent, checked",
+      undefined,
+      true,
+      `- Run at most 3 tickets at a time, even when a wave is wider. ${WHY}`,
+    ],
+    [
+      "3, checked",
+      3,
+      true,
+      `- Run at most 3 tickets at a time, even when a wave is wider. ${WHY}`,
+    ],
     [
       "absent, not checked",
       undefined,
@@ -2486,12 +3216,23 @@ describe("execution plan", () => {
       false,
       `- Run at most 3 tickets at a time, even when a wave is wider. ${WHY}${UNGROUNDED}`,
     ],
-    ["2, checked", 2, true, `- Run at most 2 tickets at a time, even when a wave is wider. ${WHY}`],
+    [
+      "2, checked",
+      2,
+      true,
+      `- Run at most 2 tickets at a time, even when a wave is wider. ${WHY}`,
+    ],
     ["1, checked", 1, true, `- Run one ticket at a time. ${WHY}`],
     ["1, not checked", 1, false, `- Run one ticket at a time. ${WHY}`],
   ])("the cap line: %s", (_, cap, isChecked, line) => {
-    const source = aSource(cap === undefined ? {} : { maxTicketsInFlight: cap });
-    const markdown = renderHandoffMarkdown(source, false, isChecked ? checked(source) : plain);
+    const source = aSource(
+      cap === undefined ? {} : { maxTicketsInFlight: cap },
+    );
+    const markdown = renderHandoffMarkdown(
+      source,
+      false,
+      isChecked ? checked(source) : plain,
+    );
     const plan = executionPlanOf(markdown);
 
     expect(plan.trimEnd().split("\n").pop()).toBe(line);
@@ -2512,21 +3253,28 @@ describe("execution plan", () => {
     ["3", 3, "start with at most 3 at a time"],
     ["5", 5, "start with at most 5 at a time"],
     ["1", 1, "start with one at a time"],
-  ])("the checked waves intro follows the project's cap: %s", (_, cap, phrase) => {
-    const source = aSource(cap === undefined ? {} : { maxTicketsInFlight: cap });
-    const markdown = renderHandoffMarkdown(source, false, checked(source));
+  ])(
+    "the checked waves intro follows the project's cap: %s",
+    (_, cap, phrase) => {
+      const source = aSource(
+        cap === undefined ? {} : { maxTicketsInFlight: cap },
+      );
+      const markdown = renderHandoffMarkdown(source, false, checked(source));
 
-    expect(markdown).toContain(
-      `## Waves\n\nTickets in one wave do not block each other and may run in parallel, each in its own worktree; ${phrase}. Start a wave only once every ticket of the previous wave is merged and verified.`,
-    );
-  });
+      expect(markdown).toContain(
+        `## Waves\n\nTickets in one wave do not block each other and may run in parallel, each in its own worktree; ${phrase}. Start a wave only once every ticket of the previous wave is merged and verified.`,
+      );
+    },
+  );
 
   it("sits right before the waves", () => {
     const markdown = renderHandoffMarkdown(aSource());
     const plan = executionPlanOf(markdown);
 
     expect(markdown).toContain(`${plan}\n## Waves\n`);
-    expect(markdown.indexOf("## Before delegating")).toBeLessThan(markdown.indexOf("## Execution plan"));
+    expect(markdown.indexOf("## Before delegating")).toBeLessThan(
+      markdown.indexOf("## Execution plan"),
+    );
     expect(markdown.split("## Execution plan")).toHaveLength(2);
   });
 });
@@ -2570,11 +3318,31 @@ describe("questions the spec and tickets leave open", () => {
   // the source: `loadHandoffSource` passes only open current cards.
   it.each<[string, Partial<HandoffSource>, string | null]>([
     ["never checked, and every existing fixture", {}, null],
-    ["current, one or more open cards", { openCards: scenarioOpenCards(), consistencyNotCurrent: false }, OPEN_QUESTIONS],
-    ["current, no cards", { openCards: [], consistencyNotCurrent: false }, null],
-    ["current, every card dismissed or asked", { openCards: [], consistencyNotCurrent: false }, null],
-    ["exists, not current: this breakdown's check failed", { openCards: [], consistencyNotCurrent: true }, NOT_JUDGED],
-    ["exists, not current: skipped above 40 tickets", { openCards: [], consistencyNotCurrent: true }, NOT_JUDGED],
+    [
+      "current, one or more open cards",
+      { openCards: scenarioOpenCards(), consistencyNotCurrent: false },
+      OPEN_QUESTIONS,
+    ],
+    [
+      "current, no cards",
+      { openCards: [], consistencyNotCurrent: false },
+      null,
+    ],
+    [
+      "current, every card dismissed or asked",
+      { openCards: [], consistencyNotCurrent: false },
+      null,
+    ],
+    [
+      "exists, not current: this breakdown's check failed",
+      { openCards: [], consistencyNotCurrent: true },
+      NOT_JUDGED,
+    ],
+    [
+      "exists, not current: skipped above 40 tickets",
+      { openCards: [], consistencyNotCurrent: true },
+      NOT_JUDGED,
+    ],
     [
       "exists, not current: the cards are from an earlier spec or breakdown",
       { openCards: [], consistencyNotCurrent: true },
@@ -2590,25 +3358,39 @@ describe("questions the spec and tickets leave open", () => {
 
     if (expected === null) {
       expect(markdown).toBe(without);
-      expect(markdown).not.toContain("## Questions the spec and tickets leave open");
+      expect(markdown).not.toContain(
+        "## Questions the spec and tickets leave open",
+      );
       return;
     }
     // Exactly the section, directly after the uncovered stories and before the lifecycle.
     expect(markdown).toBe(
-      without.replace("\n\n## Delegation lifecycle", `\n\n${expected}\n\n## Delegation lifecycle`),
+      without.replace(
+        "\n\n## Delegation lifecycle",
+        `\n\n${expected}\n\n## Delegation lifecycle`,
+      ),
     );
     expect(markdown.indexOf("## Stories no ticket implements")).toBeLessThan(
       markdown.indexOf("## Questions the spec and tickets leave open"),
     );
-    expect(markdown.split("## Questions the spec and tickets leave open")).toHaveLength(2);
+    expect(
+      markdown.split("## Questions the spec and tickets leave open"),
+    ).toHaveLength(2);
   });
 
   it("renders a contradiction stored ticket side first with its spec side first", () => {
     const card4 = scenarioOpenCards()[3]!;
-    const swapped: HandoffCard = { ...card4, at: card4.against!, against: card4.at };
+    const swapped: HandoffCard = {
+      ...card4,
+      at: card4.against!,
+      against: card4.at,
+    };
     expect(swapped.at.artefact).toBe("ticket");
 
-    const markdown = renderHandoffMarkdown({ ...aSource(), openCards: [swapped] });
+    const markdown = renderHandoffMarkdown({
+      ...aSource(),
+      openCards: [swapped],
+    });
 
     expect(markdown).toContain(
       '- Does ticket 1 fill in Retention now, or is it left as a placeholder for a later ticket? (spec, Implementation Decisions: "Retention is a placeholder for a later ticket."; ticket 01: "Fill in Retention")\n',
@@ -2652,12 +3434,14 @@ describe("open questions on a brief", () => {
     "",
     "The consistency check found that this ticket leaves these questions to the owner. Do not choose an answer yourself: if your prompt does not give you the owner's answer to one, stop and report the question instead of building around it.",
     "",
-    "- What is N, the number of cadences polling is capped at? (\"capped at N x cadence\")",
+    '- What is N, the number of cadences polling is capped at? ("capped at N x cadence")',
   ].join("\n");
 
   /** The brief of ticket `number`, rendered from `source`, or undefined when it gets none. */
   function briefOf(source: HandoffSource, number: number): string | undefined {
-    return renderHandoff(source).briefs.find((brief) => brief.ticketNumber === number)?.markdown;
+    return renderHandoff(source).briefs.find(
+      (brief) => brief.ticketNumber === number,
+    )?.markdown;
   }
 
   /** `briefOf` without cards, with `section` placed after the ticket and before File boundaries. */
@@ -2674,7 +3458,12 @@ describe("open questions on a brief", () => {
   });
 
   it.each<[string, Partial<HandoffSource>, number, string[] | null]>([
-    ["a ticket quoted by no open current card", { openCards: scenarioOpenCards().slice(0, 1) }, 2, null],
+    [
+      "a ticket quoted by no open current card",
+      { openCards: scenarioOpenCards().slice(0, 1) },
+      2,
+      null,
+    ],
     ["every existing fixture", {}, 2, null],
     [
       "ticket 1, quoted as the `against` side of card 4",
@@ -2692,7 +3481,12 @@ describe("open questions on a brief", () => {
           {
             number: 7,
             kind: "unnamed-target",
-            at: { artefact: "ticket", section: null, ticket: 3, quote: "the booking service" },
+            at: {
+              artefact: "ticket",
+              section: null,
+              ticket: 3,
+              quote: "the booking service",
+            },
             against: null,
             question: "Which host is the booking service?",
           },
@@ -2704,9 +3498,24 @@ describe("open questions on a brief", () => {
         '- Which host is the booking service? ("the booking service")',
       ],
     ],
-    ["a card quoting only the spec", { openCards: [scenarioOpenCards()[0]!] }, 1, null],
-    ["the card quoting it dismissed or asked", { openCards: [], consistencyNotCurrent: false }, 2, null],
-    ["the check exists but is not current", { openCards: [], consistencyNotCurrent: true }, 2, null],
+    [
+      "a card quoting only the spec",
+      { openCards: [scenarioOpenCards()[0]!] },
+      1,
+      null,
+    ],
+    [
+      "the card quoting it dismissed or asked",
+      { openCards: [], consistencyNotCurrent: false },
+      2,
+      null,
+    ],
+    [
+      "the check exists but is not current",
+      { openCards: [], consistencyNotCurrent: true },
+      2,
+      null,
+    ],
   ])("%s", (_, fields, number, bullets) => {
     const brief = briefOf({ ...aSource(), ...fields }, number);
     if (bullets === null) {
@@ -2732,7 +3541,12 @@ describe("open questions on a brief", () => {
     const gateCard: HandoffCard = {
       number: 1,
       kind: "undefaulted-value",
-      at: { artefact: "ticket", section: null, ticket: 2, quote: "API keys are issued" },
+      at: {
+        artefact: "ticket",
+        section: null,
+        ticket: 2,
+        quote: "API keys are issued",
+      },
       against: null,
       question: "Which API keys does the payment account need?",
     };
@@ -2777,24 +3591,54 @@ describe("the pre-flight step before launching a ticket", () => {
   }
 
   const cases: Array<[string, Partial<HandoffSource["project"]>, boolean]> = [
-    ["pull-request, preflightStep absent", { deliveryRecipe: "pull-request" }, true],
-    ["local-merge, preflightStep true", { deliveryRecipe: "local-merge", preflightStep: true }, true],
-    ["pull-request, preflightStep false", { deliveryRecipe: "pull-request", preflightStep: false }, false],
-    ["local-merge, preflightStep false", { deliveryRecipe: "local-merge", preflightStep: false }, false],
-    ["pull-request, review off", { deliveryRecipe: "pull-request", adversarialReview: false }, true],
-    ["local-merge, review off", { deliveryRecipe: "local-merge", adversarialReview: false }, true],
+    [
+      "pull-request, preflightStep absent",
+      { deliveryRecipe: "pull-request" },
+      true,
+    ],
+    [
+      "local-merge, preflightStep true",
+      { deliveryRecipe: "local-merge", preflightStep: true },
+      true,
+    ],
+    [
+      "pull-request, preflightStep false",
+      { deliveryRecipe: "pull-request", preflightStep: false },
+      false,
+    ],
+    [
+      "local-merge, preflightStep false",
+      { deliveryRecipe: "local-merge", preflightStep: false },
+      false,
+    ],
+    [
+      "pull-request, review off",
+      { deliveryRecipe: "pull-request", adversarialReview: false },
+      true,
+    ],
+    [
+      "local-merge, review off",
+      { deliveryRecipe: "local-merge", adversarialReview: false },
+      true,
+    ],
   ];
 
   it("renders the pre-flight step before launch in both recipes, and none when it is switched off", () => {
     for (const [label, overrides, rendered] of cases) {
-      const section = beforeLaunching(renderHandoff(aSource(overrides)).markdown);
+      const section = beforeLaunching(
+        renderHandoff(aSource(overrides)).markdown,
+      );
       const step = `${BULLET}\n\n${PROMPT}`;
       if (!rendered) {
         expect(section, label).not.toContain("Pre-flight the ticket");
         expect(section, label).not.toContain("PREFLIGHT:");
-        const withStep = renderHandoff(aSource({ ...overrides, preflightStep: true })).markdown;
+        const withStep = renderHandoff(
+          aSource({ ...overrides, preflightStep: true }),
+        ).markdown;
         expect(withStep, label).toContain(`\n${step}`);
-        expect(renderHandoff(aSource(overrides)).markdown, label).toBe(withStep.replace(`\n${step}`, ""));
+        expect(renderHandoff(aSource(overrides)).markdown, label).toBe(
+          withStep.replace(`\n${step}`, ""),
+        );
         continue;
       }
       expect(section, label).toContain(step);
@@ -2804,7 +3648,10 @@ describe("the pre-flight step before launching a ticket", () => {
       );
       expect(fillSlots, label).toBeGreaterThan(-1);
       expect(section.indexOf(BULLET), label).toBeGreaterThan(fillSlots);
-      const renderedStep = section.slice(section.indexOf(BULLET), section.indexOf(PROMPT) + PROMPT.length);
+      const renderedStep = section.slice(
+        section.indexOf(BULLET),
+        section.indexOf(PROMPT) + PROMPT.length,
+      );
       expect(renderedStep, label).toContain("PREFLIGHT: clear");
       expect(renderedStep, label).not.toMatch(/sonnet|opus|haiku|claude-/i);
     }
@@ -2819,8 +3666,10 @@ describe("the pre-flight step before launching a ticket", () => {
 
 describe("the repository's delegation values in HANDOFF", () => {
   const RECIPES = ["pull-request", "local-merge"] as const;
-  const BASE_FINGERPRINT = "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
-  const DEFAULT_PRUNE = "Prune merged worktrees (`git worktree remove <path>`, then `git worktree prune`).";
+  const BASE_FINGERPRINT =
+    "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
+  const DEFAULT_PRUNE =
+    "Prune merged worktrees (`git worktree remove <path>`, then `git worktree prune`).";
 
   function stored(
     values: DelegationValues = {},
@@ -2833,18 +3682,43 @@ describe("the repository's delegation values in HANDOFF", () => {
   }
 
   function aGrounding(extra: Partial<HandoffGrounding> = {}): HandoffGrounding {
-    return { tickets: [], commitRead: null, current: true, staleReason: null, ...extra };
+    return {
+      tickets: [],
+      commitRead: null,
+      current: true,
+      staleReason: null,
+      ...extra,
+    };
   }
 
-  const NO_PROPOSALS = { maxTicketsInFlight: null, pruneCommand: null, reviewRule: null, preflight: null };
+  const NO_PROPOSALS = {
+    maxTicketsInFlight: null,
+    pruneCommand: null,
+    reviewRule: null,
+    preflight: null,
+  };
 
   /** A grounding whose scout proposed the given slots, which is where pending proposals come from. */
-  function proposing(proposals: DelegationProposals, extra: Partial<HandoffGrounding> = {}): HandoffGrounding {
-    return aGrounding({ delegationProposals: { ...NO_PROPOSALS, ...proposals }, ...extra });
+  function proposing(
+    proposals: DelegationProposals,
+    extra: Partial<HandoffGrounding> = {},
+  ): HandoffGrounding {
+    return aGrounding({
+      delegationProposals: { ...NO_PROPOSALS, ...proposals },
+      ...extra,
+    });
   }
 
-  function render(overrides: Partial<HandoffSource["project"]>, grounding: HandoffGrounding | null = null): string {
-    return renderHandoffMarkdown(aSource(overrides), false, undefined, grounding);
+  function render(
+    overrides: Partial<HandoffSource["project"]>,
+    grounding: HandoffGrounding | null = null,
+  ): string {
+    return renderHandoffMarkdown(
+      aSource(overrides),
+      false,
+      undefined,
+      grounding,
+    );
   }
 
   /** Replaces the one occurrence of `from`, failing when there is not exactly one. */
@@ -2854,7 +3728,11 @@ describe("the repository's delegation values in HANDOFF", () => {
   }
 
   function withNote(text: string, note: string): string {
-    return swap(text, "### Before launching a ticket", `${note}\n\n### Before launching a ticket`);
+    return swap(
+      text,
+      "### Before launching a ticket",
+      `${note}\n\n### Before launching a ticket`,
+    );
   }
 
   function precedence(...files: string[]): string {
@@ -2866,7 +3744,9 @@ describe("the repository's delegation values in HANDOFF", () => {
   }
 
   function preflightSpan(markdown: string): string {
-    const start = markdown.indexOf("- Pre-flight the ticket before launching it.");
+    const start = markdown.indexOf(
+      "- Pre-flight the ticket before launching it.",
+    );
     const end = markdown.indexOf("\n\n### The subagent");
     expect(start).toBeGreaterThan(-1);
     return markdown.slice(start, end);
@@ -2877,7 +3757,10 @@ describe("the repository's delegation values in HANDOFF", () => {
       const common = { deliveryRecipe, maxTicketsInFlight: 3 };
       const base = render(common);
 
-      const capConfirmed = render({ ...common, ...stored({ maxTicketsInFlight: { citation: "CLAUDE.md:12" } }) });
+      const capConfirmed = render({
+        ...common,
+        ...stored({ maxTicketsInFlight: { citation: "CLAUDE.md:12" } }),
+      });
       expect(capConfirmed, deliveryRecipe).toContain(
         "- Run at most 3 tickets at a time, even when a wave is wider. The repository sets this cap: `CLAUDE.md:12`. Every ticket in flight",
       );
@@ -2896,39 +3779,67 @@ describe("the repository's delegation values in HANDOFF", () => {
         [1, "one ticket"],
         [4, "at most 4 tickets"],
       ] as const) {
-        const capPending = render(common, proposing({ maxTicketsInFlight: { value, citation: "CLAUDE.md:12" } }));
+        const capPending = render(
+          common,
+          proposing({
+            maxTicketsInFlight: { value, citation: "CLAUDE.md:12" },
+          }),
+        );
         const bullet = `- The repository proposes ${words} at a time (\`CLAUDE.md:12\`); it is not confirmed, so the cap above stands.`;
         expect(capPending, deliveryRecipe).toContain(`\n${bullet}\n`);
         expect(capPending, deliveryRecipe).toBe(
-          withNote(swap(base, "\n\n## Waves", `\n${bullet}\n\n## Waves`), precedence("CLAUDE.md")),
+          withNote(
+            swap(base, "\n\n## Waves", `\n${bullet}\n\n## Waves`),
+            precedence("CLAUDE.md"),
+          ),
         );
       }
 
       const pruneConfirmed = render({
         ...common,
-        ...stored({ pruneCommand: { command: "just prune-worktrees", citation: ".claude/rules/worktrees.md:120" } }),
+        ...stored({
+          pruneCommand: {
+            command: "just prune-worktrees",
+            citation: ".claude/rules/worktrees.md:120",
+          },
+        }),
       });
       const confirmedStep =
         "8. Prune merged worktrees with the repository's command: `just prune-worktrees` (`.claude/rules/worktrees.md:120`).";
       expect(pruneConfirmed, deliveryRecipe).toContain(confirmedStep);
       expect(pruneConfirmed, deliveryRecipe).toBe(
-        withNote(swap(base, pruneLine(true), confirmedStep), precedence(".claude/rules/worktrees.md")),
+        withNote(
+          swap(base, pruneLine(true), confirmedStep),
+          precedence(".claude/rules/worktrees.md"),
+        ),
       );
 
       const prunePending = render(
         common,
-        proposing({ pruneCommand: { command: "just prune-worktrees", citation: "CLAUDE.md:40" } }),
+        proposing({
+          pruneCommand: {
+            command: "just prune-worktrees",
+            citation: "CLAUDE.md:40",
+          },
+        }),
       );
       const pendingPrune =
         "The repository proposes its own prune command, `just prune-worktrees` (`CLAUDE.md:40`); it is not confirmed, so the last step uses the default.";
-      expect(prunePending, deliveryRecipe).toContain(`${pruneLine(true)}\n\n${pendingPrune}`);
+      expect(prunePending, deliveryRecipe).toContain(
+        `${pruneLine(true)}\n\n${pendingPrune}`,
+      );
       expect(prunePending, deliveryRecipe).toBe(
-        withNote(swap(base, pruneLine(true), `${pruneLine(true)}\n\n${pendingPrune}`), precedence("CLAUDE.md")),
+        withNote(
+          swap(base, pruneLine(true), `${pruneLine(true)}\n\n${pendingPrune}`),
+          precedence("CLAUDE.md"),
+        ),
       );
 
       const reviewConfirmed = render({
         ...common,
-        ...stored({ reviewRule: { citation: ".claude/rules/worktrees.md:90-96" } }),
+        ...stored({
+          reviewRule: { citation: ".claude/rules/worktrees.md:90-96" },
+        }),
       });
       const confirmedRule =
         "**The repository's review rule.** `.claude/rules/worktrees.md:90-96` sets how this repository reviews tickets; where it differs from this section, it wins.";
@@ -2936,37 +3847,61 @@ describe("the repository's delegation values in HANDOFF", () => {
         `fresh-context agent before it can be merged.\n\n${confirmedRule}\n\n**Inputs.**`,
       );
       expect(reviewConfirmed, deliveryRecipe).toBe(
-        withNote(swap(base, "\n\n**Inputs.**", `\n\n${confirmedRule}\n\n**Inputs.**`), precedence(".claude/rules/worktrees.md")),
+        withNote(
+          swap(base, "\n\n**Inputs.**", `\n\n${confirmedRule}\n\n**Inputs.**`),
+          precedence(".claude/rules/worktrees.md"),
+        ),
       );
 
-      const reviewPending = render(common, proposing({ reviewRule: { citation: "AGENTS.md:7" } }));
+      const reviewPending = render(
+        common,
+        proposing({ reviewRule: { citation: "AGENTS.md:7" } }),
+      );
       const pendingRule =
         "**A proposed review rule.** The repository may set its own review rule at `AGENTS.md:7`; it is not confirmed, so this section stands as written.";
       expect(reviewPending, deliveryRecipe).toContain(
         `fresh-context agent before it can be merged.\n\n${pendingRule}\n\n**Inputs.**`,
       );
       expect(reviewPending, deliveryRecipe).toBe(
-        withNote(swap(base, "\n\n**Inputs.**", `\n\n${pendingRule}\n\n**Inputs.**`), precedence("AGENTS.md")),
+        withNote(
+          swap(base, "\n\n**Inputs.**", `\n\n${pendingRule}\n\n**Inputs.**`),
+          precedence("AGENTS.md"),
+        ),
       );
 
       const span = preflightSpan(base);
       const preflightConfirmed = render({
         ...common,
-        ...stored({ preflight: { citation: ".claude/templates/delegation/preflight.md:1" } }),
+        ...stored({
+          preflight: {
+            citation: ".claude/templates/delegation/preflight.md:1",
+          },
+        }),
       });
       const pointer =
         "- Pre-flight the ticket before launching it, following the repository's own procedure at `.claude/templates/delegation/preflight.md:1`. Launch the ticket only when that procedure clears it.";
       expect(preflightConfirmed, deliveryRecipe).toContain(pointer);
       expect(preflightConfirmed, deliveryRecipe).toBe(
-        withNote(swap(base, span, pointer), precedence(".claude/templates/delegation/preflight.md")),
+        withNote(
+          swap(base, span, pointer),
+          precedence(".claude/templates/delegation/preflight.md"),
+        ),
       );
 
-      const preflightPending = render(common, proposing({ preflight: { citation: "AGENTS.md:30" } }));
+      const preflightPending = render(
+        common,
+        proposing({ preflight: { citation: "AGENTS.md:30" } }),
+      );
       const pendingPreflight =
         "- The repository may have its own pre-flight procedure at `AGENTS.md:30`; it is not confirmed, so use the prompt above.";
-      expect(preflightPending, deliveryRecipe).toContain(`\`PREFLIGHT: needs changes\` otherwise.\n\`\`\`\n\n${pendingPreflight}`);
+      expect(preflightPending, deliveryRecipe).toContain(
+        `\`PREFLIGHT: needs changes\` otherwise.\n\`\`\`\n\n${pendingPreflight}`,
+      );
       expect(preflightPending, deliveryRecipe).toBe(
-        withNote(swap(base, span, `${span}\n\n${pendingPreflight}`), precedence("AGENTS.md")),
+        withNote(
+          swap(base, span, `${span}\n\n${pendingPreflight}`),
+          precedence("AGENTS.md"),
+        ),
       );
     }
   });
@@ -2975,10 +3910,17 @@ describe("the repository's delegation values in HANDOFF", () => {
     for (const deliveryRecipe of RECIPES) {
       const common = { deliveryRecipe, maxTicketsInFlight: 1 };
       const base = render(common);
-      const confirmed = render({ ...common, ...stored({ maxTicketsInFlight: { citation: "CLAUDE.md:12" } }) });
+      const confirmed = render({
+        ...common,
+        ...stored({ maxTicketsInFlight: { citation: "CLAUDE.md:12" } }),
+      });
       expect(confirmed, deliveryRecipe).toBe(
         withNote(
-          swap(base, "at a time. Every", "at a time. The repository sets this cap: `CLAUDE.md:12`. Every"),
+          swap(
+            base,
+            "at a time. Every",
+            "at a time. The repository sets this cap: `CLAUDE.md:12`. Every",
+          ),
           precedence("CLAUDE.md"),
         ),
       );
@@ -2996,13 +3938,22 @@ describe("the repository's delegation values in HANDOFF", () => {
       );
       const paragraph = markdown
         .split("\n\n")
-        .find((part) => part.startsWith("Where this lifecycle differs from the repository's own rules"));
-      expect(paragraph, deliveryRecipe).toBe(precedence("Zeta.md", "docs/a.md"));
+        .find((part) =>
+          part.startsWith(
+            "Where this lifecycle differs from the repository's own rules",
+          ),
+        );
+      expect(paragraph, deliveryRecipe).toBe(
+        precedence("Zeta.md", "docs/a.md"),
+      );
     }
   });
 
   it("renderHandoff gives the page the grounding's delegation proposals", () => {
-    const grounding = proposing({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" } }, { rulesRead: true });
+    const grounding = proposing(
+      { pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" } },
+      { rulesRead: true },
+    );
     expect(renderHandoff(aSource(), { grounding }).markdown).toBe(
       renderHandoffMarkdown(aSource(), true, undefined, grounding),
     );
@@ -3014,27 +3965,47 @@ describe("the repository's delegation values in HANDOFF", () => {
       const base = render(common);
       const pending = render(
         common,
-        proposing({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" } }),
+        proposing({
+          pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" },
+        }),
       );
       const sentence =
         "The repository proposes its own prune command, `just prune` (`CLAUDE.md:1`); it is not confirmed, so the last step uses the default.";
       expect(pending, deliveryRecipe).toBe(
-        withNote(swap(base, pruneLine(false), `${pruneLine(false)}\n\n${sentence}`), precedence("CLAUDE.md")),
+        withNote(
+          swap(base, pruneLine(false), `${pruneLine(false)}\n\n${sentence}`),
+          precedence("CLAUDE.md"),
+        ),
       );
     }
   });
 
   it("pins the fingerprint for stored delegation values", () => {
-    const values = serializeDelegationValues({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" } });
-    expect(handoffFingerprint(aSource({ delegationValuesJson: values }))).toBe("6a94f43a218af15715f99718ba19207284fa1522c53f3d605fa8b35b612b0603");
-    expect(handoffFingerprint(aSource({ delegationProposalsJson: values }))).toBe("e83f9d5f9cb948b35db7ca7873a8ec3287093a6e5451793e02381786393e336d");
+    const values = serializeDelegationValues({
+      pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" },
+    });
+    expect(handoffFingerprint(aSource({ delegationValuesJson: values }))).toBe(
+      "6a94f43a218af15715f99718ba19207284fa1522c53f3d605fa8b35b612b0603",
+    );
+    expect(
+      handoffFingerprint(aSource({ delegationProposalsJson: values })),
+    ).toBe("e83f9d5f9cb948b35db7ca7873a8ec3287093a6e5451793e02381786393e336d");
   });
 
   it("a confirmed prune command replaces every default prune step", () => {
-    const values = stored({ pruneCommand: { command: "just prune-worktrees", citation: ".claude/rules/worktrees.md:120" } });
+    const values = stored({
+      pruneCommand: {
+        command: "just prune-worktrees",
+        citation: ".claude/rules/worktrees.md:120",
+      },
+    });
     for (const deliveryRecipe of RECIPES) {
       for (const adversarialReview of [true, false]) {
-        const markdown = render({ deliveryRecipe, adversarialReview, ...values });
+        const markdown = render({
+          deliveryRecipe,
+          adversarialReview,
+          ...values,
+        });
         const label = `${deliveryRecipe}, review ${adversarialReview}`;
         expect(markdown, label).not.toContain("git worktree prune");
         expect(markdown, label).not.toContain("git worktree remove");
@@ -3046,43 +4017,71 @@ describe("the repository's delegation values in HANDOFF", () => {
   });
 
   it("a confirmed pre-flight replaces the embedded prompt, and nothing renders when pre-flight is off", () => {
-    const values = stored({ preflight: { citation: ".claude/templates/delegation/preflight.md:1" } });
+    const values = stored({
+      preflight: { citation: ".claude/templates/delegation/preflight.md:1" },
+    });
     for (const deliveryRecipe of RECIPES) {
       const on = render({ deliveryRecipe, ...values });
       expect(on, deliveryRecipe).not.toContain("PREFLIGHT: clear");
-      expect(on.split("Pre-flight the ticket before launching it").length - 1, deliveryRecipe).toBe(1);
+      expect(
+        on.split("Pre-flight the ticket before launching it").length - 1,
+        deliveryRecipe,
+      ).toBe(1);
 
       const off = render({ deliveryRecipe, preflightStep: false, ...values });
       expect(off, deliveryRecipe).not.toMatch(/pre-flight/i);
       expect(off, deliveryRecipe).not.toContain("PREFLIGHT");
       expect(off, deliveryRecipe).toBe(
-        withNote(render({ deliveryRecipe, preflightStep: false }), precedence(".claude/templates/delegation/preflight.md")),
+        withNote(
+          render({ deliveryRecipe, preflightStep: false }),
+          precedence(".claude/templates/delegation/preflight.md"),
+        ),
       );
     }
   });
 
   it("a review rule renders nothing while review is off, and still counts toward the precedence line", () => {
-    const values = stored({ reviewRule: { citation: ".claude/rules/worktrees.md:90-96" } });
+    const values = stored({
+      reviewRule: { citation: ".claude/rules/worktrees.md:90-96" },
+    });
     for (const deliveryRecipe of RECIPES) {
-      const off = render({ deliveryRecipe, adversarialReview: false, ...values });
+      const off = render({
+        deliveryRecipe,
+        adversarialReview: false,
+        ...values,
+      });
       expect(off, deliveryRecipe).not.toContain("## Reviewing a ticket");
       expect(off, deliveryRecipe).not.toContain("review rule");
       expect(off, deliveryRecipe).toBe(
-        withNote(render({ deliveryRecipe, adversarialReview: false }), precedence(".claude/rules/worktrees.md")),
+        withNote(
+          render({ deliveryRecipe, adversarialReview: false }),
+          precedence(".claude/rules/worktrees.md"),
+        ),
       );
     }
   });
 
   it("a proposal for a confirmed slot renders the confirmed text only", () => {
-    const confirmed = stored({ pruneCommand: { command: "just prune-worktrees", citation: "docs/prune.md:2" } });
-    const proposed = proposing({ pruneCommand: { command: "make prune", citation: "CLAUDE.md:4" } });
+    const confirmed = stored({
+      pruneCommand: {
+        command: "just prune-worktrees",
+        citation: "docs/prune.md:2",
+      },
+    });
+    const proposed = proposing({
+      pruneCommand: { command: "make prune", citation: "CLAUDE.md:4" },
+    });
     for (const deliveryRecipe of RECIPES) {
       const markdown = render({ deliveryRecipe, ...confirmed }, proposed);
-      expect(markdown, deliveryRecipe).not.toContain("proposes its own prune command");
+      expect(markdown, deliveryRecipe).not.toContain(
+        "proposes its own prune command",
+      );
       expect(markdown, deliveryRecipe).not.toContain("make prune");
       expect(markdown, deliveryRecipe).toContain(precedence("docs/prune.md"));
       expect(markdown, deliveryRecipe).not.toContain("CLAUDE.md");
-      expect(markdown, deliveryRecipe).toBe(render({ deliveryRecipe, ...confirmed }));
+      expect(markdown, deliveryRecipe).toBe(
+        render({ deliveryRecipe, ...confirmed }),
+      );
       // The same proposal, with nothing confirmed, is pending: the grounding is what feeds the page.
       expect(render({ deliveryRecipe }, proposed), deliveryRecipe).toContain(
         "The repository proposes its own prune command, `make prune` (`CLAUDE.md:4`)",
@@ -3093,22 +4092,36 @@ describe("the repository's delegation values in HANDOFF", () => {
   it("renders the precedence line citing exactly the files the values came from, and the none-found line only after a grounding read the rules", () => {
     const noneFound =
       "No repository delegation rules were found: the rule sources state no in-flight cap, prune command, review rule or pre-flight procedure, so this lifecycle stands as written.";
-    const noProposals = { maxTicketsInFlight: null, pruneCommand: null, reviewRule: null, preflight: null };
+    const noProposals = {
+      maxTicketsInFlight: null,
+      pruneCommand: null,
+      reviewRule: null,
+      preflight: null,
+    };
     for (const deliveryRecipe of RECIPES) {
       const base = render({ deliveryRecipe });
-      expect(base, deliveryRecipe).toBe(renderHandoff(aSource({ deliveryRecipe })).markdown);
+      expect(base, deliveryRecipe).toBe(
+        renderHandoff(aSource({ deliveryRecipe })).markdown,
+      );
       expect(base, deliveryRecipe).not.toContain("the repository's rule wins");
-      expect(base, deliveryRecipe).not.toContain("No repository delegation rules");
+      expect(base, deliveryRecipe).not.toContain(
+        "No repository delegation rules",
+      );
 
       const twice = render(
         {
           deliveryRecipe,
           ...stored({
-            pruneCommand: { command: "just prune", citation: ".claude/rules/worktrees.md:120" },
+            pruneCommand: {
+              command: "just prune",
+              citation: ".claude/rules/worktrees.md:120",
+            },
             reviewRule: { citation: ".claude/rules/worktrees.md:90-96" },
           }),
         },
-        proposing({ maxTicketsInFlight: { value: 2, citation: "CLAUDE.md:12" } }),
+        proposing({
+          maxTicketsInFlight: { value: 2, citation: "CLAUDE.md:12" },
+        }),
       );
       expect(twice, deliveryRecipe).toContain(
         `${precedence(".claude/rules/worktrees.md", "CLAUDE.md")}\n\n### Before launching a ticket`,
@@ -3122,51 +4135,100 @@ describe("the repository's delegation values in HANDOFF", () => {
           reviewRule: { citation: "AGENTS.md:3" },
         }),
       );
-      expect(codePointOrder, deliveryRecipe).toContain(precedence("AGENTS.md", "CLAUDE.md", "docs/x.md"));
+      expect(codePointOrder, deliveryRecipe).toContain(
+        precedence("AGENTS.md", "CLAUDE.md", "docs/x.md"),
+      );
 
       // The paragraph follows the lifecycle's opening paragraph and sits before the first subsection.
       const lifecycle = twice.slice(twice.indexOf("## Delegation lifecycle"));
-      expect(lifecycle.split("\n\n")[2], deliveryRecipe).toBe(precedence(".claude/rules/worktrees.md", "CLAUDE.md"));
-      expect(lifecycle.split("\n\n")[3], deliveryRecipe).toBe("### Before launching a ticket");
+      expect(lifecycle.split("\n\n")[2], deliveryRecipe).toBe(
+        precedence(".claude/rules/worktrees.md", "CLAUDE.md"),
+      );
+      expect(lifecycle.split("\n\n")[3], deliveryRecipe).toBe(
+        "### Before launching a ticket",
+      );
 
       const read = aGrounding({ rulesRead: true });
-      expect(render({ deliveryRecipe }, read), deliveryRecipe).toBe(withNote(base, noneFound));
+      expect(render({ deliveryRecipe }, read), deliveryRecipe).toBe(
+        withNote(base, noneFound),
+      );
       expect(
-        render({ deliveryRecipe }, aGrounding({ rulesRead: true, delegationProposals: noProposals })),
+        render(
+          { deliveryRecipe },
+          aGrounding({ rulesRead: true, delegationProposals: noProposals }),
+        ),
         deliveryRecipe,
       ).toBe(withNote(base, noneFound));
       expect(
-        render({ deliveryRecipe }, aGrounding({ rulesRead: true, current: false, staleReason: "head-moved" })),
+        render(
+          { deliveryRecipe },
+          aGrounding({
+            rulesRead: true,
+            current: false,
+            staleReason: "head-moved",
+          }),
+        ),
         deliveryRecipe,
       ).toBe(withNote(base, noneFound));
-      expect(render({ deliveryRecipe }, aGrounding()), deliveryRecipe).toBe(base);
-      expect(render({ deliveryRecipe }, aGrounding({ rulesRead: false })), deliveryRecipe).toBe(base);
-      expect(render({ deliveryRecipe }, aGrounding({ delegationProposals: noProposals })), deliveryRecipe).toBe(base);
+      expect(render({ deliveryRecipe }, aGrounding()), deliveryRecipe).toBe(
+        base,
+      );
+      expect(
+        render({ deliveryRecipe }, aGrounding({ rulesRead: false })),
+        deliveryRecipe,
+      ).toBe(base);
+      expect(
+        render(
+          { deliveryRecipe },
+          aGrounding({ delegationProposals: noProposals }),
+        ),
+        deliveryRecipe,
+      ).toBe(base);
       const proposesPrune = aGrounding({
         rulesRead: true,
-        delegationProposals: { ...noProposals, pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" } },
+        delegationProposals: {
+          ...noProposals,
+          pruneCommand: { command: "just prune", citation: "CLAUDE.md:1" },
+        },
       });
       const pendingPrune =
         "The repository proposes its own prune command, `just prune` (`CLAUDE.md:1`); it is not confirmed, so the last step uses the default.";
       const pendingRender = render({ deliveryRecipe }, proposesPrune);
       expect(pendingRender, deliveryRecipe).toBe(
-        withNote(swap(base, pruneLine(true), `${pruneLine(true)}\n\n${pendingPrune}`), precedence("CLAUDE.md")),
+        withNote(
+          swap(base, pruneLine(true), `${pruneLine(true)}\n\n${pendingPrune}`),
+          precedence("CLAUDE.md"),
+        ),
       );
-      expect(pendingRender, deliveryRecipe).not.toContain("No repository delegation rules");
+      expect(pendingRender, deliveryRecipe).not.toContain(
+        "No repository delegation rules",
+      );
 
       // Stored values win over the none-found line.
       const values = stored({ preflight: { citation: "AGENTS.md:9" } });
-      expect(render({ deliveryRecipe, ...values }, read), deliveryRecipe).toBe(render({ deliveryRecipe, ...values }));
+      expect(render({ deliveryRecipe, ...values }, read), deliveryRecipe).toBe(
+        render({ deliveryRecipe, ...values }),
+      );
     }
   });
 
   it("joins the delegation columns to the fingerprint only when stored", () => {
-    const values = serializeDelegationValues({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" } })!;
-    const other = serializeDelegationValues({ reviewRule: { citation: "AGENTS.md:2" } })!;
-    const fingerprint = (overrides: Partial<HandoffSource["project"]>) => handoffFingerprint(aSource(overrides));
+    const values = serializeDelegationValues({
+      pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" },
+    })!;
+    const other = serializeDelegationValues({
+      reviewRule: { citation: "AGENTS.md:2" },
+    })!;
+    const fingerprint = (overrides: Partial<HandoffSource["project"]>) =>
+      handoffFingerprint(aSource(overrides));
 
     expect(fingerprint({})).toBe(BASE_FINGERPRINT);
-    expect(fingerprint({ delegationValuesJson: null, delegationProposalsJson: null })).toBe(BASE_FINGERPRINT);
+    expect(
+      fingerprint({
+        delegationValuesJson: null,
+        delegationProposalsJson: null,
+      }),
+    ).toBe(BASE_FINGERPRINT);
 
     const valuesOnly = fingerprint({ delegationValuesJson: values });
     expect(valuesOnly).not.toBe(BASE_FINGERPRINT);
@@ -3174,23 +4236,38 @@ describe("the repository's delegation values in HANDOFF", () => {
     expect(proposalsOnly).not.toBe(BASE_FINGERPRINT);
     expect(proposalsOnly).not.toBe(valuesOnly);
 
-    const both = fingerprint({ delegationValuesJson: values, delegationProposalsJson: other });
+    const both = fingerprint({
+      delegationValuesJson: values,
+      delegationProposalsJson: other,
+    });
     expect(both).not.toBe(valuesOnly);
     expect(both).not.toBe(fingerprint({ delegationProposalsJson: other }));
-    expect(both).not.toBe(fingerprint({ delegationValuesJson: other, delegationProposalsJson: values }));
+    expect(both).not.toBe(
+      fingerprint({
+        delegationValuesJson: other,
+        delegationProposalsJson: values,
+      }),
+    );
   });
 
   it("renders the same text from the same stored inputs twice", () => {
-    const overrides = stored({ pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" } });
+    const overrides = stored({
+      pruneCommand: { command: "just prune", citation: "CLAUDE.md:4" },
+    });
     for (const deliveryRecipe of RECIPES) {
-      const grounding = proposing({ preflight: { citation: "AGENTS.md:9" } }, { rulesRead: true });
-      expect(render({ deliveryRecipe, ...overrides }, grounding)).toBe(render({ deliveryRecipe, ...overrides }, grounding));
+      const grounding = proposing(
+        { preflight: { citation: "AGENTS.md:9" } },
+        { rulesRead: true },
+      );
+      expect(render({ deliveryRecipe, ...overrides }, grounding)).toBe(
+        render({ deliveryRecipe, ...overrides }, grounding),
+      );
       expect(render({ deliveryRecipe, ...overrides }, grounding)).toContain(
         "- The repository may have its own pre-flight procedure at `AGENTS.md:9`; it is not confirmed, so use the prompt above.",
       );
-      expect(renderHandoff(aSource({ deliveryRecipe, ...overrides })).markdown).toBe(
+      expect(
         renderHandoff(aSource({ deliveryRecipe, ...overrides })).markdown,
-      );
+      ).toBe(renderHandoff(aSource({ deliveryRecipe, ...overrides })).markdown);
     }
   });
 
@@ -3203,41 +4280,79 @@ describe("the repository's delegation values in HANDOFF", () => {
       "**A proposed review rule.** The repository may set its own review rule at `AGENTS.md:7`; it is not confirmed, so this section stands as written.";
     for (const deliveryRecipe of RECIPES) {
       const base = render({ deliveryRecipe });
-      const withPrune = swap(base, pruneLine(true), `${pruneLine(true)}\n\n${pendingPrune}`);
-      const withRule = swap(base, "\n\n**Inputs.**", `\n\n${pendingRule}\n\n**Inputs.**`);
+      const withPrune = swap(
+        base,
+        pruneLine(true),
+        `${pruneLine(true)}\n\n${pendingPrune}`,
+      );
+      const withRule = swap(
+        base,
+        "\n\n**Inputs.**",
+        `\n\n${pendingRule}\n\n**Inputs.**`,
+      );
 
       // The grounding proposes a prune command; nothing confirmed or dismissed.
-      expect(render({ deliveryRecipe }, proposing({ pruneCommand: prune })), deliveryRecipe).toBe(
-        withNote(withPrune, precedence("CLAUDE.md")),
-      );
+      expect(
+        render({ deliveryRecipe }, proposing({ pruneCommand: prune })),
+        deliveryRecipe,
+      ).toBe(withNote(withPrune, precedence("CLAUDE.md")));
 
       // The same, dismissed: nothing renders, not even the none-found line.
       expect(
-        render({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) }, proposing({ pruneCommand: prune }, { rulesRead: true })),
+        render(
+          { deliveryRecipe, ...stored({}, { pruneCommand: prune }) },
+          proposing({ pruneCommand: prune }, { rulesRead: true }),
+        ),
         deliveryRecipe,
       ).toBe(base);
 
       // Prune dismissed, review rule still pending: only the rule's file is cited.
       const twoProposed = proposing({ pruneCommand: prune, reviewRule: rule });
-      expect(render({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) }, twoProposed), deliveryRecipe).toBe(
-        withNote(withRule, precedence("AGENTS.md")),
-      );
+      expect(
+        render(
+          { deliveryRecipe, ...stored({}, { pruneCommand: prune }) },
+          twoProposed,
+        ),
+        deliveryRecipe,
+      ).toBe(withNote(withRule, precedence("AGENTS.md")));
 
       // The prune proposal confirmed: the confirmed step, citing the confirmed file.
       const confirmedStep =
         "8. Prune merged worktrees with the repository's command: `just prune` (`docs/prune.md:2`).";
-      const confirmed = render({ deliveryRecipe, ...stored({ pruneCommand: { command: "just prune", citation: "docs/prune.md:2" } }) }, twoProposed);
+      const confirmed = render(
+        {
+          deliveryRecipe,
+          ...stored({
+            pruneCommand: {
+              command: "just prune",
+              citation: "docs/prune.md:2",
+            },
+          }),
+        },
+        twoProposed,
+      );
       expect(confirmed, deliveryRecipe).toContain(confirmedStep);
-      expect(confirmed, deliveryRecipe).not.toContain("proposes its own prune command");
+      expect(confirmed, deliveryRecipe).not.toContain(
+        "proposes its own prune command",
+      );
       expect(confirmed, deliveryRecipe).toBe(
-        withNote(swap(withRule, pruneLine(true), confirmedStep), precedence("AGENTS.md", "docs/prune.md")),
+        withNote(
+          swap(withRule, pruneLine(true), confirmedStep),
+          precedence("AGENTS.md", "docs/prune.md"),
+        ),
       );
 
       // A proposal in the dismissals column with no grounding never renders.
-      expect(render({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) }), deliveryRecipe).toBe(base);
-      expect(renderHandoff(aSource({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) })).markdown, deliveryRecipe).toBe(
-        renderHandoff(aSource({ deliveryRecipe })).markdown,
-      );
+      expect(
+        render({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) }),
+        deliveryRecipe,
+      ).toBe(base);
+      expect(
+        renderHandoff(
+          aSource({ deliveryRecipe, ...stored({}, { pruneCommand: prune }) }),
+        ).markdown,
+        deliveryRecipe,
+      ).toBe(renderHandoff(aSource({ deliveryRecipe })).markdown);
     }
   });
 });
@@ -3247,7 +4362,8 @@ describe("two review lenses in HANDOFF", () => {
   const RECIPE_SENTENCE = {
     "pull-request":
       "For these tickets, neither reviewer runs `gh pr ready`: you mark the pull request ready once both approve, and merge only then.",
-    "local-merge": "For these tickets, merge only once both reviewers approve, and record both verdicts.",
+    "local-merge":
+      "For these tickets, merge only once both reviewers approve, and record both verdicts.",
   } as const;
   const LENSES = [
     "Each of the two reviewers takes one lens:",
@@ -3262,11 +4378,17 @@ describe("two review lenses in HANDOFF", () => {
   ): HandoffGrounding {
     const entries: Array<[number, string | null]> = Array.isArray(flags)
       ? flags
-      : Object.entries(flags).map(([number, citation]) => [Number(number), citation]);
+      : Object.entries(flags).map(([number, citation]) => [
+          Number(number),
+          citation,
+        ]);
     return {
       tickets: entries.map(
         ([number, citation]) =>
-          ({ number, twoLensReview: citation === null ? null : { citation } }) as unknown as HandoffGrounding["tickets"][number],
+          ({
+            number,
+            twoLensReview: citation === null ? null : { citation },
+          }) as unknown as HandoffGrounding["tickets"][number],
       ),
       commitRead: null,
       current: true,
@@ -3276,7 +4398,13 @@ describe("two review lenses in HANDOFF", () => {
   }
 
   function unflagged(grounding: HandoffGrounding): HandoffGrounding {
-    return { ...grounding, tickets: grounding.tickets.map((entry) => ({ ...entry, twoLensReview: null })) };
+    return {
+      ...grounding,
+      tickets: grounding.tickets.map((entry) => ({
+        ...entry,
+        twoLensReview: null,
+      })),
+    };
   }
 
   function block(recipe: (typeof RECIPES)[number], lines: string[]): string {
@@ -3292,7 +4420,10 @@ describe("two review lenses in HANDOFF", () => {
     ].join("\n");
   }
 
-  function renderWith(source: HandoffSource, grounding: HandoffGrounding | null): string {
+  function renderWith(
+    source: HandoffSource,
+    grounding: HandoffGrounding | null,
+  ): string {
     return renderHandoffMarkdown(source, false, undefined, grounding);
   }
 
@@ -3302,47 +4433,89 @@ describe("two review lenses in HANDOFF", () => {
       const source = aSource({ deliveryRecipe });
       const gateSource = aSourceWithGate({ deliveryRecipe });
       const insertAt = "**Inputs.**";
-      const expectBlock = (src: HandoffSource, grounding: HandoffGrounding, lines: string[], label: string) => {
+      const expectBlock = (
+        src: HandoffSource,
+        grounding: HandoffGrounding,
+        lines: string[],
+        label: string,
+      ) => {
         const text = renderWith(src, grounding);
         const expected = block(deliveryRecipe, lines);
         expect(text, label).toContain(expected);
         const reference = renderWith(src, unflagged(grounding));
         expect(reference.split(insertAt).length, label).toBe(2);
-        expect(text, label).toBe(reference.replace(insertAt, () => `${expected}\n${insertAt}`));
+        expect(text, label).toBe(
+          reference.replace(insertAt, () => `${expected}\n${insertAt}`),
+        );
       };
-      const expectNone = (src: HandoffSource, grounding: HandoffGrounding | null, label: string) => {
-        expect(renderWith(src, grounding), `${deliveryRecipe} ${label}`).not.toContain("Two lenses");
+      const expectNone = (
+        src: HandoffSource,
+        grounding: HandoffGrounding | null,
+        label: string,
+      ) => {
+        expect(
+          renderWith(src, grounding),
+          `${deliveryRecipe} ${label}`,
+        ).not.toContain("Two lenses");
       };
 
       expectNone(source, null, "no grounding");
-      expectNone(source, groundingFlagging({ 1: null, 2: null, 3: null }), "no ticket flagged");
-      expectBlock(source, groundingFlagging({ 2: ".claude/rules/worktrees.md:75" }), [`- **02 Export the bundle** (${CITE})`], `${deliveryRecipe} one flag`);
-      const outOfOrderSource = { ...source, tickets: [...source.tickets].reverse() };
+      expectNone(
+        source,
+        groundingFlagging({ 1: null, 2: null, 3: null }),
+        "no ticket flagged",
+      );
+      expectBlock(
+        source,
+        groundingFlagging({ 2: ".claude/rules/worktrees.md:75" }),
+        [`- **02 Export the bundle** (${CITE})`],
+        `${deliveryRecipe} one flag`,
+      );
+      const outOfOrderSource = {
+        ...source,
+        tickets: [...source.tickets].reverse(),
+      };
       expectBlock(
         outOfOrderSource,
         groundingFlagging([
           [3, ".claude/rules/worktrees.md:75"],
           [1, "AGENTS.md:7"],
         ]),
-        [`- **01 Register projects** (\`AGENTS.md:7\`)`, `- **03 Propose a slug** (${CITE})`],
+        [
+          `- **01 Register projects** (\`AGENTS.md:7\`)`,
+          `- **03 Propose a slug** (${CITE})`,
+        ],
         `${deliveryRecipe} number order`,
       );
       expectBlock(
         gateSource,
-        groundingFlagging({ 2: "AGENTS.md:7", 3: ".claude/rules/worktrees.md:75" }),
+        groundingFlagging({
+          2: "AGENTS.md:7",
+          3: ".claude/rules/worktrees.md:75",
+        }),
         [`- **03 Export the bundle** (${CITE})`],
         `${deliveryRecipe} gate skipped`,
       );
-      expectNone(gateSource, groundingFlagging({ 2: "AGENTS.md:7" }), "only a gate flagged");
+      expectNone(
+        gateSource,
+        groundingFlagging({ 2: "AGENTS.md:7" }),
+        "only a gate flagged",
+      );
       expectBlock(
         source,
-        groundingFlagging({ 9: "AGENTS.md:7", 2: ".claude/rules/worktrees.md:75" }),
+        groundingFlagging({
+          9: "AGENTS.md:7",
+          2: ".claude/rules/worktrees.md:75",
+        }),
         [`- **02 Export the bundle** (${CITE})`],
         `${deliveryRecipe} unknown ticket`,
       );
       expectBlock(
         source,
-        groundingFlagging({ 2: ".claude/rules/worktrees.md:75" }, { current: false, staleReason: "head-moved" }),
+        groundingFlagging(
+          { 2: ".claude/rules/worktrees.md:75" },
+          { current: false, staleReason: "head-moved" },
+        ),
         [`- **02 Export the bundle** (${CITE})`],
         `${deliveryRecipe} stale`,
       );
@@ -3350,31 +4523,57 @@ describe("two review lenses in HANDOFF", () => {
       const flagged = groundingFlagging({ 2: ".claude/rules/worktrees.md:75" });
       const confirmedSource = aSource({
         deliveryRecipe,
-        delegationValuesJson: serializeDelegationValues({ reviewRule: { citation: ".claude/rules/worktrees.md:90-96" } }),
+        delegationValuesJson: serializeDelegationValues({
+          reviewRule: { citation: ".claude/rules/worktrees.md:90-96" },
+        }),
       });
-      expectBlock(confirmedSource, flagged, [`- **02 Export the bundle** (${CITE})`], `${deliveryRecipe} confirmed review rule`);
+      expectBlock(
+        confirmedSource,
+        flagged,
+        [`- **02 Export the bundle** (${CITE})`],
+        `${deliveryRecipe} confirmed review rule`,
+      );
       const confirmed = renderWith(confirmedSource, flagged);
       const ruleAt = confirmed.indexOf("**The repository's review rule.**");
       expect(ruleAt, deliveryRecipe).toBeGreaterThan(-1);
-      expect(ruleAt, deliveryRecipe).toBeLessThan(confirmed.indexOf("**Two lenses.**"));
+      expect(ruleAt, deliveryRecipe).toBeLessThan(
+        confirmed.indexOf("**Two lenses.**"),
+      );
 
       const pendingGrounding: HandoffGrounding = {
         ...flagged,
-        delegationProposals: { maxTicketsInFlight: null, pruneCommand: null, reviewRule: { citation: "AGENTS.md:7" }, preflight: null },
+        delegationProposals: {
+          maxTicketsInFlight: null,
+          pruneCommand: null,
+          reviewRule: { citation: "AGENTS.md:7" },
+          preflight: null,
+        },
       };
-      expectBlock(source, pendingGrounding, [`- **02 Export the bundle** (${CITE})`], `${deliveryRecipe} pending review rule`);
+      expectBlock(
+        source,
+        pendingGrounding,
+        [`- **02 Export the bundle** (${CITE})`],
+        `${deliveryRecipe} pending review rule`,
+      );
       const pending = renderWith(source, pendingGrounding);
       const proposedAt = pending.indexOf("**A proposed review rule.**");
       expect(proposedAt, deliveryRecipe).toBeGreaterThan(-1);
-      expect(proposedAt, deliveryRecipe).toBeLessThan(pending.indexOf("**Two lenses.**"));
+      expect(proposedAt, deliveryRecipe).toBeLessThan(
+        pending.indexOf("**Two lenses.**"),
+      );
 
-      expect(renderHandoff(source).markdown, deliveryRecipe).not.toContain("Two lenses");
+      expect(renderHandoff(source).markdown, deliveryRecipe).not.toContain(
+        "Two lenses",
+      );
     }
   });
 
   it("renders nothing about two lenses when the review switch is off", () => {
     for (const deliveryRecipe of RECIPES) {
-      const text = renderWith(aSource({ deliveryRecipe, adversarialReview: false }), groundingFlagging({ 2: ".claude/rules/worktrees.md:75" }));
+      const text = renderWith(
+        aSource({ deliveryRecipe, adversarialReview: false }),
+        groundingFlagging({ 2: ".claude/rules/worktrees.md:75" }),
+      );
       for (const phrase of ["Two lenses", "Correctness lens", "Tests lens"]) {
         expect(text, `${deliveryRecipe} ${phrase}`).not.toContain(phrase);
       }
@@ -3384,7 +4583,10 @@ describe("two review lenses in HANDOFF", () => {
   it("a grounding with no flags leaves the review section as it was", () => {
     for (const deliveryRecipe of RECIPES) {
       const source = aSource({ deliveryRecipe });
-      const grounded = renderWith(source, groundingFlagging({ 1: null, 2: null, 3: null }));
+      const grounded = renderWith(
+        source,
+        groundingFlagging({ 1: null, 2: null, 3: null }),
+      );
       expect(section(grounded, "## Reviewing a ticket"), deliveryRecipe).toBe(
         section(renderHandoff(source).markdown, "## Reviewing a ticket"),
       );
@@ -3396,7 +4598,11 @@ describe("rule conflicts", () => {
   type Claim = { citation: string; statement: string; requiredFiles: string[] };
   const CITE = ".claude/rules/versioning.md:3";
   const STATEMENT = "Every release bumps the version in each package.json.";
-  const claim = (requiredFiles: string[], citation = CITE, statement = STATEMENT): Claim => ({
+  const claim = (
+    requiredFiles: string[],
+    citation = CITE,
+    statement = STATEMENT,
+  ): Claim => ({
     citation,
     statement,
     requiredFiles,
@@ -3410,7 +4616,10 @@ describe("rule conflicts", () => {
   ): HandoffGrounding["tickets"][number] {
     return {
       number,
-      filesToChange: files.map((file, index) => ({ path: file, change: index === 0 ? "create" : "edit" })),
+      filesToChange: files.map((file, index) => ({
+        path: file,
+        change: index === 0 ? "create" : "edit",
+      })),
       reach: [{ symbol: "reachOnly", files: 1 }],
       buildsOnFiles: [],
       facts,
@@ -3425,16 +4634,28 @@ describe("rule conflicts", () => {
     tickets: HandoffGrounding["tickets"][number][],
     extra: Partial<HandoffGrounding> = {},
   ): HandoffGrounding {
-    return { tickets, commitRead: "abcdef1234567890", current: true, staleReason: null, ...extra };
+    return {
+      tickets,
+      commitRead: "abcdef1234567890",
+      current: true,
+      staleReason: null,
+      ...extra,
+    };
   }
 
   function withoutRules(grounding: HandoffGrounding): HandoffGrounding {
-    return { ...grounding, tickets: grounding.tickets.map((each) => ({ ...each, rules: [] })) };
+    return {
+      ...grounding,
+      tickets: grounding.tickets.map((each) => ({ ...each, rules: [] })),
+    };
   }
 
   describe("ruleConflicts", () => {
     const conflictsFor = (files: string[], requiredFiles: string[]) =>
-      ruleConflicts(aSource(), groundingOf([entry(2, files, [claim(requiredFiles)])]));
+      ruleConflicts(
+        aSource(),
+        groundingOf([entry(2, files, [claim(requiredFiles)])]),
+      );
     const conflict = (missingFiles: string[]) => [
       { ticket: 2, citation: CITE, statement: STATEMENT, missingFiles },
     ];
@@ -3446,17 +4667,25 @@ describe("rule conflicts", () => {
       expect(conflictsFor(["a.ts", "b.ts"], ["a.ts"])).toEqual([]);
     });
     it("lists a required file outside the boundaries", () => {
-      expect(conflictsFor(["a.ts"], ["a.ts", "c.ts"])).toEqual(conflict(["c.ts"]));
+      expect(conflictsFor(["a.ts"], ["a.ts", "c.ts"])).toEqual(
+        conflict(["c.ts"]),
+      );
     });
     it("compares paths after normalizing", () => {
       expect(conflictsFor(["src/a.ts"], ["./src/a.ts"])).toEqual([]);
     });
     it("lists a duplicated missing file once", () => {
-      expect(conflictsFor(["a.ts"], ["c.ts", "c.ts"])).toEqual(conflict(["c.ts"]));
+      expect(conflictsFor(["a.ts"], ["c.ts", "c.ts"])).toEqual(
+        conflict(["c.ts"]),
+      );
     });
     it("lists a missing file once, in its first spelling", () => {
-      expect(conflictsFor(["a.ts"], ["c.ts", "./c.ts"])).toEqual(conflict(["c.ts"]));
-      expect(conflictsFor(["a.ts"], ["./c.ts", "c.ts"])).toEqual(conflict(["./c.ts"]));
+      expect(conflictsFor(["a.ts"], ["c.ts", "./c.ts"])).toEqual(
+        conflict(["c.ts"]),
+      );
+      expect(conflictsFor(["a.ts"], ["./c.ts", "c.ts"])).toEqual(
+        conflict(["./c.ts"]),
+      );
     });
     it("does not count a file only a reach symbol touches as a boundary", () => {
       expect(conflictsFor(["a.ts"], ["c.ts"])).toEqual(conflict(["c.ts"]));
@@ -3465,27 +4694,54 @@ describe("rule conflicts", () => {
       expect(
         conflictsFor(
           ["package.json", "server/package.json", "web/package.json"],
-          ["package.json", "server/package.json", "web/package.json", "consumers/db-writer/package.json"],
+          [
+            "package.json",
+            "server/package.json",
+            "web/package.json",
+            "consumers/db-writer/package.json",
+          ],
         ),
       ).toEqual(conflict(["consumers/db-writer/package.json"]));
     });
     it("skips a gate ticket", () => {
-      expect(ruleConflicts(aSourceWithGate(), groundingOf([entry(2, ["a.ts"], [claim(["c.ts"])])]))).toEqual([]);
+      expect(
+        ruleConflicts(
+          aSourceWithGate(),
+          groundingOf([entry(2, ["a.ts"], [claim(["c.ts"])])]),
+        ),
+      ).toEqual([]);
     });
     it("returns nothing for no grounding, and skips tickets outside the handoff or without an entry", () => {
       expect(ruleConflicts(aSource(), null)).toEqual([]);
-      expect(ruleConflicts(aSource(), groundingOf([entry(9, ["a.ts"], [claim(["c.ts"])])]))).toEqual([]);
+      expect(
+        ruleConflicts(
+          aSource(),
+          groundingOf([entry(9, ["a.ts"], [claim(["c.ts"])])]),
+        ),
+      ).toEqual([]);
       expect(ruleConflicts(aSource(), groundingOf([]))).toEqual([]);
     });
     it("orders by ticket number, then claim order, and reads a stale grounding", () => {
       const grounding = groundingOf(
         [
           entry(3, ["a.ts"], [claim(["z.ts"], "AGENTS.md:1", "Third.")]),
-          entry(1, ["a.ts"], [claim(["x.ts"], "AGENTS.md:2", "First."), claim(["y.ts"], "AGENTS.md:3", "Second.")]),
+          entry(
+            1,
+            ["a.ts"],
+            [
+              claim(["x.ts"], "AGENTS.md:2", "First."),
+              claim(["y.ts"], "AGENTS.md:3", "Second."),
+            ],
+          ),
         ],
         { current: false, staleReason: "head-moved" },
       );
-      expect(ruleConflicts(aSource(), grounding).map((each) => [each.ticket, each.citation])).toEqual([
+      expect(
+        ruleConflicts(aSource(), grounding).map((each) => [
+          each.ticket,
+          each.citation,
+        ]),
+      ).toEqual([
         [1, "AGENTS.md:2"],
         [1, "AGENTS.md:3"],
         [3, "AGENTS.md:1"],
@@ -3493,7 +4749,11 @@ describe("rule conflicts", () => {
     });
   });
 
-  const NGINE_FILES = ["package.json", "server/package.json", "web/package.json"];
+  const NGINE_FILES = [
+    "package.json",
+    "server/package.json",
+    "web/package.json",
+  ];
   const NGINE_REQUIRED = [...NGINE_FILES, "consumers/db-writer/package.json"];
   const NGINE_CLAIM = claim(NGINE_REQUIRED);
   const RULE_LINE = `- Repository rule: ${STATEMENT} (\`${CITE}\`). It requires ${NGINE_REQUIRED.map((file) => `\`${file}\``).join(", ")}.`;
@@ -3504,23 +4764,38 @@ describe("rule conflicts", () => {
   ].join("\n");
   const CARDS_INTRO =
     "The consistency check found that this ticket leaves these questions to the owner. Do not choose an answer yourself: if your prompt does not give you the owner's answer to one, stop and report the question instead of building around it.";
-  const FACT = { statement: "Versions live in package.json.", citation: "package.json:1" };
+  const FACT = {
+    statement: "Versions live in package.json.",
+    citation: "package.json:1",
+  };
   const FACT_LINE = `- ${FACT.statement} (\`${FACT.citation}\`)`;
   const RECIPES = ["pull-request", "local-merge"] as const;
 
-  const briefOf = (source: HandoffSource, grounding: HandoffGrounding | null, number = 2) =>
-    renderBrief(source, source.tickets.find((ticket) => ticket.number === number)!, { grounding });
+  const briefOf = (
+    source: HandoffSource,
+    grounding: HandoffGrounding | null,
+    number = 2,
+  ) =>
+    renderBrief(
+      source,
+      source.tickets.find((ticket) => ticket.number === number)!,
+      { grounding },
+    );
 
   describe("renders rule claims and conflicts in the brief", () => {
     it("adds a rule line to the Codebase facts of a claim with no conflict", () => {
       for (const deliveryRecipe of RECIPES) {
         const source = aSource({ deliveryRecipe });
-        const grounding = groundingOf([entry(2, ["a.ts", "b.ts"], [claim(["a.ts", "b.ts"])], [FACT])]);
+        const grounding = groundingOf([
+          entry(2, ["a.ts", "b.ts"], [claim(["a.ts", "b.ts"])], [FACT]),
+        ]);
         const line = `- Repository rule: ${STATEMENT} (\`${CITE}\`). It requires \`a.ts\`, \`b.ts\`.`;
         const brief = briefOf(source, grounding);
         const reference = briefOf(source, withoutRules(grounding));
         expect(brief, deliveryRecipe).toContain(`${FACT_LINE}\n${line}`);
-        expect(brief, deliveryRecipe).toBe(reference.replace(FACT_LINE, () => `${FACT_LINE}\n${line}`));
+        expect(brief, deliveryRecipe).toBe(
+          reference.replace(FACT_LINE, () => `${FACT_LINE}\n${line}`),
+        );
         expect(brief, deliveryRecipe).not.toContain("Rule conflicts");
       }
     });
@@ -3528,12 +4803,16 @@ describe("rule conflicts", () => {
     it("ends the rule line after the citation when the claim requires no file", () => {
       const grounding = groundingOf([entry(2, ["a.ts"], [claim([])], [FACT])]);
       const brief = briefOf(aSource(), grounding);
-      expect(brief).toContain(`- Repository rule: ${STATEMENT} (\`${CITE}\`).\n`);
+      expect(brief).toContain(
+        `- Repository rule: ${STATEMENT} (\`${CITE}\`).\n`,
+      );
       expect(brief).not.toContain("It requires");
     });
 
     it("lists required files verbatim, duplicates included", () => {
-      const grounding = groundingOf([entry(2, ["a.ts"], [claim(["c.ts", "c.ts"])], [FACT])]);
+      const grounding = groundingOf([
+        entry(2, ["a.ts"], [claim(["c.ts", "c.ts"])], [FACT]),
+      ]);
       expect(briefOf(aSource(), grounding)).toContain(
         `- Repository rule: ${STATEMENT} (\`${CITE}\`). It requires \`c.ts\`, \`c.ts\`.\n`,
       );
@@ -3549,54 +4828,89 @@ describe("rule conflicts", () => {
         expect(reference, deliveryRecipe).toContain("No codebase facts cited.");
         expect(brief, deliveryRecipe).toContain(line);
         expect(brief, deliveryRecipe).not.toContain("No codebase facts cited.");
-        expect(brief, deliveryRecipe).toBe(reference.replace("No codebase facts cited.", () => line));
+        expect(brief, deliveryRecipe).toBe(
+          reference.replace("No codebase facts cited.", () => line),
+        );
       }
     });
 
     it("renders the ngine-monitor claim as a rule line and a conflict block", () => {
       for (const deliveryRecipe of RECIPES) {
         const source = aSource({ deliveryRecipe });
-        const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT])]);
+        const grounding = groundingOf([
+          entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT]),
+        ]);
         const brief = briefOf(source, grounding);
         const reference = briefOf(source, withoutRules(grounding));
         const questions = `## Open questions on this ticket\n\n${BRIEF_BLOCK}`;
         expect(brief, deliveryRecipe).toContain(RULE_LINE);
         expect(brief, deliveryRecipe).toContain(questions);
-        expect(reference, deliveryRecipe).not.toContain("Open questions on this ticket");
-        const withLine = reference.replace(FACT_LINE, () => `${FACT_LINE}\n${RULE_LINE}`);
-        expect(brief, deliveryRecipe).toBe(withLine.replace("## File boundaries", () => `${questions}\n\n## File boundaries`));
+        expect(reference, deliveryRecipe).not.toContain(
+          "Open questions on this ticket",
+        );
+        const withLine = reference.replace(
+          FACT_LINE,
+          () => `${FACT_LINE}\n${RULE_LINE}`,
+        );
+        expect(brief, deliveryRecipe).toBe(
+          withLine.replace(
+            "## File boundaries",
+            () => `${questions}\n\n## File boundaries`,
+          ),
+        );
       }
     });
 
     it("puts the cards first and the conflict block after them", () => {
       for (const deliveryRecipe of RECIPES) {
-        const source = { ...aSource({ deliveryRecipe }), openCards: [scenarioOpenCards()[1]!] };
-        const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT])]);
+        const source = {
+          ...aSource({ deliveryRecipe }),
+          openCards: [scenarioOpenCards()[1]!],
+        };
+        const grounding = groundingOf([
+          entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT]),
+        ]);
         const brief = briefOf(source, grounding);
         const reference = briefOf(source, withoutRules(grounding));
         expect(reference, deliveryRecipe).toContain(CARDS_INTRO);
         const expected = reference
           .replace(FACT_LINE, () => `${FACT_LINE}\n${RULE_LINE}`)
-          .replace("\n\n## File boundaries", () => `\n\n${BRIEF_BLOCK}\n\n## File boundaries`);
+          .replace(
+            "\n\n## File boundaries",
+            () => `\n\n${BRIEF_BLOCK}\n\n## File boundaries`,
+          );
         expect(brief, deliveryRecipe).toBe(expected);
-        expect(brief.indexOf(CARDS_INTRO), deliveryRecipe).toBeLessThan(brief.indexOf("**Rule conflicts.**"));
+        expect(brief.indexOf(CARDS_INTRO), deliveryRecipe).toBeLessThan(
+          brief.indexOf("**Rule conflicts.**"),
+        );
       }
     });
 
     it("renders the same for a stale grounding", () => {
       for (const deliveryRecipe of RECIPES) {
         const source = aSource({ deliveryRecipe });
-        const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT])], {
-          current: false,
-          staleReason: "head-moved",
-        });
+        const grounding = groundingOf(
+          [entry(2, NGINE_FILES, [NGINE_CLAIM], [FACT])],
+          {
+            current: false,
+            staleReason: "head-moved",
+          },
+        );
         const brief = briefOf(source, grounding);
         const reference = briefOf(source, withoutRules(grounding));
         const questions = `## Open questions on this ticket\n\n${BRIEF_BLOCK}`;
         expect(brief, deliveryRecipe).toContain(RULE_LINE);
         expect(brief, deliveryRecipe).toContain(questions);
-        const withLine = reference.replace(FACT_LINE, () => `${FACT_LINE}\n${RULE_LINE}`);
-        expect(brief, deliveryRecipe).toBe(withLine.replace("## File boundaries", () => `${questions}\n\n## File boundaries`));
+        const withLine = reference.replace(
+          FACT_LINE,
+          () => `${FACT_LINE}\n${RULE_LINE}`,
+        );
+        expect(brief, deliveryRecipe).toBe(
+          withLine.replace(
+            "## File boundaries",
+            () => `${questions}\n\n## File boundaries`,
+          ),
+        );
       }
     });
 
@@ -3618,8 +4932,10 @@ describe("rule conflicts", () => {
         ...lines,
       ].join("\n");
     const line02 = `- **02 Export the bundle**: \`${CITE}\` requires \`consumers/db-writer/package.json\`, outside its file boundaries.`;
-    const renderWith = (source: HandoffSource, grounding: HandoffGrounding | null) =>
-      renderHandoffMarkdown(source, false, undefined, grounding);
+    const renderWith = (
+      source: HandoffSource,
+      grounding: HandoffGrounding | null,
+    ) => renderHandoffMarkdown(source, false, undefined, grounding);
 
     /** `text` must equal the reference with the block inserted ahead of the lifecycle section. */
     function expectInserted(
@@ -3634,31 +4950,60 @@ describe("rule conflicts", () => {
       expect(reference.split(NEXT).length, label).toBe(2);
       expect(text, label).toContain(block);
       const lead = sectionPresentInReference ? "" : `${HEADING}\n\n`;
-      expect(text, label).toBe(reference.replace(NEXT, () => `\n\n${lead}${block}${NEXT}`));
+      expect(text, label).toBe(
+        reference.replace(NEXT, () => `\n\n${lead}${block}${NEXT}`),
+      );
     }
 
     it("adds the section when nothing else is open", () => {
       for (const deliveryRecipe of RECIPES) {
         const source = aSource({ deliveryRecipe });
         const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
-        expect(renderWith(source, withoutRules(grounding)), deliveryRecipe).not.toContain(HEADING);
-        expectInserted(source, grounding, handoffBlock([line02]), false, deliveryRecipe);
+        expect(
+          renderWith(source, withoutRules(grounding)),
+          deliveryRecipe,
+        ).not.toContain(HEADING);
+        expectInserted(
+          source,
+          grounding,
+          handoffBlock([line02]),
+          false,
+          deliveryRecipe,
+        );
       }
     });
 
     it("puts the cards first", () => {
       for (const deliveryRecipe of RECIPES) {
-        const source = { ...aSource({ deliveryRecipe }), openCards: scenarioOpenCards() };
+        const source = {
+          ...aSource({ deliveryRecipe }),
+          openCards: scenarioOpenCards(),
+        };
         const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
-        expectInserted(source, grounding, handoffBlock([line02]), true, deliveryRecipe);
+        expectInserted(
+          source,
+          grounding,
+          handoffBlock([line02]),
+          true,
+          deliveryRecipe,
+        );
       }
     });
 
     it("puts the not-judged paragraph first", () => {
       for (const deliveryRecipe of RECIPES) {
-        const source = { ...aSource({ deliveryRecipe }), consistencyNotCurrent: true };
+        const source = {
+          ...aSource({ deliveryRecipe }),
+          consistencyNotCurrent: true,
+        };
         const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
-        expectInserted(source, grounding, handoffBlock([line02]), true, deliveryRecipe);
+        expectInserted(
+          source,
+          grounding,
+          handoffBlock([line02]),
+          true,
+          deliveryRecipe,
+        );
       }
     });
 
@@ -3689,7 +5034,13 @@ describe("rule conflicts", () => {
           current: false,
           staleReason: "head-moved",
         });
-        expectInserted(aSource({ deliveryRecipe }), grounding, handoffBlock([line02]), false, deliveryRecipe);
+        expectInserted(
+          aSource({ deliveryRecipe }),
+          grounding,
+          handoffBlock([line02]),
+          false,
+          deliveryRecipe,
+        );
       }
     });
 
@@ -3705,23 +5056,55 @@ describe("rule conflicts", () => {
     for (const deliveryRecipe of RECIPES) {
       for (const openCards of [[], scenarioOpenCards()]) {
         const source = { ...aSource({ deliveryRecipe }), openCards };
-        const grounding = groundingOf([entry(1, ["a.ts"], [], [FACT]), entry(2, ["b.ts"]), entry(3, ["c.ts"])]);
+        const grounding = groundingOf([
+          entry(1, ["a.ts"], [], [FACT]),
+          entry(2, ["b.ts"]),
+          entry(3, ["c.ts"]),
+        ]);
         const label = `${deliveryRecipe} with ${openCards.length} cards`;
-        const handoff = renderHandoffMarkdown(source, false, undefined, grounding);
-        const ungrounded = renderHandoffMarkdown(source, false, undefined, null);
-        expect(handoff, label).toBe(renderHandoffMarkdown(source, false, undefined, withoutRules(grounding)));
-        expect(count(handoff, HANDOFF_HEADING), label).toBe(count(ungrounded, HANDOFF_HEADING));
+        const handoff = renderHandoffMarkdown(
+          source,
+          false,
+          undefined,
+          grounding,
+        );
+        const ungrounded = renderHandoffMarkdown(
+          source,
+          false,
+          undefined,
+          null,
+        );
+        expect(handoff, label).toBe(
+          renderHandoffMarkdown(
+            source,
+            false,
+            undefined,
+            withoutRules(grounding),
+          ),
+        );
+        expect(count(handoff, HANDOFF_HEADING), label).toBe(
+          count(ungrounded, HANDOFF_HEADING),
+        );
         expect(handoff, label).not.toContain("Rule conflicts");
         for (const ticket of source.tickets) {
           const brief = renderBrief(source, ticket, { grounding });
-          const ungroundedBrief = renderBrief(source, ticket, { grounding: null });
-          expect(brief, label).toBe(renderBrief(source, ticket, { grounding: withoutRules(grounding) }));
-          expect(count(brief, BRIEF_HEADING), label).toBe(count(ungroundedBrief, BRIEF_HEADING));
+          const ungroundedBrief = renderBrief(source, ticket, {
+            grounding: null,
+          });
+          expect(brief, label).toBe(
+            renderBrief(source, ticket, { grounding: withoutRules(grounding) }),
+          );
+          expect(count(brief, BRIEF_HEADING), label).toBe(
+            count(ungroundedBrief, BRIEF_HEADING),
+          );
           expect(brief, label).not.toContain(HANDOFF_HEADING);
           expect(brief, label).not.toContain("Repository rule");
           expect(brief, label).not.toContain("Rule conflicts");
           const hasFacts = ticket.number === 1;
-          expect(brief.includes("No codebase facts cited."), `${label} ticket ${ticket.number}`).toBe(!hasFacts);
+          expect(
+            brief.includes("No codebase facts cited."),
+            `${label} ticket ${ticket.number}`,
+          ).toBe(!hasFacts);
         }
       }
     }
@@ -3736,11 +5119,18 @@ describe("rule conflicts", () => {
       missingFiles: string[],
       reason = REASON,
     ): HandoffRuleWaiver => ({ id, ticket, rulePath, missingFiles, reason });
-    const withWaivers = (source: HandoffSource, ...ruleWaivers: HandoffRuleWaiver[]): HandoffSource => ({
+    const withWaivers = (
+      source: HandoffSource,
+      ...ruleWaivers: HandoffRuleWaiver[]
+    ): HandoffSource => ({
       ...source,
       ruleWaivers,
     });
-    const conflictOn = (ticket: number, citation: string, missingFiles: string[]) => ({
+    const conflictOn = (
+      ticket: number,
+      citation: string,
+      missingFiles: string[],
+    ) => ({
       ticket,
       citation,
       statement: STATEMENT,
@@ -3754,7 +5144,9 @@ describe("rule conflicts", () => {
         const found = conflictOn(2, "AGENTS.md:10", ["a.ts"]);
         const grounding = groundingFor(2, [claim(["a.ts"], "AGENTS.md:10")]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [],
           accepted: [{ ...found, waiverId: "w1", reason: REASON }],
         });
@@ -3764,7 +5156,9 @@ describe("rule conflicts", () => {
         const found = conflictOn(2, "AGENTS.md:40-44", ["a.ts"]);
         const grounding = groundingFor(2, [claim(["a.ts"], "AGENTS.md:40-44")]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [],
           accepted: [{ ...found, waiverId: "w1", reason: REASON }],
         });
@@ -3772,9 +5166,13 @@ describe("rule conflicts", () => {
 
       it("applies whatever the order and spelling of the missing files", () => {
         const found = conflictOn(2, "AGENTS.md:10", ["b.ts", "./a.ts"]);
-        const grounding = groundingFor(2, [claim(["b.ts", "./a.ts"], "AGENTS.md:10")]);
+        const grounding = groundingFor(2, [
+          claim(["b.ts", "./a.ts"], "AGENTS.md:10"),
+        ]);
         const w = waiver("w1", 2, "./AGENTS.md", ["a.ts", "b.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [],
           accepted: [{ ...found, waiverId: "w1", reason: REASON }],
         });
@@ -3782,9 +5180,13 @@ describe("rule conflicts", () => {
 
       it("does not apply when the missing-file set changed", () => {
         const found = conflictOn(2, "AGENTS.md:10", ["a.ts", "b.ts"]);
-        const grounding = groundingFor(2, [claim(["a.ts", "b.ts"], "AGENTS.md:10")]);
+        const grounding = groundingFor(2, [
+          claim(["a.ts", "b.ts"], "AGENTS.md:10"),
+        ]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [found],
           accepted: [],
         });
@@ -3794,7 +5196,9 @@ describe("rule conflicts", () => {
         const found = conflictOn(2, "CLAUDE.md:10", ["a.ts"]);
         const grounding = groundingFor(2, [claim(["a.ts"], "CLAUDE.md:10")]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [found],
           accepted: [],
         });
@@ -3804,16 +5208,24 @@ describe("rule conflicts", () => {
         const found = conflictOn(3, "AGENTS.md:10", ["a.ts"]);
         const grounding = groundingFor(3, [claim(["a.ts"], "AGENTS.md:10")]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [found],
           accepted: [],
         });
       });
 
       it("lapses when a re-grounding puts the file inside the boundaries", () => {
-        const grounding = groundingFor(2, [claim(["a.ts"], "AGENTS.md:10")], ["a.ts"]);
+        const grounding = groundingFor(
+          2,
+          [claim(["a.ts"], "AGENTS.md:10")],
+          ["a.ts"],
+        );
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({ open: [], accepted: [] });
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({ open: [], accepted: [] });
       });
 
       it("accepts every conflict one waiver matches", () => {
@@ -3822,11 +5234,21 @@ describe("rule conflicts", () => {
           claim(["a.ts"], "AGENTS.md:40"),
         ]);
         const w = waiver("w1", 2, "AGENTS.md", ["a.ts"]);
-        expect(partitionRuleConflicts(withWaivers(aSource(), w), grounding)).toEqual({
+        expect(
+          partitionRuleConflicts(withWaivers(aSource(), w), grounding),
+        ).toEqual({
           open: [],
           accepted: [
-            { ...conflictOn(2, "AGENTS.md:10", ["a.ts"]), waiverId: "w1", reason: REASON },
-            { ...conflictOn(2, "AGENTS.md:40", ["a.ts"]), waiverId: "w1", reason: REASON },
+            {
+              ...conflictOn(2, "AGENTS.md:10", ["a.ts"]),
+              waiverId: "w1",
+              reason: REASON,
+            },
+            {
+              ...conflictOn(2, "AGENTS.md:40", ["a.ts"]),
+              waiverId: "w1",
+              reason: REASON,
+            },
           ],
         });
       });
@@ -3835,15 +5257,28 @@ describe("rule conflicts", () => {
         const grounding = groundingFor(2, [claim(["a.ts"], "AGENTS.md:10")]);
         const first = waiver("w1", 2, "AGENTS.md", ["a.ts"], "first");
         const second = waiver("w2", 2, "AGENTS.md", ["a.ts"], "second");
-        expect(partitionRuleConflicts(withWaivers(aSource(), first, second), grounding).accepted).toEqual([
-          { ...conflictOn(2, "AGENTS.md:10", ["a.ts"]), waiverId: "w1", reason: "first" },
+        expect(
+          partitionRuleConflicts(
+            withWaivers(aSource(), first, second),
+            grounding,
+          ).accepted,
+        ).toEqual([
+          {
+            ...conflictOn(2, "AGENTS.md:10", ["a.ts"]),
+            waiverId: "w1",
+            reason: "first",
+          },
         ]);
       });
 
       it("keeps ruleConflicts order in both lists", () => {
         const grounding = groundingOf([
           entry(1, ["x.ts"], [claim(["a.ts"], "AGENTS.md:1")]),
-          entry(2, ["x.ts"], [claim(["b.ts"], "AGENTS.md:2"), claim(["c.ts"], "AGENTS.md:3")]),
+          entry(
+            2,
+            ["x.ts"],
+            [claim(["b.ts"], "AGENTS.md:2"), claim(["c.ts"], "AGENTS.md:3")],
+          ),
           entry(3, ["x.ts"], [claim(["d.ts"], "AGENTS.md:4")]),
         ]);
         const source = withWaivers(
@@ -3852,8 +5287,14 @@ describe("rule conflicts", () => {
           waiver("w2", 2, "AGENTS.md", ["b.ts"]),
         );
         const { open, accepted } = partitionRuleConflicts(source, grounding);
-        expect(open.map((each) => each.citation)).toEqual(["AGENTS.md:1", "AGENTS.md:3"]);
-        expect(accepted.map((each) => each.citation)).toEqual(["AGENTS.md:2", "AGENTS.md:4"]);
+        expect(open.map((each) => each.citation)).toEqual([
+          "AGENTS.md:1",
+          "AGENTS.md:3",
+        ]);
+        expect(accepted.map((each) => each.citation)).toEqual([
+          "AGENTS.md:2",
+          "AGENTS.md:4",
+        ]);
       });
     });
 
@@ -3866,9 +5307,17 @@ describe("rule conflicts", () => {
         "**Rule conflicts accepted as is.** The owner accepted each of these with the reason given. The ticket keeps its file boundaries; its brief tells the builder to leave the files outside them alone.";
       const BRIEF_ACCEPTED_INTRO =
         "**Accepted rule conflicts.** The owner accepted these as is: this ticket leaves the files below alone on purpose. Do not edit them, and do not stop and report over these rules:";
-      const openBlock = (lines: string[]) => [OPEN_INTRO, "", ...lines].join("\n");
-      const acceptedBlock = (lines: string[]) => [ACCEPTED_INTRO, "", ...lines].join("\n");
-      const handoffLine = (label: string, title: string, citation: string, files: string, tail = "") =>
+      const openBlock = (lines: string[]) =>
+        [OPEN_INTRO, "", ...lines].join("\n");
+      const acceptedBlock = (lines: string[]) =>
+        [ACCEPTED_INTRO, "", ...lines].join("\n");
+      const handoffLine = (
+        label: string,
+        title: string,
+        citation: string,
+        files: string,
+        tail = "",
+      ) =>
         `- **${label} ${title}**: \`${citation}\` requires ${files}, outside its file boundaries.${tail}`;
       const BRIEF_OPEN_SECTION = `## Open questions on this ticket\n\n${BRIEF_BLOCK}`;
       const briefOpenSection = (lines: string[]) =>
@@ -3877,11 +5326,14 @@ describe("rule conflicts", () => {
         `- \`${citation}\` (${STATEMENT}) requires ${files}, outside your file boundaries.`;
       const briefRuleLine = (citation: string, files: string) =>
         `- Repository rule: ${STATEMENT} (\`${citation}\`). It requires ${files}.`;
-      const briefAccepted = (lines: string[]) => [BRIEF_ACCEPTED_INTRO, "", ...lines].join("\n");
+      const briefAccepted = (lines: string[]) =>
+        [BRIEF_ACCEPTED_INTRO, "", ...lines].join("\n");
       const renderWith = (source: HandoffSource, grounding: HandoffGrounding) =>
         renderHandoffMarkdown(source, false, undefined, grounding);
 
-      const NGINE_WAIVER = waiver("w1", 2, ".claude/rules/versioning.md", ["consumers/db-writer/package.json"]);
+      const NGINE_WAIVER = waiver("w1", 2, ".claude/rules/versioning.md", [
+        "consumers/db-writer/package.json",
+      ]);
       const acceptedLine02 = (reason: string) =>
         handoffLine(
           "02",
@@ -3890,7 +5342,12 @@ describe("rule conflicts", () => {
           "`consumers/db-writer/package.json`",
           ` Accepted: ${reason}`,
         );
-      const openLine02 = handoffLine("02", "Export the bundle", CITE, "`consumers/db-writer/package.json`");
+      const openLine02 = handoffLine(
+        "02",
+        "Export the bundle",
+        CITE,
+        "`consumers/db-writer/package.json`",
+      );
 
       it("moves a waived conflict from the open block to the accepted block in HANDOFF", () => {
         for (const deliveryRecipe of RECIPES) {
@@ -3900,9 +5357,13 @@ describe("rule conflicts", () => {
           const text = renderWith(withWaivers(source, NGINE_WAIVER), grounding);
           const accepted = acceptedBlock([acceptedLine02(REASON)]);
           expect(reference, deliveryRecipe).toContain(openBlock([openLine02]));
-          expect(text, deliveryRecipe).toContain(`${HEADING}\n\n${accepted}${NEXT}`);
+          expect(text, deliveryRecipe).toContain(
+            `${HEADING}\n\n${accepted}${NEXT}`,
+          );
           expect(text, deliveryRecipe).not.toContain("**Rule conflicts.**");
-          expect(text, deliveryRecipe).toBe(reference.replace(openBlock([openLine02]), () => accepted));
+          expect(text, deliveryRecipe).toBe(
+            reference.replace(openBlock([openLine02]), () => accepted),
+          );
         }
       });
 
@@ -3914,8 +5375,12 @@ describe("rule conflicts", () => {
           const brief = briefOf(withWaivers(source, NGINE_WAIVER), grounding);
           const accepted = `${BRIEF_ACCEPTED_INTRO}\n\n- \`${CITE}\` requires \`consumers/db-writer/package.json\`. Reason: ${REASON}`;
           expect(reference, deliveryRecipe).toContain(BRIEF_OPEN_SECTION);
-          expect(brief, deliveryRecipe).toContain(`${RULE_LINE}\n\n${accepted}`);
-          expect(brief, deliveryRecipe).not.toContain("Open questions on this ticket");
+          expect(brief, deliveryRecipe).toContain(
+            `${RULE_LINE}\n\n${accepted}`,
+          );
+          expect(brief, deliveryRecipe).not.toContain(
+            "Open questions on this ticket",
+          );
           expect(brief, deliveryRecipe).toBe(
             reference
               .replace(`${BRIEF_OPEN_SECTION}\n\n`, () => "")
@@ -3929,11 +5394,31 @@ describe("rule conflicts", () => {
           entry(
             2,
             ["package.json"],
-            [claim(["package.json", "web/package.json"], "AGENTS.md:10", "Bump every package.json")],
-            [{ statement: "Versions live in package.json.", citation: "src/x.ts:3" }],
+            [
+              claim(
+                ["package.json", "web/package.json"],
+                "AGENTS.md:10",
+                "Bump every package.json",
+              ),
+            ],
+            [
+              {
+                statement: "Versions live in package.json.",
+                citation: "src/x.ts:3",
+              },
+            ],
           ),
         ]);
-        const source = withWaivers(aSource(), waiver("w1", 2, "AGENTS.md", ["web/package.json"], "Web is versioned separately."));
+        const source = withWaivers(
+          aSource(),
+          waiver(
+            "w1",
+            2,
+            "AGENTS.md",
+            ["web/package.json"],
+            "Web is versioned separately.",
+          ),
+        );
         const brief = briefOf(source, grounding);
         const expected = [
           "- Versions live in package.json. (`src/x.ts:3`)",
@@ -3949,19 +5434,29 @@ describe("rule conflicts", () => {
       it("renders the reason verbatim, with no terminator added", () => {
         for (const deliveryRecipe of RECIPES) {
           const base = aSource({ deliveryRecipe });
-          const source = withWaivers(base, { ...NGINE_WAIVER, reason: "no period" });
+          const source = withWaivers(base, {
+            ...NGINE_WAIVER,
+            reason: "no period",
+          });
           const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
-          expect(renderWith(source, grounding), deliveryRecipe).toContain(`boundaries. Accepted: no period\n\n`);
+          expect(renderWith(source, grounding), deliveryRecipe).toContain(
+            `boundaries. Accepted: no period\n\n`,
+          );
           expect(renderWith(source, grounding), deliveryRecipe).toBe(
-            renderWith(base, grounding).replace(
-              openBlock([openLine02]),
-              () => acceptedBlock([acceptedLine02("no period")]),
+            renderWith(base, grounding).replace(openBlock([openLine02]), () =>
+              acceptedBlock([acceptedLine02("no period")]),
             ),
           );
           const brief = briefOf(source, grounding);
-          expect(brief, deliveryRecipe).toContain("`consumers/db-writer/package.json`. Reason: no period\n\n");
+          expect(brief, deliveryRecipe).toContain(
+            "`consumers/db-writer/package.json`. Reason: no period\n\n",
+          );
           const reference = briefOf(base, grounding);
-          const accepted = briefAccepted(["- `" + CITE + "` requires `consumers/db-writer/package.json`. Reason: no period"]);
+          const accepted = briefAccepted([
+            "- `" +
+              CITE +
+              "` requires `consumers/db-writer/package.json`. Reason: no period",
+          ]);
           expect(brief, deliveryRecipe).toBe(
             reference
               .replace(`${BRIEF_OPEN_SECTION}\n\n`, () => "")
@@ -3973,11 +5468,33 @@ describe("rule conflicts", () => {
       it("shows the open one and the accepted one when only one of two conflicts is waived", () => {
         for (const deliveryRecipe of RECIPES) {
           const grounding = groundingOf([
-            entry(2, ["x.ts"], [claim(["c.ts"], "AGENTS.md:10"), claim(["d.ts"], "AGENTS.md:40")]),
+            entry(
+              2,
+              ["x.ts"],
+              [
+                claim(["c.ts"], "AGENTS.md:10"),
+                claim(["d.ts"], "AGENTS.md:40"),
+              ],
+            ),
           ]);
-          const source = withWaivers(aSource({ deliveryRecipe }), waiver("w1", 2, "AGENTS.md", ["c.ts"]));
-          const line10 = (tail = "") => handoffLine("02", "Export the bundle", "AGENTS.md:10", "`c.ts`", tail);
-          const line40 = handoffLine("02", "Export the bundle", "AGENTS.md:40", "`d.ts`");
+          const source = withWaivers(
+            aSource({ deliveryRecipe }),
+            waiver("w1", 2, "AGENTS.md", ["c.ts"]),
+          );
+          const line10 = (tail = "") =>
+            handoffLine(
+              "02",
+              "Export the bundle",
+              "AGENTS.md:10",
+              "`c.ts`",
+              tail,
+            );
+          const line40 = handoffLine(
+            "02",
+            "Export the bundle",
+            "AGENTS.md:40",
+            "`d.ts`",
+          );
           const reference = renderWith(aSource({ deliveryRecipe }), grounding);
           const text = renderWith(source, grounding);
           expect(text, deliveryRecipe).toContain(
@@ -3986,7 +5503,8 @@ describe("rule conflicts", () => {
           expect(text, deliveryRecipe).toBe(
             reference.replace(
               openBlock([line10(), line40]),
-              () => `${openBlock([line40])}\n\n${acceptedBlock([line10(` Accepted: ${REASON}`)])}`,
+              () =>
+                `${openBlock([line40])}\n\n${acceptedBlock([line10(` Accepted: ${REASON}`)])}`,
             ),
           );
           const brief = briefOf(source, grounding);
@@ -4006,10 +5524,14 @@ describe("rule conflicts", () => {
           const open10 = briefOpenLine("AGENTS.md:10", "`c.ts`");
           const open40 = briefOpenLine("AGENTS.md:40", "`d.ts`");
           const rule40 = briefRuleLine("AGENTS.md:40", "`d.ts`");
-          const acceptedBrief = briefAccepted([`- \`AGENTS.md:10\` requires \`c.ts\`. Reason: ${REASON}`]);
+          const acceptedBrief = briefAccepted([
+            `- \`AGENTS.md:10\` requires \`c.ts\`. Reason: ${REASON}`,
+          ]);
           expect(brief, deliveryRecipe).toBe(
             briefOf(aSource({ deliveryRecipe }), grounding)
-              .replace(briefOpenSection([open10, open40]), () => briefOpenSection([open40]))
+              .replace(briefOpenSection([open10, open40]), () =>
+                briefOpenSection([open40]),
+              )
               .replace(rule40, () => `${rule40}\n\n${acceptedBrief}`),
           );
         }
@@ -4019,11 +5541,33 @@ describe("rule conflicts", () => {
         for (const deliveryRecipe of RECIPES) {
           const base = aSource({ deliveryRecipe });
           const grounding = groundingOf([
-            entry(2, ["x.ts"], [claim(["a.ts"], "AGENTS.md:10"), claim(["b.ts"], "AGENTS.md:10")]),
+            entry(
+              2,
+              ["x.ts"],
+              [
+                claim(["a.ts"], "AGENTS.md:10"),
+                claim(["b.ts"], "AGENTS.md:10"),
+              ],
+            ),
           ]);
-          const lineA = handoffLine("02", "Export the bundle", "AGENTS.md:10", "`a.ts`");
-          const lineB = (tail = "") => handoffLine("02", "Export the bundle", "AGENTS.md:10", "`b.ts`", tail);
-          const source = withWaivers(base, waiver("w1", 2, "AGENTS.md", ["b.ts"]));
+          const lineA = handoffLine(
+            "02",
+            "Export the bundle",
+            "AGENTS.md:10",
+            "`a.ts`",
+          );
+          const lineB = (tail = "") =>
+            handoffLine(
+              "02",
+              "Export the bundle",
+              "AGENTS.md:10",
+              "`b.ts`",
+              tail,
+            );
+          const source = withWaivers(
+            base,
+            waiver("w1", 2, "AGENTS.md", ["b.ts"]),
+          );
           const accepted = acceptedBlock([lineB(` Accepted: ${REASON}`)]);
           expect(renderWith(source, grounding), deliveryRecipe).toBe(
             renderWith(base, grounding).replace(
@@ -4034,10 +5578,14 @@ describe("rule conflicts", () => {
           const openA = briefOpenLine("AGENTS.md:10", "`a.ts`");
           const openB = briefOpenLine("AGENTS.md:10", "`b.ts`");
           const ruleB = briefRuleLine("AGENTS.md:10", "`b.ts`");
-          const acceptedBrief = briefAccepted([`- \`AGENTS.md:10\` requires \`b.ts\`. Reason: ${REASON}`]);
+          const acceptedBrief = briefAccepted([
+            `- \`AGENTS.md:10\` requires \`b.ts\`. Reason: ${REASON}`,
+          ]);
           expect(briefOf(source, grounding), deliveryRecipe).toBe(
             briefOf(base, grounding)
-              .replace(briefOpenSection([openA, openB]), () => briefOpenSection([openA]))
+              .replace(briefOpenSection([openA, openB]), () =>
+                briefOpenSection([openA]),
+              )
               .replace(ruleB, () => `${ruleB}\n\n${acceptedBrief}`),
           );
         }
@@ -4045,30 +5593,71 @@ describe("rule conflicts", () => {
 
       it("separates the cards, the open block and the accepted block by one blank line", () => {
         for (const deliveryRecipe of RECIPES) {
-          const base = { ...aSource({ deliveryRecipe }), openCards: scenarioOpenCards() };
+          const base = {
+            ...aSource({ deliveryRecipe }),
+            openCards: scenarioOpenCards(),
+          };
           const grounding = groundingOf([
             entry(2, ["x.ts"], [claim(["c.ts"], "AGENTS.md:10")]),
             entry(3, ["x.ts"], [claim(["d.ts"], "CLAUDE.md:4")]),
           ]);
-          const line02 = handoffLine("02", "Export the bundle", "AGENTS.md:10", "`c.ts`");
-          const line03 = handoffLine("03", "Propose a slug", "CLAUDE.md:4", "`d.ts`");
-          const reference = renderWith(base, grounding);
-          const text = renderWith(withWaivers(base, waiver("w1", 3, "CLAUDE.md", ["d.ts"], "Bumped in a follow-up.")), grounding);
-          const accepted = acceptedBlock([`${line03} Accepted: Bumped in a follow-up.`]);
-          expect(text, deliveryRecipe).toContain(`${openBlock([line02])}\n\n${accepted}${NEXT}`);
-          expect(text, deliveryRecipe).toBe(
-            reference.replace(openBlock([line02, line03]), () => `${openBlock([line02])}\n\n${accepted}`),
+          const line02 = handoffLine(
+            "02",
+            "Export the bundle",
+            "AGENTS.md:10",
+            "`c.ts`",
           );
-          const waived = withWaivers(base, waiver("w1", 3, "CLAUDE.md", ["d.ts"], "Bumped in a follow-up."));
-          expect(briefOf(waived, grounding, 2), deliveryRecipe).toBe(briefOf(base, grounding, 2));
+          const line03 = handoffLine(
+            "03",
+            "Propose a slug",
+            "CLAUDE.md:4",
+            "`d.ts`",
+          );
+          const reference = renderWith(base, grounding);
+          const text = renderWith(
+            withWaivers(
+              base,
+              waiver("w1", 3, "CLAUDE.md", ["d.ts"], "Bumped in a follow-up."),
+            ),
+            grounding,
+          );
+          const accepted = acceptedBlock([
+            `${line03} Accepted: Bumped in a follow-up.`,
+          ]);
+          expect(text, deliveryRecipe).toContain(
+            `${openBlock([line02])}\n\n${accepted}${NEXT}`,
+          );
+          expect(text, deliveryRecipe).toBe(
+            reference.replace(
+              openBlock([line02, line03]),
+              () => `${openBlock([line02])}\n\n${accepted}`,
+            ),
+          );
+          const waived = withWaivers(
+            base,
+            waiver("w1", 3, "CLAUDE.md", ["d.ts"], "Bumped in a follow-up."),
+          );
+          expect(briefOf(waived, grounding, 2), deliveryRecipe).toBe(
+            briefOf(base, grounding, 2),
+          );
           const rule03 = briefRuleLine("CLAUDE.md:4", "`d.ts`");
-          const acceptedBrief = briefAccepted(["- `CLAUDE.md:4` requires `d.ts`. Reason: Bumped in a follow-up."]);
+          const acceptedBrief = briefAccepted([
+            "- `CLAUDE.md:4` requires `d.ts`. Reason: Bumped in a follow-up.",
+          ]);
           expect(briefOf(waived, grounding, 3), deliveryRecipe).toBe(
             briefOf(base, grounding, 3)
-              .replace(`${briefOpenSection([briefOpenLine("CLAUDE.md:4", "`d.ts`")]).split("\n\n").slice(1).join("\n\n")}\n\n`, () => "")
+              .replace(
+                `${briefOpenSection([briefOpenLine("CLAUDE.md:4", "`d.ts`")])
+                  .split("\n\n")
+                  .slice(1)
+                  .join("\n\n")}\n\n`,
+                () => "",
+              )
               .replace(rule03, () => `${rule03}\n\n${acceptedBrief}`),
           );
-          expect(briefOf(waived, grounding, 2), deliveryRecipe).not.toContain("Accepted rule conflicts");
+          expect(briefOf(waived, grounding, 2), deliveryRecipe).not.toContain(
+            "Accepted rule conflicts",
+          );
         }
       });
 
@@ -4077,8 +5666,14 @@ describe("rule conflicts", () => {
         const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
         const text = renderWith(withWaivers(base, NGINE_WAIVER), grounding);
         const section = text.slice(text.indexOf(HEADING), text.indexOf(NEXT));
-        expect(section.startsWith(`${HEADING}\n\nThe consistency check has not judged`)).toBe(true);
-        expect(section.endsWith(acceptedBlock([acceptedLine02(REASON)]))).toBe(true);
+        expect(
+          section.startsWith(
+            `${HEADING}\n\nThe consistency check has not judged`,
+          ),
+        ).toBe(true);
+        expect(section.endsWith(acceptedBlock([acceptedLine02(REASON)]))).toBe(
+          true,
+        );
         expect(section.split("\n\n").length).toBe(4);
       });
 
@@ -4086,24 +5681,51 @@ describe("rule conflicts", () => {
         for (const deliveryRecipe of RECIPES) {
           const source = aSource({ deliveryRecipe });
           const grounding = groundingOf([entry(2, NGINE_FILES, [NGINE_CLAIM])]);
-          const lapsed = withWaivers(source, { ...NGINE_WAIVER, missingFiles: ["other.json"] });
-          expect(renderWith(lapsed, grounding), deliveryRecipe).toBe(renderWith(source, grounding));
-          expect(briefOf(lapsed, grounding), deliveryRecipe).toBe(briefOf(source, grounding));
-          const widened = groundingOf([entry(2, [...NGINE_FILES, "consumers/db-writer/package.json"], [NGINE_CLAIM])]);
+          const lapsed = withWaivers(source, {
+            ...NGINE_WAIVER,
+            missingFiles: ["other.json"],
+          });
+          expect(renderWith(lapsed, grounding), deliveryRecipe).toBe(
+            renderWith(source, grounding),
+          );
+          expect(briefOf(lapsed, grounding), deliveryRecipe).toBe(
+            briefOf(source, grounding),
+          );
+          const widened = groundingOf([
+            entry(
+              2,
+              [...NGINE_FILES, "consumers/db-writer/package.json"],
+              [NGINE_CLAIM],
+            ),
+          ]);
           const withWaiver = withWaivers(source, NGINE_WAIVER);
-          expect(renderWith(withWaiver, widened), deliveryRecipe).not.toContain("accepted as is");
-          expect(briefOf(withWaiver, widened), deliveryRecipe).not.toContain("Accepted rule conflicts");
-          expect(renderWith(withWaiver, widened), deliveryRecipe).toBe(renderWith(source, widened));
-          expect(briefOf(withWaiver, widened), deliveryRecipe).toBe(briefOf(source, widened));
+          expect(renderWith(withWaiver, widened), deliveryRecipe).not.toContain(
+            "accepted as is",
+          );
+          expect(briefOf(withWaiver, widened), deliveryRecipe).not.toContain(
+            "Accepted rule conflicts",
+          );
+          expect(renderWith(withWaiver, widened), deliveryRecipe).toBe(
+            renderWith(source, widened),
+          );
+          expect(briefOf(withWaiver, widened), deliveryRecipe).toBe(
+            briefOf(source, widened),
+          );
         }
       });
     });
 
     it("waivers never change the handoff fingerprint", () => {
       const none = handoffFingerprint(aSource());
-      const one = handoffFingerprint(withWaivers(aSource(), waiver("w1", 2, "AGENTS.md", ["a.ts"])));
+      const one = handoffFingerprint(
+        withWaivers(aSource(), waiver("w1", 2, "AGENTS.md", ["a.ts"])),
+      );
       const two = handoffFingerprint(
-        withWaivers(aSource(), waiver("w1", 2, "AGENTS.md", ["a.ts"]), waiver("w2", 3, "CLAUDE.md", ["b.ts"], "Other.")),
+        withWaivers(
+          aSource(),
+          waiver("w1", 2, "AGENTS.md", ["a.ts"]),
+          waiver("w2", 3, "CLAUDE.md", ["b.ts"], "Other."),
+        ),
       );
       expect(one).toBe(none);
       expect(two).toBe(none);
@@ -4111,18 +5733,30 @@ describe("rule conflicts", () => {
   });
 });
 
-const NMON_NUMBERING = { prefix: "NMON-", width: 3, nextNumber: "NMON-020", example: "NMON-019-labels.md" };
+const NMON_NUMBERING = {
+  prefix: "NMON-",
+  width: 3,
+  nextNumber: "NMON-020",
+  example: "NMON-019-labels.md",
+};
 const NMON_CONVENTION: AdrConvention = {
   folder: "docs/adr",
   numbering: NMON_NUMBERING,
-  template: { source: "docs/adr/NMON-019-labels.md", headings: ["Context", "Decision", "Consequences"] },
+  template: {
+    source: "docs/adr/NMON-019-labels.md",
+    headings: ["Context", "Decision", "Consequences"],
+  },
 };
 const TEMPLATE_ONLY_CONVENTION: AdrConvention = {
   folder: "docs/adr",
   numbering: null,
   template: { source: "docs/adr/template.md", headings: ["Status", "Context"] },
 };
-const NUMBERING_ONLY_CONVENTION: AdrConvention = { folder: "docs/adr", numbering: NMON_NUMBERING, template: null };
+const NUMBERING_ONLY_CONVENTION: AdrConvention = {
+  folder: "docs/adr",
+  numbering: NMON_NUMBERING,
+  template: null,
+};
 const NO_CONVENTION_PARAGRAPH =
   "No ADR convention was detected in this repository. Ask the owner where ADRs go, and how they are numbered, before writing them.";
 const SUGGESTIONS = [
@@ -4135,7 +5769,10 @@ function withAdrTicket(
   convention: AdrConvention | null = null,
   suggestions = SUGGESTIONS,
 ): HandoffSource {
-  return { ...source, adrTicket: adrTicketFor(source.tickets, suggestions, convention) };
+  return {
+    ...source,
+    adrTicket: adrTicketFor(source.tickets, suggestions, convention),
+  };
 }
 
 describe("adrTicketFor", () => {
@@ -4178,16 +5815,20 @@ describe("renderAdrTicketBody", () => {
     "Done when every suggestion listed above has a committed ADR in the repo. Close this ticket before the working folder is deleted: the suggestions are deleted with it.",
   ];
   const bodyFor = (convention: AdrConvention | null) =>
-    renderAdrTicketBody(adrTicketFor(aSource().tickets, SUGGESTIONS, convention)!);
+    renderAdrTicketBody(
+      adrTicketFor(aSource().tickets, SUGGESTIONS, convention)!,
+    );
 
   it("says no convention was detected for null", () => {
-    expect(bodyFor(null)).toBe([...head, NO_CONVENTION_PARAGRAPH, ...tail].join("\n"));
+    expect(bodyFor(null)).toBe(
+      [...head, NO_CONVENTION_PARAGRAPH, ...tail].join("\n"),
+    );
   });
 
   it("says no convention was detected when numbering and template are both null", () => {
-    expect(bodyFor({ folder: "docs/adr", numbering: null, template: null })).toBe(
-      [...head, NO_CONVENTION_PARAGRAPH, ...tail].join("\n"),
-    );
+    expect(
+      bodyFor({ folder: "docs/adr", numbering: null, template: null }),
+    ).toBe([...head, NO_CONVENTION_PARAGRAPH, ...tail].join("\n"));
   });
 
   it("names the newest ADR as the template when the template is the numbering's example", () => {
@@ -4223,8 +5864,15 @@ describe("renderAdrTicketBody", () => {
 
 describe("HANDOFF with an ADR ticket", () => {
   const plain = { visibility: "tracked" as const, greenfield: false };
-  const atExport = (waves: number[][]) => ({ ...plain, waves, implicitEdges: [] });
-  const without = (source: HandoffSource): HandoffSource => ({ ...source, adrTicket: null });
+  const atExport = (waves: number[][]) => ({
+    ...plain,
+    waves,
+    implicitEdges: [],
+  });
+  const without = (source: HandoffSource): HandoffSource => ({
+    ...source,
+    adrTicket: null,
+  });
 
   const ADR_WAVE_LINES = [
     "- **04 Record ADRs from suggestions** (blocked by 01, 02, 03; self-contained: delegate it from its ticket file; it has no brief)",
@@ -4234,21 +5882,40 @@ describe("HANDOFF with an ADR ticket", () => {
   it("lists it alone in one more wave, stored", () => {
     const source = withAdrTicket(aSource());
     const waves = section(renderHandoffMarkdown(source), "## Waves");
-    expect(waves).toContain(["### Wave 3", "", ...ADR_WAVE_LINES, "  - Status: ready-for-agent"].join("\n"));
+    expect(waves).toContain(
+      ["### Wave 3", "", ...ADR_WAVE_LINES, "  - Status: ready-for-agent"].join(
+        "\n",
+      ),
+    );
     expect(waves).not.toContain("### Wave 4");
-    expect(waves).not.toContain("04-record-adrs-from-suggestions.md`\n  - Brief");
-    expect(section(renderHandoffMarkdown(without(source)), "## Waves")).not.toContain("### Wave 3");
+    expect(waves).not.toContain(
+      "04-record-adrs-from-suggestions.md`\n  - Brief",
+    );
+    expect(
+      section(renderHandoffMarkdown(without(source)), "## Waves"),
+    ).not.toContain("### Wave 3");
   });
 
   it("lists it alone in one more wave at export, and leaves out the Status line for a beads tracker", () => {
     const source = withAdrTicket(aSource());
     const facts = atExport([[1], [2], [3]]);
-    const waves = section(renderHandoffMarkdown(source, false, facts), "## Waves");
-    expect(waves).toContain(["### Wave 4", "", ...ADR_WAVE_LINES, "  - Status: ready-for-agent"].join("\n"));
-    expect(section(renderHandoffMarkdown(without(source), false, facts), "## Waves")).not.toContain("### Wave 4");
+    const waves = section(
+      renderHandoffMarkdown(source, false, facts),
+      "## Waves",
+    );
+    expect(waves).toContain(
+      ["### Wave 4", "", ...ADR_WAVE_LINES, "  - Status: ready-for-agent"].join(
+        "\n",
+      ),
+    );
+    expect(
+      section(renderHandoffMarkdown(without(source), false, facts), "## Waves"),
+    ).not.toContain("### Wave 4");
     const beads = withAdrTicket(aSource({ trackerKind: "beads" }));
     expect(section(renderHandoffMarkdown(beads), "## Waves")).toMatch(
-      new RegExp(`${ADR_WAVE_LINES[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+      new RegExp(
+        `${ADR_WAVE_LINES[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      ),
     );
   });
 
@@ -4256,43 +5923,98 @@ describe("HANDOFF with an ADR ticket", () => {
     const linear: HandoffSource = {
       ...aSource(),
       tickets: [
-        { id: "t1", number: 1, slug: "a", title: "A", body: "a", blockedBy: [] },
-        { id: "t2", number: 2, slug: "b", title: "B", body: "b", blockedBy: [1] },
-        { id: "t3", number: 3, slug: "c", title: "C", body: "c", blockedBy: [2] },
+        {
+          id: "t1",
+          number: 1,
+          slug: "a",
+          title: "A",
+          body: "a",
+          blockedBy: [],
+        },
+        {
+          id: "t2",
+          number: 2,
+          slug: "b",
+          title: "B",
+          body: "b",
+          blockedBy: [1],
+        },
+        {
+          id: "t3",
+          number: 3,
+          slug: "c",
+          title: "C",
+          body: "c",
+          blockedBy: [2],
+        },
       ],
       waves: [[1], [2], [3]],
     };
     const withAdr = withAdrTicket(linear);
     const plan = section(renderHandoffMarkdown(withAdr), "## Execution plan");
-    expect(plan).toContain("- Longest chain: 4 build tickets, built one after another: 01 → 02 → 03 → 04.");
-    expect(plan).toContain("- Wave widths, in build tickets: 1, 1, 1, 1 (wave 1 first).");
-    const today = section(renderHandoffMarkdown(without(withAdr)), "## Execution plan");
-    expect(today).toContain("- Longest chain: 3 build tickets, built one after another: 01 → 02 → 03.");
-    expect(today).toContain("- Wave widths, in build tickets: 1, 1, 1 (wave 1 first).");
+    expect(plan).toContain(
+      "- Longest chain: 4 build tickets, built one after another: 01 → 02 → 03 → 04.",
+    );
+    expect(plan).toContain(
+      "- Wave widths, in build tickets: 1, 1, 1, 1 (wave 1 first).",
+    );
+    const today = section(
+      renderHandoffMarkdown(without(withAdr)),
+      "## Execution plan",
+    );
+    expect(today).toContain(
+      "- Longest chain: 3 build tickets, built one after another: 01 → 02 → 03.",
+    );
+    expect(today).toContain(
+      "- Wave widths, in build tickets: 1, 1, 1 (wave 1 first).",
+    );
     const facts = atExport([[1], [2], [3]]);
-    const exported = section(renderHandoffMarkdown(withAdr, false, facts), "## Execution plan");
-    expect(exported).toContain("- Longest chain: 4 build tickets, built one after another: 01 → 02 → 03 → 04.");
-    expect(exported).toContain("- Wave widths, in build tickets: 1, 1, 1, 1 (wave 1 first).");
+    const exported = section(
+      renderHandoffMarkdown(withAdr, false, facts),
+      "## Execution plan",
+    );
+    expect(exported).toContain(
+      "- Longest chain: 4 build tickets, built one after another: 01 → 02 → 03 → 04.",
+    );
+    expect(exported).toContain(
+      "- Wave widths, in build tickets: 1, 1, 1, 1 (wave 1 first).",
+    );
   });
 
   it("renders only the ADR label when every stored ticket is a gate", () => {
     const gates: HandoffSource = {
       ...aSource(),
       tickets: [
-        { id: "t1", number: 1, slug: "a", title: "A", body: "a", blockedBy: [], kind: "gate", waitsFor: "Something." },
+        {
+          id: "t1",
+          number: 1,
+          slug: "a",
+          title: "A",
+          body: "a",
+          blockedBy: [],
+          kind: "gate",
+          waitsFor: "Something.",
+        },
       ],
       waves: [[1]],
     };
     const withAdr = withAdrTicket(gates);
     const plan = section(renderHandoffMarkdown(withAdr), "## Execution plan");
     expect(plan).toContain("- Longest chain: 1 build ticket: 02.");
-    expect(plan).toContain("- Wave widths, in build tickets: gate only, 1 (wave 1 first).");
-    expect(section(renderHandoffMarkdown(without(withAdr)), "## Execution plan")).toContain(
-      "- Longest chain: no build tickets.",
+    expect(plan).toContain(
+      "- Wave widths, in build tickets: gate only, 1 (wave 1 first).",
     );
-    const exported = section(renderHandoffMarkdown(withAdr, false, atExport([[1]])), "## Execution plan");
+    expect(
+      section(renderHandoffMarkdown(without(withAdr)), "## Execution plan"),
+    ).toContain("- Longest chain: no build tickets.");
+    const exported = section(
+      renderHandoffMarkdown(withAdr, false, atExport([[1]])),
+      "## Execution plan",
+    );
     expect(exported).toContain("- Longest chain: 1 build ticket: 02.");
-    expect(exported).toContain("- Wave widths, in build tickets: gate only, 1 (wave 1 first).");
+    expect(exported).toContain(
+      "- Wave widths, in build tickets: gate only, 1 (wave 1 first).",
+    );
   });
 
   it("leaves the ADR ticket out of the briefs line", () => {
@@ -4305,16 +6027,30 @@ describe("HANDOFF with an ADR ticket", () => {
     expect(renderHandoffMarkdown(without(withAdrTicket(aSource())))).toContain(
       "- Briefs: `{{BUNDLE}}/briefs/`, one per ticket, each ready",
     );
-    expect(renderHandoffMarkdown(withAdrTicket(aSource()), false, atExport([[1], [2], [3]]))).toContain(
+    expect(
+      renderHandoffMarkdown(
+        withAdrTicket(aSource()),
+        false,
+        atExport([[1], [2], [3]]),
+      ),
+    ).toContain(
       "- Briefs: `{{BUNDLE}}/briefs/`, one per ticket except the ADR ticket, each ready",
     );
-    expect(renderHandoffMarkdown(withAdrTicket(aSourceWithGate()), false, atExport([[1], [2], [3]]))).toContain(
+    expect(
+      renderHandoffMarkdown(
+        withAdrTicket(aSourceWithGate()),
+        false,
+        atExport([[1], [2], [3]]),
+      ),
+    ).toContain(
       "- Briefs: `{{BUNDLE}}/briefs/`, one per ticket except gates and the ADR ticket, each ready",
     );
   });
 
   it("adds the Recording the repo's ADRs section right after the Waves", () => {
-    const markdown = renderHandoffMarkdown(withAdrTicket(aSource(), NMON_CONVENTION));
+    const markdown = renderHandoffMarkdown(
+      withAdrTicket(aSource(), NMON_CONVENTION),
+    );
     expect(section(markdown, "## Recording the repo's ADRs")).toBe(
       [
         "## Recording the repo's ADRs",
@@ -4326,13 +6062,27 @@ describe("HANDOFF with an ADR ticket", () => {
         "Close ticket 04 before the working folder is deleted: the suggestions are deleted with it.",
       ].join("\n"),
     );
-    expect(markdown.indexOf("## Recording the repo's ADRs")).toBeGreaterThan(markdown.indexOf("## Waves"));
+    expect(markdown.indexOf("## Recording the repo's ADRs")).toBeGreaterThan(
+      markdown.indexOf("## Waves"),
+    );
     const noConvention = renderHandoffMarkdown(withAdrTicket(aSource()));
-    expect(section(noConvention, "## Recording the repo's ADRs")).toContain(NO_CONVENTION_PARAGRAPH);
-    const exported = renderHandoffMarkdown(withAdrTicket(aSource(), NMON_CONVENTION), false, atExport([[1], [2], [3]]));
-    expect(section(exported, "## Recording the repo's ADRs")).toBe(section(markdown, "## Recording the repo's ADRs"));
-    expect(exported.indexOf("## Recording the repo's ADRs")).toBeGreaterThan(exported.indexOf("## Waves"));
-    expect(renderHandoffMarkdown(without(withAdrTicket(aSource())))).not.toContain("Recording the repo's ADRs");
+    expect(section(noConvention, "## Recording the repo's ADRs")).toContain(
+      NO_CONVENTION_PARAGRAPH,
+    );
+    const exported = renderHandoffMarkdown(
+      withAdrTicket(aSource(), NMON_CONVENTION),
+      false,
+      atExport([[1], [2], [3]]),
+    );
+    expect(section(exported, "## Recording the repo's ADRs")).toBe(
+      section(markdown, "## Recording the repo's ADRs"),
+    );
+    expect(exported.indexOf("## Recording the repo's ADRs")).toBeGreaterThan(
+      exported.indexOf("## Waves"),
+    );
+    expect(
+      renderHandoffMarkdown(without(withAdrTicket(aSource()))),
+    ).not.toContain("Recording the repo's ADRs");
   });
 
   it("gives it a bead like every other ticket", () => {
@@ -4340,8 +6090,12 @@ describe("HANDOFF with an ADR ticket", () => {
     expect(renderHandoffMarkdown(beads)).toContain(
       "never from memory. Ticket 04, Record ADRs from suggestions, gets a bead like every other ticket.\n",
     );
-    expect(renderHandoffMarkdown(without(beads))).not.toContain("Record ADRs from suggestions, gets a bead");
-    expect(renderHandoffMarkdown(beads, false, atExport([[1], [2], [3]]))).toContain(
+    expect(renderHandoffMarkdown(without(beads))).not.toContain(
+      "Record ADRs from suggestions, gets a bead",
+    );
+    expect(
+      renderHandoffMarkdown(beads, false, atExport([[1], [2], [3]])),
+    ).toContain(
       "never from memory. Ticket 04, Record ADRs from suggestions, gets a bead like every other ticket.\n",
     );
   });
@@ -4351,22 +6105,42 @@ describe("HANDOFF with an ADR ticket", () => {
       "Ticket 04 records the repo's ADRs and gets no build record: it is not stored in Grill Room, so `set-build-record` refuses its number.";
     const logging = { buildRecordLogging: true };
     const adrOnly = renderHandoffMarkdown(withAdrTicket(aSource(logging)));
-    expect(section(adrOnly, "## Build records")).toBe(`${buildRecordTemplate("session-123")}\n\n${sentence}`);
-    const gateSentence = "Ticket 02 is a gate and gets no build record: `set-build-record` refuses its number.";
-    const gated = renderHandoffMarkdown(withAdrTicket(aSourceWithGate(logging)));
+    expect(section(adrOnly, "## Build records")).toBe(
+      `${buildRecordTemplate("session-123")}\n\n${sentence}`,
+    );
+    const gateSentence =
+      "Ticket 02 is a gate and gets no build record: `set-build-record` refuses its number.";
+    const gated = renderHandoffMarkdown(
+      withAdrTicket(aSourceWithGate(logging)),
+    );
     expect(section(gated, "## Build records")).toBe(
       `${buildRecordTemplate("session-123")}\n\n${gateSentence}\n\n${sentence}`,
     );
-    expect(section(renderHandoffMarkdown(without(withAdrTicket(aSource(logging)))), "## Build records")).toBe(
-      buildRecordTemplate("session-123"),
-    );
-    const facts = atExport([[1], [2], [3]]);
-    expect(section(renderHandoffMarkdown(withAdrTicket(aSource(logging)), false, facts), "## Build records")).toBe(
-      `${buildRecordTemplate("session-123")}\n\n${sentence}`,
-    );
     expect(
-      section(renderHandoffMarkdown(withAdrTicket(aSourceWithGate(logging)), false, facts), "## Build records"),
-    ).toBe(`${buildRecordTemplate("session-123")}\n\n${gateSentence}\n\n${sentence}`);
+      section(
+        renderHandoffMarkdown(without(withAdrTicket(aSource(logging)))),
+        "## Build records",
+      ),
+    ).toBe(buildRecordTemplate("session-123"));
+    const facts = atExport([[1], [2], [3]]);
+    expect(
+      section(
+        renderHandoffMarkdown(withAdrTicket(aSource(logging)), false, facts),
+        "## Build records",
+      ),
+    ).toBe(`${buildRecordTemplate("session-123")}\n\n${sentence}`);
+    expect(
+      section(
+        renderHandoffMarkdown(
+          withAdrTicket(aSourceWithGate(logging)),
+          false,
+          facts,
+        ),
+        "## Build records",
+      ),
+    ).toBe(
+      `${buildRecordTemplate("session-123")}\n\n${gateSentence}\n\n${sentence}`,
+    );
   });
 
   it("pads its label by the stored ticket count", () => {
@@ -4378,15 +6152,24 @@ describe("HANDOFF with an ADR ticket", () => {
       body: "b",
       blockedBy: [] as number[],
     }));
-    const source = withAdrTicket({ ...aSource(), tickets, waves: [tickets.map((ticket) => ticket.number)] });
+    const source = withAdrTicket({
+      ...aSource(),
+      tickets,
+      waves: [tickets.map((ticket) => ticket.number)],
+    });
     const markdown = renderHandoffMarkdown(source);
-    expect(markdown).toContain("- **100 Record ADRs from suggestions** (blocked by 01, 02,");
-    expect(markdown).toContain("`{{BUNDLE}}/issues/100-record-adrs-from-suggestions.md`");
+    expect(markdown).toContain(
+      "- **100 Record ADRs from suggestions** (blocked by 01, 02,",
+    );
+    expect(markdown).toContain(
+      "`{{BUNDLE}}/issues/100-record-adrs-from-suggestions.md`",
+    );
   });
 });
 
 describe("the fingerprint holds the ADR ticket only when it exists", () => {
-  const PINNED = "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
+  const PINNED =
+    "7cb3834b6357f33c1d8fd7a276ceb2266946f3cf08139ebab86bf924b1125261";
 
   it("hashes a session with no suggestion as before", () => {
     expect(handoffFingerprint(aSource())).toBe(PINNED);
@@ -4395,19 +6178,23 @@ describe("the fingerprint holds the ADR ticket only when it exists", () => {
 
   it("changes with a suggestion", () => {
     expect(handoffFingerprint(withAdrTicket(aSource()))).not.toBe(PINNED);
-    expect(handoffFingerprint(withAdrTicket(aSource(), null, SUGGESTIONS.slice(0, 1)))).not.toBe(
-      handoffFingerprint(withAdrTicket(aSource())),
-    );
+    expect(
+      handoffFingerprint(
+        withAdrTicket(aSource(), null, SUGGESTIONS.slice(0, 1)),
+      ),
+    ).not.toBe(handoffFingerprint(withAdrTicket(aSource())));
   });
 
   it("changes with the convention", () => {
-    expect(handoffFingerprint(withAdrTicket(aSource(), NMON_CONVENTION))).not.toBe(
-      handoffFingerprint(withAdrTicket(aSource())),
-    );
+    expect(
+      handoffFingerprint(withAdrTicket(aSource(), NMON_CONVENTION)),
+    ).not.toBe(handoffFingerprint(withAdrTicket(aSource())));
   });
 
   it("leaves the grounding fingerprint as the handoff fingerprint without an ADR ticket", () => {
-    expect(groundingFingerprint(withAdrTicket(aSource(), NMON_CONVENTION))).toBe(PINNED);
+    expect(
+      groundingFingerprint(withAdrTicket(aSource(), NMON_CONVENTION)),
+    ).toBe(PINNED);
     expect(groundingFingerprint(aSource())).toBe(PINNED);
   });
 });
@@ -4417,8 +6204,18 @@ describe("Inputs no ticket produces", () => {
     "A ticket below needs an input no ticket produces. Before delegating it, add a ticket that produces it, add the missing Blocked by, or confirm with the owner that it already exists.";
   const sectionOf = (...bullets: string[]) =>
     ["## Inputs no ticket produces", "", INTRO, "", ...bullets].join("\n");
-  const WRITER = { ticket: 2, item: "spans writer", from: null, reason: "no-source" } as const;
-  const TABLE = { ticket: 3, item: "gr_spans table", from: 4, reason: "not-upstream" } as const;
+  const WRITER = {
+    ticket: 2,
+    item: "spans writer",
+    from: null,
+    reason: "no-source",
+  } as const;
+  const TABLE = {
+    ticket: 3,
+    item: "gr_spans table",
+    from: 4,
+    reason: "not-upstream",
+  } as const;
 
   /** `count` tickets, all but the first blocked by it: slug `ticket-<n>`, except 2 and 3. */
   function aSourceOf(count: number): HandoffSource {
@@ -4442,24 +6239,36 @@ describe("Inputs no ticket produces", () => {
     ["absent", undefined],
     ["null", null],
     ["empty", []],
-  ] as const)("renders no section when unresolvedInputs is %s", (_, unresolvedInputs) => {
-    const markdown = renderHandoffMarkdown({ ...aSource(), unresolvedInputs });
+  ] as const)(
+    "renders no section when unresolvedInputs is %s",
+    (_, unresolvedInputs) => {
+      const markdown = renderHandoffMarkdown({
+        ...aSource(),
+        unresolvedInputs,
+      });
 
-    expect(markdown).toBe(renderHandoffMarkdown(aSource()));
-    expect(markdown).not.toContain("## Inputs no ticket produces");
-  });
+      expect(markdown).toBe(renderHandoffMarkdown(aSource()));
+      expect(markdown).not.toContain("## Inputs no ticket produces");
+    },
+  );
 
   it("renders one bullet per gap, between the Waves and the delegation lifecycle", () => {
     const source = aSourceOf(12);
     const without = renderHandoffMarkdown(source);
-    const markdown = renderHandoffMarkdown({ ...source, unresolvedInputs: [WRITER, TABLE] });
+    const markdown = renderHandoffMarkdown({
+      ...source,
+      unresolvedInputs: [WRITER, TABLE],
+    });
 
     const section = sectionOf(
       '- Ticket 02 (show-spans) needs "spans writer": no ticket or repository file provides it.',
       '- Ticket 03 (cost-view) needs "gr_spans table": ticket 04 produces it but is not upstream through Blocked by.',
     );
     expect(markdown).toBe(
-      without.replace("\n\n## Delegation lifecycle", `\n\n${section}\n\n## Delegation lifecycle`),
+      without.replace(
+        "\n\n## Delegation lifecycle",
+        `\n\n${section}\n\n## Delegation lifecycle`,
+      ),
     );
   });
 
@@ -4468,7 +6277,10 @@ describe("Inputs no ticket produces", () => {
       ...aSourceOf(12),
       uncoveredStories: [{ number: 4, text: "As an owner, I want it all." }],
     };
-    const markdown = renderHandoffMarkdown({ ...source, unresolvedInputs: [WRITER] });
+    const markdown = renderHandoffMarkdown({
+      ...source,
+      unresolvedInputs: [WRITER],
+    });
 
     expect(markdown.indexOf("## Stories no ticket implements")).toBeLessThan(
       markdown.indexOf("## Inputs no ticket produces"),
@@ -4486,7 +6298,9 @@ describe("Inputs no ticket produces", () => {
       consistencyNotCurrent: false,
     });
 
-    expect(markdown.indexOf("## Inputs no ticket produces")).toBeGreaterThan(-1);
+    expect(markdown.indexOf("## Inputs no ticket produces")).toBeGreaterThan(
+      -1,
+    );
     expect(markdown.indexOf("## Inputs no ticket produces")).toBeLessThan(
       markdown.indexOf("## Questions the spec and tickets leave open"),
     );
@@ -4498,7 +6312,9 @@ describe("Inputs no ticket produces", () => {
       unresolvedInputs: [{ ...WRITER, item: 'say "hi"' }],
     });
 
-    expect(markdown).toContain(String.raw`needs "say \"hi\"": no ticket or repository file provides it.`);
+    expect(markdown).toContain(
+      String.raw`needs "say \"hi\"": no ticket or repository file provides it.`,
+    );
   });
 
   it("pads the numbers to the width of the ticket count", () => {
@@ -4520,15 +6336,17 @@ describe("Inputs no ticket produces", () => {
       unresolvedInputs: [{ ...WRITER, ticket: 7 }],
     });
 
-    expect(markdown).toContain('- Ticket 07 needs "spans writer": no ticket or repository file provides it.');
+    expect(markdown).toContain(
+      '- Ticket 07 needs "spans writer": no ticket or repository file provides it.',
+    );
   });
 
   it("leaves the briefs alone", () => {
     const source = aSourceOf(12);
 
-    expect(renderHandoff({ ...source, unresolvedInputs: [WRITER] }).briefs).toEqual(
-      renderHandoff(source).briefs,
-    );
+    expect(
+      renderHandoff({ ...source, unresolvedInputs: [WRITER] }).briefs,
+    ).toEqual(renderHandoff(source).briefs);
   });
 });
 
@@ -4536,10 +6354,14 @@ describe("unresolvedInputs never enters the fingerprint", () => {
   it("hashes a source with gaps as it hashes the same source without", () => {
     const withGaps: HandoffSource = {
       ...aSource(),
-      unresolvedInputs: [{ ticket: 2, item: "spans writer", from: null, reason: "no-source" }],
+      unresolvedInputs: [
+        { ticket: 2, item: "spans writer", from: null, reason: "no-source" },
+      ],
     };
 
     expect(handoffFingerprint(withGaps)).toBe(handoffFingerprint(aSource()));
-    expect(groundingFingerprint(withGaps)).toBe(groundingFingerprint(aSource()));
+    expect(groundingFingerprint(withGaps)).toBe(
+      groundingFingerprint(aSource()),
+    );
   });
 });

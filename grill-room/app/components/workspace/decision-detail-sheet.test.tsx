@@ -1,8 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const { mutate, onSelects, mutationActions, mutationOptions, toastError, errorMessage, sheetContentProps } =
-  vi.hoisted(() => ({
+const {
+  mutate,
+  onSelects,
+  mutationActions,
+  mutationOptions,
+  toastError,
+  errorMessage,
+  sheetContentProps,
+} = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutationActions: [] as string[],
   onSelects: {} as Record<string, () => void>,
@@ -15,7 +22,10 @@ const { mutate, onSelects, mutationActions, mutationOptions, toastError, errorMe
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 vi.mock("@agent-native/core/client/hooks", () => ({
-  useActionMutation: (name: string, options: { onError?: (error: unknown) => void }) => {
+  useActionMutation: (
+    name: string,
+    options: { onError?: (error: unknown) => void },
+  ) => {
     mutationActions.push(name);
     mutationOptions.onError = options.onError;
     return { mutate, isPending: false };
@@ -26,17 +36,24 @@ vi.mock("@agent-native/core/client/hooks", () => ({
 // The set-aside kind labels read from the app's real English strings; every
 // other key keeps the framework's default rendering the tests above rely on.
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@agent-native/core/client/i18n")>();
+  const original =
+    await importOriginal<typeof import("@agent-native/core/client/i18n")>();
   const { default: messages } = await import("@/i18n/en-US");
   return {
     ...original,
     useT: () => {
       const frameworkT = original.useT();
       return ((key: string, ...rest: unknown[]) =>
-        key.startsWith("workspace.setAsideKind") || key === "workspace.moveSetAside" ||
+        key.startsWith("workspace.setAsideKind") ||
+        key === "workspace.moveSetAside" ||
         key === "workspace.moveSetAsideFailed"
-          ? (messages.workspace as Record<string, string>)[key.slice("workspace.".length)]
-          : (frameworkT as (...args: unknown[]) => string)(key, ...rest)) as typeof frameworkT;
+          ? (messages.workspace as Record<string, string>)[
+              key.slice("workspace.".length)
+            ]
+          : (frameworkT as (...args: unknown[]) => string)(
+              key,
+              ...rest,
+            )) as typeof frameworkT;
     },
   };
 });
@@ -125,7 +142,10 @@ function aDecision(overrides: Partial<TreeDecision> = {}): TreeDecision {
   } as TreeDecision;
 }
 
-function render(decision: TreeDecision, returnFocusTo: HTMLElement | null = null) {
+function render(
+  decision: TreeDecision,
+  returnFocusTo: HTMLElement | null = null,
+) {
   return renderToStaticMarkup(
     <TooltipProvider>
       <DecisionDetailSheet
@@ -194,7 +214,9 @@ describe("DecisionDetailSheet set-aside decisions", () => {
   it("a settled set-aside decision shows its kind and the Move to menu", () => {
     const html = render(setAside());
 
-    expect(html).toMatch(/data-testid="set-aside-kind"[^>]*>Builder(&#x27;|')s call</);
+    expect(html).toMatch(
+      /data-testid="set-aside-kind"[^>]*>Builder(&#x27;|')s call</,
+    );
     expect(html).toContain('data-testid="move-set-aside"');
   });
 
@@ -218,7 +240,9 @@ describe("DecisionDetailSheet set-aside decisions", () => {
       expect(html).not.toContain('data-testid="set-aside-kind"');
     }
 
-    const ownWithTarget = render(aDecision({ dispositionTarget: "out-of-scope" }));
+    const ownWithTarget = render(
+      aDecision({ dispositionTarget: "out-of-scope" }),
+    );
     expect(ownWithTarget).not.toContain('data-testid="set-aside-kind"');
     expect(ownWithTarget).not.toContain('data-testid="move-set-aside"');
   });
@@ -230,10 +254,12 @@ describe("DecisionDetailSheet set-aside decisions", () => {
 
     expect(mutationActions).toContain("move-set-aside-decision");
 
-    expect(html).toMatch(/data-testid="move-set-aside"[^>]*>(<svg.*?<\/svg>)?Move to…</);
-    const items = [...html.matchAll(/data-testid="(move-to-[a-z-]+)"[^>]*>([^<]*)</g)].map(
-      (m) => [m[1], m[2]],
+    expect(html).toMatch(
+      /data-testid="move-set-aside"[^>]*>(<svg.*?<\/svg>)?Move to…</,
     );
+    const items = [
+      ...html.matchAll(/data-testid="(move-to-[a-z-]+)"[^>]*>([^<]*)</g),
+    ].map((m) => [m[1], m[2]]);
     expect(items).toEqual([
       ["move-to-out-of-scope", "Out of scope"],
       ["move-to-open-question", "Open question"],
@@ -241,7 +267,10 @@ describe("DecisionDetailSheet set-aside decisions", () => {
 
     onSelects["move-to-open-question"]();
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate).toHaveBeenCalledWith({ decisionId: "decision-1", target: "open-question" });
+    expect(mutate).toHaveBeenCalledWith({
+      decisionId: "decision-1",
+      target: "open-question",
+    });
   });
 
   it("the footer holds Reopen beside the Move to menu when settled, and is absent when withdrawn", () => {
@@ -275,14 +304,18 @@ describe("DecisionDetailSheet close focus", () => {
     replacement: { focus: () => void } | null,
   ) {
     const openerFocus = vi.fn();
-    const target = opener ? ({ ...opener, focus: openerFocus } as unknown as HTMLElement) : null;
+    const target = opener
+      ? ({ ...opener, focus: openerFocus } as unknown as HTMLElement)
+      : null;
     render(aDecision(), target);
     const querySelector = vi.fn(() => replacement);
     vi.stubGlobal("document", { querySelector });
     vi.stubGlobal("CSS", { escape: (value: string) => `escaped(${value})` });
     const preventDefault = vi.fn();
     try {
-      sheetContentProps.onCloseAutoFocus!({ preventDefault } as unknown as Event);
+      sheetContentProps.onCloseAutoFocus!({
+        preventDefault,
+      } as unknown as Event);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -309,7 +342,9 @@ describe("DecisionDetailSheet close focus", () => {
       replacement,
     );
 
-    expect(querySelector).toHaveBeenCalledWith('[data-decision-opener="escaped(decision-1)"]');
+    expect(querySelector).toHaveBeenCalledWith(
+      '[data-decision-opener="escaped(decision-1)"]',
+    );
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(replacement.focus).toHaveBeenCalledOnce();
     expect(openerFocus).not.toHaveBeenCalled();

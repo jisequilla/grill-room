@@ -12,7 +12,8 @@ vi.mock("@agent-native/core/client/hooks", () => ({
 // Every `section.key` resolves against the app's real English strings, so the
 // markup carries the copy the owner reads.
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@agent-native/core/client/i18n")>();
+  const original =
+    await importOriginal<typeof import("@agent-native/core/client/i18n")>();
   const { default: catalog } = await import("@/i18n/en-US");
   return {
     ...original,
@@ -61,7 +62,10 @@ function render(props: Props): string {
 }
 
 /** The opening tag and text of the element carrying the test id. */
-function element(markup: string, testId: string): { tag: string; text: string } {
+function element(
+  markup: string,
+  testId: string,
+): { tag: string; text: string } {
   const pattern = new RegExp(
     `<(\\w+)([^>]*data-testid="${testId}"[^>]*)>([\\s\\S]*?)</\\1>`,
   );
@@ -72,9 +76,10 @@ function element(markup: string, testId: string): { tag: string; text: string } 
 
 /** The text of the paragraph holding the depth and level notes, as the owner reads it. */
 function notes(markup: string): string {
-  const match = /<p[^>]*>(<span data-testid="depth-control-note"[\s\S]*?)<\/p>/.exec(
-    markup,
-  );
+  const match =
+    /<p[^>]*>(<span data-testid="depth-control-note"[\s\S]*?)<\/p>/.exec(
+      markup,
+    );
   if (!match) throw new Error("no paragraph holding depth-control-note");
   return match[1]!.replace(/<[^>]+>/g, "");
 }

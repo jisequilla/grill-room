@@ -2,10 +2,10 @@ import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { runGit } from "./git.js";
-import { collectRuleSources, type RuleSource } from "./repo-rules.js";
 import { SCOUT_SECRET_FILE_PATTERNS } from "./interviewer/claude-cli.js";
 import { isUnderFolder } from "./project-facts.js";
 import { suggestVerifyCommand } from "./projects.js";
+import { collectRuleSources, type RuleSource } from "./repo-rules.js";
 import { lineCount } from "./scout-report.js";
 
 export const MAX_FACT_PACK_FILES = 3000;
@@ -21,7 +21,10 @@ const CUT_LINE_MARKER = " …";
  * plus one newline. It stops at the first item that does not fit and never
  * skips ahead to a shorter one.
  */
-export function keepWithinBudget(items: string[], maxBytes: number): { kept: number } {
+export function keepWithinBudget(
+  items: string[],
+  maxBytes: number,
+): { kept: number } {
   let used = 0;
   let kept = 0;
   for (const item of items) {
@@ -34,9 +37,11 @@ export function keepWithinBudget(items: string[], maxBytes: number): { kept: num
 
 function cutLongLine(line: string): { text: string; cut: boolean } {
   const points = Array.from(line);
-  if (points.length <= MAX_FACT_PACK_DOC_LINE_CHARS) return { text: line, cut: false };
+  if (points.length <= MAX_FACT_PACK_DOC_LINE_CHARS)
+    return { text: line, cut: false };
   return {
-    text: points.slice(0, MAX_FACT_PACK_DOC_LINE_CHARS).join("") + CUT_LINE_MARKER,
+    text:
+      points.slice(0, MAX_FACT_PACK_DOC_LINE_CHARS).join("") + CUT_LINE_MARKER,
     cut: true,
   };
 }
@@ -96,7 +101,9 @@ async function collectTrackedFiles(
   const listable = result.stdout
     .split("\0")
     .filter((entry) => entry.length > 0)
-    .filter((entry) => !excludeFolders.some((folder) => isUnderFolder(entry, folder)))
+    .filter(
+      (entry) => !excludeFolders.some((folder) => isUnderFolder(entry, folder)),
+    )
     .filter((entry) => !isSecretFileName(path.posix.basename(entry)))
     .filter((entry) => existsInWorkingTree(root, entry))
     .sort();
@@ -118,7 +125,10 @@ export function isInside(realRoot: string, candidate: string): boolean {
   );
 }
 
-export function readableDoc(realRoot: string, name: string): { relative: string; text: string } | null {
+export function readableDoc(
+  realRoot: string,
+  name: string,
+): { relative: string; text: string } | null {
   try {
     const real = realpathSync(path.join(realRoot, name));
     if (!isInside(realRoot, real)) return null;
@@ -183,7 +193,10 @@ function chooseVerifyCommand(
  */
 export async function collectHandoffFactPack(
   root: string,
-  options: { excludeFolders?: readonly string[]; verifyCommand?: string | null } = {},
+  options: {
+    excludeFolders?: readonly string[];
+    verifyCommand?: string | null;
+  } = {},
 ): Promise<HandoffFactPack> {
   const tracked = await collectTrackedFiles(root, options.excludeFolders ?? []);
   return {

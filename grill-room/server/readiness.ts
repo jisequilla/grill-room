@@ -40,11 +40,14 @@ import {
  */
 const storedEvidenceItem = z.union([
   assessReadinessEvidenceItem,
-  z.string().min(1).transform((text) => ({
-    text,
-    source: "idea" as const,
-    citation: null as string | null,
-  })),
+  z
+    .string()
+    .min(1)
+    .transform((text) => ({
+      text,
+      source: "idea" as const,
+      citation: null as string | null,
+    })),
 ]);
 
 const storedAssessReadinessResultSchema = assessReadinessResultSchema.extend({
@@ -82,7 +85,9 @@ type ReadinessSessionWithReport = ReadinessSession &
  * one. Does not check a linked scout report's staleness — see
  * {@link currentReadiness}.
  */
-export function parseStoredReadiness(session: ReadinessSession): StoredReadiness | null {
+export function parseStoredReadiness(
+  session: ReadinessSession,
+): StoredReadiness | null {
   if (!session.readinessJson) return null;
 
   let raw: unknown;
@@ -288,9 +293,7 @@ export function reasonsToRefuseReadiness(
   const restated = result.evidence.find((item) => {
     if (item.source !== "idea") return false;
     const normalized = normalizeForComparison(item.text);
-    return (
-      normalized === normalizedIdea || normalized === normalizedObjective
-    );
+    return normalized === normalizedIdea || normalized === normalizedObjective;
   });
   if (restated !== undefined) {
     reasons.push(
@@ -321,10 +324,7 @@ export async function sessionHasRounds(sessionId: string): Promise<boolean> {
   return round !== undefined;
 }
 
-type IdeaLockSession = Pick<
-  typeof schema.sessions.$inferSelect,
-  "turnStatus"
->;
+type IdeaLockSession = Pick<typeof schema.sessions.$inferSelect, "turnStatus">;
 
 /** Whether the idea may still change: no round yet, and no turn working. */
 export function canEditIdea(

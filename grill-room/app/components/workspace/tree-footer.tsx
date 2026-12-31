@@ -31,9 +31,7 @@ export function TreeFooter({
       </span>
       <span
         className={cn(
-          looseEnds > 0
-            ? "font-medium text-owed"
-            : "text-muted-foreground",
+          looseEnds > 0 ? "font-medium text-owed" : "text-muted-foreground",
         )}
       >
         {looseEnds > 0

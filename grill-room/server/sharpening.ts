@@ -138,7 +138,9 @@ export function reasonsToRefuseSharpenRewrite(
   for (const key of firstUses) {
     const kind = kindByKey.get(key);
     if (kind !== undefined && !isSettling(kind)) {
-      reasons.push(`"${key}" was answered "I don't know"; leave it out of uses.`);
+      reasons.push(
+        `"${key}" was answered "I don't know"; leave it out of uses.`,
+      );
     }
   }
 
