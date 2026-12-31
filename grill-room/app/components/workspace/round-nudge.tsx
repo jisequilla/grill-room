@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { ROUND_NUDGE_THRESHOLD, shouldShowRoundNudge } from "@/lib/round-nudge";
+import { shouldShowRoundNudge } from "@/lib/round-nudge";
 
 function storageKey(sessionId: string): string {
   return `grill-room:round-nudge:dismissed:${sessionId}`;
@@ -40,7 +40,7 @@ function writeDismissedAtRoundCount(
 
 /**
  * A quiet, dismissible notice above the round cards, offered once
- * one-at-a-time answering has produced {@link ROUND_NUDGE_THRESHOLD}
+ * one-at-a-time answering has produced `ROUND_NUDGE_THRESHOLD`
  * single-card rounds in a row — see `round-nudge.ts` for why.
  *
  * Self-sufficient on `sessionId` alone: `RoundPanel` does not otherwise carry

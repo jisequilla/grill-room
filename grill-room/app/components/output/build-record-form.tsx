@@ -130,6 +130,7 @@ export function BuildRecordForm({
     setPromptMissing(record?.promptMissing ?? "");
     setNotes(record?.notes ?? "");
     setTicketStatus(row.ticket.status);
+    // oxlint-disable-next-line react/exhaustive-deps -- `updatedAt` stands for every field of the record
   }, [record?.updatedAt, row.ticket.status]);
 
   const { mutate, isPending } = useActionMutation("set-build-record", {

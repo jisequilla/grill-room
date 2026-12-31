@@ -1,7 +1,7 @@
 import { AgentNativeI18nProvider } from "@agent-native/core/client/i18n";
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup as renderBare } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   askedFindingIds,
@@ -10,8 +10,29 @@ import {
   type ConsistencyCard,
   ConsistencyCardsView,
   type ConsistencyList,
+  ConsistencySection,
 } from "@/components/output/consistency-section";
 import { i18nCatalog } from "@/i18n";
+
+const { navigate, mutationOptions } = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  mutationOptions: {} as Record<string, { onSuccess?: () => void }>,
+}));
+
+vi.mock("react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router")>()),
+  useNavigate: () => navigate,
+}));
+
+// A static render runs no mutation, so each one records its options.
+vi.mock("@agent-native/core/client/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@agent-native/core/client/hooks")>()),
+  useActionQuery: () => ({ data: undefined }),
+  useActionMutation: (name: string, options: { onSuccess?: () => void }) => {
+    mutationOptions[name] = options;
+    return { mutate: vi.fn(), isPending: false };
+  },
+}));
 
 /** Renders with the app's English messages, as the page does. */
 function renderToStaticMarkup(node: ReactNode): string {
@@ -419,5 +440,22 @@ describe("the ask dialog", () => {
     expect(
       askedFindingIds(cards, new Set(["card-3", "card-4", "card-1"])),
     ).toEqual(["card-1"]);
+  });
+});
+
+describe("ConsistencySection", () => {
+  it("goes to the session's interview once the questions are asked", () => {
+    renderToStaticMarkup(
+      <ConsistencySection
+        sessionId="session-1"
+        working={false}
+        onSettled={() => {}}
+      />,
+    );
+    expect(navigate).not.toHaveBeenCalled();
+
+    mutationOptions["ask-consistency-findings"]!.onSuccess!();
+
+    expect(navigate.mock.calls).toEqual([["/sessions/session-1"]]);
   });
 });

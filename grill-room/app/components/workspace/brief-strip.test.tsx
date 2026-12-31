@@ -36,9 +36,12 @@ function realT(key: string, params: Record<string, unknown> = {}): string {
   if (typeof value !== "string") {
     throw new Error(`No en-US string for "${key}"`);
   }
-  return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-    String(params[name] ?? ""),
-  );
+  return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
+    const param = params[name];
+    return typeof param === "string" || typeof param === "number"
+      ? String(param)
+      : "";
+  });
 }
 
 function scoutReport(overrides: Partial<ScoutReport> = {}): ScoutReport {

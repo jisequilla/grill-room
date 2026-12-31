@@ -168,6 +168,7 @@ export function useExploration({
     void readExploration(catchingUp.decisionId).finally(() =>
       setCatchingUp((reading) => (reading === catchingUp ? null : reading)),
     );
+    // oxlint-disable-next-line react/exhaustive-deps -- `readExploration` is a new function on every render, so listing it would read again on every render
   }, [catchingUp]);
 
   // Finished in another tab, or by a turn this tab lost its request to. A
@@ -320,7 +321,7 @@ export function useExploration({
     treeOpen: state.treeOpen,
     toggleTree: () =>
       setState((before) => ({ ...before, treeOpen: !before.treeOpen })),
-    open(decisionId: string, how: "start" | "continue") {
+    open: (decisionId: string, how: "start" | "continue") => {
       if (how === "start") {
         startExploring(decisionId);
         return;
@@ -334,7 +335,7 @@ export function useExploration({
       }));
     },
     /** `Done exploring` on the card's marker. */
-    finishFromMarker(decisionId: string) {
+    finishFromMarker: (decisionId: string) => {
       if (requestPending) return;
       void run(
         { kind: "finish", decisionId, withoutSummary: false },

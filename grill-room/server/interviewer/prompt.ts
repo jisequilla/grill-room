@@ -355,7 +355,7 @@ function fenced(text: string, language: string): string[] {
  */
 function renderRetryWithPreviousResult(
   rejectionReason: string | null,
-  previousResult: unknown | null,
+  previousResult: unknown,
 ): string {
   if (!rejectionReason) return "";
   return [

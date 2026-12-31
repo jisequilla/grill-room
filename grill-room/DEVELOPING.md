@@ -18,7 +18,7 @@ This guide is for development-mode agents editing this app's source code. For ap
 - **Unit/action tests:** `pnpm test` (vitest, the action boundary — see "Testing Decisions" in `.grill-room/grill-room/spec.md`)
 - **Format:** `pnpm fmt` (oxfmt over every supported file in `grill-room/`, repeated until nothing changes; `pnpm fmt <dir>` for one folder)
 - **Format check:** `pnpm fmt:check` (changes nothing, and names each file that is not formatted; `pnpm fmt:check <dir>` for one folder)
-- **Lint:** `pnpm lint` (oxlint, type-aware, one rule)
+- **Lint:** `pnpm lint` (oxlint, type-aware — see "Lint")
 - **Browser smoke test:** `pnpm test:e2e` (Playwright — see below)
 - **Both:** `pnpm test:all`
 - **Everything before a merge:** `just check`, from the repo root (format check, typecheck, lint, unit/action tests, browser tests)
@@ -36,6 +36,32 @@ After that, `git blame` fails with `could not open object name list` on a checko
 ```bash
 git config --unset blame.ignoreRevsFile
 ```
+
+## Lint
+
+`pnpm lint` has to exit with no findings. `.oxlintrc.json` turns on:
+
+- oxlint's correctness rules: the core ones, and those of its TypeScript, unicorn, oxc and React plugins;
+- `typescript/no-floating-promises`: a promise is awaited, returned or marked with `void`;
+- `typescript/no-unnecessary-type-parameters`: a type parameter is used more than once;
+- the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only.
+
+`react/set-state-in-effect` is off. `e2e/fixtures/` and `.agents/` are not linted.
+
+Run `pnpm typecheck` once before `pnpm lint` in a new worktree. It writes the generated types that the type-aware rules read, and without them lint reports findings that are not real.
+
+An exception is a line of its own that names one rule and gives the reason, straight above the line that lint reports:
+
+```ts
+    // oxlint-disable-next-line react/exhaustive-deps -- <reason>
+  }, [open]);
+```
+
+For `exhaustive-deps` the reported line is the one with the dependencies, not the one with `useEffect(`. No other form is allowed: no `oxlint-disable-line`, no `/* oxlint-disable */`, no `eslint-disable`. `scripts/lint-config.test.ts` checks every tracked file.
+
+An `exhaustive-deps` exception also hides its whole component from the other React compiler rules, such as `refs` and `set-state-in-effect`. Today the one in `create-session-dialog.tsx` hides two writes to refs during rendering.
+
+When `x.test.ts` exists, name a second test file `x.view.test.tsx`, not `x.test.tsx`. TypeScript keeps only the `.ts` file of a pair with the same base name, so the other one is never typechecked.
 
 ## Testing
 
