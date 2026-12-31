@@ -41,7 +41,7 @@ git config --unset blame.ignoreRevsFile
 
 `pnpm lint` has to exit with no findings. `.oxlintrc.json` turns on:
 
-- oxlint's correctness rules, for TypeScript, unicorn, oxc and React;
+- oxlint's correctness rules: the core ones, and those of its TypeScript, unicorn, oxc and React plugins;
 - `typescript/no-floating-promises`: a promise is awaited, returned or marked with `void`;
 - `typescript/no-unnecessary-type-parameters`: a type parameter is used more than once;
 - the React hooks rules, `react/rules-of-hooks` and `react/exhaustive-deps`, for files under `app/` only.
