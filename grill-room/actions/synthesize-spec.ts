@@ -250,6 +250,7 @@ export default defineAction({
         const outOfScope = rows
           .filter(
             (row) =>
+              row.withdrawnAt == null &&
               row.answerKind === "dispositioned" &&
               row.dispositionTarget === "out-of-scope",
           )
@@ -257,6 +258,7 @@ export default defineAction({
         const openQuestions = rows
           .filter(
             (row) =>
+              row.withdrawnAt == null &&
               row.answerKind === "dispositioned" &&
               row.dispositionTarget === "open-question",
           )
