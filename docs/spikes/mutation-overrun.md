@@ -13,11 +13,13 @@ Bead gr-rib3.3. When `pnpm test:mutate` (`grill-room/scripts/mutate-diff.ts`) hi
 
 The second pass corrected all 22. When it does not fit in the budget, the mutants it did not reach are listed as unconfirmed.
 
+**The prototype puts claimed mutants first only among those that need no reload.** Stryker moves every mutant that needs a fresh test environment to the end, claimed or not. PR #306 has none. On PR #301, 99 claimed mutants ran after 26 unclaimed ones. The later ticket should therefore run the claimed mutants in a step of their own (see "The order Stryker keeps").
+
 **The replay did not overrun.** On a quiet machine today's script finishes PR #306 in 513 s, 52 s under the budget. It is slow enough that other work on the machine pushes it over.
 
 **One of the six runs is not fixed.** gr-ejh overruns for a different reason (see "Which runs the fix helps").
 
-Every number is **measured** unless marked *inferred*. Stryker 10.0.0, vitest 4.1.11, 14 cores. The 1-minute load at rest was 3 to 6. Unless a row says otherwise, no other work of this session was running. The terms:
+Every number is **measured** unless marked *inferred*. Stryker 10.0.0, vitest 4.1.11, 14 cores. The 1-minute load at rest was 3 to 6. Two of the 90 s stop runs started higher, at 14 (one SIGTERM) and 7 (`event-recorder`); only their counts are used. Unless a row says otherwise, no other work of this session was running. The terms:
 - **claimed**: a mutant of the full diff whose start line is in an Evidence range of the PR body;
 - **related tests**: every test file that imports a mutated file, directly or not. This is today's selection for PR #306;
 - **changed tests**: the unit test files in the PR's diff;
@@ -60,7 +62,7 @@ Initial test run succeeded. Ran 2460 tests in 3 minutes and 9 seconds
 "status": "overrun", "elapsedMs": 564717, "mutants": null        # recorded in round 2: 564472
 ```
 
-The recorded round 2 ran on this same commit, so it took at least 10% longer than the slower run here. *Inferred*: other work caused it. The gr-8png.6 workflow ended two minutes after that commit was made, and recorded times do vary that much: gr-8png.1 took 494 s in one round and 220 s in the next, with 6 mutants both times.
+The recorded round 2 ran on this same commit, so it took at least 10% longer than the slower run here. *Inferred*: other work caused it. No record shows what ran beside it: the gr-8png.6 workflow overlapped it by two minutes at most, too little to explain the overrun. Recorded times do vary that much: gr-8png.1 took 494 s in one round and 220 s in the next, with 6 mutants both times.
 
 ## How many mutants (question 2)
 
@@ -124,8 +126,8 @@ A stopped run also leaves its `.stryker-tmp/sandbox-*` folder behind.
 
 1. **Tests.** Pass `--testFiles` with the PR's changed unit tests. With no changed test, keep the related tests.
 2. **Mutants.** Pass the kept ranges, plus each claimed mutant's own span.
-3. **Order and results.** A small reporter plugin moves the claimed mutants to the front and appends each result to a file.
-4. **Second pass.** A kill by some of the tests is a kill by all of them, so kills stand. Every other claimed result may only mean that the killing test was not loaded. Those mutants run again with the related tests, inside the same 565 s.
+3. **Order and results.** A small reporter plugin moves the claimed mutants to the front of the plan and appends each result to a file. Stryker then moves the mutants that need a reload to the end, so this order is only partly kept (next section).
+4. **Second pass.** A test that kills a mutant is also among the related tests, so kills stand. Every other claimed result may only mean that the killing test was not loaded. Those mutants run again with the related tests, inside the same 565 s. `Timeout` counts as a kill here, with a limit described under the costs.
 5. **Report.** At the budget, stop and report what finished. List every mutant without a verdict, each marked claimed or not, with the reason: `static, ignored` or `no result`. List every claimed result the second pass did not reach as unconfirmed.
 
 The prototype, run twice in full on PR #306. The verify run was started as one foreground command. The tool moved it to the background after 180 s, and it ended on its own after 519 s.
@@ -147,7 +149,7 @@ actions/get-exploration.ts:8-8 StringLiteral [claimed]: static, ignored
 actions/finish-exploration.ts:8-8 StringLiteral: static, ignored
 ```
 
-**With the second pass cut short** (one suite loop, load 8 to 14), it reached 18 of the 24 mutants and changed none. The report listed the other 6, all survivors, as unconfirmed.
+**With the second pass cut short** (one suite loop, load 8 to 14), it reached 18 of the 24 mutants and changed none. Those 18 are the 14 static ones, the 2 without coverage and only 2 of the 8 survivors. The report listed the other 6 survivors as unconfirmed. The static ones did not take the survivors' time: Stryker ignores them as soon as the initial run ends, without running a test.
 
 **ADR 0001 is unchanged.** A survivor blocks only on lines the evidence claims. For the new cases that means:
 - a mutant without a verdict is not a survivor and blocks nothing;
@@ -155,11 +157,50 @@ actions/finish-exploration.ts:8-8 StringLiteral: static, ignored
 - an unconfirmed `Ignored` mutant has no verdict, so it blocks nothing. The list must call it unconfirmed, not static, because it may hide a survivor as on PR #301.
 
 **What the fix costs:**
-- **Unconfirmed results when the second pass does not fit.** It takes 83 to 278 s on the four PRs measured, most of it a second initial test run. A reviewer can check one by hand with `pnpm test:mutate --mutate <file>:<line>-<line>`, which already uses the related tests.
-- **Unclaimed mutants are not run again**, so an unclaimed survivor may be false. Those are only nits.
-- **The reordering relies on Stryker internals.** The plugin edits the plan array it receives in `onMutationTestingPlanReady`. Stryker 10.0.0 then runs that same array, but does not promise to. If an upgrade breaks this, the results stay right and only the order is lost. A test should pin it.
+- **Unconfirmed results when the second pass does not fit.** It takes 83 to 278 s on the four PRs measured, most of it a second initial test run. A reviewer can check one by hand with `pnpm test:mutate --mutate <file>:<start line>-<end line>`, which already uses the related tests. The range must reach the mutant's last line, or Stryker leaves the mutant out.
+- **Unclaimed mutants are not run again.** An unclaimed survivor may be false, and an unclaimed `Ignored` mutant may hide a survivor. On #287, #301, #306 and #309 no unclaimed status differed from the related tests. The earlier spike did measure the second effect: on gr-qpo.1 `--testFiles` hid 7 survivors (`mutation-gate.md`). The prototype labels such a mutant `static, ignored`, which is too strong. The label should say that only the changed tests were consulted. Unclaimed survivors are only nits, so this costs information, not a wrong block.
+- **A kill caused by load would stand.** The second pass repeats neither `Killed` nor `Timeout`. With two suite loops, `server/exploration.ts:499 LogicalOperator` went from Killed to `Timeout` by the clock alone. It is a real kill, so no verdict was wrong, but a true survivor could time out the same way. The later ticket should repeat a claimed `Timeout`, unless its reason is `Hit limit reached`, which counts loop iterations and not time. The only other timeout in these runs, on #287, has that reason. A test that fails only because of load cannot be told from a kill. Today's script has the same two limits.
 
-The core of the plugin:
+## The order Stryker keeps
+
+The plugin edits the plan array it receives in `onMutationTestingPlanReady`. Before running it, Stryker 10.0.0 sorts it again (`4-mutation-test-executor.js`):
+
+```js
+mergeMap((plans) => plans.sort(reloadEnvironmentLast))
+```
+
+A mutant needs a reload when code that runs at import reaches it. With `ignoreStatic`, those that no test covers are ignored. Those that a test also covers, the hybrid ones, run last. The sort is stable, so the real order is:
+1. claimed, no reload
+2. unclaimed, no reload
+3. claimed, reload
+4. unclaimed, reload
+
+Mutants that run, in the first pass with the changed tests:
+
+| PR | Claimed, no reload | Unclaimed, no reload | Claimed, reload | Unclaimed, reload | Claimed that run after unclaimed ones |
+|---|---|---|---|---|---|
+| #306 | 224 | 60 | 0 | 0 | 0 |
+| #309 | 193 | 19 | 0 | 0 | 0 |
+| #287 | 54 | 16 | 0 | 0 | 0 |
+| #301 | 171 | 26 | **99** | 23 | **99** (119 with the related tests) |
+| #249 | 0 | 0 | 68 | 3 | 0 |
+
+On #249 every mutant reloads, because Stryker has no coverage data there. gr-qpo.1 was not replayed. It has 36 hybrid mutants in its kept set (`mutation-gate.md`), so the same gap is likely there (*inferred*).
+
+**What this means for a stopped run.** The results it kept stay right, and the missing ones are still listed. But the time may have gone to unclaimed mutants. On #301 all 26 finished before the first of the 99 did. That took 4 s of a 39 s pass on a quiet machine, so #301 still finished. A stop at that point would have left 99 claimed mutants without a result (*inferred*: no run was stopped there). On #306 the stopped runs are not affected.
+
+**What the later ticket should do:** run the claimed mutants in their own Stryker command.
+1. The claimed mutants' own spans, with the changed tests.
+2. The second pass, with the related tests.
+3. The unclaimed mutants, with the changed tests, in the time left.
+
+- **Why it works.** No unclaimed mutant can run before a claimed one, whatever Stryker sorts. On the four PRs with a completed first pass, no unclaimed mutant lies inside a claimed span.
+- **What it costs.** One more start and initial run of the changed tests: under 1 s to 20 s for the initial run on those four PRs, plus about 3 s to start. *Inferred*, not run: about 541 s in total on #306 and 555 s on #287, which leaves #287 only 10 s of margin. If time runs out, only unclaimed mutants or unconfirmed results are missing.
+- **What a test can pin.** The first command's `--mutate` holds only claimed spans, and the unclaimed ones come in the last command. That needs no knowledge of Stryker's internals. The plugin then only writes results.
+
+If the ticket keeps one command instead, a test can pin only the four-group order above, and the ticket must accept the gap for hybrid mutants.
+
+The core of the prototype's plugin:
 
 ```js
 onMutationTestingPlanReady({ mutantPlans }) {
@@ -178,11 +219,11 @@ One commit per run was replayed on a quiet machine, with the Evidence ranges of 
 
 | Run | Commit replayed | Mutants, claimed | Today | Fix: first pass, with second pass | A result in every round? |
 |---|---|---|---|---|---|
-| gr-qpo.1 (#206) | none here | 446, not counted | 439 s | 261 s, not run | Yes, *inferred* from `mutation-gate.md` |
+| gr-qpo.1 (#206) | none here | 446, not counted | 439 s | 261 s, not run | Yes, *inferred* from `mutation-gate.md`, if the run is not stopped |
 | gr-ejh (#249) | `79f58694`, round 1 | 71, 68 | overran | **stopped at 565 s, 34 of 68 claimed** | **No** |
 | gr-8png.7 (#301) | `f61d4c04`, round 2 | 351, 302 | 404 s | 39 s, 194 s | Yes |
 | gr-v7ac (#287) | `4007a000`, round 1 | 81, 65 | 454 s | 233 s and 254 s, 532 s | Yes |
-| gr-8png.8 (#306) | `9ed93cd`, round 2 | 329, 240 | 463 s, 514 s | 251 to 262 s, 518 s and 523 s | Yes |
+| gr-8png.8 (#306) | `9ed93cd`, round 2 | 329, 240 | 463 s, 514 s | 255 to 262 s, 518 s and 523 s | Yes |
 | gr-8png.9 (#309) | `ea210efb`, round 2 | 218, 193 | 496 s | 213 s, 297 s | Yes |
 
 **Estimate: five of the six would have had a result in every round.** The recorded script gave none of the six a result in every round. On a quiet machine today's script would also finish those five, but with 51 to 161 s to spare. The first pass leaves 303 s or more. The rounds not replayed are *inferred* from the other round of the same PR.
@@ -197,10 +238,11 @@ One commit per run was replayed on a quiet machine, with the Evidence ranges of 
 | #287 | 2 at `actions/synthesize-spec.ts:95`, Killed → Survived | both Killed |
 | #301 | 20 in `server/interviewer/schemas.ts:786-838`, Survived → Ignored | all 20 Survived |
 
-**Why gr-ejh stays broken.** The changed lines are in `main()`, which the tests only start in child processes. Stryker's test process sees no coverage at all, so it runs all 41 tests, 30 s, for every mutant. All 34 finished mutants survived. *Inferred*: the mutation is not active in the child process, so these are false survivors, and the full run needs about 1,100 s. Round 2's commit has 101 mutants (`stryker-dry-run.md`), so it would be slower still.
+**Why gr-ejh stays broken.** The mutants are in `runBudget()` and `main()`, which the tests only run in child processes. Stryker's test process sees no coverage at all, so it runs all 41 tests, 30 s, for every mutant. All 34 finished mutants survived. *Inferred*: the mutation is not active in the child process, so these are false survivors, and the full run needs about 1,100 s. Round 2's commit has 101 mutants (`stryker-dry-run.md`), so it would be slower still.
 
 ## For the later ticket
 
+- **Run the claimed mutants in their own command**, as described under "The order Stryker keeps".
 - **Do not report survivors without coverage data.** On gr-ejh, keeping partial results would hand the reviewer 34 false blockers. In that case Stryker's plan has no `coveredBy` for any mutant. Treat those mutants as having no verdict.
 - **The workflow must show a stopped run's results.** `ticket-build-review-loop.js` treats `overrun` as a skipped gate, and its result schema has no field for the mutants without a verdict or the unconfirmed ones.
 - **Keep the cap at 500.** With results kept, the clock is the real limit.
@@ -211,6 +253,8 @@ One commit per run was replayed on a quiet machine, with the Evidence ranges of 
 - Round 1 of #306 and #309, round 2 of #287, round 1 of #301, and gr-qpo.1.
 - Changed tests together with four workers.
 - The second pass under load on any PR but #306.
+- Claimed mutants in their own command with the changed tests, then the second pass, then the rest.
+- A run stopped while hybrid mutants are waiting.
 - Three Stryker runs at once. The load here was the vitest suite in a loop.
 
 ## Reproducing the numbers
@@ -238,7 +282,7 @@ pnpm exec stryker run --mutate "$OTHER_SPANS"
 # the lower cap: the replay, with CAP set to 240 in a copy of the script
 ```
 
-- **Claimed first** and **results on disk** add `--appendPlugins <plugin> --reporters json,claimed-first`, where the plugin holds the two methods shown above. It also needs a check of a mutant's start line against the Evidence ranges. Positions count from 0 in the plan and from 1 in the results. The prototype is not committed.
-- **Phase times** come from Stryker's log, and per-mutant times from the time each result was written. The two workers take mutants in plan order, which gives each mutant's start.
+- **Claimed first** and **results on disk** add `--appendPlugins <plugin> --reporters json,claimed-first`, where the plugin holds the two methods shown above. On PR #306 this puts every claimed mutant first. It also needs a check of a mutant's start line against the Evidence ranges. Positions count from 0 in the plan and from 1 in the results. The prototype is not committed.
+- **Phase times** come from Stryker's log, and per-mutant times from the time each result was written. On PR #306 no mutant needs a reload, so the two workers take mutants in plan order, which gives each mutant's start.
 - **Load** is the 1-minute figure from `uptime`.
 - **Bases for the other PRs**: #249 `3f49df25`, #287 `d4b8b524`, #301 `b5edfb89`, #309 `7a5d40ca`.
