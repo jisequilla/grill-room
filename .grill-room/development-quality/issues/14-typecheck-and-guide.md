@@ -1,6 +1,6 @@
 # 14: Browser tests and root configuration are typechecked, and the guide matches the app
 
-Status: draft
+Status: ready
 Bead: gr-rib3.15
 Route: workflow, on sonnet, one lens
 Blocked by: 13 merged
