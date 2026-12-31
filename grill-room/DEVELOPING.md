@@ -31,6 +31,12 @@ One commit reformatted the whole app. `git blame` skips it after this step, once
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
+After that, `git blame` fails with `could not open object name list` on a checkout from before the reformat was merged, because the file is not there. This undoes the step:
+
+```bash
+git config --unset blame.ignoreRevsFile
+```
+
 ## Testing
 
 Everything except one thing is tested at the action boundary with vitest —

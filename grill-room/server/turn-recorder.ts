@@ -1,4 +1,3 @@
-import type { AttemptKind } from "./db/schema.js";
 /**
  * What a running turn writes its history through.
  *
@@ -12,6 +11,8 @@ import type { AttemptKind } from "./db/schema.js";
  * records the same way: name the kind and the model, pass the recorder's
  * `observer` to the port and the recorder itself to `askUntilAccepted`.
  */
+
+import type { AttemptKind } from "./db/schema.js";
 import type {
   CliMetrics,
   ModelCallEnd,

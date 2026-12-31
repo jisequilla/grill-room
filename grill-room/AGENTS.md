@@ -358,7 +358,7 @@ Six kinds, each with the example the prompt gives:
 - `unquantified-threshold`: a limit or duration with no value ("capped at N x
   cadence").
 - `one-case-rule`: a rule stated for one case, its siblings unhandled ("a run
-  whose run*id starts with `wf*` gets a root span").
+  whose `run_id` starts with `wf_` gets a root span").
 - `spec-ticket-contradiction`: the spec and a ticket disagree; `against`
   gives the other side, and one side must be in the spec, the other in a
   ticket (a ticket-vs-ticket finding is refused).

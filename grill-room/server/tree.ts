@@ -1,8 +1,3 @@
-import {
-  deriveAttentionLevel,
-  type AttentionLevel,
-} from "../shared/attention-level.js";
-import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
 /**
  * The design tree's rules, as pure functions over decisions and dependency
  * links. Nothing here reads a table, calls the interviewer, or knows what time
@@ -17,6 +12,12 @@ import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
  *
  * Tested through the actions that use it, never directly.
  */
+
+import {
+  deriveAttentionLevel,
+  type AttentionLevel,
+} from "../shared/attention-level.js";
+import { LEAVE_IT_TO_THE_BUILDER } from "../shared/session-constants.js";
 import type {
   decisionHistory,
   decisions,
