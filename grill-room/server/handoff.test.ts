@@ -295,7 +295,7 @@ describe("HANDOFF.md", () => {
     const t2 = markdown.indexOf("**02 Export the bundle** (blocked by 01)");
     expect(wave1).toBeGreaterThan(-1);
     expect([wave1, t1, t3, wave2, t2]).toEqual(
-      [...[wave1, t1, t3, wave2, t2]].sort((a, b) => a - b),
+      [wave1, t1, t3, wave2, t2].sort((a, b) => a - b),
     );
     expect(markdown).toContain(
       `  - Brief: [\`${BUNDLE_TOKEN}/briefs/02-export-bundle.md\`](briefs/02-export-bundle.md)`,

@@ -20,7 +20,7 @@ interface Call {
   prompt: string;
   opts: any;
 }
-type Canned = unknown | unknown[] | ((n: number) => unknown);
+type Canned = unknown;
 
 const MUTATE_TEXT = (branch: string) =>
   [

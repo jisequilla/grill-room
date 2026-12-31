@@ -1,5 +1,20 @@
 {
-  "categories": { "correctness": "off" },
-  "rules": { "typescript/no-unnecessary-type-parameters": "error" },
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-floating-promises": "error",
+    "react/exhaustive-deps": "off",
+    "react/set-state-in-effect": "off"
+  },
+  "overrides": [
+    {
+      "files": ["app/**"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error"
+      }
+    }
+  ],
   "ignorePatterns": ["e2e/fixtures/**", ".agents/**"]
 }

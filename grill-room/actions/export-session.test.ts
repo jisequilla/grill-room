@@ -1002,7 +1002,6 @@ describe("preview-export and export-session", () => {
         slug: "grill-room",
       });
 
-      const bundleDir = path.join(root, ".scratch", "grill-room");
       expect(result.visibility.files).toEqual(
         result.written.map((file) => ({
           path: file,
@@ -2434,7 +2433,7 @@ describe("export writes grounded briefs", () => {
       sessionId: session.id,
       slug: "grill-room",
     });
-    expect(result.groundedBriefs.sort()).toEqual([1, 2]);
+    expect(result.groundedBriefs.sort((a, b) => a - b)).toEqual([1, 2]);
     expect(result.ungroundedBriefs).toEqual([]);
     const bundleDir = path.join(root, ".scratch", "grill-room");
 
@@ -2991,7 +2990,7 @@ describe("export writes grounded briefs", () => {
       sessionId: session.id,
       slug: "grill-room",
     });
-    expect(first.groundedBriefs.sort()).toEqual([1, 2]);
+    expect(first.groundedBriefs.sort((a, b) => a - b)).toEqual([1, 2]);
     const bundleDir = path.join(root, ".scratch", "grill-room");
     expect(
       await fs.readFile(path.join(bundleDir, "HANDOFF.md"), "utf8"),
@@ -3937,7 +3936,7 @@ describe("gates", () => {
       "briefs/03-list-the-store.md",
       "briefs/04-take-payments.md",
     ]);
-    expect(preview.groundedBriefs.sort()).toEqual([1, 3, 4]);
+    expect(preview.groundedBriefs.sort((a, b) => a - b)).toEqual([1, 3, 4]);
     expect(preview.ungroundedBriefs).toEqual([]);
 
     const result = await exportSession.run({
@@ -3945,7 +3944,7 @@ describe("gates", () => {
       slug: "grill-room",
     });
 
-    expect(result.groundedBriefs.sort()).toEqual([1, 3, 4]);
+    expect(result.groundedBriefs.sort((a, b) => a - b)).toEqual([1, 3, 4]);
     expect(result.ungroundedBriefs).toEqual([]);
     expect((await fs.readdir(path.join(bundleDir, "briefs"))).sort()).toEqual([
       "01-build-the-workspace.md",

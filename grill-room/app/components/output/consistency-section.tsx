@@ -446,7 +446,7 @@ export function ConsistencySection({
   const ask = useActionMutation("ask-consistency-findings", {
     onSuccess: () => {
       setAsking(null);
-      navigate(`/sessions/${sessionId}`);
+      void navigate(`/sessions/${sessionId}`);
     },
     onError: (error: unknown) =>
       toast.error(

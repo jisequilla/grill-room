@@ -175,7 +175,7 @@ describe("preview-export: brief grounding state", () => {
     expect(
       preview.ungroundedBriefs
         .map((entry: { ticket: number }) => entry.ticket)
-        .sort(),
+        .sort((a, b) => a - b),
     ).toEqual([1, 2]);
     for (const entry of preview.ungroundedBriefs) {
       expect(entry.reason).toBe("no-grounding");
@@ -190,7 +190,7 @@ describe("preview-export: brief grounding state", () => {
 
     expect(preview.groundingState).toBe("current");
     expect(preview.groundingStaleReason).toBeNull();
-    expect(preview.groundedBriefs.sort()).toEqual([1, 2]);
+    expect(preview.groundedBriefs.sort((a, b) => a - b)).toEqual([1, 2]);
     expect(preview.ungroundedBriefs).toEqual([]);
   });
 

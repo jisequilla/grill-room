@@ -356,6 +356,7 @@ export interface DryRunFailure {
   detail: string;
 }
 
+// oxlint-disable-next-line no-control-regex -- the pattern has to match the escape character that starts a colour code
 const ANSI_ESCAPE = /\x1B\[[0-9;]*m/g;
 const STRYKER_LOG_PREFIX = /^\d\d:\d\d:\d\d \(\d+\) /;
 const ITEM_LINE = /^\t(?!\t)/;

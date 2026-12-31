@@ -14,7 +14,7 @@ import {
 
 export function BuildRecordsSection({ sessionId }: { sessionId: string }) {
   const t = useT();
-  const { formatNumber } = useFormatters();
+  const formatters = useFormatters();
 
   const { data, isLoading } = useActionQuery("get-build-summary", {
     sessionId,
@@ -34,7 +34,9 @@ export function BuildRecordsSection({ sessionId }: { sessionId: string }) {
   const passRate =
     data.firstAttemptPassRate === null
       ? t("output.buildSummaryNoRecords")
-      : formatNumber(data.firstAttemptPassRate, { style: "percent" });
+      : formatters.formatNumber(data.firstAttemptPassRate, {
+          style: "percent",
+        });
 
   return (
     <section className="space-y-4" data-testid="output-build-records-section">

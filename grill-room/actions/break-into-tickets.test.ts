@@ -2233,7 +2233,8 @@ describe("the consistency check after a breakdown", () => {
     const fake = createFakeInterviewer([twoGoodTickets]);
     setInterviewer({
       ...fake,
-      breakIntoTickets: fake.breakIntoTickets,
+      breakIntoTickets: (request, observer) =>
+        fake.breakIntoTickets(request, observer),
       checkConsistency: () => Promise.reject(new Error("The check broke.")),
     });
 

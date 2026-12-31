@@ -313,7 +313,17 @@ async function deleteSession(
 export async function runWarmUp(deps: WarmUpDeps): Promise<void> {
   const { goto, post, get, log, logError } = deps;
   let sessionId: string | undefined;
-  let failure: unknown;
+
+  const cleanUp = async () => {
+    if (!sessionId) return;
+    const id = sessionId;
+    await retryStep(
+      DELETE_SESSION_PATH,
+      () => deleteSession(post, id),
+      NOOP_RETRY,
+      unchanged,
+    );
+  };
 
   const isNoResponseYet = (error: unknown) => error instanceof NoResponseYet;
 
@@ -349,23 +359,14 @@ export async function runWarmUp(deps: WarmUpDeps): Promise<void> {
       log,
     );
   } catch (error) {
-    failure = error;
-    throw error;
-  } finally {
-    if (sessionId) {
-      const id = sessionId;
-      try {
-        await retryStep(
-          DELETE_SESSION_PATH,
-          () => deleteSession(post, id),
-          NOOP_RETRY,
-          unchanged,
-        );
-      } catch (error) {
-        // Never hide the warm-up's own failure behind a cleanup failure.
-        if (!failure) throw error;
-        logError(describe(error));
-      }
+    try {
+      await cleanUp();
+    } catch (cleanupError) {
+      // Never hide the warm-up's own failure behind a cleanup failure.
+      logError(describe(cleanupError));
     }
+    throw error;
   }
+
+  await cleanUp();
 }

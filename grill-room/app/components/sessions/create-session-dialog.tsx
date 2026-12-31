@@ -181,7 +181,7 @@ export function CreateSessionDialog({
       model: draft.model ?? defaultModelRef.current ?? "fable",
     });
     setDocsFolderError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps -- the form is filled once, when the dialog opens
   }, [open]);
 
   // The default model loads asynchronously; it fills the picker only while the
@@ -189,7 +189,6 @@ export function CreateSessionDialog({
   useEffect(() => {
     if (!open || modelIsUsersRef.current || defaultModel === undefined) return;
     apply({ ...formRef.current, model: defaultModel });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultModel]);
 
   // Every open, and a profile that loads or changes while open, fills the
@@ -216,7 +215,6 @@ export function CreateSessionDialog({
     if (known.projectId !== formRef.current.projectId) {
       apply({ ...formRef.current, projectId: known.projectId });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projects, form.projectId]);
 
   const { mutateAsync: createSession, isPending } = useActionMutation(

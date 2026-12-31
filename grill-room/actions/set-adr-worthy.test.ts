@@ -376,14 +376,14 @@ describe("set-adr-worthy", () => {
       restatementReason: "Fixed typos",
     });
     const strip = ({
-      adrWorthy,
-      consequences,
+      adrWorthy: _adrWorthy,
+      consequences: _consequences,
       ...rest
     }: Record<string, unknown>) => rest;
     const stripRow = ({
-      adrWorthy,
-      consequences,
-      updatedAt,
+      adrWorthy: _adrWorthy,
+      consequences: _consequences,
+      updatedAt: _updatedAt,
       ...rest
     }: Record<string, unknown>) => rest;
     const view = async () =>

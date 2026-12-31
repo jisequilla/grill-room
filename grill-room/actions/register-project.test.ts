@@ -202,15 +202,17 @@ describe("project actions", () => {
     expect(
       (await getProject.run({ id: defaulted.id })).durableExportFolder,
     ).toBe("specs");
+    const byText = (a: string[], b: string[]) =>
+      a.join().localeCompare(b.join());
     expect(
       (await listProjects.run({}))
         .map((p) => [p.id, p.durableExportFolder])
-        .sort(),
+        .sort(byText),
     ).toEqual(
       [
         [defaulted.id, "specs"],
         [other.id, "docs/architecture"],
-      ].sort(),
+      ].sort(byText),
     );
 
     await expect(
