@@ -16,9 +16,15 @@
     "shared/**/*",
     "scripts/**/*",
     "test/**/*",
-    "vite.config.ts",
+    "e2e/**/*",
+    "agent-native.config.ts",
+    "playwright.config.ts",
     "react-router.config.ts",
+    "ssr-entry.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
     ".react-router/types/**/*",
     ".generated/**/*"
-  ]
+  ],
+  "exclude": ["node_modules", "dist", "e2e/fixtures/demo-project"]
 }
