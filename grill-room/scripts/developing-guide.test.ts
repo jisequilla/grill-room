@@ -76,7 +76,7 @@ const judgePath = (file: string, source: Source): "accepted" | "reported" =>
     ? "accepted"
     : "reported";
 
-const looksLikePath = (text: string): boolean => {
+const isPath = (text: string): boolean => {
   const [first] = text.split("/");
   return (
     !/[\s*<$]/.test(text) &&
@@ -149,7 +149,7 @@ describe("DEVELOPING.md", () => {
   });
 
   it("every path in the guide exists", () => {
-    const inText = backticked.filter(looksLikePath);
+    const inText = backticked.filter(isPath);
     const inTree = treePaths();
     expect(inText).toContain("server/db/migrations.ts");
     expect(inTree).toContain("app/routes/_index.tsx");
