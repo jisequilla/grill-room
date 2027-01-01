@@ -63,14 +63,18 @@ const isIgnoredByGit = (file: string): boolean =>
     env: gitEnv(),
   }).status === 0;
 
-const isTracked = (file: string): boolean => {
+const isTracked = (file: string, source: Source): boolean => {
   const bare = file.replace(/\/$/, "");
   const fromApp = path.posix.join("grill-room", bare);
-  return inApp.has(bare) || inRepository.has(fromApp) || inRepository.has(bare);
+  return (
+    inApp.has(bare) ||
+    inRepository.has(fromApp) ||
+    (source === "text" && inRepository.has(bare))
+  );
 };
 
 const judgePath = (file: string, source: Source): "accepted" | "reported" =>
-  isTracked(file) ||
+  isTracked(file, source) ||
   isIgnoredByGit(file) ||
   (source === "text" && TO_BE_CREATED.has(file))
     ? "accepted"
@@ -158,6 +162,8 @@ describe("DEVELOPING.md", () => {
       ...inText.filter((file) => judgePath(file, "text") === "reported"),
       ...inTree.filter((file) => judgePath(file, "tree") === "reported"),
     ]).toEqual([]);
+    expect(inText).toContain(".github/workflows/checks.yml");
+    expect(inText).toContain("../docs/spikes/claude-code-harness.md");
   }, 30_000);
 
   describe("what a path is judged as", () => {
@@ -188,6 +194,7 @@ describe("DEVELOPING.md", () => {
       { file: "server/lib/", source: "tree", verdict: "reported" },
       { file: "server/routes/api/", source: "tree", verdict: "reported" },
       { file: "lib/", source: "tree", verdict: "reported" },
+      { file: "docs/", source: "tree", verdict: "reported" },
       {
         file: ".agents/skills/extensions/SKILL.md",
         source: "text",

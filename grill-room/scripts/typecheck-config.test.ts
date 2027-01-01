@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -38,7 +38,15 @@ const trackedSources = (): string[] => {
     .filter((file) => file !== "" && existsSync(path.join(APP, file)));
 };
 
-/** The files the compiler reads for `tsconfig.json`, relative to `grill-room/`. */
+/**
+ * A file of the app by its real path. tsc builds the paths it prints from `PWD`,
+ * so in a checkout reached through a symlink they name the link, and `APP` may
+ * name either.
+ */
+const realPath = (file: string): string =>
+  realpathSync(path.resolve(APP, file));
+
+/** The real paths of the files the compiler reads for `tsconfig.json`. */
 const compiledFiles = (): Set<string> =>
   new Set(
     execFileSync(
@@ -48,7 +56,7 @@ const compiledFiles = (): Set<string> =>
     )
       .split("\n")
       .filter(Boolean)
-      .map((file) => path.relative(APP, file)),
+      .map(realPath),
   );
 
 describe("tsconfig.json", () => {
@@ -63,7 +71,9 @@ describe("tsconfig.json", () => {
 
       const compiled = compiledFiles();
 
-      expect(tracked.filter((file) => !compiled.has(file))).toEqual([]);
+      expect(tracked.filter((file) => !compiled.has(realPath(file)))).toEqual(
+        [],
+      );
     },
     TIMEOUT_MS,
   );
