@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import acceptRestatement from "../actions/accept-restatement.js";
 import createSession from "../actions/create-session.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import type { ExplorationRecord } from "./exploration-record.js";
 import {
   buildExportManifest,
   extractSpecSection,
@@ -2842,5 +2843,155 @@ describe("planExport: a decision gets a suggestion exactly when decisions.md mar
         file.relativePath.startsWith("adr-suggestions/"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("planExport: decisions.md exploration fields", () => {
+  const WEIGHED = [
+    {
+      label: "SQLite file",
+      pros: "No server to run.",
+      cons: "One writer at a time.",
+    },
+    { label: "Postgres", pros: "Many writers.", cons: "A server to run." },
+  ];
+  const REASON = "A sync job writes too.";
+  const WEIGHED_LINES = [
+    "- **Explored before answering:**",
+    "  - SQLite file. For: No server to run. Against: One writer at a time.",
+    "  - Postgres. For: Many writers. Against: A server to run.",
+  ];
+
+  const explored = () =>
+    decision("storage", {
+      answer: { text: "SQLite", kind: "own-answer" },
+    });
+
+  function render(
+    decisions: readonly DecisionView[],
+    record: ExplorationRecord,
+    id = "id-storage",
+  ): string {
+    const plan = planExport({
+      history: {},
+      sessionTitle: "Grill Room",
+      idea: "An idea.",
+      specMarkdown: "## Problem\n\nA spec.",
+      tickets: [],
+      decisions,
+      explorationRecords: new Map([[id, record]]),
+      readiness: null,
+      readinessOverride: null,
+      scoutReport: null,
+    });
+    return plan.files.find((file) => file.relativePath === "decisions.md")!
+      .content;
+  }
+
+  /** The storage entry, from its anchor to the end of the file. */
+  function entry(record: ExplorationRecord): string {
+    const content = render([explored()], record);
+    return content.slice(content.indexOf('<a id="storage">'));
+  }
+
+  function expected(...fields: string[]): string {
+    return `${[
+      '<a id="storage"></a>',
+      "### Title of storage",
+      "",
+      "- **Decision:** SQLite",
+      ...fields,
+      "- **Origin:** interviewer · own answer",
+    ].join("\n")}\n`;
+  }
+
+  it("D1: a weighed record writes the first field only", () => {
+    expect(entry({ weighed: WEIGHED, recommendationChange: null })).toBe(
+      expected(...WEIGHED_LINES),
+    );
+  });
+
+  it("D2: a change alone writes the second field only", () => {
+    expect(
+      entry({ weighed: [], recommendationChange: { reason: REASON } }),
+    ).toBe(expected(`- **Recommendation changed while exploring:** ${REASON}`));
+  });
+
+  it("D3: a change with no reason reads yes", () => {
+    expect(entry({ weighed: [], recommendationChange: { reason: null } })).toBe(
+      expected("- **Recommendation changed while exploring:** yes"),
+    );
+  });
+
+  const BROKEN = "One\n- **Origin:**   two";
+  const FLAT = "One - **Origin:** two";
+
+  it.each(["label", "pros", "cons"] as const)(
+    "D4: line breaks in the %s stay on one line",
+    (part) => {
+      const choice = { label: "L", pros: "P", cons: "C", [part]: BROKEN };
+      const flat = { label: "L", pros: "P", cons: "C", [part]: FLAT };
+      expect(entry({ weighed: [choice], recommendationChange: null })).toBe(
+        expected(
+          "- **Explored before answering:**",
+          `  - ${flat.label}. For: ${flat.pros}. Against: ${flat.cons}.`,
+        ),
+      );
+    },
+  );
+
+  it("D4: line breaks in the reason stay on one line", () => {
+    expect(
+      entry({ weighed: [], recommendationChange: { reason: BROKEN } }),
+    ).toBe(expected(`- **Recommendation changed while exploring:** ${FLAT}`));
+  });
+
+  it.each([
+    [
+      "a question mark",
+      { label: "How blunt?", pros: "Many writers", cons: "A server to run." },
+      "How blunt? For: Many writers. Against: A server to run.",
+    ],
+    [
+      "an exclamation mark",
+      { label: "Blunt", pros: "Fast!", cons: "Rude" },
+      "Blunt. For: Fast! Against: Rude.",
+    ],
+    [
+      "a full stop",
+      { label: "Blunt.", pros: "Fast.", cons: "Rude." },
+      "Blunt. For: Fast. Against: Rude.",
+    ],
+  ])("D5: a part ending in %s gains no full stop", (_name, choice, line) => {
+    expect(entry({ weighed: [choice], recommendationChange: null })).toBe(
+      expected("- **Explored before answering:**", `  - ${line}`),
+    );
+  });
+
+  const record: ExplorationRecord = {
+    weighed: WEIGHED,
+    recommendationChange: { reason: REASON },
+  };
+
+  it("D6: an out-of-scope decision is rendered without its record", () => {
+    const content = render(
+      [outOfScope("mobile", "Desktop only.")],
+      record,
+      "id-mobile",
+    );
+    expect(content.slice(content.indexOf("## Out of scope"))).toBe(
+      "## Out of scope\n\n- **Title of mobile**: Desktop only.\n",
+    );
+  });
+
+  it("D6: a kept repo decision is rendered without its record", () => {
+    const content = render(
+      [explored(), keptRepo("repo-stack", "AGENTS.md:12")],
+      record,
+      "id-repo-stack",
+    );
+    expect(content.slice(content.indexOf("## Built under"))).toBe(
+      "## Built under\n\n- `repo-stack`: AGENTS.md:12\n",
+    );
   });
 });

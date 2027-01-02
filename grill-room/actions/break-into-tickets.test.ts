@@ -29,6 +29,7 @@ import {
 import { findLatestTurn } from "../server/turn-records.js";
 import { MAX_TURN_RETRIES } from "../server/turn.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import { seedExploration } from "../test/exploration.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import breakIntoTickets from "./break-into-tickets.js";
 import createSession from "./create-session.js";
@@ -101,6 +102,26 @@ async function aConfirmedSessionWithSpec(
   scriptInterviewer([{ kind: "synthesize-spec", result: { markdown } }]);
   await synthesizeSpec.run({ sessionId: session.id });
   return session.id;
+}
+
+/** Inserts a decision row directly, bypassing the interviewer and any round. */
+async function insertDecision(
+  sessionId: string,
+  overrides: Partial<typeof schema.decisions.$inferInsert> & {
+    id: string;
+    key: string;
+    questionTitle: string;
+  },
+) {
+  const now = new Date().toISOString();
+  await getDb()
+    .insert(schema.decisions)
+    .values({
+      sessionId,
+      createdAt: now,
+      updatedAt: now,
+      ...overrides,
+    });
 }
 
 function ticketsTurn(
@@ -195,6 +216,52 @@ describe("break-into-tickets", () => {
     await expect(breakIntoTickets.run({ sessionId })).rejects.toThrow(
       /spec is out of date/,
     );
+  });
+
+  it("sends an explored decision with its record and the other without", async () => {
+    const sessionId = await aConfirmedSessionWithSpec();
+    await insertDecision(sessionId, {
+      id: "d-storage",
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      offeredChoicesJson: JSON.stringify(["SQLite", "Postgres", "Files"]),
+      choiceRationalesJson: JSON.stringify(["One file.", "Scales.", "Plain."]),
+      choicesAddedByExplorationJson: "[2]",
+      answerKind: "own-answer",
+      currentAnswer: "SQLite",
+      settledAt: new Date().toISOString(),
+    });
+    await insertDecision(sessionId, {
+      id: "d-tone",
+      key: "tone",
+      questionTitle: "How blunt?",
+      answerKind: "own-answer",
+      currentAnswer: "Blunt",
+      settledAt: new Date().toISOString(),
+    });
+    await seedExploration({
+      sessionId,
+      decisionId: "d-storage",
+      state: "done",
+      summary: {
+        choices: [{ label: "Files", pros: "No server", cons: "No queries" }],
+        recommendationChange: null,
+      },
+    });
+    const interviewer = scriptInterviewer([oneGoodTicket]);
+
+    await breakIntoTickets.run({ sessionId });
+
+    const [storage, tone] = ["storage", "tone"].map((key) =>
+      interviewer.requests[0]!.context.decisions.find(
+        (decision) => decision.key === key,
+      ),
+    );
+    expect(storage!.exploration).toEqual({
+      weighed: [{ label: "Files", pros: "No server", cons: "No queries" }],
+      recommendationChange: null,
+    });
+    expect(tone).not.toHaveProperty("exploration");
   });
 
   it("sends the spec's markdown in the request", async () => {

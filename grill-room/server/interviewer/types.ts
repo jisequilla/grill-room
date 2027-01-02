@@ -3,6 +3,7 @@ import type {
   ExplorationMessageAuthor,
   TechnicalLevel,
 } from "../../shared/session-constants.js";
+import type { ExplorationRecord } from "../exploration-record.js";
 import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import type { ProjectServerFacts } from "../project-facts.js";
 import type { InterviewerErrorCode } from "./errors.js";
@@ -78,6 +79,8 @@ export interface DecisionSnapshot {
   introducedBy: "interviewer" | "user" | "repo";
   /** A repo decision's origin; null for every other decision. */
   repo: RepoDecisionOrigin | null;
+  /** What an exploration found; set only for the spec and ticket requests, on a decision that has a record. */
+  exploration?: ExplorationRecord;
 }
 
 /**

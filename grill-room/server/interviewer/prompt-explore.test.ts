@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ExplorationRecord } from "../exploration-record.js";
 import { explorationReplies, explorationSummary } from "./fake-exploration.js";
 import { loadGrillingSkill } from "./instructions.js";
 import {
@@ -741,5 +742,111 @@ describe("the explore seam", () => {
       for (const name of backticked(sentence))
         expect(summaryNames).toContain(name);
     }
+  });
+});
+
+describe("a decision's exploration record in the tree", () => {
+  const record = {
+    weighed: [
+      {
+        label: "SQLite file",
+        pros: "No server to run.",
+        cons: "One writer at a time.",
+      },
+    ],
+    recommendationChange: null,
+  };
+  const WEIGHED_LINES = [
+    "  explored before it was answered:",
+    "    - SQLite file; for: No server to run.; against: One writer at a time.",
+  ];
+  const CHANGE_LINE =
+    "  recommendation changed while exploring: A sync job writes too.";
+
+  /** The decision's whole block in the tree, answered, with what follows its answer line. */
+  function block(
+    exploration: ExplorationRecord,
+    previousAnswers: ExploredDecision["previousAnswers"] = [],
+  ): string {
+    const decision = anExploredDecision({
+      state: "settled",
+      answer: { kind: "own-answer", text: "A file" },
+      previousAnswers,
+      exploration,
+    });
+    const prompt = buildPrompt(
+      aProposeRoundRequest({
+        context: aContext({ decisions: [decision] }),
+      }),
+    );
+    const start = prompt.indexOf("- [storage] (");
+    return prompt.slice(start, prompt.indexOf("\n\n", start));
+  }
+
+  function expected(...lines: string[]): string {
+    return [
+      "- [storage] (settled, added by interviewer) Where does the data live?",
+      "  question: The app stores one owner's sessions.",
+      "  choices:",
+      "    0. SQLite file (you recommended this one) — No server to run; one writer at a time.",
+      "    1. Postgres — Many writers; a server to run.",
+      "  your recommendation was: One owner writes at a time, so a file is enough.",
+      "  depends on: nothing",
+      "  answer (own-answer): A file",
+      ...lines,
+    ].join("\n");
+  }
+
+  it("P1: a weighed record prints the first block only", () => {
+    expect(block(record)).toBe(expected(...WEIGHED_LINES));
+  });
+
+  it("P2: a change alone prints the second line only", () => {
+    expect(
+      block({
+        weighed: [],
+        recommendationChange: { reason: "A sync job writes too." },
+      }),
+    ).toBe(expected(CHANGE_LINE));
+  });
+
+  it("P3: a change with no reason reads yes", () => {
+    expect(block({ weighed: [], recommendationChange: { reason: null } })).toBe(
+      expected("  recommendation changed while exploring: yes"),
+    );
+  });
+
+  it("P4: line breaks and runs of spaces in any part stay on one line", () => {
+    const broken = (name: string) => `${name}\n  broken    up`;
+    expect(
+      block({
+        weighed: [{ label: broken("L"), pros: broken("P"), cons: broken("C") }],
+        recommendationChange: { reason: broken("R") },
+      }),
+    ).toBe(
+      expected(
+        "  explored before it was answered:",
+        "    - L broken up; for: P broken up; against: C broken up",
+        "  recommendation changed while exploring: R broken up",
+      ),
+    );
+  });
+
+  it("P6: the record comes before the previous answers", () => {
+    expect(
+      block(
+        {
+          ...record,
+          recommendationChange: { reason: "A sync job writes too." },
+        },
+        [{ kind: "own-answer", text: "Postgres" }],
+      ),
+    ).toBe(
+      expected(
+        ...WEIGHED_LINES,
+        CHANGE_LINE,
+        "  previously (own-answer): Postgres",
+      ),
+    );
   });
 });

@@ -16,6 +16,7 @@ import type {
   DecisionDispositionTarget,
   TicketKind,
 } from "../shared/session-constants.js";
+import type { ExplorationRecord } from "./exploration-record.js";
 import type { AdrConvention } from "./project-facts.js";
 import type { StoredReadiness } from "./readiness.js";
 import type { ScoutReportWithStaleness } from "./scout-report.js";
@@ -297,6 +298,8 @@ export interface PlanExportInput {
   tickets: readonly ExportTicket[];
   /** The session's whole design tree, states resolved; `decisions.md` is rendered from it. */
   decisions: readonly DecisionView[];
+  /** What each explored decision's exploration found, by decision id. */
+  explorationRecords?: ReadonlyMap<string, ExplorationRecord>;
   /**
    * The session's stored readiness judgment, or null when it has none.
    * `intent.md` renders it only when it was judged for `idea` — this is
@@ -763,6 +766,33 @@ export function adrSuggestionList(
   return adrWorthyDecisions(decisions).map(suggestionOf);
 }
 
+/** An entry's fields for what an exploration found; each only when it has something to say. */
+function explorationFields(record: ExplorationRecord): string[] {
+  const sentence = (text: string) => {
+    const line = oneLine(text);
+    return /[.?!]$/.test(line) ? line : `${line}.`;
+  };
+  const lines: string[] = [];
+  if (record.weighed.length > 0) {
+    lines.push(
+      "- **Explored before answering:**",
+      ...record.weighed.map(
+        ({ label, pros, cons }) =>
+          `  - ${sentence(label)} For: ${sentence(pros)} Against: ${sentence(cons)}`,
+      ),
+    );
+  }
+  if (record.recommendationChange) {
+    lines.push(
+      field(
+        "Recommendation changed while exploring",
+        oneLine(record.recommendationChange.reason ?? "yes"),
+      ),
+    );
+  }
+  return lines;
+}
+
 function renderEntry(
   decision: DecisionView,
   order: ReadonlyMap<string, number>,
@@ -770,6 +800,7 @@ function renderEntry(
   repoDecisions: readonly DecisionView[],
   adrConvention: AdrConvention | null,
   adrWorthy: boolean,
+  exploration: ExplorationRecord | undefined,
 ): string {
   const lines = [
     `<a id="${decisionKey(decision)}"></a>`,
@@ -798,6 +829,8 @@ function renderEntry(
       lines.push(field("Why (interviewer's case)", choice.rationale));
     }
   }
+
+  if (exploration) lines.push(...explorationFields(exploration));
 
   lines.push(field("Origin", originLabel(decision)));
 
@@ -860,6 +893,7 @@ export function renderDecisionsFile(
   sessionTitle: string,
   decisions: readonly DecisionView[],
   adrConvention: AdrConvention | null,
+  explorationRecords: ReadonlyMap<string, ExplorationRecord> = new Map(),
 ): string | null {
   const ordered = topologicalOrder(decisions);
   const order = new Map(ordered.map((decision, index) => [decision.id, index]));
@@ -895,6 +929,7 @@ export function renderDecisionsFile(
           repoDecisions,
           adrConvention,
           worthyIds.has(entry.id),
+          explorationRecords.get(entry.id),
         ),
       ),
     );
@@ -1224,6 +1259,7 @@ export function planExport(input: PlanExportInput): ExportPlan {
     input.sessionTitle,
     input.decisions,
     input.scoutReport?.facts.adrConvention ?? null,
+    input.explorationRecords,
   );
   if (decisionsFile !== null) {
     files.push({ relativePath: DECISIONS_FILE, content: decisionsFile });

@@ -32,6 +32,7 @@ import {
   LOCAL_OWNER_ID,
 } from "../shared/session-constants.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import { seedExploration } from "../test/exploration.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import addDecision from "./add-decision.js";
 import assessReadiness from "./assess-readiness.js";
@@ -2319,6 +2320,37 @@ describe("request-next-round", () => {
     expect((await getTree.run({ sessionId: session.id })).decisions).toEqual(
       [],
     );
+  });
+
+  it("shows an explored decision to the next round without its exploration record", async () => {
+    const session = await aSession();
+    await getDb().insert(schema.decisions).values({
+      id: "d-storage",
+      sessionId: session.id,
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      answerKind: "own-answer",
+      currentAnswer: "A file",
+      settledAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    await seedExploration({
+      sessionId: session.id,
+      decisionId: "d-storage",
+      state: "done",
+      summary: {
+        choices: [{ label: "Files", pros: "No server", cons: "No queries" }],
+        recommendationChange: null,
+      },
+    });
+    const interviewer = scriptInterviewer([round()]);
+
+    await requestNextRound.run({ sessionId: session.id });
+
+    const [storage] = interviewer.requests[0]!.context.decisions;
+    expect(storage).toMatchObject({ key: "storage" });
+    expect(storage).not.toHaveProperty("exploration");
   });
 
   it("shows the interviewer the settled tree on the next turn", async () => {

@@ -5,6 +5,7 @@ import {
   type Depth,
   type TechnicalLevel,
 } from "../../shared/session-constants.js";
+import type { ExplorationRecord } from "../exploration-record.js";
 import type { HandoffFactPack } from "../handoff-fact-pack.js";
 import { numberRanges } from "../tickets.js";
 import { interviewerInstructions, loadSpecTemplate } from "./instructions.js";
@@ -168,6 +169,26 @@ export const CONSISTENCY_DEPTH_BARS: Record<Depth, string | null> = {
 const OPENING_LINE =
   "You are conducting a grilling interview inside the Grill Room app. Your instructions follow verbatim, then the state of the interview, then your task for this turn.";
 
+function renderExploration(record: ExplorationRecord): string[] {
+  const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+  const lines: string[] = [];
+  if (record.weighed.length > 0) {
+    lines.push(
+      "  explored before it was answered:",
+      ...record.weighed.map(
+        ({ label, pros, cons }) =>
+          `    - ${oneLine(label)}; for: ${oneLine(pros)}; against: ${oneLine(cons)}`,
+      ),
+    );
+  }
+  if (record.recommendationChange) {
+    lines.push(
+      `  recommendation changed while exploring: ${oneLine(record.recommendationChange.reason ?? "yes")}`,
+    );
+  }
+  return lines;
+}
+
 function renderDecision(decision: DecisionSnapshot): string {
   const lines = [
     `- [${decision.key}] (${decision.state}, added by ${decision.introducedBy}) ${decision.title}`,
@@ -203,6 +224,9 @@ function renderDecision(decision: DecisionSnapshot): string {
       ? `  answer (${decision.answer.kind}): ${decision.answer.text}`
       : "  answer: none yet",
   );
+  if (decision.exploration) {
+    lines.push(...renderExploration(decision.exploration));
+  }
   for (const previous of decision.previousAnswers) {
     lines.push(`  previously (${previous.kind}): ${previous.text}`);
   }

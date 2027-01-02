@@ -29,6 +29,7 @@ import { getProject } from "../server/projects.js";
 import { storeReadiness, storeReadinessOverride } from "../server/readiness.js";
 import type { ProjectVisibility } from "../shared/session-constants.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import { seedExploration } from "../test/exploration.js";
 import { useTempGitRepos } from "../test/git-repos.js";
 import createSession from "./create-session.js";
 import exportSession from "./export-session.js";
@@ -1147,6 +1148,78 @@ describe("preview-export and export-session", () => {
         working: row!.lastWorkingExportFolder,
       };
     }
+
+    it("carries what an exploration found and never the conversation", async () => {
+      const { root, session } = await aReadySession();
+      const explored = await insertDecision(session.id, {
+        key: "storage",
+        offeredChoicesJson: JSON.stringify(["SQLite", "Postgres", "Files"]),
+        choiceRationalesJson: JSON.stringify([
+          "One file.",
+          "Scales.",
+          "Plain.",
+        ]),
+        choicesAddedByExplorationJson: "[2]",
+        recommendedChoice: 2,
+        recommendedAnswer: "Plain files are enough.",
+        answerKind: "accepted-recommendation",
+        currentAnswer: "Plain files are enough.",
+        previousRecommendationJson: "{}",
+        recommendationChangeReason: "A sync job writes too.",
+      });
+      await insertDecision(session.id, { key: "tone" });
+      await seedExploration({
+        sessionId: session.id,
+        decisionId: explored.id,
+        state: "done",
+        summary: {
+          choices: [{ label: "Files", pros: "No server", cons: "No queries" }],
+          recommendationChange: null,
+        },
+        messages: [
+          ["interviewer", "SECRET-CHAT-LINE from the interviewer"],
+          ["owner", "SECRET-CHAT-LINE from the owner"],
+        ],
+      });
+      await generateHandoff.run({ sessionId: session.id });
+
+      const result = await exportSession.run({
+        sessionId: session.id,
+        slug: "grill-room",
+      });
+
+      const decisionsPath = path.join(
+        root,
+        "docs",
+        "specs",
+        "grill-room",
+        "decisions.md",
+      );
+      const decisionsFile = await fs.readFile(decisionsPath, "utf8");
+      expect(decisionsFile).toContain(
+        [
+          '<a id="storage"></a>',
+          "### Title of storage",
+          "",
+          "- **Decision:** Files",
+          "- **Why (interviewer's case):** Plain.",
+          "- **Recommendation note (interviewer's):** Plain files are enough.",
+          "- **Explored before answering:**",
+          "  - Files. For: No server. Against: No queries.",
+          "- **Recommendation changed while exploring:** A sync job writes too.",
+          "- **Origin:** interviewer · accepted recommendation",
+        ].join("\n"),
+      );
+
+      expect(result.written).toContain(decisionsPath);
+      const everyFile = await listFiles(root);
+      expect(everyFile).toEqual(expect.arrayContaining(result.written));
+      for (const file of everyFile) {
+        expect(await fs.readFile(file, "utf8")).not.toContain(
+          "SECRET-CHAT-LINE",
+        );
+      }
+    });
 
     it("is previewed beside the spec, written, and listed in the manifest", async () => {
       const { root, session } = await aReadySession();

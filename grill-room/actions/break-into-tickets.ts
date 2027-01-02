@@ -10,6 +10,7 @@ import {
   type ConsistencyFailure,
 } from "../server/consistency.js";
 import { getDb, schema } from "../server/db/index.js";
+import { explorationRecords } from "../server/exploration-record.js";
 import { headCommit } from "../server/export-bundle.js";
 import { collectHandoffFactPack } from "../server/handoff-fact-pack.js";
 import {
@@ -209,7 +210,10 @@ export default defineAction({
                   answeringMode: session!.answeringMode,
                   docsFolder: session!.docsFolder,
                   conversationId,
-                  decisions: await decisionSnapshots(rows),
+                  decisions: await decisionSnapshots(
+                    rows,
+                    await explorationRecords(rows),
+                  ),
                   projectContext: await projectContextFor(session!),
                 },
                 specMarkdown: spec!.markdown,
