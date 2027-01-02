@@ -28,18 +28,21 @@ import { Textarea } from "@/components/ui/textarea";
  * Uncontrolled, it renders its own trigger button. Given `open` and
  * `onOpenChange` (the header's overflow menu), it renders only the dialog, and
  * `returnFocusTo` names where focus goes on close, since there is no trigger
- * of its own to return to.
+ * of its own to return to. `initial` is what the two fields hold each time it
+ * opens; without it they are empty.
  */
 export function AddDecisionDialog({
   sessionId,
   open: controlledOpen,
   onOpenChange,
   returnFocusTo,
+  initial,
 }: {
   sessionId: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
+  initial?: { title: string; body: string };
 }) {
   const t = useT();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -47,15 +50,15 @@ export function AddDecisionDialog({
   const open = controlled ? controlledOpen : uncontrolledOpen;
   const setOpen = (next: boolean) =>
     controlled ? onOpenChange?.(next) : setUncontrolledOpen(next);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [body, setBody] = useState(initial?.body ?? "");
 
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
-      setTitle("");
-      setBody("");
+      setTitle(initial?.title ?? "");
+      setBody(initial?.body ?? "");
     }
   }
 

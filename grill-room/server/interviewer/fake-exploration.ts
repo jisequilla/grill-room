@@ -4,7 +4,7 @@ import type { ResultFor } from "./schemas.js";
 /**
  * The scripted exploration of one decision, `storage`: the round that asks
  * it, an opening, a plain reply, one reply per optional part, and a summary.
- * Then the two scenarios of the panel the owner explores a card in.
+ * Then the scenarios of the panel the owner explores a card in.
  * Kept apart from `fake.ts` so it needs no fixture; its values are literals,
  * which `anExploredDecision` in `test-fixtures.ts` copies.
  */
@@ -191,6 +191,41 @@ export function explorePanelTurns(): ScriptedTurn[] {
     twoCardRound(),
     { kind: "explore-decision", result: explorationReplies.opening() },
     { kind: "explore-decision", result: explorationReplies.plain() },
+    { kind: "explore-summary", result: explorationSummary() },
+  ];
+}
+
+/**
+ * Two cards, then an exploration that changes the card: an opening, one reply
+ * with every part but a push-back suggestion, a summary, a reply with only
+ * that suggestion, and the summary again.
+ */
+export function exploreResultsTurns(): ScriptedTurn[] {
+  const { text, revisedRecommendation } =
+    explorationReplies.revisedRecommendation();
+  return [
+    twoCardRound(),
+    { kind: "explore-decision", result: explorationReplies.opening() },
+    {
+      kind: "explore-decision",
+      result: aReply({
+        text,
+        revisedRecommendation,
+        addedChoice: explorationReplies.addedChoice().addedChoice,
+        revisedJudgments:
+          explorationReplies.revisedJudgments().revisedJudgments,
+        preparedAnswer: explorationReplies.preparedAnswer().preparedAnswer,
+        offeredDecision: {
+          ...explorationReplies.offeredDecision().offeredDecision!,
+          body: "A nightly copy, or none.",
+        },
+      }),
+    },
+    { kind: "explore-summary", result: explorationSummary() },
+    {
+      kind: "explore-decision",
+      result: explorationReplies.pushBackSuggestion(),
+    },
     { kind: "explore-summary", result: explorationSummary() },
   ];
 }

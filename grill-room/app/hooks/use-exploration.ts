@@ -18,6 +18,7 @@ import {
   type Exploration,
   type ExplorationProblem,
   type ExplorationRequest,
+  type OpenHow,
 } from "@/lib/exploration";
 
 /** Tailwind's `lg`, from which the design tree has a column of its own. */
@@ -42,6 +43,11 @@ interface ExplorationState {
   /** The decision the panel is about. Kept once the panel closes, for its request and its draft. */
   subject: string | null;
   panelOpen: boolean;
+  /**
+   * When the panel was opened to read a finished exploration, or null when it
+   * is on an open one. A message sent from it makes it one of those.
+   */
+  readingSince: number | null;
   treeOpen: boolean;
   /** The text in the message box. */
   draft: string;
@@ -52,6 +58,7 @@ interface ExplorationState {
 const NOTHING_EXPLORED: ExplorationState = {
   subject: null,
   panelOpen: false,
+  readingSince: null,
   treeOpen: false,
   draft: "",
   request: null,
@@ -81,7 +88,7 @@ export function useExploration({
   const isLg = useIsLg();
   const [state, setState] = useState(NOTHING_EXPLORED);
   const [shownSession, setShownSession] = useState(sessionId);
-  const { subject, panelOpen, request, problem } = state;
+  const { subject, panelOpen, readingSince, request, problem } = state;
 
   // The route's own reading of the round, observed rather than polled again.
   const { data: round } = useActionQuery(
@@ -126,7 +133,7 @@ export function useExploration({
   const requestPending = request !== null;
   const exploringTurn = isExploringTurn(kind, requestPending);
 
-  const { data, isError } = useActionQuery(
+  const { data, dataUpdatedAt, isError } = useActionQuery(
     "get-exploration",
     { decisionId: subject ?? "" },
     {
@@ -178,6 +185,7 @@ export function useExploration({
     (problem.during === "start" || problem.refused || problem.unsent);
   const endedElsewhere =
     panelOpen &&
+    readingSince === null &&
     exploration !== undefined &&
     exploration?.state !== "open" &&
     round !== undefined &&
@@ -192,6 +200,15 @@ export function useExploration({
   const send = useActionMutation("send-exploration-message", options);
   const retry = useActionMutation("retry-exploration-reply", options);
   const finish = useActionMutation("finish-exploration", options);
+
+  /** Opens a finished exploration again, as part of sending a message in it. */
+  async function reopen(decisionId: string) {
+    const opened = await start.mutateAsync({ decisionId });
+    queryClient.setQueryData(
+      ["action", "get-exploration", { decisionId }],
+      opened,
+    );
+  }
 
   function ask(asked: ExplorationRequest): Promise<unknown> {
     const { decisionId } = asked;
@@ -213,12 +230,13 @@ export function useExploration({
   /**
    * Makes a request and, once it settles, reads the exploration and the round
    * again before anything on screen changes, so no reading from during the
-   * turn is shown as if it came after it.
+   * turn is shown as if it came after it. `reopens` makes it a message in a
+   * finished exploration, which is sent only once that one is open again.
    */
   async function run(
     asked: ExplorationRequest,
     changes: Partial<ExplorationState> = {},
-    fromMarker = false,
+    { fromMarker = false, reopens = false } = {},
   ) {
     const { decisionId } = asked;
     setState((before) => ({
@@ -230,7 +248,12 @@ export function useExploration({
     }));
 
     let error: unknown = null;
+    let reopened = false;
     try {
+      if (reopens) {
+        await reopen(decisionId);
+        reopened = true;
+      }
       await ask(asked);
     } catch (caught) {
       error = caught ?? new Error("The request failed.");
@@ -245,6 +268,10 @@ export function useExploration({
       ),
     ]);
 
+    const nowOnOpen =
+      asked.kind === "send" && (reopened || read?.state === "open")
+        ? { readingSince: null }
+        : {};
     const finished =
       asked.kind === "finish" && (error === null || read?.state === "done");
     if (error === null || finished) {
@@ -252,6 +279,7 @@ export function useExploration({
         before.request === asked
           ? {
               ...before,
+              ...nowOnOpen,
               request: null,
               ...(finished ? { panelOpen: false, draft: "" } : {}),
             }
@@ -279,6 +307,7 @@ export function useExploration({
       before.request === asked
         ? {
             ...before,
+            ...nowOnOpen,
             request: null,
             problem: problemNow,
             ...(unsent ? { draft: asked.text } : {}),
@@ -294,6 +323,7 @@ export function useExploration({
   function opening(decisionId: string): Partial<ExplorationState> {
     return {
       panelOpen: true,
+      readingSince: null,
       treeOpen: false,
       ...(decisionId === subject ? {} : { draft: "" }),
     };
@@ -301,11 +331,7 @@ export function useExploration({
 
   function startExploring(decisionId: string) {
     if (requestPending) return;
-    const card = round?.round?.decisions.find(({ id }) => id === decisionId);
-    void run(
-      { kind: "start", decisionId, first: card?.explorationState !== "done" },
-      opening(decisionId),
-    );
+    void run({ kind: "start", decisionId }, opening(decisionId));
   }
 
   return {
@@ -321,7 +347,7 @@ export function useExploration({
     treeOpen: state.treeOpen,
     toggleTree: () =>
       setState((before) => ({ ...before, treeOpen: !before.treeOpen })),
-    open: (decisionId: string, how: "start" | "continue") => {
+    open: (decisionId: string, how: OpenHow) => {
       if (how === "start") {
         startExploring(decisionId);
         return;
@@ -329,6 +355,7 @@ export function useExploration({
       setState((before) => ({
         ...before,
         ...opening(decisionId),
+        readingSince: how === "read" ? Date.now() : null,
         subject: decisionId,
         problem:
           before.problem?.decisionId === decisionId ? before.problem : null,
@@ -339,14 +366,22 @@ export function useExploration({
       if (requestPending) return;
       void run(
         { kind: "finish", decisionId, withoutSummary: false },
-        decisionId === subject ? {} : { draft: "" },
-        true,
+        {
+          readingSince: null,
+          ...(decisionId === subject ? {} : { draft: "" }),
+        },
+        { fromMarker: true },
       );
     },
     /** Everything the panel shows and does, but its title. */
     panel: {
       exploration,
+      outdated: readingSince !== null && dataUpdatedAt <= readingSince,
       readFailed: isError,
+      card:
+        round?.round?.decisions.find((decision) => decision.id === subject) ??
+        null,
+      openDecision: round?.openExplorationDecision ?? null,
       turnStatus,
       runningTurnKind: kind ?? catchingUp?.turnKind ?? null,
       request,
@@ -366,6 +401,7 @@ export function useExploration({
             after: exploration?.messages.length ?? 0,
           },
           { draft: "" },
+          { reopens: exploration?.state === "done" },
         );
       },
       onTryAgain: (again: "start" | "retry" | "finish") => {

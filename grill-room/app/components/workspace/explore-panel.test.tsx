@@ -6,6 +6,7 @@ import {
   ExploreColumn,
   ExplorePanel,
 } from "@/components/workspace/explore-panel";
+import type { RoundCard } from "@/lib/decisions";
 import type { Exploration, ExplorationProblem } from "@/lib/exploration";
 
 vi.mock("@agent-native/core/client/i18n", async (importOriginal) => {
@@ -110,7 +111,7 @@ const REFUSED = "The interviewer is working on this session.";
 const refusal = (during: ExplorationProblem["during"]) =>
   problem(during, REFUSED, { refused: true, unsent: during === "send" });
 
-const start = { kind: "start", decisionId: "storage", first: true } as const;
+const start = { kind: "start", decisionId: "storage" } as const;
 const send = {
   kind: "send",
   decisionId: "storage",
@@ -124,10 +125,30 @@ const finish = {
   withoutSummary: false,
 } as const;
 
+/** The explored card, as far as the panel reads it. */
+const cardWith = (overrides: Partial<RoundCard> = {}) =>
+  ({
+    id: "storage",
+    draft: null,
+    preparedAnswer: null,
+    pushBackSuggestion: null,
+    offeredDecisions: [],
+    ...overrides,
+  }) as unknown as RoundCard;
+const OWN = { id: "storage", title: TITLE };
+const OTHER = { id: "tone", title: "How blunt?" };
+const DRAFT = {
+  answerKind: "own-answer",
+  answer: "Postgres",
+} as RoundCard["draft"];
+
 const props = (overrides: Partial<Props> = {}): Props => ({
   title: TITLE,
   exploration: ANSWERED,
+  outdated: false,
   readFailed: false,
+  card: cardWith(),
+  openDecision: OWN,
   turnStatus: "idle",
   runningTurnKind: null,
   request: null,
@@ -137,6 +158,7 @@ const props = (overrides: Partial<Props> = {}): Props => ({
   onSend: () => {},
   onTryAgain: () => {},
   onFinish: () => {},
+  onAddDecision: () => {},
   onClose: () => {},
   ...overrides,
 });
@@ -432,7 +454,7 @@ describe("ExplorePanel", () => {
     });
     expect(
       shown({
-        request: { ...start, first: false },
+        request: start,
         ...working("explore-decision"),
       }),
     ).toEqual({ ...X3, waiting: WRITING });
@@ -505,19 +527,147 @@ describe("ExplorePanel", () => {
     expect(shown({ problem: problem("start", FAILED) })).toEqual(X4);
   });
 
-  it("opening a finished exploration again waits for nothing the interviewer writes", () => {
-    const done = exploration([["interviewer", "Compared."]], { state: "done" });
-    expect(
-      shown({ exploration: done, request: { ...start, first: false } }),
-    ).toEqual(X8);
-    expect(
-      shown({ exploration: done, problem: problem("start", FAILED) }),
-    ).toEqual({ ...X5, conversation: COMPARED });
-    expect(shown({ exploration: done, problem: refusal("start") })).toEqual({
-      ...X8,
-      says: [REFUSED],
-      ...controls("absent"),
-    });
+  const DONE = exploration([["interviewer", "Compared."]], { state: "done" });
+  const reading = { exploration: DONE, openDecision: null };
+  const G1 = { ...X4, done: "absent" };
+  const G2 = { ...X4, ...controls("absent") };
+
+  it.each<[string, Partial<Props>, unknown]>([
+    ["G1", {}, G1],
+    ["G1, read before the panel was opened", { outdated: true }, G1],
+    ["G2: the card has a draft", { card: cardWith({ draft: DRAFT }) }, G2],
+    ["G2: another exploration is open", { openDecision: OTHER }, G2],
+    ["G2: another kind of turn is working", working("propose-round"), G2],
+    [
+      "G2: another card's reply is being written",
+      working("explore-decision"),
+      G2,
+    ],
+    [
+      "G2: another card's summary is being written",
+      working("explore-summary"),
+      G2,
+    ],
+    ["G2: the session failed", { turnStatus: "failed" }, G2],
+    ["G2: the card is not in the open round", { card: null }, G2],
+    ["G3: a message is being sent", { request: send }, X2],
+    [
+      "G4: the exploration could not be opened again",
+      { problem: refusal("send") },
+      { ...G1, says: [REFUSED] },
+    ],
+    [
+      "G4: the connection was lost",
+      { problem: problem("send", FAILED, { coded: false, unsent: true }) },
+      { ...G1, says: [FAILED] },
+    ],
+    [
+      "G4, then G2",
+      { problem: refusal("send"), openDecision: OTHER },
+      { ...G2, says: [REFUSED] },
+    ],
+  ])("a finished conversation, %s", (_row, input, expected) => {
+    expect(shown({ ...reading, ...input })).toEqual(expected);
+  });
+
+  it.each<[string, Partial<Props>, unknown]>([
+    ["with nothing else going on", {}, X8],
+    ["while another card's turn runs", working("explore-decision"), X8],
+    ["once its message is being sent", { request: send }, X2],
+  ])(
+    "G11: one last read as open has its controls disabled %s",
+    (_row, input, expected) => {
+      expect(shown({ outdated: true, ...input })).toEqual(expected);
+    },
+  );
+
+  /** The offers, each by its test id and text. */
+  function offers(overrides: Partial<Props>) {
+    const html = markup(<ExplorePanel {...props(overrides)} />);
+    return [
+      ...html.matchAll(
+        /data-testid="(panel-[a-z-]+|offered-decision)"[^>]*>(.*?)<\/div>/gs,
+      ),
+    ].map((match) => [match[1], plain(match[2]!)]);
+  }
+  const PREPARED = { preparedAnswer: { choice: 1, text: "Postgres" } };
+  const PUSH_BACK = { pushBackSuggestion: { reason: "Hosting decides it." } };
+  const DECISIONS = {
+    offeredDecisions: [
+      { title: "Who backs up?", body: "Nightly, or none." },
+      { title: "Who pays?", body: " " },
+    ],
+  };
+  const ALL = cardWith({ ...PREPARED, ...PUSH_BACK, ...DECISIONS });
+  const F1 = [
+    "panel-prepared-answer",
+    "Answer the interviewer preparedPostgresConfirm it on the card.",
+  ];
+  const F2 = [
+    "panel-push-back-suggestion",
+    "The interviewer suggests pushing backHosting decides it.Confirm it on the card.",
+  ];
+  const F3 = [
+    [
+      "offered-decision",
+      "Belongs in a decision of its ownWho backs up?Nightly, or none.Add to the tree…",
+    ],
+    [
+      "offered-decision",
+      "Belongs in a decision of its ownWho pays?Add to the tree…",
+    ],
+  ];
+
+  it("F1: the prepared answer, to confirm on the card", () => {
+    expect(offers({ card: cardWith(PREPARED) })).toEqual([F1]);
+  });
+
+  it("F2: the push-back suggestion, to confirm on the card", () => {
+    expect(offers({ card: cardWith(PUSH_BACK) })).toEqual([F2]);
+  });
+
+  it("F3: each offered decision, in order, with its button", () => {
+    expect(offers({ card: cardWith(DECISIONS) })).toEqual(F3);
+  });
+
+  it("F1-F3: after the last message", () => {
+    const html = markup(<ExplorePanel {...props({ card: ALL })} />);
+    expect(html.indexOf("panel-prepared-answer")).toBeGreaterThan(
+      html.indexOf("Compared."),
+    );
+    expect(offers({ card: ALL })).toEqual([F1, F2, ...F3]);
+  });
+
+  it("F3: an answered card, its conversation finished, still offers decisions", () => {
+    const card = { ...ALL, draft: DRAFT } as RoundCard;
+    expect(offers({ ...reading, card })).toEqual(F3);
+  });
+
+  it.each<[string, Partial<Props>]>([
+    [
+      "a reply is awaited",
+      { exploration: OWED, ...working("explore-decision") },
+    ],
+    ["a summary is awaited", { request: finish }],
+    ["a message is being sent", { request: send }],
+    ["the last message has no answer", { exploration: OWED }],
+    [
+      "the last message has no answer and another kind of turn works",
+      { exploration: OWED, ...working("propose-round") },
+    ],
+    ["the card is not in the open round", { card: null }],
+    ["the conversation has not been read", { exploration: undefined }],
+  ])("F6: no offers when %s", (_row, input) => {
+    expect(offers({ card: ALL, ...input })).toEqual([]);
+  });
+
+  it("F4: the button hands over the decision it is about", () => {
+    const onAddDecision = vi.fn();
+    markup(<ExplorePanel {...props({ card: ALL, onAddDecision })} />);
+    expect(onAddDecision).not.toHaveBeenCalled();
+    // The last one rendered is the last one offered.
+    clicks["Add to the tree…"]!();
+    expect(onAddDecision.mock.calls).toEqual([[DECISIONS.offeredDecisions[1]]]);
   });
 
   it("ending without a summary does not say one is being written", () => {

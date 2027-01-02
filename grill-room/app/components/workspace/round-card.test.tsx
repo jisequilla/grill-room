@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RoundCard } from "@/components/workspace/round-card";
 import type { RoundCard as RoundCardData } from "@/lib/decisions";
-import type { CardExploration } from "@/lib/exploration";
+import {
+  isExplorationBusy,
+  type CardExploration,
+  type OpenHow,
+} from "@/lib/exploration";
 
 const EXPLORE: CardExploration = {
   show: "button",
@@ -14,15 +18,16 @@ const EXPLORE: CardExploration = {
   finishFirst: null,
 };
 
-const { mutate, clicks, variants, classes } = vi.hoisted(() => ({
+const { mutate, saving, clicks, variants, classes } = vi.hoisted(() => ({
   mutate: vi.fn(),
+  saving: { isPending: false },
   clicks: {} as Record<string, () => void>,
   variants: {} as Record<string, string | null | undefined>,
   classes: {} as Record<string, string>,
 }));
 
 vi.mock("@agent-native/core/client/hooks", () => ({
-  useActionMutation: () => ({ mutate, isPending: false }),
+  useActionMutation: () => ({ mutate, isPending: saving.isPending }),
   actionErrorMessage: () => null,
 }));
 
@@ -174,7 +179,8 @@ function render(
     expanded?: boolean;
     disabled?: boolean;
     exploration?: CardExploration;
-    onOpenExploration?: (how: "start" | "continue") => void;
+    explorationBusy?: boolean;
+    onOpenExploration?: (how: OpenHow) => void;
     onFinishExploration?: () => void;
   } = {},
   Component: typeof RoundCard = RoundCard,
@@ -192,6 +198,7 @@ function render(
       expanded={props.expanded ?? true}
       onExpandedChange={() => {}}
       exploration={props.exploration ?? EXPLORE}
+      explorationBusy={props.explorationBusy ?? false}
       onOpenExploration={props.onOpenExploration ?? (() => {})}
       onFinishExploration={props.onFinishExploration ?? (() => {})}
     />,
@@ -418,6 +425,7 @@ describe("the header row keeps what the header held", () => {
         expanded: false,
         onExpandedChange,
         exploration: EXPLORE,
+        explorationBusy: false,
         onOpenExploration: () => {},
         onFinishExploration: () => {},
       });
@@ -861,6 +869,322 @@ describe("the card's exploration", () => {
     expect(onFinishExploration).not.toHaveBeenCalled();
     clicks["explore-finish"]!();
     expect(onFinishExploration).toHaveBeenCalledTimes(1);
+  });
+});
+
+const STORAGE: Partial<RoundCardData> = {
+  choices: [
+    { label: "SQLite file", rationale: "No server to run." },
+    { label: "Postgres", rationale: "Many writers." },
+    { label: "A JSON file", rationale: "Simplest." },
+  ],
+  recommendedChoice: 1,
+};
+const shows = (html: string, testId: string) =>
+  html.includes(`data-testid="${testId}"`);
+const isDisabled = (html: string, testId: string) =>
+  / disabled(=|[\s>])/.test(openingTag(html, testId));
+
+describe("what an exploration changed on the card", () => {
+  const REASON = "The owner said a sync job writes alongside them.";
+  const OLDER = "An older reason.";
+  const changed = {
+    ...STORAGE,
+    recommendationChanged: true,
+    recommendationChangeReason: REASON,
+  };
+  const summary = { choices: [], recommendationChange: OLDER };
+
+  /** The text of each choice's first line: its label and its badges. */
+  const choiceLines = (html: string) =>
+    [
+      ...html.matchAll(
+        /data-testid="choice-chip"[^>]*>(.*?)<span class="mt-1 block/gs,
+      ),
+    ].map((match) => match[1]!.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"));
+
+  it("N1: a choice an exploration added is marked New, beside Recommended when it has both", () => {
+    expect(
+      choiceLines(render({ ...STORAGE, choicesAddedByExploration: [2] })),
+    ).toEqual(["|SQLite file|", "|Postgres|Recommended|", "|A JSON file|New|"]);
+
+    const both = render({ ...STORAGE, choicesAddedByExploration: [1] });
+    expect(choiceLines(both)).toEqual([
+      "|SQLite file|",
+      "|Postgres|Recommended|New|",
+      "|A JSON file|",
+    ]);
+    expect(text(both, "new-choice")).toBe("New");
+    expect(shows(render(STORAGE), "new-choice")).toBe(false);
+  });
+
+  it.each([
+    ["unfolded", {}, {}],
+    ["folded", { draft: OWN_ANSWER }, { foldable: true, expanded: false }],
+  ])("N2: Level changed is right after the level, %s", (_name, card, props) => {
+    const html = render({ ...ROW_1, ...card, levelChanged: true }, props);
+    expect(text(html, "level-changed")).toBe("Level changed");
+    expect(text(html, "attention-level-row")).toBe(
+      `Quick lookLevel changed${ROW_1.levelReason}`,
+    );
+  });
+
+  it("N2: says nothing when the level did not change", () => {
+    expect(shows(render(ROW_1), "level-changed")).toBe(false);
+  });
+
+  it("N3: says nothing about a card with no level", () => {
+    const html = render({ levelChanged: true });
+    expect(shows(html, "level-changed")).toBe(false);
+    expect(html).not.toContain("Level changed");
+  });
+
+  it("N4: the recommendation says why it changed, above its text", () => {
+    const html = render({
+      ...changed,
+      explorationState: "done",
+      explorationSummary: summary,
+    });
+    expect(text(html, "recommendation-changed")).toBe(
+      `Changed while exploring: ${REASON}`,
+    );
+    expect(html).not.toContain(OLDER);
+    expect(
+      depthInRecommendationBlock(html, "recommendation-changed"),
+    ).toBeGreaterThanOrEqual(1);
+    expect(openingIndex(html, "recommendation-changed")).toBeLessThan(
+      html.indexOf("Keep it on one page."),
+    );
+    expect(shows(render(STORAGE), "recommendation-changed")).toBe(false);
+  });
+
+  it("N5: with no reason it says only that it changed, whatever the summary says", () => {
+    const html = render({
+      ...changed,
+      recommendationChangeReason: null,
+      explorationState: "done",
+      explorationSummary: summary,
+    });
+    expect(text(html, "recommendation-changed")).toBe(
+      "Changed while exploring.",
+    );
+    expect(html).not.toContain(OLDER);
+  });
+
+  it("N6: an answered card says nothing about it", () => {
+    const html = render({ ...changed, draft: OWN_ANSWER });
+    expect(shows(html, "recommendation-block")).toBe(true);
+    expect(shows(html, "recommendation-changed")).toBe(false);
+    expect(html).not.toContain("Changed while exploring");
+  });
+});
+
+describe("the exploration's summary on the card", () => {
+  const SUMMARY: RoundCardData["explorationSummary"] = {
+    choices: [
+      { label: "SQLite file", pros: "No server.", cons: "One writer." },
+      { label: "Postgres", pros: "Many writers.", cons: "A server." },
+    ],
+    recommendationChange: "A sync job writes too.",
+  };
+  const done = {
+    explorationState: "done",
+    explorationSummary: SUMMARY,
+  } as const;
+  const FOUND =
+    "What exploring foundSQLite fileForNo server.AgainstOne writer.PostgresForMany writers.AgainstA server.Read the conversation";
+
+  it.each([
+    ["unanswered", {}],
+    ["answered", { draft: OWN_ANSWER }],
+  ])("S1: each choice with its pros and cons, %s", (_name, card) => {
+    const html = render({ ...STORAGE, ...done, ...card });
+    expect(text(html, "exploration-summary")).toBe(FOUND);
+    expect(html).not.toContain("A sync job writes too.");
+    const at = openingIndex(html, "exploration-summary");
+    expect(at).toBeGreaterThan(openingIndex(html, "recommendation-block"));
+    expect(at).toBeLessThan(openingIndex(html, "steering-move"));
+  });
+
+  it("S1: a folded card does not show it", () => {
+    const html = render(
+      { ...done, draft: OWN_ANSWER },
+      { foldable: true, expanded: false },
+    );
+    expect(shows(html, "exploration-summary")).toBe(false);
+  });
+
+  it("S2: done without a summary still leads to the conversation", () => {
+    const html = render({ explorationState: "done" });
+    expect(text(html, "exploration-summary")).toBe(
+      "Explored without a summaryRead the conversation",
+    );
+  });
+
+  it.each(["open", null] as const)("S3: nothing while %s", (state) => {
+    const html = render({ ...done, explorationState: state });
+    expect(shows(html, "exploration-summary")).toBe(false);
+    expect(shows(html, "read-conversation")).toBe(false);
+  });
+
+  it.each([
+    ["a turn is working", "working", false, true],
+    ["a request is pending", "idle", true, true],
+    ["neither", "idle", false, false],
+    ["the session failed", "failed", false, false],
+  ] as const)(
+    "Read the conversation with %s",
+    (_name, turnStatus, requestPending, disabled) => {
+      const html = render(done, {
+        explorationBusy: isExplorationBusy(turnStatus, requestPending),
+      });
+      expect(isDisabled(html, "read-conversation")).toBe(disabled);
+    },
+  );
+
+  it("Read the conversation is enabled while another exploration holds Explore again", () => {
+    const html = render(done, {
+      exploration: {
+        ...EXPLORE,
+        again: true,
+        disabled: true,
+        finishFirst: "How blunt?",
+      },
+    });
+    expect(isDisabled(html, "explore")).toBe(true);
+    expect(isDisabled(html, "read-conversation")).toBe(false);
+  });
+
+  it("Read the conversation and Explore again ask for the same thing", () => {
+    const onOpenExploration = vi.fn();
+    render(done, {
+      exploration: { ...EXPLORE, again: true },
+      onOpenExploration,
+    });
+    clicks["read-conversation"]!();
+    clicks.explore!();
+    expect(onOpenExploration.mock.calls).toEqual([["read"], ["read"]]);
+  });
+});
+
+describe("what the interviewer offers on the card", () => {
+  const WORDED = "Postgres, on the smallest plan.";
+  const REASON = "Storage is decided by the hosting card.";
+  const prepared = (answer: string, choice: number | null = 1) => ({
+    ...STORAGE,
+    preparedAnswer: { choice, text: answer },
+  });
+  const pushBack = { ...STORAGE, pushBackSuggestion: { reason: REASON } };
+
+  /** What pressing a button saves, after a check that rendering saved nothing. */
+  function saved(card: Partial<RoundCardData>, button: string) {
+    mutate.mockClear();
+    render(card);
+    expect(mutate).not.toHaveBeenCalled();
+    clicks[button]!();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    return mutate.mock.calls[0]![0] as unknown;
+  }
+
+  it("O1: the prepared answer is above the choices, with its button", () => {
+    const html = render(prepared(WORDED));
+    expect(text(html, "prepared-answer")).toBe(
+      `Answer the interviewer prepared${WORDED}Use this answer`,
+    );
+    expect(openingIndex(html, "prepared-answer")).toBeLessThan(
+      openingIndex(html, "choice-chip"),
+    );
+    expect(shows(html, "push-back-suggestion")).toBe(false);
+    expect(variants["prepared-answer-confirm"]).toBe("outline");
+  });
+
+  it.each([
+    ["a text that is no label", WORDED, 1],
+    ["the label of a choice that is not recommended", "SQLite file", 0],
+    ["a text with space around it", `  ${WORDED}\n`, 1],
+  ])("O2: %s is saved as it is shown", (_name, answer, choice) => {
+    expect(saved(prepared(answer, choice), "prepared-answer-confirm")).toEqual({
+      decisionId: "d-name",
+      answerKind: "own-answer",
+      answer,
+    });
+  });
+
+  it("O2: with nothing recommended, a label is an own answer", () => {
+    const card = {
+      ...prepared("Postgres"),
+      recommendedChoice: null,
+      recommendedAnswer: null,
+    };
+    expect(saved(card, "prepared-answer-confirm")).toEqual({
+      decisionId: "d-name",
+      answerKind: "own-answer",
+      answer: "Postgres",
+    });
+  });
+
+  it.each(["Postgres", " Postgres\n"])(
+    "O3: the recommended choice's label (%j) accepts the recommendation",
+    (answer) => {
+      const accepted = saved(prepared(answer, null), "prepared-answer-confirm");
+      expect(accepted).toEqual({
+        decisionId: "d-name",
+        answerKind: "accepted-recommendation",
+      });
+    },
+  );
+
+  it("O4: the push-back suggestion saves its reason, and Push back stays", () => {
+    const html = render(pushBack);
+    expect(text(html, "push-back-suggestion")).toBe(
+      `The interviewer suggests pushing back${REASON}Push back with this reason`,
+    );
+    expect(shows(html, "prepared-answer")).toBe(false);
+    expect(html).toMatch(/data-testid="steering-move"[^>]*>Push back</);
+    expect(saved(pushBack, "push-back-suggestion-confirm")).toEqual({
+      decisionId: "d-name",
+      answerKind: "pushed-back",
+      answer: REASON,
+    });
+  });
+
+  it("O5: an answered card shows neither", () => {
+    const html = render({
+      ...prepared(WORDED),
+      ...pushBack,
+      draft: OWN_ANSWER,
+    });
+    expect(shows(html, "choice-chip")).toBe(true);
+    expect(shows(html, "prepared-answer")).toBe(false);
+    expect(shows(html, "push-back-suggestion")).toBe(false);
+  });
+
+  it("O6: both buttons wait for a round being submitted and an answer being saved", () => {
+    const both = { ...prepared(WORDED), ...pushBack };
+    const disabled = (html: string) =>
+      ["prepared-answer-confirm", "push-back-suggestion-confirm"].map((id) =>
+        isDisabled(html, id),
+      );
+    expect(disabled(render(both))).toEqual([false, false]);
+    expect(disabled(render(both, { disabled: true }))).toEqual([true, true]);
+    saving.isPending = true;
+    try {
+      expect(disabled(render(both))).toEqual([true, true]);
+    } finally {
+      saving.isPending = false;
+    }
+  });
+
+  it("O7: both show, the prepared answer first", () => {
+    const html = render({ ...prepared(WORDED), ...pushBack });
+    const order = ["prepared-answer", "push-back-suggestion", "choice-chip"];
+    expect(order.map((testId) => shows(html, testId))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const at = order.map((testId) => openingIndex(html, testId));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 });
 

@@ -6,6 +6,7 @@ import {
   useRef,
   type ElementType,
   type ReactNode,
+  type Ref,
 } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -19,14 +20,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Markdown } from "@/components/workspace/markdown";
-import type { TurnStatus } from "@/lib/decisions";
+import type { RoundCard, TurnStatus } from "@/lib/decisions";
 import {
   conversation,
   explorePanelView,
+  standing,
   type Exploration,
   type ExplorationProblem,
   type ExplorationRequest,
   type ExplorePanelView,
+  type OpenDecision,
 } from "@/lib/exploration";
 import { roundCardAnchorId } from "@/lib/review-digest";
 import { cn } from "@/lib/utils";
@@ -36,8 +39,13 @@ export interface ExplorePanelProps {
   title: string;
   /** Undefined until it has been read. */
   exploration: Exploration | undefined;
+  /** Whether it was read before the panel was opened to read it. */
+  outdated: boolean;
   /** Whether that first reading failed. */
   readFailed: boolean;
+  /** The explored card in the open round, or null when it is not in it. */
+  card: RoundCard | null;
+  openDecision: OpenDecision;
   turnStatus: TurnStatus;
   runningTurnKind: string | null;
   /** This tab's request about this exploration that has not settled yet. */
@@ -50,7 +58,11 @@ export interface ExplorePanelProps {
   onSend: () => void;
   onTryAgain: (request: NonNullable<ExplorePanelView["tryAgain"]>) => void;
   onFinish: (withoutSummary: boolean) => void;
+  /** Opens the add-decision dialog with a decision the interviewer offered. */
+  onAddDecision: (offered: RoundCard["offeredDecisions"][number]) => void;
   onClose: () => void;
+  /** The panel's root, which takes focus back from that dialog. */
+  rootRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -61,7 +73,10 @@ export interface ExplorePanelProps {
 export function ExplorePanel({
   title,
   exploration,
+  outdated,
   readFailed,
+  card,
+  openDecision,
   turnStatus,
   runningTurnKind,
   request,
@@ -71,7 +86,9 @@ export function ExplorePanel({
   onSend,
   onTryAgain,
   onFinish,
+  onAddDecision,
   onClose,
+  rootRef,
   as: Title = "h4",
   compact = false,
   className,
@@ -90,11 +107,17 @@ export function ExplorePanel({
   const messages = conversation(exploration, request);
   const view = explorePanelView({
     exploration,
+    outdated,
+    card,
+    openDecision,
     turnStatus,
     runningTurnKind,
     request,
     problem,
   });
+  const showsOffers =
+    view.waiting === null &&
+    messages[messages.length - 1]?.author === "interviewer";
   const { tryAgain } = view;
   const saysSomething =
     view.unanswered || view.problem !== null || tryAgain !== null;
@@ -116,6 +139,8 @@ export function ExplorePanel({
 
   return (
     <div
+      ref={rootRef}
+      tabIndex={-1}
       className={cn("flex min-h-0 flex-col outline-none", className)}
       data-testid="explore-panel"
     >
@@ -175,6 +200,9 @@ export function ExplorePanel({
             </li>
           ))}
         </ol>
+        {showsOffers && card !== null ? (
+          <PanelOffers card={card} onAddDecision={onAddDecision} />
+        ) : null}
         {view.waiting ? (
           <p
             role="status"
@@ -244,14 +272,17 @@ export function ExplorePanel({
             onChange={(event) => onDraftChange(event.target.value)}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <PanelButton
-              disabled={view.controls === "disabled"}
-              onClick={() => onFinish(false)}
-            >
-              {t("workspace.exploreDone")}
-            </PanelButton>
+            {view.controls === "send-only" ? null : (
+              <PanelButton
+                disabled={view.controls === "disabled"}
+                onClick={() => onFinish(false)}
+              >
+                {t("workspace.exploreDone")}
+              </PanelButton>
+            )}
             <PanelButton
               type="submit"
+              className="ml-auto"
               disabled={view.controls === "disabled" || draft.trim() === ""}
             >
               {t("workspace.exploreSend")}
@@ -263,14 +294,97 @@ export function ExplorePanel({
   );
 }
 
+/**
+ * What the interviewer offers, after its last message. An answer is confirmed
+ * on the card, so only a decision of its own has a button here.
+ */
+function PanelOffers({
+  card,
+  onAddDecision,
+}: {
+  card: RoundCard;
+  onAddDecision: ExplorePanelProps["onAddDecision"];
+}) {
+  const t = useT();
+  const { preparedAnswer, pushBackSuggestion } = standing(card);
+
+  return (
+    <>
+      {preparedAnswer ? (
+        <PanelOffer
+          testId="panel-prepared-answer"
+          heading={t("workspace.preparedAnswer")}
+          text={preparedAnswer.text}
+        >
+          <p className="text-xs text-muted-foreground">
+            {t("workspace.confirmOnCard")}
+          </p>
+        </PanelOffer>
+      ) : null}
+      {pushBackSuggestion ? (
+        <PanelOffer
+          testId="panel-push-back-suggestion"
+          heading={t("workspace.pushBackSuggestion")}
+          text={pushBackSuggestion.reason}
+        >
+          <p className="text-xs text-muted-foreground">
+            {t("workspace.confirmOnCard")}
+          </p>
+        </PanelOffer>
+      ) : null}
+      {card.offeredDecisions.map((offered) => (
+        <PanelOffer
+          key={offered.title}
+          testId="offered-decision"
+          heading={t("workspace.offeredDecision")}
+          text={offered.title}
+        >
+          {offered.body.trim() === "" ? null : (
+            <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">
+              {offered.body}
+            </p>
+          )}
+          <PanelButton onClick={() => onAddDecision(offered)}>
+            {t("workspace.offeredDecisionAdd")}
+          </PanelButton>
+        </PanelOffer>
+      ))}
+    </>
+  );
+}
+
+function PanelOffer({
+  testId,
+  heading,
+  text,
+  children,
+}: {
+  testId: string;
+  heading: string;
+  text: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-2 border-t px-4 py-3" data-testid={testId}>
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {heading}
+      </p>
+      <p className="text-sm break-words whitespace-pre-wrap">{text}</p>
+      {children}
+    </div>
+  );
+}
+
 /** Outlined like every other control beside the round, whose submit is the one Ember button. */
 function PanelButton({
   type = "button",
   disabled,
   onClick,
+  className,
   children,
 }: {
   type?: "button" | "submit";
+  className?: string;
   disabled?: boolean;
   onClick?: () => void;
   children: ReactNode;
@@ -280,7 +394,10 @@ function PanelButton({
       type={type}
       size="sm"
       variant="outline"
-      className="border border-border bg-transparent hover:bg-accent"
+      className={cn(
+        "border border-border bg-transparent hover:bg-accent",
+        className,
+      )}
       disabled={disabled}
       onClick={onClick}
     >
@@ -297,7 +414,7 @@ function focusExploredCard(decisionId: string) {
   document
     .getElementById(roundCardAnchorId(decisionId))
     ?.querySelector<HTMLElement>(
-      '[data-testid="exploration-open"] button, [data-testid="explore"]',
+      '[data-testid="exploration-open"] button, [data-testid="explore"]:enabled, [data-testid="read-conversation"]',
     )
     ?.focus({ preventScroll: true });
 }

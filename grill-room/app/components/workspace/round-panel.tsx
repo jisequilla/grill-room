@@ -23,9 +23,11 @@ import {
 import type { TreeDecision } from "@/lib/decisions";
 import {
   cardExploration,
+  isExplorationBusy,
   isExploringTurn,
   submitHold,
   type ExplorationRequest,
+  type OpenHow,
   type SubmitHold,
 } from "@/lib/exploration";
 import { roundCardAnchorId } from "@/lib/review-digest";
@@ -93,7 +95,7 @@ export interface RoundExploration {
   requestKind: ExplorationRequest["kind"] | null;
   /** The decision the panel is open on, or null while it is closed. */
   panelDecisionId: string | null;
-  onOpen: (decisionId: string, how: "start" | "continue") => void;
+  onOpen: (decisionId: string, how: OpenHow) => void;
   onFinish: (decisionId: string) => void;
 }
 
@@ -328,6 +330,10 @@ export function RoundPanel({
                 requestPending: exploration.requestKind !== null,
                 panelDecisionId: exploration.panelDecisionId,
               })}
+              explorationBusy={isExplorationBusy(
+                round.turnStatus,
+                exploration.requestKind !== null,
+              )}
               onOpenExploration={(how) => exploration.onOpen(card.id, how)}
               onFinishExploration={() => exploration.onFinish(card.id)}
             />

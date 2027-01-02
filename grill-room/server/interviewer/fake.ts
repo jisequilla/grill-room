@@ -4,6 +4,7 @@ import {
   explorationTurns,
   explorePanelFailuresTurns,
   explorePanelTurns,
+  exploreResultsTurns,
 } from "./fake-exploration.js";
 import { observeCall, schemaIssuesReason, type CallResult } from "./observe.js";
 import { READINESS_OVERRIDE_SENTENCE } from "./prompt.js";
@@ -313,6 +314,7 @@ export const fakeScenarios: Record<string, Scenario> = {
     turns: explorePanelFailuresTurns(rateLimitedTurn),
     delayMs: 1_000,
   },
+  "explore-results": { turns: exploreResultsTurns(), delayMs: 1_000 },
   ...(demoScenario ? { [DEMO_SCENARIO]: demoScenario } : {}),
 };
 

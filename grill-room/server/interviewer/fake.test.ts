@@ -1065,7 +1065,11 @@ describe("the fake's exploration turns", () => {
     });
 
   it("the explore-panel scenarios open on storage and tone", () => {
-    for (const name of ["explore-panel", "explore-panel-failures"]) {
+    for (const name of [
+      "explore-panel",
+      "explore-panel-failures",
+      "explore-results",
+    ]) {
       const [round] = fakeScenarios[name]!.turns;
       const { proposedDecisions } = (round as { result: ProposeRoundResult })
         .result;
@@ -1107,6 +1111,37 @@ describe("the fake's exploration turns", () => {
       ["explore-decision", explorationReplies.plain()],
       ["explore-summary", "rate-limited"],
       ["explore-summary", "rate-limited"],
+    ]);
+  });
+
+  it("explore-results serves an opening, a reply that changes the card, a summary, a push-back suggestion and the summary again", () => {
+    expect(fakeScenarios["explore-results"]?.delayMs).toBe(1_000);
+    expect(served("explore-results")).toEqual([
+      ["explore-decision", explorationReplies.opening()],
+      [
+        "explore-decision",
+        {
+          ...explorationReplies.revisedRecommendation(),
+          addedChoice: {
+            label: "A JSON file",
+            rationale: "Simplest; no queries.",
+          },
+          revisedJudgments: {
+            ownerCostly: true,
+            closeCall: true,
+            pureTaste: false,
+            levelReason: "Costly for the owner and a close call.",
+          },
+          preparedAnswer: { choice: 1, text: "Postgres" },
+          offeredDecision: {
+            title: "Who backs up the data?",
+            body: "A nightly copy, or none.",
+          },
+        },
+      ],
+      ["explore-summary", explorationSummary()],
+      ["explore-decision", explorationReplies.pushBackSuggestion()],
+      ["explore-summary", explorationSummary()],
     ]);
   });
 
