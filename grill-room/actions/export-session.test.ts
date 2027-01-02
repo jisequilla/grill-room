@@ -1196,6 +1196,15 @@ describe("preview-export and export-session", () => {
         "decisions.md",
       );
       const decisionsFile = await fs.readFile(decisionsPath, "utf8");
+      expect(result.written).toContain(decisionsPath);
+      const everyFile = await listFiles(root);
+      expect(everyFile).toEqual(expect.arrayContaining(result.written));
+      for (const file of everyFile) {
+        expect(await fs.readFile(file, "utf8")).not.toContain(
+          "SECRET-CHAT-LINE",
+        );
+      }
+
       expect(decisionsFile).toContain(
         [
           '<a id="storage"></a>',
@@ -1210,15 +1219,6 @@ describe("preview-export and export-session", () => {
           "- **Origin:** interviewer · accepted recommendation",
         ].join("\n"),
       );
-
-      expect(result.written).toContain(decisionsPath);
-      const everyFile = await listFiles(root);
-      expect(everyFile).toEqual(expect.arrayContaining(result.written));
-      for (const file of everyFile) {
-        expect(await fs.readFile(file, "utf8")).not.toContain(
-          "SECRET-CHAT-LINE",
-        );
-      }
     });
 
     it("is previewed beside the spec, written, and listed in the manifest", async () => {
