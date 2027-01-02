@@ -77,7 +77,7 @@ A finding about the PR body, or about a missing Evidence entry, has `file: "PR b
 
 ## Judging survivors
 
-The Mutation section lists each survivor as `file:line mutator (status)`. The path is relative to `grill-room/`.
+The Mutation section lists each survivor as `file:line mutator (status)`. The path is relative to `grill-room/`. An unconfirmed one reads `file:line mutator (status, unconfirmed: start-end)`: only the changed tests judged it, so an unchanged test may still kill it. A mutant with no verdict is in a line `Not judged, claimed, <reason> (<count>): <file>:<start>-<end>, …` or `Not judged, not claimed, …`.
 
 A line is covered when it falls inside any Evidence range on the same path, from any Evidence entry, ends included. You strip a leading `grill-room/` from each Evidence range before comparing. The `evidence` for a survivor finding is `(cd grill-room && pnpm test:mutate --mutate <file>:<line>-<line>)`.
 
@@ -90,6 +90,12 @@ A line is covered when it falls inside any Evidence range on the same path, from
 | `server/ordering.ts:29` | `nit` |
 | `server/other.ts:24` | `nit`: the path must match too |
 | `server/a.ts:22`, where another entry's ranges are `grill-room/server/a.ts:1-5,grill-room/server/a.ts:20-25` | `blocker`: the second range covers it |
+| An unconfirmed survivor inside an Evidence range, such as `- server/ordering.ts:24 ConditionalExpression (Survived, unconfirmed: 24-26)` | Run `(cd grill-room && pnpm test:mutate --mutate <file>:<start>-<end>)`, with the two lines after `unconfirmed:`. `blocker` when it survives again, none when it is killed. When that run gives no verdict: `blocker`, as for any survivor there |
+| An unconfirmed survivor outside every Evidence range | `nit`, without a run |
+| A `Not judged, claimed, no coverage data` line, for spans inside an Evidence range | `blocker`, because no test may reach the lines. No finding only when you name the test that runs them in a child process, and it fails with the Revert block |
+| Any other `Not judged, claimed` line | No finding. The verdict comment names the spans and the reason as unjudged |
+| A `Not judged, not claimed` line | No finding, and no mention needed |
+| `Mutation run (round R): partial, …`, and `The run did not finish` on the next line | The listed survivors are judged as usual. The verdict comment says that the run did not finish |
 | A covered survivor that no test can kill | It stays a `nit` only with `equivalentMutant` set to the quoted mutant and why no test can kill it. Without that, it is a `blocker` |
 | A fixer proposed a mutant as equivalent, in the PR body or a PR comment | You decide and record the call in `equivalentMutant`. A fixer's claim alone changes nothing |
 | The section says the gate is skipped (overrun, runner-failed, blocked, or the agent died) | No survivor findings. The verdict comment says the gate was skipped and why |
@@ -103,6 +109,7 @@ When the Mutation section has no line starting `Mutation run (round`, the main s
 1. `(cd grill-room && pnpm install --frozen-lockfile --prefer-offline)`.
 2. `(cd grill-room && pnpm test:mutate --base origin/main)`, adding `--prefer` with the PR body's Evidence ranges (written as in the Mutate prompt of the workflow) when there are any, in the foreground with the Bash tool's timeout of 600000. The run stops itself within 9.5 minutes, so it always finishes inside that call.
 3. Read `grill-room/.scratch/mutation/summary.json`. A `status` of `overrun` or `runner-failed` means the gate was skipped. A non-empty `dropped` array is the dropped-range case. A non-empty `preferNotCovered` array is the case above.
+   A `status` of `partial` means the run did not finish: judge its `survivors` by the rows above. A survivor whose `confirmed` is false is unconfirmed, and its span is `line` to `endLine`. Each `notJudged` entry, whatever the status, is one `Not judged` line: `claimed` says which kind, next to its `reason`, `count` and `spans`.
    A `status` of `no-scope` means nothing was mutated (the no-scope row above).
 
 ## Findings

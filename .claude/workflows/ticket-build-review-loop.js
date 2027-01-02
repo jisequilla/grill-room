@@ -79,20 +79,51 @@ const FIX = {
   },
   required: ['commit', 'bodyEdited', 'verification', 'note', 'blocked'],
 }
+// The reasons in the order of NOT_JUDGED_REASONS in grill-room/scripts/mutate-diff.ts.
+const NOT_JUDGED = {
+  type: 'object',
+  properties: {
+    claimed: { type: 'boolean' },
+    reason: {
+      type: 'string',
+      enum: [
+        'static',
+        'ignored with only the changed tests',
+        'no result',
+        'timed out, not repeated',
+        'contains claimed mutants',
+        'no loaded test imports it',
+        'no coverage data',
+        'error',
+      ],
+    },
+    count: { type: 'integer' },
+    spans: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['claimed', 'reason', 'count', 'spans'],
+}
 const MUTATION = {
   type: 'object',
   properties: {
-    status: { type: 'string', enum: ['ok', 'truncated', 'overrun', 'runner-failed', 'no-scope'] },
+    status: { type: 'string', enum: ['ok', 'truncated', 'partial', 'overrun', 'runner-failed', 'no-scope'] },
     mutants: { type: ['integer', 'null'] },
     score: { type: ['number', 'null'] },
     survivors: {
       type: ['array', 'null'],
       items: {
         type: 'object',
-        properties: { file: { type: 'string' }, line: { type: 'integer' }, mutator: { type: 'string' }, status: { type: 'string' } },
-        required: ['file', 'line', 'mutator', 'status'],
+        properties: {
+          file: { type: 'string' },
+          line: { type: 'integer' },
+          endLine: { type: 'integer' },
+          mutator: { type: 'string' },
+          status: { type: 'string' },
+          confirmed: { type: 'boolean' },
+        },
+        required: ['file', 'line', 'endLine', 'mutator', 'status', 'confirmed'],
       },
     },
+    notJudged: { type: ['array', 'null'], items: NOT_JUDGED },
     elapsedMs: { type: ['integer', 'null'] },
     dropped: { type: 'array', items: { type: 'string' } },
     blocked: { type: ['string', 'null'] },
@@ -103,7 +134,7 @@ const MUTATION = {
       required: ['kind', 'detail'],
     },
   },
-  required: ['status', 'mutants', 'score', 'survivors', 'elapsedMs', 'dropped', 'blocked', 'preferNotCovered', 'dryRunFailure'],
+  required: ['status', 'mutants', 'score', 'survivors', 'notJudged', 'elapsedMs', 'dropped', 'blocked', 'preferNotCovered', 'dryRunFailure'],
 }
 
 const MUTATE = [
@@ -111,7 +142,7 @@ const MUTATE = [
   '1. Run `git fetch origin main {{branch}}`, then `git checkout --detach origin/{{branch}}`.',
   '2. Run `cd grill-room && pnpm install --frozen-lockfile --prefer-offline`.',
   "3. From grill-room/, read the PR body with `gh pr view {{branch}} --json body -q .body`. In its `## Evidence` section, collect the source ranges each entry says its test covers. Write each as a range relative to grill-room/, like `server/a.ts:10-20`: drop a leading `grill-room/`, write a single line `:N` as `:N-N`, give a bare `:start-end` the file named earlier in the same entry, split `path:a-b,c-d` into `path:a-b` and `path:c-d` (each further `,c-d` or `,N` takes the file before it, and a single `N` after a comma becomes `N-N`), and resolve a bare file name to the one tracked file of that name under grill-room/ (`git ls-files`). Skip a range you cannot resolve to a file; a bare file name that matches more than one tracked file resolves to nothing and is skipped. Run `pnpm test:mutate --base origin/main`, adding `--prefer` with the ranges joined by commas with no spaces when there are any, in the foreground, with no run_in_background, passing the Bash tool's timeout of 600000: the run stops itself within 9.5 minutes, so it always finishes inside that call. Do not return before the command has exited.",
-  '4. Read grill-room/.scratch/mutation/summary.json and return its status, mutants, score, survivors, elapsedMs, dropped, preferNotCovered and dryRunFailure unchanged, with blocked null.',
+  '4. Read grill-room/.scratch/mutation/summary.json and return its status, mutants, score, survivors (each with file, line, endLine, mutator, status and confirmed), notJudged (each entry with claimed, reason, count and spans), elapsedMs, dropped, preferNotCovered and dryRunFailure unchanged, with blocked null.',
   'If any step fails, return blocked with the exact command and its error, status runner-failed, and null or empty values for the rest.',
 ].join('\n')
 
@@ -152,6 +183,8 @@ const BUILDER_BLOCKED = `\n\nThe builder reported a block it could not get past:
 const buildModel = (t) => t.model ?? 'sonnet'
 
 const MUTATION_GATE_SKIPPED = 'The gate is skipped for this round; say so in the verdict.'
+const gateApplies = (failure) =>
+  `The run did not finish${dryRunCause(failure)}. The gate applies to the results below; say so in the verdict.`
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const DRY_RUN_CAUSES = {
@@ -175,6 +208,13 @@ function mutationText(round, m, retriedFrom) {
   return `${text}\nThe first run's dry run failed (failed tests: ${detail}) and was retried once.`
 }
 
+function survivorLine(x) {
+  const unconfirmed = x.confirmed === false ? `, unconfirmed: ${x.line}-${x.endLine}` : ''
+  return `- ${x.file}:${x.line} ${x.mutator} (${x.status}${unconfirmed})`
+}
+
+const notJudgedLine = (x) => `Not judged, ${x.claimed ? 'claimed' : 'not claimed'}, ${x.reason} (${x.count}): ${x.spans.join(', ')}`
+
 function mutationResultText(round, m) {
   const head = `Mutation run (round ${round}):`
   if (!m) return `${head} the mutation agent died. ${MUTATION_GATE_SKIPPED}`
@@ -188,9 +228,11 @@ function mutationResultText(round, m) {
   const score = m.score == null ? 'n/a' : m.score.toFixed(1)
   return [
     `${head} ${m.status}, ${mutants}, score ${score}, ${seconds}, ${plural(survivors.length, 'survivor')}.`,
-    ...survivors.map((x) => `- ${x.file}:${x.line} ${x.mutator} (${x.status})`),
+    ...(m.status === 'partial' ? [gateApplies(m.dryRunFailure)] : []),
+    ...survivors.map(survivorLine),
     ...(m.dropped.length ? [`Dropped over the cap: ${m.dropped.join(', ')}`] : []),
     ...(m.preferNotCovered?.length ? [`Preferred ranges not covered by the scope: ${m.preferNotCovered.join(', ')}`] : []),
+    ...(m.notJudged ?? []).map(notJudgedLine),
   ].join('\n')
 }
 

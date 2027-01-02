@@ -339,6 +339,68 @@ describe("reviewer.md", () => {
   });
 });
 
+describe("reviewer.md: judging survivors", () => {
+  const section = REVIEWER.slice(
+    REVIEWER.indexOf("## Judging survivors"),
+    REVIEWER.indexOf("## Findings"),
+  );
+  const lines = section.split("\n");
+
+  it("the rows for a run that did not judge everything", () => {
+    const at = lines.findIndex((l) =>
+      l.startsWith("| An unconfirmed survivor"),
+    );
+    expect(lines.slice(at, at + 6)).toEqual([
+      "| An unconfirmed survivor inside an Evidence range, such as `- server/ordering.ts:24 ConditionalExpression (Survived, unconfirmed: 24-26)` | Run `(cd grill-room && pnpm test:mutate --mutate <file>:<start>-<end>)`, with the two lines after `unconfirmed:`. `blocker` when it survives again, none when it is killed. When that run gives no verdict: `blocker`, as for any survivor there |",
+      "| An unconfirmed survivor outside every Evidence range | `nit`, without a run |",
+      "| A `Not judged, claimed, no coverage data` line, for spans inside an Evidence range | `blocker`, because no test may reach the lines. No finding only when you name the test that runs them in a child process, and it fails with the Revert block |",
+      "| Any other `Not judged, claimed` line | No finding. The verdict comment names the spans and the reason as unjudged |",
+      "| A `Not judged, not claimed` line | No finding, and no mention needed |",
+      "| `Mutation run (round R): partial, …`, and `The run did not finish` on the next line | The listed survivors are judged as usual. The verdict comment says that the run did not finish |",
+    ]);
+  });
+
+  it("every line form the workflow writes", () => {
+    const workflow = readFileSync(
+      repoPath(".claude/workflows/ticket-build-review-loop.js"),
+      "utf8",
+    );
+    const forms: Array<[string, string]> = [
+      ["(${x.status}${unconfirmed})", "`file:line mutator (status)`"],
+      [
+        ", unconfirmed: ${x.line}-${x.endLine}",
+        "`file:line mutator (status, unconfirmed: start-end)`",
+      ],
+      [
+        "Not judged, ${x.claimed ? 'claimed' : 'not claimed'}, ${x.reason} (${x.count}): ",
+        "`Not judged, claimed, <reason> (<count>): <file>:<start>-<end>, …` or `Not judged, not claimed, …`",
+      ],
+      ["`The run did not finish$", "`The run did not finish`"],
+      ["`Dropped over the cap: ", "`Dropped over the cap:`"],
+      [
+        "`Preferred ranges not covered by the scope: ",
+        "`Preferred ranges not covered by the scope:`",
+      ],
+      ["`Mutation run (round $", "`Mutation run (round R): partial, …`"],
+      ["no-scope, nothing to mutate.", "no-scope, nothing to mutate.`"],
+      ["The gate is skipped for this round", "the gate is skipped"],
+    ];
+    expect(
+      forms.map(([written, named]) => [
+        written,
+        workflow.includes(written),
+        section.includes(named),
+      ]),
+    ).toEqual(forms.map(([written]) => [written, true, true]));
+  });
+
+  it("the hand loop reads the same fields", () => {
+    expect(lines.find((l) => l.startsWith("   A `status` of `partial`"))).toBe(
+      "   A `status` of `partial` means the run did not finish: judge its `survivors` by the rows above. A survivor whose `confirmed` is false is unconfirmed, and its span is `line` to `endLine`. Each `notJudged` entry, whatever the status, is one `Not judged` line: `claimed` says which kind, next to its `reason`, `count` and `spans`.",
+    );
+  });
+});
+
 describe("ticket.md", () => {
   it("the planted-bug paragraph", () => {
     const lines = readTemplate(".claude/templates/delegation/ticket.md");

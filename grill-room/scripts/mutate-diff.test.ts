@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -29,14 +29,22 @@ import {
   preferNotCoveredFor,
   rangesFromCoverage,
   rangesFromDiff,
+  judgeMutants,
+  listMutants,
+  mutantsStartingIn,
+  notJudgedEntries,
+  parseResults,
+  runStryker,
   scopeFor,
   strykerArgs,
   summarize,
   trimToCap,
   uncoveredPreferred,
+  type CommandRun,
+  type Judgement,
   type LineCount,
+  type Mutant,
   type RunRecord,
-  type StrykerReport,
   type TestIndex,
 } from "./mutate-diff";
 
@@ -415,6 +423,7 @@ describe("planStrykerRun", () => {
         mutants: 0,
         score: null,
         survivors: [],
+        notJudged: [],
         exitCode: null,
         stderrTail: null,
         preferNotCovered: [],
@@ -439,24 +448,32 @@ describe("planStrykerRun", () => {
 });
 
 describe("summarize", () => {
-  const mutant = (line: number, status: string) => ({
-    mutatorName: "ConditionalExpression",
-    status,
-    location: { start: { line, column: 1 }, end: { line, column: 5 } },
+  const mutant = (line: number): Mutant => ({
+    file: "server/a.ts",
+    startLine: line,
+    startColumn: 1,
+    endLine: line + 1,
+    endColumn: 5,
+    mutator: "ConditionalExpression",
+    replacement: "true",
   });
-  const report: StrykerReport = {
-    files: {
-      "server/a.ts": {
-        mutants: [
-          mutant(3, "Killed"),
-          mutant(7, "Survived"),
-          mutant(9, "NoCoverage"),
-          mutant(11, "Timeout"),
-          mutant(13, "Ignored"),
-        ],
+  const judgement: Judgement = {
+    judged: [
+      { mutant: mutant(3), status: "Killed", confirmed: true },
+      { mutant: mutant(9), status: "NoCoverage", confirmed: false },
+      { mutant: mutant(7), status: "Survived", confirmed: true },
+      { mutant: mutant(11), status: "Timeout", confirmed: true },
+    ],
+    notJudged: [
+      {
+        claimed: true,
+        reason: "static",
+        count: 1,
+        spans: ["server/a.ts:13-14"],
       },
-    },
+    ],
   };
+  const unjudged: Judgement = { judged: [], notJudged: judgement.notJudged };
   const run: RunRecord = {
     outcome: "finished",
     base: "origin/main",
@@ -469,177 +486,171 @@ describe("summarize", () => {
     preferNotCovered: [],
     dryRunFailure: null,
   };
+  const { outcome: _outcome, ...shared } = run;
+  const survivors = [
+    {
+      file: "server/a.ts",
+      line: 7,
+      endLine: 8,
+      mutator: "ConditionalExpression",
+      status: "Survived",
+      confirmed: true,
+    },
+    {
+      file: "server/a.ts",
+      line: 9,
+      endLine: 10,
+      mutator: "ConditionalExpression",
+      status: "NoCoverage",
+      confirmed: false,
+    },
+  ];
+  const judged = {
+    mutants: 4,
+    score: 50,
+    survivors,
+    notJudged: judgement.notJudged,
+  };
+  const unknown = { mutants: null, score: null, survivors: null };
+  const nothing = { mutants: 0, score: null, survivors: [], notJudged: [] };
 
   it("summarize: survivors, mutants and score", () => {
-    const summary = summarize(report, run);
-    expect({
-      mutants: summary.mutants,
-      score: summary.score,
-      survivors: summary.survivors,
-    }).toEqual({
+    const { mutants, score, survivors: listed } = summarize(judgement, run);
+    expect({ mutants, score, survivors: listed }).toEqual({
       mutants: 4,
       score: 50,
-      survivors: [
-        {
-          file: "server/a.ts",
-          line: 7,
-          mutator: "ConditionalExpression",
-          status: "Survived",
-        },
-        {
-          file: "server/a.ts",
-          line: 9,
-          mutator: "ConditionalExpression",
-          status: "NoCoverage",
-        },
-      ],
+      survivors,
     });
   });
 
   it("summarize: every status's full shape", () => {
-    const survivors = [
-      {
-        file: "server/a.ts",
-        line: 7,
-        mutator: "ConditionalExpression",
-        status: "Survived",
-      },
-      {
-        file: "server/a.ts",
-        line: 9,
-        mutator: "ConditionalExpression",
-        status: "NoCoverage",
-      },
-    ];
-    const finished = {
-      base: "origin/main",
-      scope: run.scope,
-      command: run.command,
-      elapsedMs: 4200,
-      mutants: 4,
-      score: 50,
-      survivors,
-      exitCode: 0,
-      stderrTail: null,
-      dryRunFailure: null,
-    };
-
-    expect(summarize(report, run)).toEqual({
-      status: "ok",
-      dropped: [],
-      preferNotCovered: [],
-      ...finished,
-    });
-    expect(
-      summarize(report, {
-        ...run,
-        dropped: ["server/a.ts:30-31"],
-        preferNotCovered: ["y.ts:1-5"],
-      }),
-    ).toEqual({
-      status: "truncated",
-      dropped: ["server/a.ts:30-31"],
-      preferNotCovered: ["y.ts:1-5"],
-      ...finished,
-    });
-    expect(
-      summarize(null, {
-        ...run,
-        outcome: "nothing-kept",
-        dropped: ["server/a.ts:7-7"],
-        command: null,
-        elapsedMs: null,
-        exitCode: null,
-      }),
-    ).toEqual({
-      status: "truncated",
-      base: "origin/main",
-      scope: run.scope,
-      dropped: ["server/a.ts:7-7"],
-      command: null,
-      elapsedMs: null,
-      mutants: 0,
-      score: null,
-      survivors: [],
-      exitCode: null,
-      stderrTail: null,
-      preferNotCovered: [],
-      dryRunFailure: null,
-    });
-    expect(
-      summarize(null, {
-        ...run,
-        outcome: "overrun",
-        dropped: ["x.ts:1-1"],
-        exitCode: null,
-        stderrTail: "partial output",
-      }),
-    ).toEqual({
-      status: "overrun",
-      base: "origin/main",
-      scope: run.scope,
-      dropped: ["x.ts:1-1"],
-      command: run.command,
-      elapsedMs: 4200,
-      mutants: null,
-      score: null,
-      survivors: null,
-      exitCode: null,
-      stderrTail: null,
-      preferNotCovered: [],
-      dryRunFailure: null,
-    });
-    expect(
-      summarize(null, {
-        ...run,
-        outcome: "runner-failed",
-        exitCode: 1,
-        stderrTail: "boom",
-        preferNotCovered: null,
-      }),
-    ).toEqual({
-      status: "runner-failed",
-      base: "origin/main",
-      scope: run.scope,
-      dropped: [],
-      command: run.command,
-      elapsedMs: 4200,
-      mutants: null,
-      score: null,
-      survivors: null,
+    const dropped = ["server/a.ts:30-31"];
+    const failure = {
+      outcome: "runner-failed",
       exitCode: 1,
       stderrTail: "boom",
-      preferNotCovered: null,
-      dryRunFailure: null,
-    });
-    expect(
-      summarize(null, {
-        outcome: "no-scope",
-        base: null,
-        scope: [],
-        dropped: [],
-        command: null,
-        elapsedMs: null,
-        exitCode: null,
-        stderrTail: null,
-        preferNotCovered: [],
-        dryRunFailure: null,
-      }),
-    ).toEqual({
-      status: "no-scope",
-      base: null,
-      scope: [],
-      dropped: [],
-      command: null,
-      elapsedMs: null,
-      mutants: 0,
-      score: null,
-      survivors: [],
+      dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+    } as const;
+    const { outcome: _failed, ...failed } = failure;
+    const stopped = {
+      outcome: "overrun",
       exitCode: null,
-      stderrTail: null,
-      preferNotCovered: [],
-      dryRunFailure: null,
-    });
+      stderrTail: "partial output",
+    } as const;
+    const rows: Array<[Judgement | null, Partial<RunRecord>, object]> = [
+      [judgement, {}, { status: "ok", ...shared, ...judged }],
+      [
+        judgement,
+        { dropped, preferNotCovered: ["y.ts:1-5"] },
+        {
+          status: "truncated",
+          ...shared,
+          dropped,
+          preferNotCovered: ["y.ts:1-5"],
+          ...judged,
+        },
+      ],
+      [
+        null,
+        { outcome: "nothing-kept", dropped },
+        { status: "truncated", ...shared, dropped, ...nothing },
+      ],
+      [
+        null,
+        { outcome: "no-scope" },
+        { status: "no-scope", ...shared, ...nothing },
+      ],
+      [
+        unjudged,
+        {},
+        {
+          status: "ok",
+          ...shared,
+          ...nothing,
+          notJudged: judgement.notJudged,
+        },
+      ],
+      [
+        judgement,
+        { ...stopped, dropped },
+        {
+          status: "partial",
+          ...shared,
+          dropped,
+          ...judged,
+          exitCode: null,
+          stderrTail: "partial output",
+        },
+      ],
+      [
+        judgement,
+        failure,
+        { status: "partial", ...shared, ...judged, ...failed },
+      ],
+      [
+        unjudged,
+        stopped,
+        {
+          status: "overrun",
+          ...shared,
+          ...unknown,
+          notJudged: judgement.notJudged,
+          exitCode: null,
+          stderrTail: null,
+        },
+      ],
+      [
+        unjudged,
+        failure,
+        {
+          status: "runner-failed",
+          ...shared,
+          ...unknown,
+          notJudged: judgement.notJudged,
+          ...failed,
+        },
+      ],
+      [
+        null,
+        failure,
+        {
+          status: "runner-failed",
+          ...shared,
+          ...unknown,
+          notJudged: null,
+          ...failed,
+        },
+      ],
+    ];
+    expect(
+      rows.map(([given, change]) => summarize(given, { ...run, ...change })),
+    ).toEqual(rows.map(([, , expected]) => expected));
+  });
+});
+
+describe("parseResults", () => {
+  it("parseResults: a line cut short by a kill is skipped", () => {
+    const result = {
+      file: "a.ts",
+      startLine: 1,
+      startColumn: 2,
+      endLine: 1,
+      endColumn: 3,
+      mutator: "BooleanLiteral",
+      replacement: "false",
+      status: "Killed",
+      reason: null,
+    };
+    const lines = [
+      '{"event":"tests","found":true}',
+      '{"event":"plan","coverageData":false}',
+      JSON.stringify({ event: "mutant", ...result }),
+      '{"event":"mutant","file":"a.t',
+    ];
+    expect(["", lines.join("\n")].map(parseResults)).toEqual([
+      { testsFound: null, coverageData: null, results: [] },
+      { testsFound: true, coverageData: false, results: [result] },
+    ]);
   });
 });
 
@@ -867,6 +878,7 @@ describe("scopeFor", () => {
       kind: "ranges",
       ranges: ["server/a.ts:2-3"],
       testFiles: ["server/a.test.ts"],
+      changedTests: ["server/a.test.ts"],
     });
   });
 
@@ -888,6 +900,7 @@ describe("scopeFor", () => {
       kind: "ranges",
       ranges: ["server/a.ts:2-2"],
       testFiles: [],
+      changedTests: [],
     });
   });
 
@@ -971,6 +984,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: ["server/a.test.ts"],
+          changedTests: ["server/a.test.ts"],
         },
       },
       {
@@ -987,6 +1001,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: [],
+          changedTests: ["server/x.test.ts"],
         },
       },
       {
@@ -1005,6 +1020,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1", "server/b.ts:1-1"],
           testFiles: [],
+          changedTests: ["server/a.test.ts"],
         },
       },
       {
@@ -1023,6 +1039,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: ["server/a.test.ts"],
+          changedTests: ["server/a.test.ts"],
         },
       },
       {
@@ -1051,6 +1068,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: [],
+          changedTests: [],
         },
       },
       {
@@ -1069,6 +1087,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: ["server/a.test.ts"],
+          changedTests: ["server/a.test.ts"],
         },
       },
       {
@@ -1085,6 +1104,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: [],
+          changedTests: ["other/a.test.ts"],
         },
       },
       {
@@ -1101,6 +1121,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: ["server/a.spec.ts"],
+          changedTests: ["server/a.spec.ts"],
         },
       },
       {
@@ -1117,6 +1138,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/foo.bar.ts:1-1"],
           testFiles: ["server/foo.bar.test.ts"],
+          changedTests: ["server/foo.bar.test.ts"],
         },
       },
       {
@@ -1147,6 +1169,7 @@ describe("scopeFor", () => {
           kind: "ranges",
           ranges: ["server/a.ts:1-1"],
           testFiles: ["server/a.test.ts", "server/x.test.ts"],
+          changedTests: ["server/a.test.ts", "server/x.test.ts"],
         },
       },
     ];
@@ -1182,6 +1205,7 @@ describe("scopeFor", () => {
         },
       });
 
+      const reporting = reporterArguments(root).join(" ");
       const summaryFile = path.join(
         root,
         ".scratch",
@@ -1205,12 +1229,11 @@ describe("scopeFor", () => {
         mutateCommand,
       }).toEqual({
         diffArgv: [
-          "exec stryker run --mutate server/a.ts:1-1 --testFiles server/a.test.ts",
+          `exec stryker run --mutate server/a.ts:1-1 --testFiles server/a.test.ts ${reporting}`,
         ],
-        diffCommand:
-          "pnpm exec stryker run --mutate server/a.ts:1-1 --testFiles server/a.test.ts",
-        mutateArgv: ["exec stryker run --mutate server/a.ts:1-1"],
-        mutateCommand: "pnpm exec stryker run --mutate server/a.ts:1-1",
+        diffCommand: `pnpm exec stryker run --mutate server/a.ts:1-1 --testFiles server/a.test.ts ${reporting}`,
+        mutateArgv: [`exec stryker run --mutate server/a.ts:1-1 ${reporting}`],
+        mutateCommand: `pnpm exec stryker run --mutate server/a.ts:1-1 ${reporting}`,
       });
     } finally {
       rmSync(stubs, { recursive: true, force: true });
@@ -1243,7 +1266,7 @@ describe("scopeFor", () => {
       runStubbedCli(["--base", base], root, env);
 
       expect(readFileSync(log, "utf8").trim().split("\n")).toEqual([
-        "exec stryker run --mutate app/x/foo.tsx:1-1 --testFiles app/x/foo.test.tsx",
+        `exec stryker run --mutate app/x/foo.tsx:1-1 --testFiles app/x/foo.test.tsx ${reporterArguments(root).join(" ")}`,
       ]);
     } finally {
       rmSync(stubs, { recursive: true, force: true });
@@ -1596,6 +1619,20 @@ describe("scopeFor", () => {
   }, 120000);
 });
 
+function withoutGitVariables(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"])
+    delete env[name];
+  return env;
+}
+
+const reporterArguments = (cwd: string): string[] => [
+  "--appendPlugins",
+  path.relative(cwd, path.resolve("scripts/mutation-results-reporter.mjs")),
+  "--reporters",
+  "clear-text,mutation-results",
+];
+
 function runStubbedCli(
   args: string[],
   cwd: string,
@@ -1845,8 +1882,12 @@ describe("mutation gate settings", () => {
 
   it("strykerArgs: with and without test files", () => {
     expect({
-      without: strykerArgs(["a.ts:1-2", "b.ts:3-4"], []),
-      with: strykerArgs(["a.ts:1-2"], ["a.test.ts", "b.test.ts"]),
+      without: strykerArgs(["a.ts:1-2", "b.ts:3-4"], [], path.resolve(".")),
+      with: strykerArgs(
+        ["a.ts:1-2"],
+        ["a.test.ts", "b.test.ts"],
+        path.resolve("scripts"),
+      ),
     }).toEqual({
       without: [
         "pnpm",
@@ -1855,6 +1896,10 @@ describe("mutation gate settings", () => {
         "run",
         "--mutate",
         "a.ts:1-2,b.ts:3-4",
+        "--appendPlugins",
+        "./scripts/mutation-results-reporter.mjs",
+        "--reporters",
+        "clear-text,mutation-results",
       ],
       with: [
         "pnpm",
@@ -1865,6 +1910,10 @@ describe("mutation gate settings", () => {
         "a.ts:1-2",
         "--testFiles",
         "a.test.ts,b.test.ts",
+        "--appendPlugins",
+        "./mutation-results-reporter.mjs",
+        "--reporters",
+        "clear-text,mutation-results",
       ],
     });
   });
@@ -2142,6 +2191,7 @@ describe("test:mutate CLI: --prefer", () => {
     mutants: 0,
     score: null,
     survivors: [],
+    notJudged: [],
     exitCode: null,
     stderrTail: null,
     preferNotCovered,
@@ -2203,6 +2253,7 @@ describe("test:mutate CLI: --prefer", () => {
           mutants: 0,
           score: null,
           survivors: [],
+          notJudged: [],
           exitCode: null,
           stderrTail: null,
           preferNotCovered: ["g.ts:5-9"],
@@ -2249,6 +2300,7 @@ describe("test:mutate CLI: --prefer", () => {
       mutants: null,
       score: null,
       survivors: null,
+      notJudged: null,
       exitCode: null,
       preferNotCovered: null,
       dryRunFailure: null,
@@ -2336,6 +2388,7 @@ describe("test:mutate CLI: --prefer", () => {
         mutants: 0,
         score: null,
         survivors: [],
+        notJudged: [],
         exitCode: null,
         stderrTail: null,
         preferNotCovered: [],
@@ -2344,6 +2397,1711 @@ describe("test:mutate CLI: --prefer", () => {
       expect(JSON.parse(result.summary ?? "null")).toEqual(summary);
     }, 30000);
   });
+});
+
+// The mutants of the fixtures below, written out by hand. Every `true` is one
+// BooleanLiteral, and the function body is one BlockStatement.
+const fixtureMutant = (
+  file: string,
+  [startLine, startColumn, endLine, endColumn]: [
+    number,
+    number,
+    number,
+    number,
+  ],
+  mutator = "BooleanLiteral",
+  replacement = "false",
+): Mutant => ({
+  file,
+  startLine,
+  startColumn,
+  endLine,
+  endColumn,
+  mutator,
+  replacement,
+});
+
+const A = "server/a.ts";
+const B = "server/b.ts";
+const C = "server/c.ts";
+const D = "server/d.ts";
+const heavySum = Array.from({ length: 501 }, () => "a").join(" + ");
+
+const FIXTURES: Record<string, string> = {
+  [A]: [
+    "export const one = true;",
+    "export const two = true;",
+    "export function block() {",
+    "  return true;",
+    "}",
+    "export const last = true;",
+    "",
+  ].join("\n"),
+  [B]: Array.from(
+    { length: 10 },
+    (_, i) => `export const b${String(i + 1).padStart(2, "0")} = true;\n`,
+  ).join(""),
+  // 500 mutants on one line: with any other mutant before it, over the cap.
+  [C]: `export const one = true;\nexport const sum = ${heavySum};\n`,
+  [D]: `export function f() {\n  return ${heavySum};\n}\n`,
+};
+
+const MUTANTS = {
+  one: fixtureMutant(A, [1, 20, 1, 24]),
+  two: fixtureMutant(A, [2, 20, 2, 24]),
+  block: fixtureMutant(A, [3, 25, 5, 2], "BlockStatement", "{}"),
+  inner: fixtureMutant(A, [4, 10, 4, 14]),
+  last: fixtureMutant(A, [6, 21, 6, 25]),
+  b1: fixtureMutant(B, [1, 20, 1, 24]),
+  b2: fixtureMutant(B, [2, 20, 2, 24]),
+  b3: fixtureMutant(B, [3, 20, 3, 24]),
+  b4: fixtureMutant(B, [4, 20, 4, 24]),
+  b5: fixtureMutant(B, [5, 20, 5, 24]),
+  b6: fixtureMutant(B, [6, 20, 6, 24]),
+  b7: fixtureMutant(B, [7, 20, 7, 24]),
+  b8: fixtureMutant(B, [8, 20, 8, 24]),
+  b9: fixtureMutant(B, [9, 20, 9, 24]),
+  b10: fixtureMutant(B, [10, 20, 10, 24]),
+  c1: fixtureMutant(C, [1, 20, 1, 24]),
+  overTheCap: fixtureMutant(C, [2, 20, 2, 25], "ArithmeticOperator", "a - a"),
+  d1: fixtureMutant(D, [1, 21, 3, 2], "BlockStatement", "{}"),
+  unchangedLine: fixtureMutant(A, [90, 20, 90, 24]),
+};
+type Name = keyof typeof MUTANTS;
+
+const SPANS: Partial<Record<Name, string>> = {
+  one: "server/a.ts:1:19-1:23",
+  two: "server/a.ts:2:19-2:23",
+  block: "server/a.ts:3:24-5:1",
+  inner: "server/a.ts:4:9-4:13",
+  last: "server/a.ts:6:20-6:24",
+  b2: "server/b.ts:2:19-2:23",
+  b10: "server/b.ts:10:19-10:23",
+  c1: "server/c.ts:1:19-1:23",
+};
+
+interface StubStep {
+  // false is Stryker's "No tests were executed".
+  tests?: boolean;
+  coverage?: boolean;
+  results?: Array<[Name, string, string?]>;
+  exit?: number;
+  stdout?: string;
+  stderr?: string;
+  sleepMs?: number;
+}
+
+interface Scenario {
+  name: string;
+  files?: string[];
+  // Which tests the diff changes: a.ts's own, an unrelated one, or none.
+  // "test-only" changes no source, and "mutate" passes --mutate.
+  diff?: "own" | "other" | "none" | "test-only" | "mutate";
+  prefer?: string;
+  budgetMs?: number;
+  steps: StubStep[];
+  // Each command: the spans it names (or the raw --mutate value) and its tests.
+  commands: Array<[Name[] | string, "changed" | "related"]>;
+  status?: string;
+  mutants: number | null;
+  score: number | null;
+  survivors?: Array<[Name, "Survived" | "NoCoverage", boolean]> | null;
+  notJudged?: Array<[boolean, string, Name[]]>;
+  // The command that the summary names, counted from 0.
+  reported?: number;
+  exitCode?: number | null;
+  stderrTail?: string | null;
+  dryRunFailure?: object | null;
+  kept?: number;
+}
+
+const ALL: Name[] = ["one", "two", "block", "inner", "last"];
+const killed = (...names: Name[]): StubStep => ({
+  results: names.map((name) => [name, "Killed"]),
+});
+const changedTestOf = (diff: Scenario["diff"]) =>
+  diff === "other" ? "server/x.test.ts" : "server/a.test.ts";
+
+const FAILED_DRY_RUN =
+  "One or more tests failed in the initial test run:\n\tt1\n\t\tm1\n";
+
+const COMMAND_ROWS: Scenario[] = [
+  {
+    name: "source diff, claimed mutants and changed tests",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      killed("one"),
+      killed("block", "inner", "last"),
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["one"], "related"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "a changed test that is no file's own test is used too",
+    diff: "other",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      killed("one"),
+      killed("block", "inner", "last"),
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["one"], "related"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "source diff, claimed mutants and no changed test",
+    diff: "none",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      killed("block", "inner", "last"),
+    ],
+    commands: [
+      [["one", "two"], "related"],
+      [["block", "inner", "last"], "related"],
+    ],
+    mutants: 5,
+    score: 80,
+    survivors: [["one", "Survived", true]],
+  },
+  {
+    name: "source diff, no claimed mutant, its own test changed",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+    ],
+    commands: [["server/a.ts:1-6", "changed"]],
+    mutants: 2,
+    score: 50,
+    survivors: [["one", "Survived", false]],
+    notJudged: [[false, "no result", ["block", "inner", "last"]]],
+  },
+  {
+    name: "source diff, no claimed mutant, another test changed",
+    diff: "other",
+    steps: [killed(...ALL)],
+    commands: [["server/a.ts:1-6", "related"]],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "no claimed mutant, and a kept one that ends on a dropped line",
+    files: [D],
+    steps: [killed("d1")],
+    commands: [["server/d.ts:1-1,server/d.ts:1:20-3:1", "related"]],
+    status: "truncated",
+    mutants: 1,
+    score: 100,
+    kept: 1,
+  },
+  {
+    name: "test-only diff with claimed mutants",
+    diff: "test-only",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Timeout"],
+        ],
+      },
+      killed("block", "inner", "last"),
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 80,
+    survivors: [["one", "Survived", true]],
+  },
+  {
+    name: "test-only diff, nothing claimed",
+    diff: "test-only",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+          ["block", "Killed"],
+          ["inner", "Killed"],
+          ["last", "Killed"],
+        ],
+      },
+    ],
+    commands: [["server/a.ts:1-6", "changed"]],
+    mutants: 5,
+    score: 80,
+    survivors: [["one", "Survived", true]],
+  },
+  {
+    name: "--mutate, also with --prefer",
+    diff: "mutate",
+    prefer: "server/a.ts:1-1",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Timeout"],
+          ["block", "Killed"],
+          ["inner", "Killed"],
+          ["last", "Killed"],
+        ],
+      },
+    ],
+    commands: [["server/a.ts:1-6", "related"]],
+    mutants: 5,
+    score: 80,
+    survivors: [["one", "Survived", true]],
+  },
+  {
+    name: "nothing is doubtful",
+    prefer: "server/a.ts:1-2",
+    steps: [killed("one", "two"), killed("block", "inner", "last")],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "every kept mutant is claimed",
+    prefer: "server/a.ts:1-6",
+    steps: [
+      {
+        results: [["one", "Survived"], ...killed(...ALL.slice(1)).results!],
+      },
+      killed("one"),
+    ],
+    commands: [
+      [ALL, "changed"],
+      [["one"], "related"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "no unclaimed mutant is left",
+    prefer: "server/a.ts:1-3,server/a.ts:6-6",
+    steps: [killed(...ALL)],
+    commands: [[["one", "two", "block", "last"], "changed"]],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "command 1 fails",
+    prefer: "server/a.ts:1-2",
+    steps: [{ results: [["one", "Survived"]], exit: 1, stderr: "boom\n" }],
+    commands: [[["one", "two"], "changed"]],
+    status: "partial",
+    mutants: 1,
+    score: 0,
+    survivors: [["one", "Survived", false]],
+    notJudged: [
+      [true, "no result", ["two"]],
+      [false, "no result", ["block", "inner", "last"]],
+    ],
+    exitCode: 1,
+    stderrTail: "boom",
+  },
+  {
+    name: "command 1 is stopped",
+    prefer: "server/a.ts:1-2",
+    budgetMs: 8000,
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Timeout", "slow"],
+        ],
+        sleepMs: 60000,
+      },
+    ],
+    commands: [[["one", "two"], "changed"]],
+    status: "partial",
+    mutants: 1,
+    score: 0,
+    survivors: [["one", "Survived", false]],
+    notJudged: [
+      [true, "timed out, not repeated", ["two"]],
+      [false, "no result", ["block", "inner", "last"]],
+    ],
+    exitCode: null,
+    stderrTail: "",
+  },
+  {
+    name: "command 2 fails",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      { exit: 1, stdout: FAILED_DRY_RUN },
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["one"], "related"],
+    ],
+    status: "partial",
+    mutants: 2,
+    score: 50,
+    survivors: [["one", "Survived", false]],
+    notJudged: [[false, "no result", ["block", "inner", "last"]]],
+    reported: 1,
+    exitCode: 1,
+    stderrTail: "",
+    dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+  },
+];
+
+const RESULT_ROWS: Scenario[] = [
+  {
+    name: "command 2 replaces Survived, NoCoverage and Ignored",
+    prefer: "server/a.ts:1-2,server/a.ts:6-6",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "NoCoverage"],
+          ["last", "Ignored"],
+        ],
+      },
+      {
+        results: [
+          ["one", "Killed"],
+          ["two", "Survived"],
+          ["last", "NoCoverage"],
+        ],
+      },
+      {
+        results: [
+          ["block", "Killed"],
+          ["inner", "Survived"],
+        ],
+      },
+    ],
+    commands: [
+      [["one", "two", "last"], "changed"],
+      [["one", "two", "last"], "related"],
+      [["block", "inner"], "changed"],
+    ],
+    mutants: 5,
+    score: 40,
+    survivors: [
+      ["two", "Survived", true],
+      ["inner", "Survived", false],
+      ["last", "NoCoverage", true],
+    ],
+  },
+  {
+    name: "a Timeout is final at the hit limit, and doubtful otherwise",
+    prefer: "server/a.ts:1-3",
+    steps: [
+      {
+        results: [
+          ["one", "Timeout", "Hit limit reached (501/500)"],
+          ["two", "Timeout"],
+          ["block", "Timeout", "slow"],
+          ["inner", "Timeout"],
+        ],
+      },
+      {
+        results: [
+          ["two", "Survived"],
+          ["block", "Timeout"],
+        ],
+      },
+      { results: [["last", "Timeout"]] },
+    ],
+    commands: [
+      [["one", "two", "block"], "changed"],
+      [["two", "block"], "related"],
+      [["last"], "changed"],
+    ],
+    mutants: 5,
+    score: 80,
+    survivors: [["two", "Survived", true]],
+  },
+  {
+    name: "a Timeout in command 2 is a kill after a Survived",
+    prefer: "server/a.ts:1-6",
+    steps: [
+      { results: [["one", "Survived"], ...killed(...ALL.slice(1)).results!] },
+      { results: [["one", "Timeout", "slow"]] },
+    ],
+    commands: [
+      [ALL, "changed"],
+      [["one"], "related"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "a Timeout is a kill in a run without a command 2",
+    diff: "none",
+    prefer: "server/a.ts:1-6",
+    steps: [
+      { results: [["one", "Timeout"], ...killed(...ALL.slice(1)).results!] },
+    ],
+    commands: [[ALL, "related"]],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "an unclaimed mutant inside a claimed span keeps command 1's result",
+    prefer: "server/a.ts:3-3",
+    steps: [
+      {
+        results: [
+          ["block", "Survived"],
+          ["inner", "Survived"],
+        ],
+      },
+      {
+        results: [
+          ["block", "Killed"],
+          ["inner", "Killed"],
+        ],
+      },
+      {
+        results: [
+          ["inner", "Killed"],
+          ...killed("one", "two", "last").results!,
+        ],
+      },
+    ],
+    commands: [
+      [["block"], "changed"],
+      [["block"], "related"],
+      [["one", "two", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 80,
+    survivors: [["inner", "Survived", false]],
+  },
+  {
+    name: "results for mutants that are not kept are discarded",
+    files: [C],
+    prefer: "server/c.ts:1-1",
+    steps: [
+      {
+        results: [
+          ["c1", "Survived"],
+          ["overTheCap", "Survived"],
+          ["unchangedLine", "Survived"],
+        ],
+      },
+      {
+        results: [
+          ["c1", "Killed"],
+          ["overTheCap", "Survived"],
+        ],
+      },
+    ],
+    commands: [
+      [["c1"], "changed"],
+      [["c1"], "related"],
+    ],
+    status: "truncated",
+    mutants: 1,
+    score: 100,
+    kept: 1,
+  },
+  {
+    name: "command 3's result for a claimed mutant is discarded",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      killed("one"),
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Survived"],
+          ...killed("block", "inner", "last").results!,
+        ],
+      },
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["one"], "related"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "an unclaimed mutant that contains a claimed one is left out",
+    prefer: "server/a.ts:4-4",
+    steps: [killed("inner"), killed("one", "two", "last", "block")],
+    commands: [
+      [["inner"], "changed"],
+      [["one", "two", "last"], "changed"],
+    ],
+    mutants: 4,
+    score: 100,
+    notJudged: [[false, "contains claimed mutants", ["block"]]],
+  },
+  {
+    name: "command 1 finds no changed test and repeats with the related ones",
+    prefer: "server/a.ts:1-2,server/a.ts:6-6",
+    steps: [
+      { tests: false },
+      {
+        results: [
+          ["one", "Survived"],
+          ["two", "Timeout", "slow"],
+          ["last", "Ignored"],
+        ],
+      },
+      killed("block", "inner"),
+    ],
+    commands: [
+      [["one", "two", "last"], "changed"],
+      [["one", "two", "last"], "related"],
+      [["block", "inner"], "changed"],
+    ],
+    mutants: 4,
+    score: 75,
+    survivors: [["one", "Survived", true]],
+    notJudged: [[true, "static", ["last"]]],
+    reported: 1,
+  },
+  {
+    name: "command 1 finds no related test either, next to tested changes",
+    prefer: "server/a.ts:3-3",
+    steps: [{ tests: false }, { tests: false }, killed("one", "two", "last")],
+    commands: [
+      [["block"], "changed"],
+      [["block"], "related"],
+      [["one", "two", "last"], "changed"],
+    ],
+    mutants: 5,
+    score: 60,
+    survivors: [
+      ["block", "NoCoverage", true],
+      ["inner", "NoCoverage", true],
+    ],
+    reported: 1,
+    exitCode: 1,
+  },
+  {
+    name: "neither command 1 nor command 3 finds a test",
+    diff: "none",
+    prefer: "server/a.ts:1-2",
+    steps: [{ tests: false }, { tests: false }],
+    commands: [
+      [["one", "two"], "related"],
+      [["block", "inner", "last"], "related"],
+    ],
+    mutants: 2,
+    score: 0,
+    survivors: [
+      ["one", "NoCoverage", true],
+      ["two", "NoCoverage", true],
+    ],
+    notJudged: [
+      [false, "no loaded test imports it", ["block", "inner", "last"]],
+    ],
+    exitCode: 1,
+  },
+  {
+    name: "command 1 finds no test and every mutant is claimed",
+    diff: "none",
+    prefer: "server/a.ts:1-6",
+    steps: [{ tests: false }],
+    commands: [[ALL, "related"]],
+    mutants: 5,
+    score: 0,
+    survivors: ALL.map((name) => [name, "NoCoverage", true]),
+    exitCode: 1,
+  },
+  {
+    name: "--mutate finds no test",
+    diff: "mutate",
+    steps: [{ tests: false }],
+    commands: [["server/a.ts:1-6", "related"]],
+    status: "runner-failed",
+    mutants: null,
+    score: null,
+    survivors: null,
+    notJudged: [[false, "no result", ALL]],
+    exitCode: 1,
+    stderrTail: "",
+  },
+  {
+    name: "a run with no claimed mutant finds no test",
+    steps: [{ tests: false }],
+    commands: [["server/a.ts:1-6", "changed"]],
+    status: "runner-failed",
+    mutants: null,
+    score: null,
+    survivors: null,
+    notJudged: [[false, "no result", ALL]],
+    exitCode: 1,
+    stderrTail: "",
+  },
+  {
+    name: "command 2 finds no test",
+    prefer: "server/a.ts:1-3",
+    steps: [
+      {
+        results: [
+          ["one", "NoCoverage"],
+          ["two", "Ignored"],
+          ["block", "Killed"],
+          ["inner", "Killed"],
+        ],
+      },
+      { tests: false },
+      killed("last"),
+    ],
+    commands: [
+      [["one", "two", "block"], "changed"],
+      [["one", "two"], "related"],
+      [["last"], "changed"],
+    ],
+    mutants: 4,
+    score: 75,
+    survivors: [["one", "NoCoverage", true]],
+    notJudged: [[true, "static", ["two"]]],
+  },
+  {
+    name: "command 3 finds no test",
+    prefer: "server/a.ts:1-2",
+    steps: [killed("one", "two"), { tests: false }],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 2,
+    score: 100,
+    notJudged: [
+      [false, "no loaded test imports it", ["block", "inner", "last"]],
+    ],
+  },
+  {
+    name: "no coverage data: Survived is no verdict, a kill stands",
+    diff: "none",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        coverage: false,
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+        ],
+      },
+      {
+        coverage: false,
+        results: [
+          ["block", "Survived"],
+          ["inner", "Timeout"],
+          ["last", "Killed"],
+        ],
+      },
+    ],
+    commands: [
+      [["one", "two"], "related"],
+      [["block", "inner", "last"], "related"],
+    ],
+    mutants: 3,
+    score: 100,
+    notJudged: [
+      [true, "no coverage data", ["one"]],
+      [false, "no coverage data", ["block"]],
+    ],
+  },
+  {
+    name: "no coverage data in the single command",
+    diff: "mutate",
+    steps: [
+      {
+        coverage: false,
+        results: ALL.map((name) => [name, "Survived"]),
+      },
+    ],
+    commands: [["server/a.ts:1-6", "related"]],
+    mutants: 0,
+    score: null,
+    notJudged: [[false, "no coverage data", ALL]],
+  },
+  {
+    name: "no coverage data in command 2: command 1's NoCoverage stands",
+    prefer: "server/a.ts:1-3",
+    steps: [
+      {
+        results: [
+          ["one", "NoCoverage"],
+          ["two", "NoCoverage"],
+          ["block", "Ignored"],
+          ["inner", "Killed"],
+        ],
+      },
+      {
+        coverage: false,
+        results: [
+          ["one", "Survived"],
+          ["two", "Killed"],
+          ["block", "Survived"],
+        ],
+      },
+      killed("last"),
+    ],
+    commands: [
+      [["one", "two", "block"], "changed"],
+      [["one", "two", "block"], "related"],
+      [["last"], "changed"],
+    ],
+    mutants: 4,
+    score: 75,
+    survivors: [["one", "NoCoverage", true]],
+    notJudged: [[true, "no coverage data", ["block"]]],
+  },
+  {
+    name: "empty coverage is coverage data: NoCoverage stands",
+    diff: "none",
+    prefer: "server/a.ts:1-6",
+    steps: [
+      { coverage: true, results: ALL.map((name) => [name, "NoCoverage"]) },
+    ],
+    commands: [[ALL, "related"]],
+    mutants: 5,
+    score: 0,
+    survivors: ALL.map((name) => [name, "NoCoverage", true]),
+  },
+];
+
+const ENDING_ROWS: Scenario[] = [
+  {
+    name: "ok",
+    prefer: "server/a.ts:1-6",
+    steps: [killed(...ALL)],
+    commands: [[ALL, "changed"]],
+    mutants: 5,
+    score: 100,
+  },
+  {
+    name: "truncated",
+    files: [C],
+    prefer: "server/c.ts:1-1",
+    steps: [killed("c1")],
+    commands: [[["c1"], "changed"]],
+    status: "truncated",
+    mutants: 1,
+    score: 100,
+    kept: 1,
+  },
+  {
+    name: "partial: command 3 is stopped, with nothing from it",
+    prefer: "server/a.ts:1-2",
+    budgetMs: 12000,
+    steps: [killed("one", "two"), { results: [], sleepMs: 60000 }],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    status: "partial",
+    mutants: 2,
+    score: 100,
+    notJudged: [[false, "no result", ["block", "inner", "last"]]],
+    reported: 1,
+    exitCode: null,
+    stderrTail: "",
+  },
+  {
+    name: "partial: command 3 fails its dry run",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      killed("one", "two"),
+      { exit: 1, stdout: FAILED_DRY_RUN, stderr: "boom\n" },
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    status: "partial",
+    mutants: 2,
+    score: 100,
+    notJudged: [[false, "no result", ["block", "inner", "last"]]],
+    reported: 1,
+    exitCode: 1,
+    stderrTail: "boom",
+    dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+  },
+  {
+    name: "partial wins over truncated",
+    files: [C],
+    prefer: "server/c.ts:1-1",
+    steps: [{ results: [["c1", "Killed"]], exit: 1 }],
+    commands: [[["c1"], "changed"]],
+    status: "partial",
+    mutants: 1,
+    score: 100,
+    exitCode: 1,
+    stderrTail: "",
+    kept: 1,
+  },
+  {
+    name: "overrun: stopped, and no mutant has a verdict",
+    prefer: "server/a.ts:1-2",
+    budgetMs: 8000,
+    steps: [{ results: [["one", "Ignored"]], sleepMs: 60000 }],
+    commands: [[["one", "two"], "changed"]],
+    status: "overrun",
+    mutants: null,
+    score: null,
+    survivors: null,
+    notJudged: [
+      [true, "ignored with only the changed tests", ["one"]],
+      [true, "no result", ["two"]],
+      [false, "no result", ["block", "inner", "last"]],
+    ],
+    exitCode: null,
+  },
+  {
+    name: "runner-failed: failed, and no mutant has a verdict",
+    prefer: "server/a.ts:4-4",
+    steps: [{ exit: 1, stdout: FAILED_DRY_RUN, stderr: "boom\n" }],
+    commands: [[["inner"], "changed"]],
+    status: "runner-failed",
+    mutants: null,
+    score: null,
+    survivors: null,
+    notJudged: [
+      [true, "no result", ["inner"]],
+      [false, "no result", ["one", "two", "last"]],
+      [false, "contains claimed mutants", ["block"]],
+    ],
+    exitCode: 1,
+    stderrTail: "boom",
+    dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+  },
+];
+
+const REASON_ROWS: Scenario[] = [
+  {
+    name: "static, when the related tests were loaded",
+    prefer: "server/a.ts:1-6",
+    steps: [
+      { results: [["one", "Ignored"], ...killed(...ALL.slice(1)).results!] },
+      { results: [["one", "Ignored"]] },
+    ],
+    commands: [
+      [ALL, "changed"],
+      [["one"], "related"],
+    ],
+    mutants: 4,
+    score: 100,
+    notJudged: [[true, "static", ["one"]]],
+  },
+  {
+    name: "ignored with only the changed tests",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      killed("one", "two"),
+      { results: [["last", "Ignored"], ...killed("block", "inner").results!] },
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 4,
+    score: 100,
+    notJudged: [[false, "ignored with only the changed tests", ["last"]]],
+  },
+  {
+    name: "what a stopped command 2 did not reach",
+    prefer: "server/a.ts:1-6",
+    budgetMs: 12000,
+    steps: [
+      {
+        results: [
+          ["one", "Timeout"],
+          ["two", "Ignored"],
+          ["block", "Survived"],
+          ["inner", "NoCoverage"],
+          ["last", "Timeout"],
+        ],
+      },
+      { results: [["last", "Survived"]], sleepMs: 60000 },
+    ],
+    commands: [
+      [ALL, "changed"],
+      [ALL, "related"],
+    ],
+    status: "partial",
+    mutants: 3,
+    score: 0,
+    survivors: [
+      ["block", "Survived", false],
+      ["inner", "NoCoverage", false],
+      ["last", "Survived", true],
+    ],
+    notJudged: [
+      [true, "ignored with only the changed tests", ["two"]],
+      [true, "timed out, not repeated", ["one"]],
+    ],
+    reported: 1,
+    exitCode: null,
+    stderrTail: "",
+  },
+  {
+    name: "error, which is not repeated",
+    prefer: "server/a.ts:1-2",
+    steps: [
+      {
+        results: [
+          ["one", "RuntimeError"],
+          ["two", "CompileError"],
+        ],
+      },
+      killed("block", "inner", "last"),
+    ],
+    commands: [
+      [["one", "two"], "changed"],
+      [["block", "inner", "last"], "changed"],
+    ],
+    mutants: 3,
+    score: 100,
+    notJudged: [[true, "error", ["one", "two"]]],
+  },
+  {
+    name: "claimed entries first, in the order of the reasons, lines as numbers",
+    files: [A, B],
+    diff: "none",
+    prefer: "server/a.ts:1-6,server/b.ts:1-5",
+    steps: [
+      {
+        coverage: false,
+        results: [
+          ["b5", "RuntimeError"],
+          ["b4", "Survived"],
+          ["b3", "Ignored"],
+          ["b2", "Ignored"],
+          ["last", "Ignored"],
+          ["one", "Ignored"],
+          ["two", "Killed"],
+          ["block", "Killed"],
+          ["inner", "Killed"],
+        ],
+      },
+      {
+        results: [
+          ["b10", "NoCoverage"],
+          ["b9", "Survived"],
+          ["b8", "Ignored"],
+          ["b7", "CompileError"],
+        ],
+      },
+    ],
+    commands: [
+      [[...ALL, "b1", "b2", "b3", "b4", "b5"], "related"],
+      [["b6", "b7", "b8", "b9", "b10"], "related"],
+    ],
+    mutants: 5,
+    score: 60,
+    survivors: [
+      ["b9", "Survived", true],
+      ["b10", "NoCoverage", true],
+    ],
+    notJudged: [
+      [true, "static", ["one", "last", "b2", "b3"]],
+      [true, "no result", ["b1"]],
+      [true, "no coverage data", ["b4"]],
+      [true, "error", ["b5"]],
+      [false, "static", ["b8"]],
+      [false, "no result", ["b6"]],
+      [false, "error", ["b7"]],
+    ],
+    kept: 15,
+  },
+];
+
+const BUDGET_ROW: Scenario = {
+  name: "the second command sleeps past the budget",
+  prefer: "server/a.ts:1-2",
+  budgetMs: 12000,
+  steps: [
+    {
+      results: [
+        ["one", "Survived"],
+        ["two", "Killed"],
+      ],
+      sleepMs: 6000,
+    },
+    { sleepMs: 60000 },
+  ],
+  commands: [],
+  mutants: 2,
+  score: 50,
+};
+
+const spanArgumentOf = (name: Name): string => {
+  const { file, startLine } = MUTANTS[name];
+  return SPANS[name] ?? `${file}:${startLine}:19-${startLine}:23`;
+};
+const rangeOf = (name: Name): string => {
+  const { file, startLine, endLine } = MUTANTS[name];
+  return `${file}:${startLine}-${endLine}`;
+};
+const filesOf = (row: Scenario): string[] => row.files ?? [A];
+const scopeOf = (row: Scenario): string[] =>
+  filesOf(row).map(
+    (file) => `${file}:1-${FIXTURES[file].trimEnd().split("\n").length}`,
+  );
+const droppedOf = (row: Scenario): string[] =>
+  filesOf(row)[0] === C
+    ? ["server/c.ts:2-2"]
+    : filesOf(row)[0] === D
+      ? ["server/d.ts:2-3"]
+      : [];
+
+const expectedCommands = (row: Scenario): Array<[string, string[]]> =>
+  row.commands.map(([mutate, tests]) => [
+    typeof mutate === "string" ? mutate : mutate.map(spanArgumentOf).join(","),
+    tests === "changed" ? [changedTestOf(row.diff)] : [],
+  ]);
+
+const expectedOutcome = (row: Scenario) => ({
+  status: row.status ?? "ok",
+  mutants: row.mutants,
+  score: row.score,
+  survivors:
+    row.survivors === null
+      ? null
+      : (row.survivors ?? []).map(([name, status, confirmed]) => ({
+          file: MUTANTS[name].file,
+          line: MUTANTS[name].startLine,
+          endLine: MUTANTS[name].endLine,
+          mutator: MUTANTS[name].mutator,
+          status,
+          confirmed,
+        })),
+  notJudged: (row.notJudged ?? []).map(([claimed, reason, names]) => ({
+    claimed,
+    reason,
+    count: names.length,
+    spans: names.map(rangeOf),
+  })),
+  exitCode: row.exitCode === undefined ? 0 : row.exitCode,
+  stderrTail: row.stderrTail ?? null,
+  dryRunFailure: row.dryRunFailure ?? null,
+});
+
+const resultLines = (step: StubStep): string[] =>
+  (step.results ?? []).map(([name, status, reason]) =>
+    JSON.stringify({
+      event: "mutant",
+      ...MUTANTS[name],
+      status,
+      reason: reason ?? null,
+    }),
+  );
+
+// What the real reporter and Stryker leave behind for one step.
+const stubStep = (step: StubStep) => ({
+  lines: [
+    JSON.stringify({ event: "tests", found: step.tests !== false }),
+    ...(step.tests === false || (step.exit && !step.results)
+      ? []
+      : [
+          JSON.stringify({
+            event: "plan",
+            coverageData: step.coverage !== false,
+          }),
+          ...resultLines(step),
+        ]),
+  ],
+  exit: step.exit ?? (step.tests === false ? 1 : 0),
+  stdout: step.stdout ?? "",
+  stderr: step.stderr ?? "",
+  sleepMs: step.sleepMs ?? 0,
+});
+
+const STUB_PNPM = `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const args = process.argv.slice(2);
+if (args[1] === "vitest") {
+  const directory = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).split("=")[1];
+  const end = { line: 6 };
+  const file = path.join(process.cwd(), "server/a.ts");
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(
+    path.join(directory, "coverage-final.json"),
+    JSON.stringify({ [file]: { statementMap: { 0: { start: { line: 1 }, end } }, s: { 0: 1 } } }),
+  );
+  process.exit(0);
+}
+const calls = fs.existsSync(process.env.STUB_LOG)
+  ? fs.readFileSync(process.env.STUB_LOG, "utf8").trim().split("\\n").length
+  : 0;
+fs.appendFileSync(process.env.STUB_LOG, JSON.stringify(args) + "\\n");
+const step = JSON.parse(fs.readFileSync(process.env.STUB_STEPS, "utf8"))[calls];
+if (!step) process.exit(99);
+fs.appendFileSync(process.env.MUTATION_RESULTS_FILE, step.lines.map((line) => line + "\\n").join(""));
+fs.writeSync(1, step.stdout);
+fs.writeSync(2, step.stderr);
+setTimeout(() => process.exit(step.exit), step.sleepMs);
+`;
+
+describe("main: a run of several Stryker commands", () => {
+  const repos = useTempGitRepos();
+
+  interface StubbedRun {
+    summary: any;
+    log: string[][];
+    root: string;
+    base: string | null;
+    wallMs: number;
+  }
+
+  function runScenarioCli(row: Scenario): Promise<StubbedRun> {
+    const diff = row.diff ?? "own";
+    const fixtures = Object.fromEntries(
+      filesOf(row).map((file) => [file, FIXTURES[file]]),
+    );
+    const sourceStays = diff === "test-only" || diff === "mutate";
+    const root = repos.create({
+      files: {
+        ...Object.fromEntries(
+          Object.entries(fixtures).map(([file, text]) => [
+            file,
+            sourceStays ? text : "// old\n",
+          ]),
+        ),
+        "server/a.test.ts": "// t\n",
+        "server/x.test.ts": "// t\n",
+      },
+    });
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args],
+        { cwd: root, encoding: "utf8", env: withoutGitVariables() },
+      ).trim();
+    const base = git("rev-parse", "HEAD");
+    if (!sourceStays)
+      for (const [file, text] of Object.entries(fixtures))
+        writeFileSync(path.join(root, file), text);
+    if (diff !== "none" && diff !== "mutate")
+      writeFileSync(path.join(root, changedTestOf(diff)), "// t\n// more\n");
+    git("add", "-A");
+    git(
+      "-c",
+      "core.hooksPath=/dev/null",
+      "commit",
+      "-qm",
+      "c",
+      "--allow-empty",
+    );
+
+    const stubs = repos.plainFolder({
+      "steps.json": JSON.stringify(row.steps.map(stubStep)),
+    });
+    writeFileSync(path.join(stubs, "pnpm"), STUB_PNPM, { mode: 0o755 });
+    const args = [
+      ...(diff === "mutate"
+        ? ["--mutate", scopeOf(row).join(",")]
+        : ["--base", base]),
+      ...(row.prefer === undefined ? [] : ["--prefer", row.prefer]),
+    ];
+    const log = path.join(stubs, "argv.log");
+    const env: NodeJS.ProcessEnv = {
+      ...withoutGitVariables(),
+      PATH: `${stubs}:${process.env.PATH}`,
+      STUB_LOG: log,
+      STUB_STEPS: path.join(stubs, "steps.json"),
+    };
+    delete env.MUTATE_BUDGET_MS;
+    if (row.budgetMs !== undefined) env.MUTATE_BUDGET_MS = String(row.budgetMs);
+    const started = Date.now();
+    return new Promise((resolve, reject) => {
+      const child = spawn(
+        path.resolve("node_modules/.bin/tsx"),
+        [fileURLToPath(new URL("./mutate-diff.ts", import.meta.url)), ...args],
+        { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let stdout = "";
+      child.stdout.on("data", (chunk) => (stdout += chunk));
+      let stderr = "";
+      child.stderr.on("data", (chunk) => (stderr += chunk));
+      child.on("error", reject);
+      child.on("close", (exitCode, signal) => {
+        if (stdout === "") {
+          reject(
+            new Error(
+              `${row.name}: no summary (exit ${exitCode}, signal ${signal})\n${stderr}`,
+            ),
+          );
+          return;
+        }
+        resolve({
+          summary: JSON.parse(stdout),
+          log: existsSync(log)
+            ? readFileSync(log, "utf8")
+                .trim()
+                .split("\n")
+                .map((line) => JSON.parse(line))
+            : [],
+          root,
+          base: diff === "mutate" ? null : base,
+          wallMs: Date.now() - started,
+        });
+      });
+    });
+  }
+
+  // The first test to ask runs every row, several at a time, because the
+  // stopped ones mostly sleep.
+  const ran = new Map<Scenario, StubbedRun>();
+  let allRan: Promise<unknown> | undefined;
+  function runEveryRow(): Promise<unknown> {
+    const waiting = [
+      BUDGET_ROW,
+      ...ENDING_ROWS,
+      ...REASON_ROWS,
+      ...COMMAND_ROWS,
+      ...RESULT_ROWS,
+    ];
+    const worker = async () => {
+      for (let row = waiting.shift(); row; row = waiting.shift())
+        ran.set(row, await runScenarioCli(row));
+    };
+    return Promise.all(Array.from({ length: 6 }, worker));
+  }
+  async function runRows(rows: Scenario[]): Promise<StubbedRun[]> {
+    allRan ??= runEveryRow();
+    await allRan;
+    return rows.map((row) => ran.get(row)!);
+  }
+
+  const argumentsOf = (row: Scenario, root: string): string[][] =>
+    expectedCommands(row).map(([mutate, tests]) => [
+      "exec",
+      "stryker",
+      "run",
+      "--mutate",
+      mutate,
+      ...(tests.length > 0 ? ["--testFiles", tests.join(",")] : []),
+      ...reporterArguments(root),
+    ]);
+
+  async function expectSummaries(rows: Scenario[]) {
+    const runs = await runRows(rows);
+    expect(
+      runs.map(({ summary, log }, i) => [
+        rows[i].name,
+        log.length,
+        { ...summary, elapsedMs: typeof summary.elapsedMs },
+      ]),
+    ).toEqual(
+      rows.map((row, i) => [
+        row.name,
+        row.commands.length,
+        {
+          ...expectedOutcome(row),
+          base: runs[i].base,
+          scope: scopeOf(row),
+          dropped: droppedOf(row),
+          command: `pnpm ${argumentsOf(row, runs[i].root)[row.reported ?? 0].join(" ")}`,
+          elapsedMs: "number",
+          preferNotCovered: [],
+        },
+      ]),
+    );
+  }
+
+  it("the fixtures hold exactly the mutants written out above", async () => {
+    const root = repos.plainFolder(FIXTURES);
+    const names = Object.keys(MUTANTS).filter(
+      (name) => name !== "overTheCap" && name !== "unchangedLine",
+    ) as Name[];
+    const listed = await listMutants(
+      Object.keys(FIXTURES).map((file) => `${file}:1-10`),
+      root,
+    );
+    const inOrder = (mutants: Mutant[]) =>
+      mutants.map((mutant) => JSON.stringify(mutant)).sort();
+    expect(
+      inOrder(listed.filter(({ mutator }) => mutator !== "ArithmeticOperator")),
+    ).toEqual(inOrder(names.map((name) => MUTANTS[name])));
+    expect(listed).toContainEqual(MUTANTS.overTheCap);
+  });
+
+  it("main: the commands of each case", async () => {
+    const runs = await runRows(COMMAND_ROWS);
+    expect(runs.map(({ log }, i) => [COMMAND_ROWS[i].name, log])).toEqual(
+      COMMAND_ROWS.map((row, i) => [row.name, argumentsOf(row, runs[i].root)]),
+    );
+  }, 300000);
+
+  it("main: what each result counts for", async () => {
+    await expectSummaries(RESULT_ROWS);
+  }, 300000);
+
+  it("main: how the run ended", async () => {
+    await expectSummaries([...ENDING_ROWS, ...COMMAND_ROWS]);
+  }, 300000);
+
+  it("main: why a mutant was not judged", async () => {
+    await expectSummaries(REASON_ROWS);
+  }, 300000);
+
+  it("no mutant disappears", async () => {
+    const rows = [...RESULT_ROWS, ...ENDING_ROWS, ...REASON_ROWS];
+    const runs = await runRows(rows);
+    expect(
+      runs.map(({ summary }, i) => [
+        rows[i].name,
+        (summary.mutants ?? 0) +
+          summary.notJudged.reduce(
+            (sum: number, { count }: { count: number }) => sum + count,
+            0,
+          ),
+      ]),
+    ).toEqual(rows.map((row) => [row.name, row.kept ?? ALL.length]));
+  }, 300000);
+
+  it("one budget covers all commands", async () => {
+    const [{ summary, log, wallMs }] = await runRows([BUDGET_ROW]);
+    const limit = BUDGET_ROW.budgetMs! + KILL_GRACE_MS;
+    expect({
+      commands: log.length,
+      status: summary.status,
+      mutants: summary.mutants,
+      survivors: summary.survivors.map((survivor: any) => [
+        survivor.line,
+        survivor.confirmed,
+      ]),
+      reported: summary.command.includes("--testFiles"),
+    }).toEqual({
+      commands: 2,
+      status: "partial",
+      mutants: 2,
+      survivors: [[1, false]],
+      reported: false,
+    });
+    expect(summary.elapsedMs).toBeGreaterThan(6000);
+    expect(summary.elapsedMs).toBeLessThan(limit);
+    expect(wallMs).toBeLessThan(limit);
+  }, 300000);
+});
+
+// The same rows without a child process, so that a mutation run sees them.
+describe("judgeMutants", () => {
+  const repos = useTempGitRepos();
+  const ROWS = [
+    ...COMMAND_ROWS,
+    ...RESULT_ROWS,
+    ...ENDING_ROWS,
+    ...REASON_ROWS,
+  ];
+
+  const commandRun = (step: StubStep): CommandRun => {
+    const { lines, exit, stderr, sleepMs } = stubStep(step);
+    const { testsFound, coverageData, results } = parseResults(
+      lines.join("\n"),
+    );
+    return {
+      outcome:
+        sleepMs > 0
+          ? "stopped"
+          : testsFound === false
+            ? "no-test"
+            : exit === 0
+              ? "finished"
+              : "failed",
+      command: "a command",
+      elapsedMs: 10,
+      exitCode: sleepMs > 0 ? null : exit,
+      stderrTail: stderr.trim(),
+      dryRunFailure: step.stdout ? dryRunFailureFrom(step.stdout) : null,
+      coverageData,
+      results,
+    };
+  };
+
+  async function judge(row: Scenario, steps: CommandRun[]) {
+    const diff = row.diff ?? "own";
+    const root = repos.plainFolder(FIXTURES);
+    const scope = scopeOf(row);
+    const { kept, dropped } = planStrykerRun(
+      await countMutantLines(scope, root),
+      CAP,
+      row.prefer?.split(",") ?? [],
+    );
+    const mutants = mutantsStartingIn(await listMutants(scope, root), kept);
+    const calls: Array<[string, string[]]> = [];
+    const changed = diff === "none" || diff === "mutate";
+    const judgement = await judgeMutants(
+      {
+        mutants,
+        claimed:
+          diff === "mutate" || row.prefer === undefined
+            ? []
+            : mutantsStartingIn(mutants, row.prefer.split(",")),
+        ranges: kept,
+        testFiles:
+          (diff === "own" && filesOf(row)[0] === A) || diff === "test-only"
+            ? [changedTestOf(diff)]
+            : [],
+        changedTests: changed ? [] : [changedTestOf(diff)],
+        testOnly: diff === "test-only",
+      },
+      (mutate, tests) => {
+        calls.push([mutate.join(","), tests]);
+        return Promise.resolve(steps[calls.length - 1]);
+      },
+    );
+    const {
+      base: _base,
+      scope: _scope,
+      ...summary
+    } = summarize(judgement, {
+      ...judgement.run,
+      base: null,
+      scope,
+      dropped,
+      preferNotCovered: [],
+    });
+    return { calls, summary };
+  }
+
+  it("judgeMutants: the same rows, in process", async () => {
+    const actual = [];
+    for (const row of ROWS) {
+      const { calls, summary } = await judge(row, row.steps.map(commandRun));
+      actual.push([row.name, calls, summary]);
+    }
+    expect(actual).toEqual(
+      ROWS.map((row) => [
+        row.name,
+        expectedCommands(row),
+        {
+          ...expectedOutcome(row),
+          dropped: droppedOf(row),
+          command: "a command",
+          elapsedMs: 10 * row.commands.length,
+          preferNotCovered: [],
+        },
+      ]),
+    );
+  }, 60000);
+
+  const notStarted: CommandRun = {
+    outcome: "stopped",
+    command: null,
+    elapsedMs: null,
+    exitCode: null,
+    stderrTail: null,
+    dryRunFailure: null,
+    coverageData: null,
+    results: [],
+  };
+
+  it("judgeMutants: no time left for a command", async () => {
+    const row: Scenario = { ...COMMAND_ROWS[0], commands: [] };
+    const first = await judge(row, [notStarted]);
+    const second = await judge(row, [commandRun(row.steps[0]), notStarted]);
+    const shape = ({ calls, summary }: typeof first) => [
+      calls.length,
+      summary.status,
+      summary.command,
+      summary.elapsedMs,
+      summary.mutants,
+    ];
+    expect([shape(first), shape(second)]).toEqual([
+      [1, "overrun", null, null, null],
+      [2, "partial", null, 10, 2],
+    ]);
+  });
+
+  it("judgeMutants: command 2 without coverage data, stopped early", async () => {
+    const row: Scenario = {
+      name: "",
+      prefer: "server/a.ts:1-6",
+      steps: [],
+      commands: [],
+      mutants: null,
+      score: null,
+    };
+    const { summary } = await judge(row, [
+      commandRun({
+        results: [["one", "NoCoverage"], ...killed(...ALL.slice(1)).results!],
+      }),
+      commandRun({ coverage: false, results: [], sleepMs: 1 }),
+    ]);
+    expect([summary.status, summary.survivors]).toEqual([
+      "partial",
+      [
+        {
+          file: A,
+          line: 1,
+          endLine: 1,
+          mutator: "BooleanLiteral",
+          status: "NoCoverage",
+          confirmed: true,
+        },
+      ],
+    ]);
+  });
+
+  it("notJudgedEntries: mutants that share a span count each, and list it once", () => {
+    const entry = (name: Name, mutator: string) => ({
+      mutant: { ...MUTANTS[name], mutator },
+      claimed: false,
+      fate: { reason: "no result" as const },
+    });
+    expect(
+      notJudgedEntries([
+        entry("b10", "x"),
+        entry("b9", "x"),
+        entry("b9", "y"),
+        entry("one", "x"),
+      ]),
+    ).toEqual([
+      {
+        claimed: false,
+        reason: "no result",
+        count: 4,
+        spans: ["server/a.ts:1-1", "server/b.ts:9-9", "server/b.ts:10-10"],
+      },
+    ]);
+  });
+});
+
+describe("runStryker", () => {
+  const repos = useTempGitRepos();
+
+  it("runStryker: what each way to end gives back", async () => {
+    const steps: StubStep[] = [
+      { results: [["one", "Killed"]] },
+      { tests: false },
+      { exit: 1, stdout: FAILED_DRY_RUN, stderr: "boom\n" },
+      { results: [["one", "Survived"]], sleepMs: 60000 },
+    ];
+    const stubs = repos.plainFolder({
+      "steps.json": JSON.stringify(steps.map(stubStep)),
+    });
+    writeFileSync(path.join(stubs, "pnpm"), STUB_PNPM, { mode: 0o755 });
+    const cwd = repos.plainFolder();
+    const names = ["PATH", "STUB_LOG", "STUB_STEPS"] as const;
+    const before = names.map((name) => process.env[name]);
+    process.env.PATH = `${stubs}:${process.env.PATH}`;
+    process.env.STUB_LOG = path.join(stubs, "argv.log");
+    process.env.STUB_STEPS = path.join(stubs, "steps.json");
+    try {
+      const run = (timeLeftMs: number) =>
+        runStryker(["server/a.ts:1-1"], ["server/a.test.ts"], {
+          cwd,
+          resultsFile: ".scratch/mutation/results/1.jsonl",
+          timeLeftMs,
+        });
+      const runs = [
+        await run(20000),
+        await run(20000),
+        await run(20000),
+        await run(3000),
+        await run(0),
+      ];
+      const command = `pnpm exec stryker run --mutate server/a.ts:1-1 --testFiles server/a.test.ts ${reporterArguments(cwd).join(" ")}`;
+      const result = (status: string) => ({
+        ...MUTANTS.one,
+        status,
+        reason: null,
+      });
+      const ended = {
+        command,
+        elapsedMs: "number",
+        stderrTail: "",
+        dryRunFailure: null,
+        coverageData: null,
+        results: [],
+      };
+      expect(
+        runs.map((ran) => ({
+          ...ran,
+          elapsedMs: ran.elapsedMs === null ? null : typeof ran.elapsedMs,
+        })),
+      ).toEqual([
+        {
+          ...ended,
+          outcome: "finished",
+          exitCode: 0,
+          coverageData: true,
+          results: [result("Killed")],
+        },
+        { ...ended, outcome: "no-test", exitCode: 1 },
+        {
+          ...ended,
+          outcome: "failed",
+          exitCode: 1,
+          stderrTail: "boom",
+          dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+        },
+        {
+          ...ended,
+          outcome: "stopped",
+          exitCode: null,
+          coverageData: true,
+          results: [result("Survived")],
+        },
+        {
+          ...ended,
+          outcome: "stopped",
+          command: null,
+          elapsedMs: null,
+          exitCode: null,
+          stderrTail: null,
+        },
+      ]);
+    } finally {
+      names.forEach((name, i) => {
+        if (before[i] === undefined) delete process.env[name];
+        else process.env[name] = before[i];
+      });
+    }
+  }, 60000);
 });
 
 describe("main: every emit takes preferNotCovered from preferNotCoveredFor", () => {
@@ -2394,19 +4152,21 @@ describe("main: the Stryker command comes only from strykerArgs", () => {
       "utf8",
     );
     const main = source.slice(source.indexOf("async function main"));
+    const builder = source.slice(
+      source.indexOf("export function strykerArgs("),
+      source.indexOf("export interface LineCount"),
+    );
     expect({
-      declaration:
-        main.match(/let testFiles: string\[\] = [^;]*\[\][^;]*;/g)?.length ?? 0,
-      assignments: main.split("testFiles = scope.testFiles;").length - 1,
-      calls: main.split("strykerArgs(").length - 1,
-      call: main.split("strykerArgs(kept, testFiles)").length - 1,
-      literal: main.includes('"stryker"'),
+      calls: source.split(" strykerArgs(").length - 1,
+      runs: main.split("runStryker(").length - 1,
+      literals: source.split('"stryker"').length - 1,
+      literalInBuilder: builder.includes('"stryker"'),
     }).toEqual({
-      declaration: 1,
-      assignments: 2,
-      calls: 1,
-      call: 1,
-      literal: false,
+      // The declaration, and the one call in runStryker.
+      calls: 2,
+      runs: 1,
+      literals: 1,
+      literalInBuilder: true,
     });
   });
 });
