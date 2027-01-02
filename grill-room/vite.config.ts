@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 import { agentNative } from "@agent-native/core/vite";
 import { reactRouter } from "@react-router/dev/vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const reactRouterPlugins = reactRouter as unknown as () => any[];
 const agentNativePlugins = agentNative as unknown as (
@@ -12,6 +12,21 @@ const appRequire = createRequire(import.meta.url);
 const coreRequire = createRequire(
   appRequire.resolve("@agent-native/core/vite"),
 );
+
+// Node closes an idle connection after 5 s by default, while a client such as
+// Playwright's request context keeps it for reuse: a request sent as the server
+// closes it fails with "socket hang up". 0 means never close an idle one.
+function keepIdleConnectionsOpen(): Plugin {
+  return {
+    name: "keep-idle-connections-open",
+    configureServer(server) {
+      // Null in middleware mode, where the server is not Vite's to set up.
+      if (server.httpServer && "keepAliveTimeout" in server.httpServer) {
+        server.httpServer.keepAliveTimeout = 0;
+      }
+    },
+  };
+}
 
 export default defineConfig({
   server: { host: "127.0.0.1" },
@@ -65,6 +80,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    keepIdleConnectionsOpen(),
     ...reactRouterPlugins(),
     ...agentNativePlugins({
       // shiki only runs in AssistantChat's useEffect — keep it out of the
