@@ -1115,7 +1115,7 @@ describe("the fake's exploration turns", () => {
   });
 
   it("explore-results serves an opening, a reply that changes the card, a summary, a push-back suggestion and the summary again", () => {
-    expect(fakeScenarios["explore-results"]!.delayMs).toBe(1_000);
+    expect(fakeScenarios["explore-results"]?.delayMs).toBe(1_000);
     expect(served("explore-results")).toEqual([
       ["explore-decision", explorationReplies.opening()],
       [
