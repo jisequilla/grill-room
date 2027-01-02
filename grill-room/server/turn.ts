@@ -13,6 +13,7 @@ import { eq, inArray } from "@agent-native/core/db/schema";
 
 import { getDb, schema } from "./db/index.js";
 import type { DecisionAnswerKind } from "./db/schema.js";
+import type { ExplorationRecord } from "./exploration-record.js";
 import { isInterviewerError } from "./interviewer/index.js";
 import type {
   AnswerKind,
@@ -265,6 +266,7 @@ export function portKey(row: Pick<DecisionRow, "id" | "key">): string {
  */
 export async function decisionSnapshots(
   rows: readonly DecisionRow[],
+  records?: ReadonlyMap<string, ExplorationRecord>,
 ): Promise<DecisionSnapshot[]> {
   const db = getDb();
   const keyById = new Map(
@@ -299,6 +301,7 @@ export async function decisionSnapshots(
         rawState === "stale"
           ? rawState
           : "blocked";
+      const exploration = records?.get(row.id);
       return {
         key: portKey(row),
         title: row.questionTitle,
@@ -342,6 +345,7 @@ export async function decisionSnapshots(
                 statement: row.repoStatement ?? "",
               }
             : null,
+        ...(exploration ? { exploration } : {}),
       };
     });
 }

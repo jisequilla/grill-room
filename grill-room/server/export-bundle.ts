@@ -175,6 +175,7 @@ import {
   pendingForProject,
   type PendingDelegationProposal,
 } from "./delegation-values.js";
+import { explorationRecords } from "./exploration-record.js";
 import {
   adrWorthyDecisions,
   applySlugPattern,
@@ -1126,6 +1127,7 @@ export async function planExportBundle(
     specMarkdown: spec.markdown,
     tickets: exportTickets,
     decisions,
+    explorationRecords: await explorationRecords(decisionRows),
     readiness,
     readinessOverride: readinessOverride(session),
     scoutReport,

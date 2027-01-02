@@ -14,6 +14,7 @@ import { aSynthesizeSpecRequest } from "../server/interviewer/test-fixtures.js";
 import type { SynthesizeSpecRequest } from "../server/interviewer/types.js";
 import { findLatestTurn } from "../server/turn-records.js";
 import { getDb, schema, useTestDatabase } from "../test/db.js";
+import { seedExploration } from "../test/exploration.js";
 import breakIntoTickets from "./break-into-tickets.js";
 import createSession from "./create-session.js";
 import getSession from "./get-session.js";
@@ -406,6 +407,58 @@ describe("synthesize-spec", () => {
     await expect(synthesizeSpec.run({ sessionId: session.id })).rejects.toThrow(
       /interviewer is working/,
     );
+  });
+
+  it("sends an explored decision with its record and the other without", async () => {
+    const session = await aSession();
+    await confirm(session.id);
+    await insertDecision(session.id, {
+      id: "d-storage",
+      key: "storage",
+      questionTitle: "Where does the data live?",
+      offeredChoicesJson: JSON.stringify(["SQLite", "Postgres", "Files"]),
+      choiceRationalesJson: JSON.stringify(["One file.", "Scales.", "Plain."]),
+      choicesAddedByExplorationJson: "[2]",
+      answerKind: "own-answer",
+      currentAnswer: "SQLite",
+      settledAt: new Date().toISOString(),
+    });
+    await insertDecision(session.id, {
+      id: "d-tone",
+      key: "tone",
+      questionTitle: "How blunt?",
+      answerKind: "own-answer",
+      currentAnswer: "Blunt",
+      settledAt: new Date().toISOString(),
+    });
+    await seedExploration({
+      sessionId: session.id,
+      decisionId: "d-storage",
+      state: "done",
+      summary: {
+        choices: [{ label: "Files", pros: "No server", cons: "No queries" }],
+        recommendationChange: null,
+      },
+    });
+    const interviewer = scriptInterviewer([specTurn(goodSpecMarkdown())]);
+
+    await synthesizeSpec.run({ sessionId: session.id });
+
+    const [storage, tone] = ["storage", "tone"].map((key) =>
+      interviewer.requests[0]!.context.decisions.find(
+        (decision) => decision.key === key,
+      ),
+    );
+    expect(storage!.exploration).toEqual({
+      weighed: [{ label: "Files", pros: "No server", cons: "No queries" }],
+      recommendationChange: null,
+    });
+    expect(storage!.choices).toEqual([
+      { label: "SQLite", rationale: "One file." },
+      { label: "Postgres", rationale: "Scales." },
+      { label: "Files", rationale: "Plain." },
+    ]);
+    expect(tone).not.toHaveProperty("exploration");
   });
 
   it("sends dispositioned decisions as out-of-scope and open-question entries, formatted with title, body and note", async () => {

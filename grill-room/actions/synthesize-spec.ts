@@ -11,6 +11,7 @@ import {
   specSections,
 } from "../server/consistency.js";
 import { getDb, schema } from "../server/db/index.js";
+import { explorationRecords } from "../server/exploration-record.js";
 import { getInterviewer } from "../server/interviewer/index.js";
 import type {
   ReopenedRepoDecision,
@@ -284,7 +285,10 @@ export default defineAction({
                   answeringMode: session!.answeringMode,
                   docsFolder: session!.docsFolder,
                   conversationId,
-                  decisions: await decisionSnapshots(rows),
+                  decisions: await decisionSnapshots(
+                    rows,
+                    await explorationRecords(rows),
+                  ),
                   projectContext: await projectContextFor(session!),
                   depth,
                 },

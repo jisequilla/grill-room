@@ -33,6 +33,7 @@ import {
   standingOffers,
   type ExplorationOffers,
 } from "./exploration-effects.js";
+import { notArchived } from "./exploration-record.js";
 import { getInterviewer } from "./interviewer/index.js";
 import type {
   ExplorationMessage,
@@ -500,11 +501,6 @@ async function openRoundOf(
     )
     .limit(1);
   return placement?.roundId ?? null;
-}
-
-/** An archived exploration belongs to an earlier version of its question and is ignored everywhere. */
-function notArchived() {
-  return inArray(schema.decisionExplorations.state, ["open", "done"]);
 }
 
 /** The decision's exploration: its one row that is not archived. */
