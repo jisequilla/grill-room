@@ -817,7 +817,7 @@ describe("a decision's exploration record in the tree", () => {
   });
 
   it("P4: line breaks and runs of spaces in any part stay on one line", () => {
-    const broken = (name: string) => `${name}\n  broken    up`;
+    const broken = (name: string) => `  ${name}\n  broken    up  `;
     expect(
       block({
         weighed: [{ label: broken("L"), pros: broken("P"), cons: broken("C") }],

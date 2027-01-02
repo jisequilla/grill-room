@@ -2968,6 +2968,16 @@ describe("planExport: decisions.md exploration fields", () => {
     );
   });
 
+  it("D5: a part with a full stop only inside it still gains one", () => {
+    const choice = { label: "v1.5 file", pros: "Fast", cons: "Rude" };
+    expect(entry({ weighed: [choice], recommendationChange: null })).toBe(
+      expected(
+        "- **Explored before answering:**",
+        "  - v1.5 file. For: Fast. Against: Rude.",
+      ),
+    );
+  });
+
   const record: ExplorationRecord = {
     weighed: WEIGHED,
     recommendationChange: { reason: REASON },
