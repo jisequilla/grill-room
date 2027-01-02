@@ -217,6 +217,20 @@ async function finishElsewhere(request: APIRequestContext, sessionId: string) {
   });
 }
 
+/** Explores one of the round's cards as another tab would, and returns its id. */
+async function exploreElsewhere(
+  request: APIRequestContext,
+  sessionId: string,
+  title: string,
+): Promise<string> {
+  const { round } = await currentRound(request, sessionId);
+  const card = round.decisions.find((decision: Json) =>
+    Object.values(decision).includes(title),
+  );
+  await callAction(request, "start-exploration", { decisionId: card.id });
+  return card.id;
+}
+
 const isWorking = (round: Json) => round.turnStatus === "working";
 const holdsQuestion = (read: Json) =>
   read.exploration?.messages.some(({ text }: Json) => text === QUESTION) &&
@@ -926,6 +940,8 @@ test.describe("what an exploration found, at 1280 wide", () => {
       "A JSON fileForSimplest.AgainstNo queries.",
     ]);
     await expect(at.held).toHaveCount(0);
+    // Only `Explore` opened it: not the message, nor the finish.
+    expect(count("start-exploration")).toBe(1);
 
     // 4. Reading it again asks for nothing and holds nothing.
     const starts = count("start-exploration");
@@ -1147,6 +1163,232 @@ test.describe("what an exploration found, at 1280 wide", () => {
     await expect(at.waiting).toHaveText("Writing the summary…");
     await expect(at.panel).toHaveCount(0);
     await expect(at.tone.getByTestId("exploration-summary")).toBeVisible();
+  });
+
+  test("a message sent while reading makes the panel one on an open exploration", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    await at.read.click();
+    await at.box.fill(HALF);
+    await at.send.click();
+    await expect(at.messages.last()).toContainText(SUGGESTED);
+    await expect(at.done).toBeEnabled();
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.panel).toHaveCount(0);
+  });
+
+  test("a message sent while reading does so even when the conversation cannot be read after it", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    await at.read.click();
+    await readsAndCanSend(at);
+    const reading = "**/_agent-native/actions/get-exploration*";
+    await page.route(reading, (route) => route.abort());
+    await at.box.fill(HALF);
+    await at.send.click();
+    await expect(at.waiting).toHaveText(WRITING);
+    await expect(at.done).toBeEnabled();
+    await page.unroute(reading);
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.panel).toHaveCount(0);
+  });
+
+  test("a message whose answer to opening was lost makes it one too, once sent", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    const called = actionsCalled(page);
+    await at.read.click();
+    await at.box.fill(HALF);
+    await page.route(
+      "**/_agent-native/actions/start-exploration",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await at.send.click();
+    await expect(at.problem).toBeVisible();
+    await expect(at.box).toHaveValue(HALF);
+    await expect(at.done).toBeEnabled();
+    await at.send.click();
+    await expect(at.messages.last()).toContainText(SUGGESTED);
+    await expect(at.done).toBeEnabled();
+    expect(called).toEqual(["start-exploration", "send-exploration-message"]);
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.panel).toHaveCount(0);
+  });
+
+  test("a refused message leaves the panel reading, whatever turn starts during the next one", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    let release = () => {};
+    let answered = Promise.resolve();
+    await page.route(
+      "**/_agent-native/actions/start-exploration",
+      async (route) => {
+        await answered;
+        await route.fulfill({
+          status: 409,
+          json: { error: RATE_LIMITED, errorCode: "turn-in-progress" },
+        });
+      },
+    );
+    await at.read.click();
+    await at.box.fill(HALF);
+    await at.send.click();
+    await expect(at.problem).toHaveText(RATE_LIMITED);
+
+    // The next one waits while another tab's round is being written.
+    answered = new Promise<void>((resolve) => (release = resolve));
+    const idle = await currentRound(request, at.sessionId);
+    await page.route("**/_agent-native/actions/get-current-round*", (route) =>
+      route.fulfill({
+        json: {
+          ...idle,
+          turnStatus: "working",
+          runningTurnKind: "propose-round",
+        },
+      }),
+    );
+    const working = readings(page, "get-current-round", isWorking, 2);
+    await at.send.click();
+    await working;
+    release();
+    await expect(at.problem).toHaveText(RATE_LIMITED);
+    await readsOnly(at);
+  });
+
+  test("a failed finish leaves a panel opened to read as it was", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    await at.read.click();
+    await readsAndCanSend(at);
+    const decisionId = await exploreElsewhere(request, at.sessionId, STORAGE);
+    await callAction(request, "send-exploration-message", {
+      decisionId,
+      text: HALF,
+    });
+    await expect(at.messages.last()).toContainText(SUGGESTED);
+    await expect(at.done).toBeEnabled();
+    await page.route(
+      "**/_agent-native/actions/finish-exploration",
+      (route) => route.abort(),
+      { times: 1 },
+    );
+    await at.done.click();
+    await expect(at.tryAgain).toBeEnabled();
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.held).toHaveCount(0);
+    await readsAndCanSend(at);
+  });
+
+  test("a message refused after the conversation opened again leaves Done exploring, even unread", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    await at.read.click();
+    await readsAndCanSend(at);
+    await page.route("**/_agent-native/actions/get-exploration*", (route) =>
+      route.abort(),
+    );
+    await page.route(
+      "**/_agent-native/actions/send-exploration-message",
+      (route) =>
+        route.fulfill({
+          status: 409,
+          json: { error: RATE_LIMITED, errorCode: "turn-in-progress" },
+        }),
+    );
+    await at.box.fill(HALF);
+    await at.send.click();
+    await expect(at.problem).toHaveText(RATE_LIMITED);
+    await expect(at.box).toHaveValue(HALF);
+    await expect(at.done).toBeEnabled();
+  });
+
+  test("a finished conversation read at the same instant waits, and can be open when read again", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploreResults(page, request);
+    await at.close.click();
+    // One instant for the last reading and for the press that opens the panel.
+    const instant = Date.now() + 60_000;
+    await page.clock.setFixedTime(instant);
+    await at.marker.getByRole("button", { name: "Continue" }).click();
+    await readings(page, "get-exploration", (read) => !!read.exploration);
+    await expect(at.done).toBeEnabled();
+    await at.close.click();
+
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      "**/_agent-native/actions/get-exploration*",
+      async (route) => {
+        await released;
+        await route.continue();
+      },
+    );
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.explore).toHaveText("Explore again");
+    await at.explore.click();
+    await expect(at.messages).toHaveCount(3);
+    await expect(at.box).toBeDisabled();
+    await expect(at.done).toBeDisabled();
+
+    await exploreElsewhere(request, at.sessionId, STORAGE);
+    await page.clock.setFixedTime(instant + 1_000);
+    release();
+    await expect(at.box).toBeEnabled();
+    await expect(at.done).toBeEnabled();
+  });
+
+  test("a summary that fails from another card's marker leaves the panel on that card", async ({
+    page,
+    request,
+  }) => {
+    const at = await exploredResults(page, request);
+    await at.read.click();
+    await at.box.fill(HALF);
+    await exploreElsewhere(request, at.sessionId, TONE);
+    const finish = at.tone.getByRole("button", { name: "Done exploring" });
+    await expect(finish).toBeEnabled();
+    const finishing = "**/_agent-native/actions/finish-exploration";
+    await page.route(finishing, (route) => route.abort());
+
+    await finish.click();
+    await expect(at.panel.getByRole("heading")).toHaveText(TONE);
+    await expect(at.tryAgain).toBeEnabled();
+    await expect(at.box).toHaveValue("");
+
+    // From its own marker with the panel closed, it opens with its text.
+    await at.box.fill(QUESTION);
+    await at.close.click();
+    await finish.click();
+    await expect(at.tryAgain).toBeEnabled();
+    await expect(at.box).toHaveValue(QUESTION);
+    await noToast(page);
+
+    await at.close.click();
+    await at.read.click();
+    await readsOnly(at);
+    await finish.click();
+    await expect(at.panel.getByRole("heading")).toHaveText(TONE);
+    await expect(at.tryAgain).toBeEnabled();
+    await finishElsewhere(request, at.sessionId);
+    await expect(at.panel).toHaveCount(0);
   });
 });
 
