@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { repoPath } from "../test/repo-root.js";
 import {
+  NOT_JUDGED_REASONS,
   summarize,
+  type Judgement,
   type RunRecord,
-  type StrykerReport,
 } from "./mutate-diff.js";
 
 const SCRIPT = readFileSync(
@@ -28,7 +29,7 @@ const MUTATE_TEXT = (branch: string) =>
     `1. Run \`git fetch origin main ${branch}\`, then \`git checkout --detach origin/${branch}\`.`,
     "2. Run `cd grill-room && pnpm install --frozen-lockfile --prefer-offline`.",
     `3. From grill-room/, read the PR body with \`gh pr view ${branch} --json body -q .body\`. In its \`## Evidence\` section, collect the source ranges each entry says its test covers. Write each as a range relative to grill-room/, like \`server/a.ts:10-20\`: drop a leading \`grill-room/\`, write a single line \`:N\` as \`:N-N\`, give a bare \`:start-end\` the file named earlier in the same entry, split \`path:a-b,c-d\` into \`path:a-b\` and \`path:c-d\` (each further \`,c-d\` or \`,N\` takes the file before it, and a single \`N\` after a comma becomes \`N-N\`), and resolve a bare file name to the one tracked file of that name under grill-room/ (\`git ls-files\`). Skip a range you cannot resolve to a file; a bare file name that matches more than one tracked file resolves to nothing and is skipped. Run \`pnpm test:mutate --base origin/main\`, adding \`--prefer\` with the ranges joined by commas with no spaces when there are any, in the foreground, with no run_in_background, passing the Bash tool's timeout of 600000: the run stops itself within 9.5 minutes, so it always finishes inside that call. Do not return before the command has exited.`,
-    "4. Read grill-room/.scratch/mutation/summary.json and return its status, mutants, score, survivors, elapsedMs, dropped, preferNotCovered and dryRunFailure unchanged, with blocked null.",
+    "4. Read grill-room/.scratch/mutation/summary.json and return its status, mutants, score, survivors (each with file, line, endLine, mutator, status and confirmed), notJudged (each entry with claimed, reason, count and spans), elapsedMs, dropped, preferNotCovered and dryRunFailure unchanged, with blocked null.",
     "If any step fails, return blocked with the exact command and its error, status runner-failed, and null or empty values for the rest.",
   ].join("\n");
 
@@ -173,6 +174,7 @@ describe("mutation step", () => {
       "mutants",
       "score",
       "survivors",
+      "notJudged",
       "elapsedMs",
       "dropped",
       "blocked",
@@ -186,6 +188,7 @@ describe("mutation step", () => {
     expect(c.opts.schema.properties.status.enum).toEqual([
       "ok",
       "truncated",
+      "partial",
       "overrun",
       "runner-failed",
       "no-scope",
@@ -435,6 +438,218 @@ describe("mutation step", () => {
     });
   }
 
+  const GATE_APPLIES =
+    "The gate applies to the results below; say so in the verdict.";
+  const UNCONFIRMED = {
+    file: "server/a.ts",
+    line: 24,
+    endLine: 26,
+    mutator: "ConditionalExpression",
+    status: "Survived",
+    confirmed: false,
+  };
+  const CONFIRMED = {
+    ...UNCONFIRMED,
+    line: 30,
+    endLine: 31,
+    confirmed: true,
+  };
+  const NOT_JUDGED = [
+    {
+      claimed: true,
+      reason: "no result",
+      count: 9,
+      spans: ["server/a.ts:3-3", "server/b.ts:7-9"],
+    },
+    {
+      claimed: false,
+      reason: "contains claimed mutants",
+      count: 1,
+      spans: ["server/a.ts:1-40"],
+    },
+  ];
+  const NOT_JUDGED_LINES = [
+    "Not judged, claimed, no result (9): server/a.ts:3-3, server/b.ts:7-9",
+    "Not judged, not claimed, contains claimed mutants (1): server/a.ts:1-40",
+  ];
+  const partial = {
+    ...OK_MUTATION,
+    status: "partial",
+    mutants: 231,
+    score: 96.53,
+    elapsedMs: 565000,
+    notJudged: [],
+    dryRunFailure: null,
+  };
+  const newRows: Array<[string, unknown, string[]]> = [
+    [
+      "partial",
+      {
+        ...partial,
+        survivors: Array.from({ length: 8 }, () => CONFIRMED),
+      },
+      [
+        "Mutation run (round 1): partial, 231 mutants, score 96.5, 565 s, 8 survivors.",
+        `The run did not finish. ${GATE_APPLIES}`,
+        ...Array.from(
+          { length: 8 },
+          () => "- server/a.ts:30 ConditionalExpression (Survived)",
+        ),
+      ],
+    ],
+    [
+      "partial with a dry-run failure",
+      { ...partial, dryRunFailure: { kind: "failed-tests", detail: "a: b" } },
+      [
+        "Mutation run (round 1): partial, 231 mutants, score 96.5, 565 s, 0 survivors.",
+        `The run did not finish: failed tests in the dry run: a: b. ${GATE_APPLIES}`,
+      ],
+    ],
+    [
+      "partial, every line in its order",
+      {
+        ...partial,
+        survivors: [UNCONFIRMED, CONFIRMED],
+        dropped: ["server/z.ts:40-90"],
+        preferNotCovered: ["y.ts:1-5"],
+        notJudged: NOT_JUDGED,
+      },
+      [
+        "Mutation run (round 1): partial, 231 mutants, score 96.5, 565 s, 2 survivors.",
+        `The run did not finish. ${GATE_APPLIES}`,
+        "- server/a.ts:24 ConditionalExpression (Survived, unconfirmed: 24-26)",
+        "- server/a.ts:30 ConditionalExpression (Survived)",
+        "Dropped over the cap: server/z.ts:40-90",
+        "Preferred ranges not covered by the scope: y.ts:1-5",
+        ...NOT_JUDGED_LINES,
+      ],
+    ],
+    ...["ok", "truncated"].map((status): [string, unknown, string[]] => [
+      `${status} with an unconfirmed survivor and mutants not judged`,
+      {
+        ...partial,
+        status,
+        survivors: [UNCONFIRMED],
+        notJudged: NOT_JUDGED,
+      },
+      [
+        `Mutation run (round 1): ${status}, 231 mutants, score 96.5, 565 s, 1 survivor.`,
+        "- server/a.ts:24 ConditionalExpression (Survived, unconfirmed: 24-26)",
+        ...NOT_JUDGED_LINES,
+      ],
+    ]),
+    [
+      "ok with only confirmed survivors reads as before",
+      { ...partial, status: "ok", survivors: [CONFIRMED] },
+      [
+        "Mutation run (round 1): ok, 231 mutants, score 96.5, 565 s, 1 survivor.",
+        "- server/a.ts:30 ConditionalExpression (Survived)",
+      ],
+    ],
+    [
+      "overrun skips the gate, with mutants not judged",
+      {
+        ...partial,
+        status: "overrun",
+        mutants: null,
+        score: null,
+        survivors: null,
+        notJudged: NOT_JUDGED,
+      },
+      [`Mutation run (round 1): overrun after 565 s. ${SKIP}`],
+    ],
+    [
+      "runner-failed skips the gate, with mutants not judged",
+      {
+        ...partial,
+        status: "runner-failed",
+        mutants: null,
+        score: null,
+        survivors: null,
+        notJudged: NOT_JUDGED,
+      },
+      [`Mutation run (round 1): runner-failed after 565 s. ${SKIP}`],
+    ],
+  ];
+  for (const [name, mutation, lines] of newRows) {
+    it(`mutation text: ${name}`, async () => {
+      const { call } = await run({
+        reviewers: ["M:{{mutation}}"],
+        mutation,
+        canned: { [R1]: verdict("approved") },
+      });
+      expect(call(R1).prompt).toBe(`M:${lines.join("\n")}${MAIN_MARKS_READY}`);
+    });
+  }
+
+  it("mutation text: the schema's own fields, and MUTATE names each", async () => {
+    const { call } = await run({ canned: { [R1]: verdict("approved") } });
+    const { prompt, opts } = call("mutate:gr-x:r1");
+    const { properties, required } = opts.schema;
+    expect(Object.keys(properties).sort()).toEqual([
+      "blocked",
+      "dropped",
+      "dryRunFailure",
+      "elapsedMs",
+      "mutants",
+      "notJudged",
+      "preferNotCovered",
+      "score",
+      "status",
+      "survivors",
+    ]);
+    const survivor = properties.survivors.items;
+    const notJudged = properties.notJudged.items;
+    expect({
+      status: properties.status.enum,
+      required,
+      survivor: survivor.required,
+      notJudgedType: properties.notJudged.type,
+      notJudged: notJudged.required,
+      reasons: notJudged.properties.reason.enum,
+      undeclared: [
+        [properties, required],
+        [survivor.properties, survivor.required],
+        [notJudged.properties, notJudged.required],
+      ].flatMap(([declared, names]) =>
+        names.filter((name: string) => !(name in declared)),
+      ),
+    }).toEqual({
+      status: [
+        "ok",
+        "truncated",
+        "partial",
+        "overrun",
+        "runner-failed",
+        "no-scope",
+      ],
+      required: [
+        "status",
+        "mutants",
+        "score",
+        "survivors",
+        "notJudged",
+        "elapsedMs",
+        "dropped",
+        "blocked",
+        "preferNotCovered",
+        "dryRunFailure",
+      ],
+      survivor: ["file", "line", "endLine", "mutator", "status", "confirmed"],
+      notJudgedType: ["array", "null"],
+      notJudged: ["claimed", "reason", "count", "spans"],
+      reasons: [...NOT_JUDGED_REASONS],
+      undeclared: [],
+    });
+    const step = prompt.split("\n").find((line) => line.startsWith("4. "))!;
+    const named = [
+      ...required,
+      ...survivor.required,
+      ...notJudged.required,
+    ].filter((name: string) => !new RegExp(`\\b${name}\\b`).test(step));
+    expect(named).toEqual([]);
+  });
+
   describe("mutation text: preferred ranges not covered", () => {
     const PREFERRED =
       "Preferred ranges not covered by the scope: y.ts:1-5, z.ts:50-60";
@@ -675,28 +890,36 @@ describe("mutation step", () => {
     }
   });
 
-  it("seam: every summary shape passes the MUTATION schema", async () => {
+  it("mutation text: summarize's output is accepted", async () => {
     const { call } = await run({ canned: { [R1]: verdict("approved") } });
     const schema = call("mutate:gr-x:r1").opts.schema;
 
-    const report: StrykerReport = {
-      files: {
-        "server/a.ts": {
-          mutants: [
-            {
-              mutatorName: "ConditionalExpression",
-              status: "Killed",
-              location: { start: { line: 3 } },
-            },
-            {
-              mutatorName: "ConditionalExpression",
-              status: "Survived",
-              location: { start: { line: 7 } },
-            },
-          ],
-        },
-      },
+    const mutant = {
+      file: "server/a.ts",
+      startLine: 7,
+      startColumn: 1,
+      endLine: 9,
+      endColumn: 2,
+      mutator: "ConditionalExpression",
+      replacement: "true",
     };
+    const judgement: Judgement = {
+      judged: [
+        { mutant, status: "Killed", confirmed: true },
+        { mutant, status: "Timeout", confirmed: true },
+        { mutant, status: "Survived", confirmed: true },
+        { mutant, status: "NoCoverage", confirmed: false },
+      ],
+      notJudged: [true, false].flatMap((claimed) =>
+        NOT_JUDGED_REASONS.map((reason) => ({
+          claimed,
+          reason,
+          count: 1,
+          spans: ["server/a.ts:7-9"],
+        })),
+      ),
+    };
+    const unjudged: Judgement = { ...judgement, judged: [] };
     const record: RunRecord = {
       outcome: "finished",
       base: "origin/main",
@@ -717,8 +940,8 @@ describe("mutation step", () => {
     };
     const notStarted = { command: null, elapsedMs: null, exitCode: null };
     const summaries = [
-      summarize(report, record),
-      summarize(report, { ...record, dropped: ["server/a.ts:30-31"] }),
+      summarize(judgement, record),
+      summarize(judgement, { ...record, dropped: ["server/a.ts:30-31"] }),
       summarize(null, { ...record, outcome: "overrun", exitCode: null }),
       summarize(null, failedRun),
       summarize(null, { ...record, ...notStarted, outcome: "no-scope" }),
@@ -743,6 +966,14 @@ describe("mutation step", () => {
         ...failedRun,
         dryRunFailure: { kind: "error", detail: "" },
       }),
+      summarize(judgement, { ...record, outcome: "overrun", exitCode: null }),
+      summarize(judgement, {
+        ...failedRun,
+        dryRunFailure: { kind: "failed-tests", detail: "t1: m1" },
+      }),
+      summarize(unjudged, { ...record, outcome: "overrun", exitCode: null }),
+      summarize(unjudged, failedRun),
+      summarize(unjudged, record),
     ].map((summary) => ({ ...summary, blocked: null }));
 
     const jsonTypes = (value: unknown): string[] => {
@@ -784,6 +1015,15 @@ describe("mutation step", () => {
             `${at}${key}.`,
           );
         }
+        if (Array.isArray(actual) && property.items) {
+          return actual.flatMap((item, i) =>
+            property.items.required
+              ? problems(item, property.items, `${at}${key}[${i}].`)
+              : jsonTypes(item).includes(property.items.type)
+                ? []
+                : [`${at}${key}[${i}]: not ${property.items.type}`],
+          );
+        }
         return [];
       });
 
@@ -803,6 +1043,11 @@ describe("mutation step", () => {
       "runner-failed",
       "runner-failed",
       "runner-failed",
+      "partial",
+      "partial",
+      "overrun",
+      "runner-failed",
+      "ok",
     ]);
     expect(
       summaries.map((summary) => summary.dryRunFailure?.kind ?? null),
@@ -816,7 +1061,30 @@ describe("mutation step", () => {
       "failed-tests",
       "timeout",
       "error",
+      null,
+      "failed-tests",
+      null,
+      null,
+      null,
     ]);
+
+    const heads = await Promise.all(
+      summaries.map(async (mutation) => {
+        const ran = await run({
+          reviewers: ["{{mutation}}"],
+          mutation,
+          canned: {
+            [R1]: verdict("approved"),
+            "mutate:gr-x:r1:retry": mutation,
+          },
+        });
+        return ran.call(R1).prompt;
+      }),
+    );
+    expect(
+      heads.filter((text, i) => !text.includes(`: ${summaries[i].status}`)),
+    ).toEqual([]);
+    expect(heads.filter((text) => /undefined|\[object/.test(text))).toEqual([]);
   });
 
   it("empty blocked counts as null", async () => {
