@@ -61,6 +61,21 @@ interface ProjectFormDialogProps {
 
 type FieldErrors = Partial<Record<ProjectField, string>>;
 
+/** Changing any folder can resolve what was refused under these, such as the two overlapping. */
+const EXPORT_FOLDER_FIELDS: ProjectField[] = [
+  "workingExportFolder",
+  "durableExportFolder",
+];
+
+function withoutFields(
+  errors: FieldErrors,
+  fields: ProjectField[],
+): FieldErrors {
+  const next = { ...errors };
+  for (const field of fields) delete next[field];
+  return next;
+}
+
 /**
  * The measured visibility of a saved export folder, under that folder's hint.
  * `measured` and `savedFolder` come from the `get-project` query, so both are
@@ -133,11 +148,16 @@ export function ProjectFormDialog({
     null,
   );
   const [detecting, setDetecting] = useState(false);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  // Apart, so that a lookup clears only what an earlier lookup refused. On a
+  // field with both, the error of the save shows.
+  const [lookupErrors, setLookupErrors] = useState<FieldErrors>({});
+  const [saveErrors, setSaveErrors] = useState<FieldErrors>({});
+  const errors: FieldErrors = { ...lookupErrors, ...saveErrors };
 
   const [previous, setPrevious] = useState({ open: false, project });
   if (previous.open !== open || previous.project !== project) {
     setPrevious({ open, project });
+    setDetecting(false);
     if (open) {
       setRoot(project?.rootPath ?? "");
       setResolvedRoot(project?.rootPath ?? null);
@@ -162,7 +182,8 @@ export function ProjectFormDialog({
       setPreflightStep(seeded.preflightStep);
       setMaxTicketsInFlight(String(seeded.maxTicketsInFlight));
       setTrackerDiagnostic(project?.trackerDiagnostic ?? null);
-      setErrors({});
+      setLookupErrors({});
+      setSaveErrors({});
     }
   }
 
@@ -174,8 +195,10 @@ export function ProjectFormDialog({
   const detection = useRef(0);
 
   // Refs cannot be written while rendering, so they follow in the same commit,
-  // before a detection that ends in between can read the old ones.
+  // before a detection that ends in between can read the old ones. A detection
+  // belongs to the form that asked, so none that is still running counts after.
   useLayoutEffect(() => {
+    detection.current += 1;
     if (!open) return;
     verifyTouched.current = project !== null;
     visibilityTouched.current = project !== null;
@@ -202,11 +225,7 @@ export function ProjectFormDialog({
       if (run !== detection.current) return;
       setResolvedRoot(found.root);
       setNamePlaceholder(found.name);
-      setErrors((current) => ({
-        ...current,
-        root: undefined,
-        workingExportFolder: undefined,
-      }));
+      setLookupErrors({});
       if (!verifyTouched.current && found.verifyCommand) {
         setVerifyCommand(found.verifyCommand);
         setVerifySuggested(true);
@@ -226,35 +245,33 @@ export function ProjectFormDialog({
     } catch (error) {
       if (run !== detection.current) return;
       setResolvedRoot(null);
-      showError(error);
+      const refused = fieldErrorsOf(error);
+      setLookupErrors((current) => ({ ...current, ...refused }));
     } finally {
       if (run === detection.current) setDetecting(false);
     }
   }
 
-  function showError(error: unknown): boolean {
+  /** The sentence beside each field a refusal concerns, or null when no field is at fault. */
+  function fieldErrorsOf(error: unknown): FieldErrors | null {
     const mapped = PROJECT_ERROR[actionErrorCode(error) ?? ""];
-    if (!mapped) return false;
+    if (!mapped) return null;
     const message = t(mapped.key);
-    setErrors((current) => {
-      const next = { ...current };
-      for (const field of mapped.fields) next[field] = message;
-      return next;
-    });
-    return true;
+    return Object.fromEntries(mapped.fields.map((field) => [field, message]));
   }
 
-  /** Either folder changing can resolve a refusal shown under both, such as the two overlapping. */
-  function clearFolderErrors() {
-    setErrors((current) => ({
-      ...current,
-      workingExportFolder: undefined,
-      durableExportFolder: undefined,
-    }));
+  /** Clears what a save or a lookup refused under these fields. */
+  function clearErrors(fields: ProjectField[]) {
+    setLookupErrors((current) => withoutFields(current, fields));
+    setSaveErrors((current) => withoutFields(current, fields));
   }
 
   function onSaveError(error: unknown) {
-    if (showError(error)) return;
+    const refused = fieldErrorsOf(error);
+    if (refused) {
+      setSaveErrors((current) => ({ ...current, ...refused }));
+      return;
+    }
     toast.error(actionErrorMessage(error) ?? t("projects.saveFailed"));
   }
 
@@ -290,7 +307,8 @@ export function ProjectFormDialog({
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!canSubmit || saving) return;
-    setErrors({});
+    setLookupErrors({});
+    setSaveErrors({});
     const fields = {
       root: root.trim(),
       verifyCommand: verifyCommand.trim(),
@@ -361,7 +379,7 @@ export function ProjectFormDialog({
               onChange={(event) => {
                 setRoot(event.target.value);
                 setResolvedRoot(null);
-                setErrors((current) => ({ ...current, root: undefined }));
+                clearErrors(["root", ...EXPORT_FOLDER_FIELDS]);
               }}
               onBlur={() => void detect(root, workingExportFolder)}
               placeholder={t("projects.rootPlaceholder")}
@@ -402,10 +420,7 @@ export function ProjectFormDialog({
                   verifyTouched.current = true;
                   setVerifySuggested(false);
                   setVerifyCommand(event.target.value);
-                  setErrors((current) => ({
-                    ...current,
-                    verifyCommand: undefined,
-                  }));
+                  clearErrors(["verifyCommand"]);
                 }}
                 placeholder={t("projects.verifyCommandPlaceholder")}
                 aria-invalid={errors.verifyCommand !== undefined}
@@ -431,7 +446,7 @@ export function ProjectFormDialog({
                 value={durableExportFolder}
                 onChange={(event) => {
                   setDurableExportFolder(event.target.value);
-                  clearFolderErrors();
+                  clearErrors(EXPORT_FOLDER_FIELDS);
                 }}
                 placeholder={DEFAULT_DURABLE_EXPORT_FOLDER}
                 aria-invalid={errors.durableExportFolder !== undefined}
@@ -462,7 +477,7 @@ export function ProjectFormDialog({
                   workingExportFolderTouched.current = true;
                   setWorkingExportFolderSuggested(false);
                   setWorkingExportFolder(event.target.value);
-                  clearFolderErrors();
+                  clearErrors(EXPORT_FOLDER_FIELDS);
                 }}
                 onBlur={() => void detect(root, workingExportFolder)}
                 placeholder={t("projects.workingExportFolderPlaceholder")}
@@ -499,10 +514,7 @@ export function ProjectFormDialog({
                   slugPatternTouched.current = true;
                   setSlugPatternSuggested(false);
                   setSlugPattern(event.target.value);
-                  setErrors((current) => ({
-                    ...current,
-                    slugPattern: undefined,
-                  }));
+                  clearErrors(["slugPattern"]);
                 }}
                 placeholder={DEFAULT_PROJECT_SLUG_PATTERN}
                 aria-invalid={errors.slugPattern !== undefined}
@@ -618,10 +630,7 @@ export function ProjectFormDialog({
               maxTicketsInFlight={maxTicketsInFlight}
               onMaxTicketsInFlightChange={(value) => {
                 setMaxTicketsInFlight(value);
-                setErrors((current) => ({
-                  ...current,
-                  maxTicketsInFlight: undefined,
-                }));
+                clearErrors(["maxTicketsInFlight"]);
               }}
               maxTicketsInFlightError={errors.maxTicketsInFlight}
               hasRemote={projectDetail.data?.hasRemote}
