@@ -111,6 +111,12 @@ export default function SessionWorkspaceRoute() {
   const [ideaEditRequest, setIdeaEditRequest] = useState(0);
   const treeTriggerRef = useRef<HTMLButtonElement>(null);
   const detailReturnFocusRef = useRef<HTMLElement | null>(null);
+  const explorePanelRef = useRef<HTMLDivElement>(null);
+  // The decision the add-decision dialog was opened with from the panel.
+  const [offered, setOffered] = useState<{
+    title: string;
+    body: string;
+  } | null>(null);
 
   const { data: session, isLoading: sessionLoading } = useActionQuery(
     "get-session",
@@ -498,6 +504,8 @@ export default function SessionWorkspaceRoute() {
     title:
       decisions.find((decision) => decision.id === exploration.subject)
         ?.questionTitle ?? "",
+    onAddDecision: setOffered,
+    rootRef: explorePanelRef,
   };
 
   return (
@@ -665,6 +673,18 @@ export default function SessionWorkspaceRoute() {
             panel={explorePanel}
           />
         ) : null}
+
+        {/* Beside the panel rather than in it, so a panel that closes does not
+            take what is being typed with it. */}
+        <AddDecisionDialog
+          sessionId={id}
+          open={offered !== null}
+          onOpenChange={(open) => {
+            if (!open) setOffered(null);
+          }}
+          returnFocusTo={explorePanelRef}
+          initial={offered ?? undefined}
+        />
 
         <TreeSheet
           open={treeSheetOpen}

@@ -5,9 +5,11 @@ import {
   conversation,
   explorationReadDue,
   explorePanelView,
+  isExplorationBusy,
   isExploringTurn,
   isRefusal,
   messageSaved,
+  standing,
   submitHold,
   type Exploration,
   type ExplorationProblem,
@@ -133,6 +135,37 @@ describe("isExploringTurn", () => {
       expect(isExploringTurn("propose-round", pending)).toBe(false);
       expect(isExploringTurn(null, pending)).toBe(pending);
     }
+  });
+});
+
+describe("isExplorationBusy", () => {
+  it.each([
+    ["working", false, true],
+    ["idle", true, true],
+    ["failed", true, true],
+    ["idle", false, false],
+    ["failed", false, false],
+  ] as const)("%s, with a request pending %s: %s", (status, pending, busy) => {
+    expect(isExplorationBusy(status, pending)).toBe(busy);
+  });
+});
+
+describe("standing", () => {
+  const offers = {
+    preparedAnswer: { choice: 1, text: "Postgres" },
+    pushBackSuggestion: { reason: "Hosting decides it." },
+  };
+
+  it("is what the card holds, both included, until it has a draft", () => {
+    expect(standing({ ...offers, draft: null })).toEqual(offers);
+    const one = { ...offers, preparedAnswer: null };
+    expect(standing({ ...one, draft: null })).toEqual(one);
+    expect(
+      standing({
+        ...offers,
+        draft: { answer: null, answerKind: "accepted-recommendation" },
+      }),
+    ).toEqual({ preparedAnswer: null, pushBackSuggestion: null });
   });
 });
 
@@ -310,6 +343,9 @@ describe("explorePanelView", () => {
   const view = (overrides: Partial<Parameters<typeof explorePanelView>[0]>) =>
     explorePanelView({
       exploration: exploration(false),
+      outdated: false,
+      card: { id: OWN.id, draft: null },
+      openDecision: OWN,
       turnStatus: "idle",
       runningTurnKind: null,
       request: null,
@@ -359,5 +395,61 @@ describe("explorePanelView", () => {
     ],
   ])("%s", (_row, input, expected) => {
     expect(view(input)).toEqual(expected);
+  });
+
+  const read: Exploration = { ...exploration(false)!, state: "done" };
+  const draft = { answer: "Postgres", answerKind: "own-answer" } as const;
+  const sending = {
+    kind: "send",
+    decisionId: "storage",
+    text: "Why?",
+    after: 0,
+  } as const;
+  const G1 = { ...quiet, controls: "send-only" };
+  const G2 = { ...quiet, controls: "none" };
+  const refused = { ...failed("send"), refused: true, unsent: true };
+
+  it.each<[string, Parameters<typeof view>[0], unknown]>([
+    ["G1", {}, G1],
+    [
+      "G1, when the round still says this one is open",
+      { openDecision: OWN },
+      G1,
+    ],
+    ["G2: answered", { card: { id: OWN.id, draft } }, G2],
+    ["G2: another is open", { openDecision: OTHER }, G2],
+    ["G2: another kind of turn works", otherTurn, G2],
+    [
+      "G2: another card's turn works",
+      { turnStatus: "working", runningTurnKind: "explore-decision" },
+      G2,
+    ],
+    ["G2: the session failed", { turnStatus: "failed" }, G2],
+    ["G2: not in the open round", { card: null }, G2],
+    [
+      "G3",
+      { request: sending },
+      { ...quiet, waiting: "reply", controls: "disabled" },
+    ],
+    ["G4", { problem: refused }, { ...G1, problem: "Rate limited." }],
+    [
+      "G4, then G2",
+      { problem: refused, openDecision: OTHER },
+      { ...G2, problem: "Rate limited." },
+    ],
+  ])("a finished exploration, %s", (_row, input, expected) => {
+    expect(view({ exploration: read, openDecision: null, ...input })).toEqual(
+      expected,
+    );
+  });
+
+  it("G11: what was read as open before the panel was opened has its controls disabled", () => {
+    expect(view({ outdated: true })).toEqual({
+      ...quiet,
+      controls: "disabled",
+    });
+    expect(view({ outdated: true, exploration: undefined }).controls).toBe(
+      "none",
+    );
   });
 });

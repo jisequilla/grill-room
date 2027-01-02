@@ -131,6 +131,13 @@ function card(attentionLevel: Level, index: number, draft: unknown = null) {
     draft,
     explorationState: null,
     explorationSummary: null,
+    recommendationChanged: false,
+    recommendationChangeReason: null,
+    levelChanged: false,
+    choicesAddedByExploration: [],
+    preparedAnswer: null,
+    pushBackSuggestion: null,
+    offeredDecisions: [],
   };
 }
 
@@ -445,6 +452,26 @@ describe("the round while a card is explored", () => {
         true,
         true,
       ]);
+    }
+  });
+
+  it("Read the conversation waits for a turn and for this tab's request, not for another exploration", () => {
+    const cards = [
+      { ...card(null, 0), explorationState: "done" },
+      card(null, 1),
+    ] as ReturnType<typeof card>[];
+    const readDisabled = (markup: string) =>
+      / disabled=/.test(
+        /<button[^>]*data-testid="read-conversation"[^>]*>/.exec(markup)![0],
+      );
+    const elsewhere = {
+      openExplorationDecision: { id: "d1", title: "How blunt?" },
+    };
+    expect(readDisabled(show(cards))).toBe(false);
+    expect(readDisabled(show(cards, elsewhere))).toBe(false);
+    expect(readDisabled(show(cards, working("explore-decision")))).toBe(true);
+    for (const requestKind of ["start", "send", "retry", "finish"] as const) {
+      expect(readDisabled(show(cards, {}, { requestKind }))).toBe(true);
     }
   });
 

@@ -2,7 +2,7 @@
  * What the workspace shows of an exploration, as pure functions of what the
  * server reports and of what this tab has asked for.
  */
-import type { TurnStatus } from "@/lib/decisions";
+import type { RoundCard, TurnStatus } from "@/lib/decisions";
 
 type RoundResult = AgentNativeActionRegistry["get-current-round"]["result"];
 
@@ -20,11 +20,7 @@ export type ExplorationState =
 
 /** A request of this tab that has not settled yet. */
 export type ExplorationRequest = { decisionId: string } & (
-  | {
-      kind: "start";
-      /** Whether the card was never explored, so the interviewer has an opening to write. */
-      first: boolean;
-    }
+  | { kind: "start" }
   | {
       kind: "send";
       text: string;
@@ -96,6 +92,21 @@ export function isRefusal(code: string | undefined): boolean {
   return code !== undefined && REFUSAL_CODES.includes(code);
 }
 
+/** Whether an exploration can take no request now: a turn is working, or this tab's last request has not settled. */
+export function isExplorationBusy(
+  turnStatus: TurnStatus,
+  requestPending: boolean,
+): boolean {
+  return turnStatus === "working" || requestPending;
+}
+
+/**
+ * How the panel was opened. `start` asks for an opening; `continue` and `read`
+ * ask for nothing. A panel opened to `read` a finished exploration stays until
+ * the owner closes it; any other closes once its exploration is not open.
+ */
+export type OpenHow = "start" | "continue" | "read";
+
 /** What a round card shows of its exploration. */
 export type CardExploration =
   | { show: "nothing" }
@@ -126,7 +137,7 @@ export function cardExploration({
   /** The decision the panel is open on, or null while it is closed. */
   panelDecisionId: string | null;
 }): CardExploration {
-  const busy = turnStatus === "working" || requestPending;
+  const busy = isExplorationBusy(turnStatus, requestPending);
   if (explorationState === "open") {
     return panelDecisionId === decisionId
       ? { show: "nothing" }
@@ -139,6 +150,23 @@ export function cardExploration({
     disabled: openDecision !== null || busy,
     finishFirst: openDecision?.title ?? null,
   };
+}
+
+/** What the interviewer offers as the card's answer, for the owner to confirm. */
+export type StandingOffers = Pick<
+  RoundCard,
+  "preparedAnswer" | "pushBackSuggestion"
+>;
+
+/** The offers that show on a card: both it holds, until it has a draft. */
+export function standing(
+  card: StandingOffers & Pick<RoundCard, "draft">,
+): StandingOffers {
+  if (card.draft !== null) {
+    return { preparedAnswer: null, pushBackSuggestion: null };
+  }
+  const { preparedAnswer, pushBackSuggestion } = card;
+  return { preparedAnswer, pushBackSuggestion };
 }
 
 /** Why the round cannot be submitted because of an exploration, or null when none holds it. */
@@ -211,7 +239,8 @@ export interface ExplorePanelView {
   /** The request `Try again` makes, or null when it is not offered. */
   tryAgain: "start" | "retry" | "finish" | null;
   endWithoutSummary: boolean;
-  controls: "none" | "disabled" | "enabled";
+  /** The message box, `Send` and `Done exploring`; `send-only` has no `Done exploring`. */
+  controls: "none" | "disabled" | "enabled" | "send-only";
 }
 
 const PLAIN: ExplorePanelView = {
@@ -223,9 +252,26 @@ const PLAIN: ExplorePanelView = {
   controls: "disabled",
 };
 
+/** Whether a message may open the card's finished exploration again. */
+function canReopen(
+  card: Pick<RoundCard, "id" | "draft"> | null,
+  openDecision: OpenDecision,
+  turnStatus: TurnStatus,
+): boolean {
+  return (
+    card !== null &&
+    card.draft === null &&
+    (openDecision === null || openDecision.id === card.id) &&
+    turnStatus === "idle"
+  );
+}
+
 /** The first state that applies, in the order the branches are written. */
 export function explorePanelView({
   exploration,
+  outdated,
+  card,
+  openDecision,
   turnStatus,
   runningTurnKind,
   request,
@@ -233,6 +279,11 @@ export function explorePanelView({
 }: {
   /** Undefined until it has been read. */
   exploration: Exploration | undefined;
+  /** Whether `exploration` was read before the panel was opened to read it. */
+  outdated: boolean;
+  /** The card in the open round, or null when it is not in it. */
+  card: Pick<RoundCard, "id" | "draft"> | null;
+  openDecision: OpenDecision;
   turnStatus: TurnStatus;
   runningTurnKind: string | null;
   request: ExplorationRequest | null;
@@ -240,6 +291,25 @@ export function explorePanelView({
 }): ExplorePanelView {
   if (!exploration && problem?.refused) {
     return { ...PLAIN, problem: problem.message, controls: "none" };
+  }
+
+  // A refusal, or a message that was never sent, takes nothing away from the
+  // exploration: it is said on top of whatever state applies.
+  const notice =
+    problem && (problem.refused || problem.unsent) ? problem.message : null;
+
+  // Before the turn at hand, which belongs to another card's exploration.
+  if (request === null && exploration?.state === "done") {
+    return {
+      ...PLAIN,
+      problem: notice,
+      controls: canReopen(card, openDecision, turnStatus)
+        ? "send-only"
+        : "none",
+    };
+  }
+  if (request === null && exploration && outdated) {
+    return { ...PLAIN, problem: notice };
   }
 
   if (isExploringTurn(runningTurnKind, request !== null)) {
@@ -250,10 +320,6 @@ export function explorePanelView({
     };
   }
 
-  // A refusal, or a message that was never sent, takes nothing away from the
-  // exploration: it is said on top of whatever state applies.
-  const notice =
-    problem && (problem.refused || problem.unsent) ? problem.message : null;
   if (turnStatus !== "idle") {
     return {
       ...PLAIN,
@@ -295,10 +361,7 @@ export function explorePanelView({
   return { ...PLAIN, problem: notice, controls: "enabled" };
 }
 
-/**
- * What the interviewer is writing. Null for the two requests it takes no part
- * in: opening a finished exploration again, and ending one without a summary.
- */
+/** What the interviewer is writing. Null when an exploration ends without a summary, which it takes no part in. */
 function awaitedAnswer(
   runningTurnKind: string | null,
   request: ExplorationRequest | null,
@@ -308,5 +371,5 @@ function awaitedAnswer(
   if (request?.kind === "finish") {
     return request.withoutSummary ? null : "summary";
   }
-  return request?.kind === "start" && !request.first ? null : "reply";
+  return "reply";
 }

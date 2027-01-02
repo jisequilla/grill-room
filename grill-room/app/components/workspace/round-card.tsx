@@ -19,7 +19,11 @@ import {
   type RoundCard as RoundCardData,
 } from "@/lib/decisions";
 import { readsAsDeferral } from "@/lib/deferral-words";
-import type { CardExploration } from "@/lib/exploration";
+import {
+  standing,
+  type CardExploration,
+  type OpenHow,
+} from "@/lib/exploration";
 import { resolveRecommendedChoice } from "@/lib/recommended-choice";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +103,114 @@ const STEERING_MOVES = [
   | { kind: TypedMove; labelKey: string; typed: true }
 )[];
 
+/** Marks what an exploration changed on the card. */
+function ChangeStamp({
+  testId,
+  children,
+}: {
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className="shrink-0 rounded-sm border border-foreground/30 px-1.5 py-0.5 font-mono text-xs tracking-[0.04em] text-foreground/80 uppercase"
+      data-testid={testId}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** An answer the interviewer offers. Nothing is saved until its button is pressed. */
+function CardOffer({
+  testId,
+  heading,
+  text,
+  action,
+  disabled,
+  onConfirm,
+}: {
+  testId: string;
+  heading: string;
+  text: string;
+  action: string;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="space-y-2 rounded-lg bg-muted px-3.5 py-3"
+      data-testid={testId}
+    >
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {heading}
+      </p>
+      <p className="text-sm break-words whitespace-pre-wrap">{text}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="border border-border bg-transparent hover:bg-accent"
+        data-testid={`${testId}-confirm`}
+        disabled={disabled}
+        onClick={onConfirm}
+      >
+        {action}
+      </Button>
+    </div>
+  );
+}
+
+/** What a finished exploration found, and the way back to its conversation. */
+function ExplorationSummary({
+  summary,
+  disabled,
+  onRead,
+}: {
+  summary: RoundCardData["explorationSummary"];
+  disabled: boolean;
+  onRead: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="space-y-3 border-t pt-3" data-testid="exploration-summary">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {t(
+          summary
+            ? "workspace.explorationSummary"
+            : "workspace.explorationNoSummary",
+        )}
+      </p>
+      {summary?.choices.map((choice) => (
+        <div key={choice.label} data-testid="summary-choice">
+          <p className="text-sm font-medium break-words">{choice.label}</p>
+          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm break-words">
+            <dt className="text-muted-foreground">
+              {t("workspace.explorationFor")}
+            </dt>
+            <dd>{choice.pros}</dd>
+            <dt className="text-muted-foreground">
+              {t("workspace.explorationAgainst")}
+            </dt>
+            <dd>{choice.cons}</dd>
+          </dl>
+        </div>
+      ))}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="border border-border bg-transparent hover:bg-accent"
+        data-testid="read-conversation"
+        disabled={disabled}
+        onClick={onRead}
+      >
+        {t("workspace.readConversation")}
+      </Button>
+    </div>
+  );
+}
+
 export function RoundCard({
   card,
   index,
@@ -107,6 +219,7 @@ export function RoundCard({
   expanded,
   onExpandedChange,
   exploration,
+  explorationBusy,
   onOpenExploration,
   onFinishExploration,
 }: {
@@ -120,8 +233,10 @@ export function RoundCard({
   onExpandedChange: (expanded: boolean) => void;
   /** What the card shows of its exploration. */
   exploration: CardExploration;
-  /** `Explore` and `Explore again` start the exploration; `Continue` only opens the panel. */
-  onOpenExploration: (how: "start" | "continue") => void;
+  /** Whether its conversation cannot be opened now. */
+  explorationBusy: boolean;
+  /** `Explore` starts the exploration; every other button only opens the panel. */
+  onOpenExploration: (how: OpenHow) => void;
   onFinishExploration: () => void;
 }) {
   const t = useT();
@@ -158,6 +273,7 @@ export function RoundCard({
               (choice) => choice.label === draft.answer,
             ) ?? -1)
           : -1;
+  const { preparedAnswer, pushBackSuggestion } = standing(card);
   const leavesOpen =
     draft !== null && LOOSE_END_DRAFT_KINDS.includes(draft.answerKind);
   // A Your taste card's recommendation is the interviewer's lean: still one
@@ -192,6 +308,14 @@ export function RoundCard({
     }
     onExpandedChange(true);
     setMove(null);
+  }
+
+  /** The prepared answer is the recommendation when it is worded as the marked chip. */
+  function savePreparedAnswer(prepared: string) {
+    const recommended =
+      recommendedIndex !== null && card.choices[recommendedIndex]?.label;
+    if (prepared.trim() === recommended) save("accepted-recommendation");
+    else save("own-answer", prepared);
   }
 
   const field = move ? MOVE_FIELD[move] : null;
@@ -249,6 +373,11 @@ export function RoundCard({
             >
               {ATTENTION_LEVEL_NAMES[card.attentionLevel]}
             </span>
+            {card.levelChanged ? (
+              <ChangeStamp testId="level-changed">
+                {t("workspace.levelChanged")}
+              </ChangeStamp>
+            ) : null}
             {card.levelReason ? (
               <span
                 className="min-w-0 text-xs leading-relaxed text-muted-foreground"
@@ -347,6 +476,26 @@ export function RoundCard({
 
       {folded ? null : (
         <div className="space-y-4 px-5 pb-4">
+          {preparedAnswer ? (
+            <CardOffer
+              testId="prepared-answer"
+              heading={t("workspace.preparedAnswer")}
+              text={preparedAnswer.text}
+              action={t("workspace.preparedAnswerUse")}
+              disabled={busy}
+              onConfirm={() => savePreparedAnswer(preparedAnswer.text)}
+            />
+          ) : null}
+          {pushBackSuggestion ? (
+            <CardOffer
+              testId="push-back-suggestion"
+              heading={t("workspace.pushBackSuggestion")}
+              text={pushBackSuggestion.reason}
+              action={t("workspace.pushBackSuggestionUse")}
+              disabled={busy}
+              onConfirm={() => save("pushed-back", pushBackSuggestion.reason)}
+            />
+          ) : null}
           {/* Pick one, then why the interviewer suggests one of them. The chips
             are the answering mechanism; the prose is the reasoning behind one
             of them, and reading in the other order buries the mechanism. */}
@@ -422,6 +571,11 @@ export function RoundCard({
                           )}
                         </span>
                       ) : null}
+                      {card.choicesAddedByExploration.includes(choiceIndex) ? (
+                        <ChangeStamp testId="new-choice">
+                          {t("workspace.newChoice")}
+                        </ChangeStamp>
+                      ) : null}
                     </span>
                     {choice.rationale ? (
                       <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
@@ -466,7 +620,9 @@ export function RoundCard({
                         ? undefined
                         : exploreReasonId
                     }
-                    onClick={() => onOpenExploration("start")}
+                    onClick={() =>
+                      onOpenExploration(exploration.again ? "read" : "start")
+                    }
                   >
                     {t(
                       exploration.again
@@ -558,6 +714,18 @@ export function RoundCard({
                   </Button>
                 ) : null}
               </div>
+              {card.recommendationChanged ? (
+                <p
+                  className="mt-1.5 text-xs leading-relaxed text-muted-foreground"
+                  data-testid="recommendation-changed"
+                >
+                  {card.recommendationChangeReason
+                    ? t("workspace.recommendationChangedReason", {
+                        reason: card.recommendationChangeReason,
+                      })
+                    : t("workspace.recommendationChanged")}
+                </p>
+              ) : null}
               {card.recommendedAnswer ? (
                 <>
                   <Markdown
@@ -605,6 +773,14 @@ export function RoundCard({
               )}
             </div>
           )}
+
+          {card.explorationState === "done" ? (
+            <ExplorationSummary
+              summary={card.explorationSummary}
+              disabled={explorationBusy}
+              onRead={() => onOpenExploration("read")}
+            />
+          ) : null}
 
           {field && move ? (
             <div className="space-y-2 rounded-lg border bg-muted/30 p-3.5">
