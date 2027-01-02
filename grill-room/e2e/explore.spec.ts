@@ -895,6 +895,7 @@ test.describe("what an exploration found, at 1280 wide", () => {
     await add.click();
     await expect(title).toHaveValue(BACKUPS);
     await expect(body).toHaveValue(BACKUPS_BODY);
+    expect(count("add-decision")).toBe(0);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(at.offered).toHaveCount(1);

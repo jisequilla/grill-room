@@ -1178,6 +1178,11 @@ describe("what the interviewer offers on the card", () => {
   it("O7: both show, the prepared answer first", () => {
     const html = render({ ...prepared(WORDED), ...pushBack });
     const order = ["prepared-answer", "push-back-suggestion", "choice-chip"];
+    expect(order.map((testId) => shows(html, testId))).toEqual([
+      true,
+      true,
+      true,
+    ]);
     const at = order.map((testId) => openingIndex(html, testId));
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
