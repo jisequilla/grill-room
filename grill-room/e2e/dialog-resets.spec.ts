@@ -15,6 +15,8 @@ import {
   type APIRequestContext,
   type Locator,
   type Page,
+  type Request,
+  type Route,
 } from "@playwright/test";
 
 import {
@@ -299,6 +301,14 @@ test.describe("a batch of changes", () => {
 });
 
 test.describe("a project", () => {
+  const LOOKUP = /\/actions\/suggest-project-defaults/;
+  const UPDATE = /\/actions\/update-project$/;
+  const NOT_FOUND = "That folder does not exist.";
+  const ALREADY_REGISTERED = "This repository is already registered.";
+  const OUTSIDE = "The export folder must be inside the repository.";
+  const OVERLAP = /^The durable and working folders must be separate/;
+  const DURABLE_HINT = /^Specs, decisions and intent/;
+  const WORKING_HINT = /^Tickets, handoff and briefs/;
   const ROOT_HINT =
     "Any folder inside the repository. It is resolved to the git root; Grill Room never writes to git there.";
 
@@ -329,6 +339,8 @@ test.describe("a project", () => {
       working: dialog.locator("#project-export-hint"),
       slug: dialog.locator("#project-slug-hint"),
       visibility: dialog.locator("#project-visibility-hint"),
+      durable: dialog.locator("#project-durable-hint"),
+      inFlight: dialog.locator("#project-max-tickets-in-flight-hint"),
     };
   }
 
@@ -354,8 +366,9 @@ test.describe("a project", () => {
   /**
    * Leaves a field that starts a detection, the folder or the working folder,
    * and waits until the form shows what was found. An edit opens with the focus
-   * on the folder, so a test that opens another form afterwards leaves it this
-   * way first: an answer that comes later would fill the other form.
+   * on the folder, so closing it starts a detection too, unless a test leaves
+   * the folder this way first. An answer that comes after the form was closed
+   * changes no other form.
    */
   async function leaveField(
     page: Page,
@@ -663,5 +676,569 @@ test.describe("a project", () => {
 
     await expect(fields.name).toHaveValue(`${name}, renamed`);
     await expect(fields.verify).toBeFocused();
+  });
+
+  /**
+   * Answers the next request whose URL matches, and no other. It counts the
+   * requests itself: when a route limited with `times` is the last one to end,
+   * Playwright lets the requests that other routes still hold go on.
+   */
+  async function answerNext(
+    page: Page,
+    url: RegExp,
+    answer: (route: Route) => Promise<void>,
+  ) {
+    let answered = false;
+    await page.route(url, async (route) => {
+      if (answered) return route.fallback();
+      answered = true;
+      await answer(route);
+    });
+  }
+
+  /**
+   * Holds back the next answer to a request whose URL matches, until `release`.
+   * `asked` ends when the server has answered, so its answer no longer depends
+   * on what the test does next. `release` ends once the page has handled it.
+   */
+  async function holdNext(page: Page, url: RegExp) {
+    let letGo = () => {};
+    const released = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    let held: (request: Request) => void = () => {};
+    const asked = new Promise<Request>((resolve) => {
+      held = resolve;
+    });
+    await answerNext(page, url, async (route) => {
+      const response = await route.fetch();
+      held(route.request());
+      await released;
+      await route.fulfill({ response });
+    });
+    return {
+      asked,
+      release: async () => {
+        const request = await asked;
+        letGo();
+        const response = await request.response();
+        await response?.finished();
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              );
+            }),
+        );
+      },
+    };
+  }
+
+  /** Answers the next save of an edit with this refusal. */
+  async function refuseNextSave(page: Page, errorCode: string) {
+    await answerNext(page, UPDATE, (route) =>
+      route.fulfill({ status: 400, json: { error: errorCode, errorCode } }),
+    );
+  }
+
+  /** A registered project, and the form that edits it, with the focus on the repository folder. */
+  async function registerAndOpenEdit(
+    page: Page,
+    request: APIRequestContext,
+    title: string,
+  ) {
+    const name = `${title} ${Date.now()}`;
+    const root = createRepoWithVerifyRecipe();
+    await registerProject(request, {
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+      name,
+    });
+    await page.goto("/projects");
+    const dialog = page.getByRole("dialog");
+    const fields = fieldsOf(dialog);
+    await editButton(page, name).click();
+    await expect(fields.root).toBeFocused();
+    return {
+      name,
+      root,
+      dialog,
+      fields,
+      hints: hintsOf(dialog),
+      save: dialog.getByTestId("project-save"),
+    };
+  }
+
+  function createFolderInside(root: string, name: string): string {
+    const folder = path.join(root, name);
+    mkdirSync(folder);
+    return folder;
+  }
+
+  test("a refused save keeps its error when a folder lookup answers", async ({
+    page,
+    request,
+  }) => {
+    const { root, fields, hints, save } = await registerAndOpenEdit(
+      page,
+      request,
+      "Refused save",
+    );
+
+    const changedFolder = await holdNext(page, LOOKUP);
+    await fields.root.fill(createFolderInside(root, "packages"));
+    await page.keyboard.press("Tab");
+    await changedFolder.asked;
+    await fields.durable.fill(".scratch/specs");
+    await save.click();
+    await expect(hints.durable).toHaveText(OVERLAP);
+    await expect(hints.working).toHaveText(OVERLAP);
+
+    await changedFolder.release();
+    await expect(hints.root).toHaveText(`Git root: ${root}`);
+    await expect(hints.durable).toHaveText(OVERLAP);
+    await expect(hints.working).toHaveText(OVERLAP);
+
+    const sameFolder = await holdNext(page, LOOKUP);
+    await fields.working.focus();
+    await page.keyboard.press("Tab");
+    await sameFolder.release();
+    await expect(hints.root).toHaveText(`Git root: ${root}`);
+    await expect(hints.durable).toHaveText(OVERLAP);
+    await expect(hints.working).toHaveText(OVERLAP);
+  });
+
+  test("a good folder clears the error of an earlier lookup", async ({
+    page,
+  }) => {
+    await page.goto("/projects");
+    const dialog = page.getByRole("dialog");
+    const fields = fieldsOf(dialog);
+    const hints = hintsOf(dialog);
+    const root = createRepoWithVerifyRecipe();
+    const later = path.join(root, "later");
+    await newButton(page).click();
+
+    await test.step("the folder is created after it was not found", async () => {
+      await fields.root.fill(later);
+      await page.keyboard.press("Tab");
+      await expect(hints.root).toHaveText(NOT_FOUND);
+      mkdirSync(later);
+      await leaveField(page, dialog, fields.root, root);
+      await expect(fields.root).toHaveAttribute("aria-invalid", "false");
+    });
+
+    await test.step("a good working folder is typed after a refused one", async () => {
+      await fields.working.fill("../outside");
+      await page.keyboard.press("Tab");
+      await expect(hints.working).toHaveText(OUTSIDE);
+      await fields.working.fill(".scratch");
+      await expect(hints.working).toHaveText(WORKING_HINT);
+      await leaveField(page, dialog, fields.working, root);
+      await expect(hints.working).toHaveText(WORKING_HINT);
+    });
+
+    await test.step("a good working folder is typed before the refusal comes", async () => {
+      const refused = await holdNext(page, LOOKUP);
+      await fields.working.fill("../outside");
+      await page.keyboard.press("Tab");
+      await refused.asked;
+      await fields.working.fill(".scratch");
+      await refused.release();
+      await expect(hints.working).toHaveText(OUTSIDE);
+      await leaveField(page, dialog, fields.working, root);
+      await expect(hints.working).toHaveText(WORKING_HINT);
+    });
+  });
+
+  test("editing the repository folder clears the errors under the folders", async ({
+    page,
+    request,
+  }) => {
+    const other = createRepoWithVerifyRecipe();
+    await registerProject(request, {
+      root: other,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+      name: `Registered already ${Date.now()}`,
+    });
+    const { root, dialog, fields, hints, save } = await registerAndOpenEdit(
+      page,
+      request,
+      "Folder edited",
+    );
+    await leaveField(page, dialog, fields.root, root);
+
+    // Soft, so that a run against a form that keeps these errors reports each case.
+    await test.step("an overlap refused by a save", async () => {
+      await fields.durable.fill(".scratch/specs");
+      await save.click();
+      await expect(hints.durable).toHaveText(OVERLAP);
+      await expect(hints.working).toHaveText(OVERLAP);
+
+      const next = await holdNext(page, LOOKUP);
+      await fields.root.fill(createFolderInside(root, "packages"));
+      await expect.soft(hints.durable).toHaveText(DURABLE_HINT);
+      await expect.soft(hints.working).toHaveText(WORKING_HINT);
+      await page.keyboard.press("Tab");
+      await next.release();
+    });
+
+    await test.step("a working folder refused by a lookup", async () => {
+      await fields.durable.fill("docs/specs");
+      await fields.working.fill("../outside");
+      await page.keyboard.press("Tab");
+      await expect(hints.working).toHaveText(OUTSIDE);
+
+      const next = await holdNext(page, LOOKUP);
+      await fields.root.fill(root);
+      await expect.soft(hints.working).toHaveText(WORKING_HINT);
+      await page.keyboard.press("Tab");
+      await next.release();
+      await fields.working.fill(".scratch");
+      await leaveField(page, dialog, fields.working, root);
+    });
+
+    await test.step("a repository refused by a save", async () => {
+      await fields.root.fill(other);
+      await leaveField(page, dialog, fields.root, other);
+      await save.click();
+      await expect(hints.root).toHaveText(ALREADY_REGISTERED);
+
+      const next = await holdNext(page, LOOKUP);
+      await fields.root.fill(root);
+      await expect(hints.root).toHaveText(ROOT_HINT);
+      await page.keyboard.press("Tab");
+      await next.release();
+      await expect(hints.root).toHaveText(`Git root: ${root}`);
+    });
+
+    await test.step("a repository refused by a lookup", async () => {
+      await fields.root.fill(path.join(root, "missing"));
+      await page.keyboard.press("Tab");
+      await expect(hints.root).toHaveText(NOT_FOUND);
+
+      const next = await holdNext(page, LOOKUP);
+      await fields.root.fill(root);
+      await expect(hints.root).toHaveText(ROOT_HINT);
+      await page.keyboard.press("Tab");
+      await next.release();
+      await expect(hints.root).toHaveText(`Git root: ${root}`);
+    });
+  });
+
+  test("a refused save shows its own error over the one of a lookup", async ({
+    page,
+    request,
+  }) => {
+    const other = createRepoWithVerifyRecipe();
+    await registerProject(request, {
+      root: other,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+      name: `Registered already ${Date.now()}`,
+    });
+    const { root, fields, hints } = await registerAndOpenEdit(
+      page,
+      request,
+      "Both refused",
+    );
+
+    const missing = await holdNext(page, LOOKUP);
+    await fields.root.fill(path.join(root, "missing"));
+    await page.keyboard.press("Tab");
+    await missing.asked;
+    // Enter saves without leaving the field, so no newer lookup replaces the held one.
+    await fields.root.fill(other);
+    await page.keyboard.press("Enter");
+    await expect(hints.root).toHaveText(ALREADY_REGISTERED);
+
+    await missing.release();
+    await expect(hints.root).toHaveText(ALREADY_REGISTERED);
+  });
+
+  test("a lookup of a cancelled edit changes nothing in a new project", async ({
+    page,
+    request,
+  }) => {
+    const { dialog, fields, hints } = await registerAndOpenEdit(
+      page,
+      request,
+      "Cancelled, then new",
+    );
+    const lookup = await holdNext(page, LOOKUP);
+    await fields.cancel.click();
+    await lookup.asked;
+    await expect(dialog).toBeHidden();
+
+    await newButton(page).click();
+    await expect(fields.root).toHaveValue("");
+    // Soft, so that a run against a form that takes the answer reports that too.
+    await expect.soft(hints.root).toHaveText(ROOT_HINT);
+
+    await lookup.release();
+    await expect.soft(hints.root).toHaveText(ROOT_HINT);
+    await expect.soft(fields.verify).toHaveValue("");
+    await expect.soft(fields.name).toHaveAttribute("placeholder", "");
+  });
+
+  test("a failed lookup of a cancelled edit shows no error in a new project", async ({
+    page,
+    request,
+  }) => {
+    const { root, dialog, fields, hints } = await registerAndOpenEdit(
+      page,
+      request,
+      "Cancelled, then failed",
+    );
+    const lookup = await holdNext(page, LOOKUP);
+    await fields.root.fill(path.join(root, "missing"));
+    await fields.cancel.click();
+    await lookup.asked;
+    await expect(dialog).toBeHidden();
+
+    await newButton(page).click();
+    await expect(fields.root).toHaveValue("");
+    await lookup.release();
+    await expect(hints.root).toHaveText(ROOT_HINT);
+    await expect(fields.root).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("a lookup of a cancelled edit changes nothing in the next project edited", async ({
+    page,
+    request,
+  }) => {
+    const nextName = `Edited next ${Date.now()}`;
+    const nextRoot = createRepoWithVerifyRecipe();
+    await registerProject(request, {
+      root: nextRoot,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+      name: nextName,
+    });
+    const { dialog, fields, hints } = await registerAndOpenEdit(
+      page,
+      request,
+      "Cancelled, then another",
+    );
+    const lookup = await holdNext(page, LOOKUP);
+    await fields.cancel.click();
+    await lookup.asked;
+    await expect(dialog).toBeHidden();
+
+    await editButton(page, nextName).click();
+    await expect(fields.name).toHaveValue(nextName);
+    await lookup.release();
+    await expect(hints.root).toHaveText(`Git root: ${nextRoot}`);
+    await expect(fields.name).toHaveAttribute("placeholder", nextName);
+  });
+
+  test("a lookup that was running when the project changed outside changes nothing", async ({
+    page,
+    request,
+  }) => {
+    const name = `Changed during a lookup ${Date.now()}`;
+    const renamed = `${name}, renamed`;
+    const root = createRepoWithVerifyRecipe();
+    const project = await registerProject(request, {
+      root,
+      verifyCommand: "pnpm test",
+      workingExportFolder: ".scratch",
+      name,
+    });
+    await page.goto(`/projects/${project.id}`);
+    await page.getByTestId("project-tab-settings").click();
+    await page.getByTestId("project-page-edit").click();
+    const dialog = page.getByRole("dialog");
+    const fields = fieldsOf(dialog);
+    const hints = hintsOf(dialog);
+    await expect(fields.name).toHaveValue(name);
+
+    const lookup = await holdNext(page, LOOKUP);
+    await fields.root.fill(createRepoWithVerifyRecipe());
+    await page.keyboard.press("Tab");
+    await lookup.asked;
+    await callAction(request, "update-project", {
+      id: project.id,
+      name: renamed,
+    });
+    await expect(fields.name).toHaveValue(renamed);
+    await expect(fields.root).toHaveValue(root);
+    // Soft, so that a run against a form that takes the answer reports that too.
+    await expect.soft(hints.root).toHaveText(`Git root: ${root}`);
+
+    await lookup.release();
+    await expect.soft(hints.root).toHaveText(`Git root: ${root}`);
+    await expect.soft(fields.name).toHaveAttribute("placeholder", renamed);
+  });
+
+  test("a late lookup of a cancelled edit does not replace the results of the new project's own", async ({
+    page,
+    request,
+  }) => {
+    const { dialog, fields, hints } = await registerAndOpenEdit(
+      page,
+      request,
+      "Cancelled, then its own",
+    );
+    const lookup = await holdNext(page, LOOKUP);
+    await fields.cancel.click();
+    await lookup.asked;
+    await expect(dialog).toBeHidden();
+
+    const ownRoot = createRepoWithVerifyRecipe();
+    await newButton(page).click();
+    await fields.root.fill(ownRoot);
+    await leaveField(page, dialog, fields.root, ownRoot);
+    // Two lookups: closing and opening the form have numbers of their own.
+    await leaveField(page, dialog, fields.root, ownRoot);
+
+    await lookup.release();
+    await expect(hints.root).toHaveText(`Git root: ${ownRoot}`);
+    await expect(fields.name).toHaveAttribute(
+      "placeholder",
+      path.basename(ownRoot),
+    );
+    await expect(fields.verify).toHaveValue("just verify");
+  });
+
+  test("a refused save, cancelled, is gone when the dialog opens again", async ({
+    page,
+    request,
+  }) => {
+    const { name, root, dialog, fields, hints, save } =
+      await registerAndOpenEdit(page, request, "Refused, cancelled");
+    await leaveField(page, dialog, fields.root, root);
+    await fields.inFlight.fill("11");
+    await save.click();
+    await expect(hints.inFlight).toHaveText(
+      "Tickets in flight must be a whole number from 1 to 10.",
+    );
+    await fields.cancel.click();
+    await expect(dialog).toBeHidden();
+
+    await editButton(page, name).click();
+    await expect(hints.inFlight).toHaveText(/^How many tickets/);
+    await expect(fields.inFlight).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("a save refused with an unknown code says so in a toast", async ({
+    page,
+    request,
+  }) => {
+    const { root, dialog, fields, save } = await registerAndOpenEdit(
+      page,
+      request,
+      "Unknown refusal",
+    );
+    await leaveField(page, dialog, fields.root, root);
+    await refuseNextSave(page, "a-code-the-form-does-not-know");
+    await save.click();
+    await expect(page.locator("[data-sonner-toast]")).toContainText(
+      "a-code-the-form-does-not-know",
+    );
+  });
+
+  test("a save and an edit clear the errors they cleared before", async ({
+    page,
+    request,
+  }) => {
+    const { root, dialog, fields, hints, save } = await registerAndOpenEdit(
+      page,
+      request,
+      "Errors cleared",
+    );
+    const missing = path.join(root, "missing");
+    const inFlightError =
+      "Tickets in flight must be a whole number from 1 to 10.";
+    await leaveField(page, dialog, fields.root, root);
+
+    await test.step("a save clears every error while it runs", async () => {
+      await fields.inFlight.fill("11");
+      await save.click();
+      await expect(hints.inFlight).toHaveText(inFlightError);
+      await fields.root.fill(missing);
+      await page.keyboard.press("Tab");
+      await expect(hints.root).toHaveText(NOT_FOUND);
+      await expect(hints.inFlight).toHaveText(inFlightError);
+
+      const running = await holdNext(page, UPDATE);
+      await save.click();
+      await running.asked;
+      await expect(
+        dialog.getByRole("button", { name: "Saving…" }),
+      ).toBeVisible();
+      await expect(hints.root).toHaveText(ROOT_HINT);
+      await expect(hints.inFlight).toHaveText(/^How many tickets/);
+      await running.release();
+      await expect(save).toBeEnabled();
+    });
+
+    await test.step("an edit of either export folder clears the errors under both", async () => {
+      await fields.inFlight.fill("3");
+      await fields.root.fill(root);
+      await leaveField(page, dialog, fields.root, root);
+      await fields.durable.fill(".scratch/specs");
+      await save.click();
+      await expect(hints.durable).toHaveText(OVERLAP);
+      await expect(hints.working).toHaveText(OVERLAP);
+      await fields.working.fill(".other");
+      await expect(hints.durable).toHaveText(DURABLE_HINT);
+      await expect(hints.working).toHaveText(WORKING_HINT);
+
+      await fields.working.fill("../outside");
+      await page.keyboard.press("Tab");
+      await expect(hints.working).toHaveText(OUTSIDE);
+      await fields.durable.fill("docs/specs");
+      await expect(hints.working).toHaveText(WORKING_HINT);
+      await fields.working.fill(".scratch");
+      await leaveField(page, dialog, fields.working, root);
+    });
+
+    await fields.root.fill(missing);
+    for (const { errorCode, field, hint, error, edited } of [
+      {
+        errorCode: "verify-command-required",
+        field: fields.verify,
+        hint: hints.verify,
+        error: "Enter the command that verifies a change.",
+        edited: "pnpm check",
+      },
+      {
+        errorCode: "invalid-slug-pattern",
+        field: fields.slug,
+        hint: hints.slug,
+        error: "The slug pattern names one folder: no / or ..",
+        edited: "{date}-{slug}",
+      },
+      {
+        errorCode: "invalid-max-tickets-in-flight",
+        field: fields.inFlight,
+        hint: hints.inFlight,
+        error: inFlightError,
+        edited: "2",
+      },
+    ]) {
+      await test.step(`an edit clears only its own ${errorCode}`, async () => {
+        // The lookup fails after the refusal, since a save clears its error too.
+        const lookup = await holdNext(page, LOOKUP);
+        await fields.root.focus();
+        await page.keyboard.press("Tab");
+        await lookup.asked;
+        await refuseNextSave(page, errorCode);
+        await save.click();
+        await expect(hint).toHaveText(error);
+        await lookup.release();
+        await expect(hints.root).toHaveText(NOT_FOUND);
+        await expect(hint).toHaveText(error);
+
+        await field.fill(edited);
+        await expect(field).toHaveAttribute("aria-invalid", "false");
+        await expect(dialog.getByText(error)).toHaveCount(0);
+        await expect(hints.root).toHaveText(NOT_FOUND);
+      });
+    }
   });
 });
