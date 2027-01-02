@@ -743,7 +743,7 @@ test.describe("a project", () => {
   }
 
   /** A registered project, and the form that edits it, with the focus on the repository folder. */
-  async function editProject(
+  async function registerAndOpenEdit(
     page: Page,
     request: APIRequestContext,
     title: string,
@@ -781,7 +781,7 @@ test.describe("a project", () => {
     page,
     request,
   }) => {
-    const { root, fields, hints, save } = await editProject(
+    const { root, fields, hints, save } = await registerAndOpenEdit(
       page,
       request,
       "Refused save",
@@ -864,7 +864,7 @@ test.describe("a project", () => {
       workingExportFolder: ".scratch",
       name: `Registered already ${Date.now()}`,
     });
-    const { root, dialog, fields, hints, save } = await editProject(
+    const { root, dialog, fields, hints, save } = await registerAndOpenEdit(
       page,
       request,
       "Folder edited",
@@ -940,7 +940,7 @@ test.describe("a project", () => {
       workingExportFolder: ".scratch",
       name: `Registered already ${Date.now()}`,
     });
-    const { root, fields, hints } = await editProject(
+    const { root, fields, hints } = await registerAndOpenEdit(
       page,
       request,
       "Both refused",
@@ -963,7 +963,7 @@ test.describe("a project", () => {
     page,
     request,
   }) => {
-    const { dialog, fields, hints } = await editProject(
+    const { dialog, fields, hints } = await registerAndOpenEdit(
       page,
       request,
       "Cancelled, then new",
@@ -988,7 +988,7 @@ test.describe("a project", () => {
     page,
     request,
   }) => {
-    const { root, dialog, fields, hints } = await editProject(
+    const { root, dialog, fields, hints } = await registerAndOpenEdit(
       page,
       request,
       "Cancelled, then failed",
@@ -1018,7 +1018,7 @@ test.describe("a project", () => {
       workingExportFolder: ".scratch",
       name: nextName,
     });
-    const { dialog, fields, hints } = await editProject(
+    const { dialog, fields, hints } = await registerAndOpenEdit(
       page,
       request,
       "Cancelled, then another",
@@ -1078,7 +1078,7 @@ test.describe("a project", () => {
     page,
     request,
   }) => {
-    const { dialog, fields, hints } = await editProject(
+    const { dialog, fields, hints } = await registerAndOpenEdit(
       page,
       request,
       "Cancelled, then its own",
@@ -1092,6 +1092,8 @@ test.describe("a project", () => {
     await newButton(page).click();
     await fields.root.fill(ownRoot);
     await leaveField(page, dialog, fields.root, ownRoot);
+    // Two lookups: closing and opening the form have numbers of their own.
+    await leaveField(page, dialog, fields.root, ownRoot);
 
     await lookup.release();
     await expect(hints.root).toHaveText(`Git root: ${ownRoot}`);
@@ -1102,11 +1104,48 @@ test.describe("a project", () => {
     await expect(fields.verify).toHaveValue("just verify");
   });
 
+  test("a refused save, cancelled, is gone when the dialog opens again", async ({
+    page,
+    request,
+  }) => {
+    const { name, root, dialog, fields, hints, save } =
+      await registerAndOpenEdit(page, request, "Refused, cancelled");
+    await leaveField(page, dialog, fields.root, root);
+    await fields.inFlight.fill("11");
+    await save.click();
+    await expect(hints.inFlight).toHaveText(
+      "Tickets in flight must be a whole number from 1 to 10.",
+    );
+    await fields.cancel.click();
+    await expect(dialog).toBeHidden();
+
+    await editButton(page, name).click();
+    await expect(hints.inFlight).toHaveText(/^How many tickets/);
+    await expect(fields.inFlight).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("a save refused with an unknown code says so in a toast", async ({
+    page,
+    request,
+  }) => {
+    const { root, dialog, fields, save } = await registerAndOpenEdit(
+      page,
+      request,
+      "Unknown refusal",
+    );
+    await leaveField(page, dialog, fields.root, root);
+    await refuseNextSave(page, "a-code-the-form-does-not-know");
+    await save.click();
+    await expect(page.locator("[data-sonner-toast]")).toContainText(
+      "a-code-the-form-does-not-know",
+    );
+  });
+
   test("a save and an edit clear the errors they cleared before", async ({
     page,
     request,
   }) => {
-    const { root, dialog, fields, hints, save } = await editProject(
+    const { root, dialog, fields, hints, save } = await registerAndOpenEdit(
       page,
       request,
       "Errors cleared",
