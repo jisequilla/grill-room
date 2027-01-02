@@ -1,6 +1,6 @@
 # 16: A mutation run judges the claimed lines first, and keeps what it finished
 
-Status: draft
+Status: ready
 Bead: gr-rib3.17
 Route: hand loop, on opus, two lenses (correctness, tests), because it changes a reviewer prompt and a result schema
 Blocked by: 03 merged
@@ -168,4 +168,4 @@ Two-way door. The next wave's mutation step uses it. Reverting the PR restores t
 
 ## Open questions
 
-- The owner has to approve the reversal of the gr-4y9 ruling before this launches.
+None. The owner approved the reversal of the gr-4y9 ruling on 2027-01-02.
